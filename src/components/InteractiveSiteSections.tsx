@@ -1,11 +1,11 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, Check } from "lucide-react";
 import "../styles/interactiveSiteSections.css";
 
 export type ProcessStep = { number: string; title: string; description?: string; detail?: string };
 
-export function BeforeAfterComparison({ before, after, beforeLabel = "Before", afterLabel = "After", caption }: {
-  before: React.ReactNode; after: React.ReactNode; beforeLabel?: string; afterLabel?: string; caption?: string;
+export function BeforeAfterComparison({ before, after, beforeLabel = "Before", afterLabel = "After", caption, studio = false }: {
+  before: React.ReactNode; after: React.ReactNode; beforeLabel?: string; afterLabel?: string; caption?: string; studio?: boolean;
 }) {
   const [position, setPosition] = useState(50);
   const control = useId();
@@ -15,7 +15,8 @@ export function BeforeAfterComparison({ before, after, beforeLabel = "Before", a
     const rect = scene.current?.getBoundingClientRect();
     if (rect && rect.width > 0) setPosition(Math.round(Math.min(100, Math.max(0, (event.clientX - rect.left) / rect.width * 100))));
   };
-  return <figure className="bt-comparison">
+  return <figure className={"bt-comparison" + (studio ? " bt-comparison-editorial" : "")}>
+    {studio && <div className="bt-comparison-toolbar"><div className="bt-comparison-window"><span aria-hidden="true"><i/><i/><i/></span><b>FORM / SPACE</b><small>Illustrative design study</small></div><div className="bt-comparison-modes" role="group" aria-label="Comparison view"><button type="button" aria-pressed={position === 100} onClick={() => setPosition(100)}>Basic</button><button type="button" aria-pressed={position > 0 && position < 100} onClick={() => setPosition(50)}>Compare</button><button type="button" aria-pressed={position === 0} onClick={() => setPosition(0)}>Refined</button></div></div>}
     <div ref={scene} className="bt-comparison-scene"
       onPointerDown={event => { if (event.button !== 0) return; dragging.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); move(event); }}
       onPointerMove={event => { if (dragging.current === event.pointerId) move(event); }}
@@ -24,9 +25,9 @@ export function BeforeAfterComparison({ before, after, beforeLabel = "Before", a
       onLostPointerCapture={() => { dragging.current = null; }}>
       <div className="bt-comparison-panel">{after}</div>
       <div className="bt-comparison-panel" style={{clipPath: "inset(0 " + (100-position) + "% 0 0)"}}>{before}</div>
-      <span className="bt-comparison-tag bt-comparison-left">{beforeLabel}</span>
-      <span className="bt-comparison-tag bt-comparison-right">{afterLabel}</span>
-      <div aria-hidden="true" className="bt-comparison-divider" style={{left: position + "%"}}><span><ArrowLeftRight size={19}/></span></div>
+      <span className="bt-comparison-tag bt-comparison-left" hidden={studio && position === 0}>{beforeLabel}</span>
+      <span className="bt-comparison-tag bt-comparison-right" hidden={studio && position === 100}>{afterLabel}</span>
+      <div aria-hidden="true" className="bt-comparison-divider" hidden={studio && (position === 0 || position === 100)} style={{left: position + "%"}}><span><ArrowLeftRight size={19}/></span></div>
     </div>
     <div className="bt-comparison-controls">
       <label htmlFor={control}>Compare {beforeLabel.toLowerCase()} and {afterLabel.toLowerCase()}</label>
@@ -79,19 +80,29 @@ export function InteractiveProcessTimeline({steps, studio = false, animate = tru
 
 function IllustrativeDesign({ refined }: {refined: boolean}) {
   return <div className={"bt-design-example " + (refined ? "bt-design-refined" : "bt-design-basic")}>
-    <div className="bt-design-nav"><b>FORM / SPACE</b><span>Services · About · Contact</span></div>
-    <div className="bt-design-content"><div>
-      <span className="bt-design-kicker">HOME RENOVATION</span>
-      <strong>{refined ? "A better space starts here." : "Welcome to our website"}</strong>
-      <p>Residential renovations and practical design advice.</p>
-      <span className="bt-design-cta">{refined ? "Request a quote ↗" : "Learn more"}</span>
-    </div><img src="/template-assets/flagship-renovation.jpg" alt="Illustrative renovation concept" loading="lazy" decoding="async"/></div>
+    <div className="bt-design-nav"><b>FORM<span className="bt-design-brand-slash"> / </span>SPACE</b><span>Services · About · Contact</span>{refined && <span className="bt-design-nav-action">Start a project <ArrowUpRight size={13} aria-hidden="true"/></span>}</div>
+    <div className="bt-design-content">
+      <div className="bt-design-copy">
+        <span className="bt-design-kicker">{refined ? "THOUGHTFUL HOMES / CONSIDERED DESIGN" : "HOME RENOVATION"}</span>
+        <strong>{refined ? <>Make room for<br/>better living.</> : "Welcome to our website"}</strong>
+        <p>{refined ? "From the first plan to the finishing details, we shape practical, beautiful spaces around the way you live." : "We offer home renovation services and practical design advice. Get in touch for more information."}</p>
+        <span className="bt-design-cta">{refined ? "Discuss your renovation" : "Learn more"}{refined && <ArrowUpRight size={17} aria-hidden="true"/>}</span>
+        {refined && <span className="bt-design-reassurance"><Check size={15} aria-hidden="true"/> A clear scope before work begins</span>}
+      </div>
+      <div className="bt-design-image"><img src="/template-assets/flagship-renovation.jpg" alt="Illustrative renovation concept" loading="lazy" decoding="async"/>{refined && <span className="bt-design-image-note">MATERIALS / LIGHT / SPACE</span>}</div>
+    </div>
+    <div className="bt-design-footer">{refined ? <><span>01 / Space planning</span><span>02 / Interior renovation</span><span>03 / Project coordination</span></> : <span>Home renovation · Design advice · Contact us</span>}</div>
   </div>;
 }
 
 export function StudioComparisonDemo() {
   return <section className="brand-shell bt-studio-comparison">
-    <div className="bt-comparison-heading"><p className="c27-kicker">Design in practice</p><h2>See what a clearer website can change.</h2><p>Drag the divider to compare two illustrative layouts for the same fictional renovation business.</p></div>
-    <BeforeAfterComparison before={<IllustrativeDesign refined={false}/>} after={<IllustrativeDesign refined={true}/>} beforeLabel="Basic concept" afterLabel="Refined concept" caption="Illustrative studio concepts only. Not a commissioned project, customer result or measured conversion improvement."/>
+    <div className="bt-comparison-heading"><p className="c27-kicker">Design in practice</p><h2>See what a clearer website can change.</h2><p>Drag the divider or select a full view to explore how layout, messaging and a clearer enquiry path change the same fictional renovation business.</p></div>
+    <BeforeAfterComparison before={<IllustrativeDesign refined={false}/>} after={<IllustrativeDesign refined={true}/>} beforeLabel="Basic concept" afterLabel="Refined concept" studio caption="Illustrative studio concepts only. Not a commissioned project, customer result or measured conversion improvement."/>
+    <div className="bt-comparison-insights">
+      <div><span>01 / MESSAGE</span><strong>A clear reason to stay.</strong><p>A specific headline replaces a generic welcome.</p></div>
+      <div><span>02 / PRESENTATION</span><strong>Work that speaks for itself.</strong><p>Photography and service hierarchy help visitors understand the offer.</p></div>
+      <div><span>03 / ACTION</span><strong>A more obvious next step.</strong><p>A descriptive enquiry button replaces a vague link.</p></div>
+    </div>
   </section>;
 }

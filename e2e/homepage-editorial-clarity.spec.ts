@@ -113,3 +113,47 @@ for (const viewport of [{width:1280,height:720},{width:1366,height:768},{width:1
     }
   });
 }
+
+
+for (const width of [320, 390, 768, 1440]) {
+  test("homepage comparison is legible and supports full views at " + width + "px", async ({page}) => {
+    await page.setViewportSize({width,height:900});
+    await page.goto("/", {waitUntil:"domcontentloaded"});
+    const comparison = page.locator(".bt-studio-comparison .bt-comparison-editorial");
+    const slider = comparison.getByRole("slider");
+    await expect(slider).toHaveValue("50");
+    const modes = comparison.getByRole("group",{name:"Comparison view"});
+    for (const [name,value] of [["Basic","100"],["Refined","0"],["Compare","50"]]) {
+      const button = modes.getByRole("button",{name,exact:true});
+      await button.evaluate((el: HTMLButtonElement) => el.click());
+      await expect(button).toHaveAttribute("aria-pressed","true");
+      await expect(slider).toHaveValue(value);
+      if (name === "Basic") await expect(comparison.locator(".bt-comparison-right")).toBeHidden();
+      if (name === "Refined") await expect(comparison.locator(".bt-comparison-left")).toBeHidden();
+    }
+    await slider.focus();
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveValue("51");
+    await comparison.getByRole("button",{name:"Reset",exact:true}).evaluate((el:HTMLButtonElement)=>el.click());
+    await expect(slider).toHaveValue("50");
+    for (const variant of ["basic","refined"]) {
+      const copy = comparison.locator(".bt-design-"+variant+" .bt-design-copy p");
+      const metrics = await copy.evaluate(el=>{
+        const style=getComputedStyle(el);
+        const background=getComputedStyle(el.closest(".bt-design-example")!).backgroundColor;
+        const luminance=(value:string)=>{
+          const rgb=(value.match(/[\d.]+/g)||[]).slice(0,3).map(Number).map(n=>n/255).map(n=>n<=.04045?n/12.92:Math.pow((n+.055)/1.055,2.4));
+          return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+        };
+        const a=luminance(style.color), b=luminance(background);
+        return {fontSize:parseFloat(style.fontSize),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+      });
+      expect(metrics.fontSize).toBeGreaterThanOrEqual(15);
+      expect(metrics.ratio).toBeGreaterThanOrEqual(4.5);
+    }
+    const first = page.locator(".c26-value-item").first();
+    expect(await first.evaluate(el=>parseFloat(getComputedStyle(el).paddingLeft))).toBeGreaterThanOrEqual(10);
+    expect(await page.locator(".c26-value-items").evaluate(el=>parseFloat(getComputedStyle(el).marginTop))).toBeGreaterThanOrEqual(14);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+3);
+  });
+}
