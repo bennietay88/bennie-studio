@@ -104,7 +104,7 @@ test("admin manual send uses verified recipient permission without a checkbox", 
   assert.ok(db.tables.sales_messages.some((message) => message.prospect_id === "p1" && message.channel === "email"));
   assert.equal(db.tables.prospects[0].marketing_consent, true);
   assert.equal(db.tables.prospects[0].consent_timestamp, permissioned.consent_timestamp);
-  await assert.rejects(sendDirectProspectOutreach(new MemoryDb({ prospects: [{ ...db.tables.prospects[0], marketing_consent: false, outreach_status: "not_started" }] }) as any, { ...input, recipientPermissionConfirmed: true }, NOW), /CONTACT_PERMISSION_NOT_VERIFIED/);
+  await assert.rejects(sendDirectProspectOutreach(new MemoryDb({ prospects: [{ ...db.tables.prospects[0], marketing_consent: false, outreach_status: "not_started" }] }) as any, { ...input, recipientPermissionConfirmed: true }, NOW), /CONTACT_SUPPRESSED/);
   assert.equal(sendCount, 1);
 });
 
@@ -649,7 +649,7 @@ test("manual bulk send accepts verified external evidence without CRM consent mu
  const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:"A website question for you.",requestId:"manual-external-intro",actorId:"admin",
   recipientEvidence:evidence,deliver:async(message:Row)=>{sends++;assert.equal(message.provider_payload.recipientPermissionVerified,true);assert.equal(message.provider_payload.permissionSource,"external_record");assert.match(message.provider_payload.permissionEvidenceHash,/^[a-f0-9]{64}$/);return {id:"fixture-external-provider"};}};
  const blocked = new MemoryDb({prospects:[{...prospect}]});
- await assert.rejects(sendDirectProspectOutreach(blocked as any,{...input,recipientEvidence:undefined},NOW),/CONTACT_PERMISSION_NOT_VERIFIED/);
+ await assert.rejects(sendDirectProspectOutreach(blocked as any,{...input,templateId:undefined,observation:"Verified contact page enquiry button is missing",recipientEvidence:undefined},NOW),/CONTACT_PERMISSION_NOT_VERIFIED/);
  assert.equal(sends,0);
  assert.equal(blocked.tables.sales_messages.length,0);
  assert.equal(blocked.tables.prospects[0].marketing_consent,false);
@@ -666,7 +666,7 @@ test("manual bulk send accepts verified external evidence without CRM consent mu
 });
 
 
-test("manual introductions and due staged follow-ups enforce database consent and stage timing", async () => {
+test("manual introductions and due staged follow-ups do not require CRM consent but enforce timing and withdrawals", async () => {
   const db = new MemoryDb({ prospects: [{ id: "p1", name: "Example Clinic", status: "qualified", outreach_status: "not_started", contact_email: "clinic@example.com", marketing_consent: false, notes: "" }] });
   let sends = 0;
   const deliver = async (message: Row) => {
@@ -676,21 +676,18 @@ test("manual introductions and due staged follow-ups enforce database consent an
     return { id: "manual-fixture-" + ++sends };
   };
   const intro = { prospectId: "p1", channel: "email" as const, templateId: "bulk-introduction", subject: "Hello", bodyText: "A website question for your business.", requestId: "manual-intro-no-consent", actorId: "admin", deliver };
-  await assert.rejects(sendDirectProspectOutreach(db as any, intro, NOW), /CONTACT_PERMISSION_NOT_VERIFIED/);
-  assert.equal(sends, 0);
-  assert.equal(db.tables.sales_messages.length, 0);
-  Object.assign(db.tables.prospects[0], permissioned);
   await sendDirectProspectOutreach(db as any, intro, NOW);
   assert.equal(sends, 1);
   const followUp = { ...intro, templateId: "day3_neutral", requestId: "manual-stage1-no-consent" };
   const due = new Date(new Date(NOW).getTime() + 3 * 86400000).toISOString();
   await assert.rejects(sendDirectProspectOutreach(db as any, followUp, NOW), /OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
-  db.tables.prospects[0].marketing_consent = false;
-  await assert.rejects(sendDirectProspectOutreach(db as any, followUp, due), /CONTACT_PERMISSION_NOT_VERIFIED/);
+  // A dated withdrawal is not the same as a missing CRM permission flag.
+  db.tables.prospects[0].consent_timestamp = NOW;
+  await assert.rejects(sendDirectProspectOutreach(db as any, followUp, due), /CONTACT_SUPPRESSED/);
   assert.equal(sends, 1);
-  db.tables.prospects[0].marketing_consent = true;
+  delete db.tables.prospects[0].consent_timestamp;
   await sendDirectProspectOutreach(db as any, followUp, due);
   assert.equal(sends, 2);
-  assert.equal(db.tables.prospects[0].marketing_consent, true);
-  assert.equal(db.tables.prospects[0].consent_timestamp, permissioned.consent_timestamp);
+  assert.equal(db.tables.prospects[0].marketing_consent, false);
+  assert.equal(db.tables.prospects[0].consent_timestamp, undefined);
 });
