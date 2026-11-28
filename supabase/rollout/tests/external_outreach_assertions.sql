@@ -23,9 +23,9 @@ $$;
 CREATE FUNCTION public.test_evidence() RETURNS jsonb LANGUAGE sql AS $$
 SELECT jsonb_build_object('directSend',true,'recipientPermissionVerified',true,'permissionSource','external_record','permissionRecipient','fixture@example.test','permissionEvidenceHash',repeat('a',64),'actorId','fixture-admin','permissionConsentTimestamp','2026-08-25T10:00:00Z')
 $$;
-CREATE FUNCTION public.test_manual() RETURNS jsonb LANGUAGE sql AS $
+CREATE FUNCTION public.test_manual() RETURNS jsonb LANGUAGE sql AS $$
 SELECT jsonb_build_object('directSend',true,'manualProspectEmail',true,'actorId','fixture-admin','templateId','day3_neutral')
-$;
+$$;
 SET LOCAL ROLE service_role;
 SELECT public.test_expect_rejection('{}');
 SELECT public.test_external_message(public.test_manual());
