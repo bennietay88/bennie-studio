@@ -42,3 +42,63 @@
 .bt-process-detail { opacity:.75; font-size:.9rem; }
 @media (max-width:520px) { .bt-comparison-scene { aspect-ratio:4/3; } .bt-design-nav span { display:none; } .bt-design-content { gap:8px; } .bt-design-content strong { font-size:clamp(14px,4vw,20px); } .bt-design-kicker { letter-spacing:0; } .bt-design-cta { margin-top:6px; padding:5px 6px; } }
 @media (prefers-reduced-motion:reduce) { .bt-process-progress { display:none; } .bt-process-step { transition:none; box-shadow:none !important; } }
+
+
+/* Homepage-only editorial comparison. Full-size layers share the same canvas. */
+.brand-public .sfn-home .bt-comparison-editorial {background:#fff;border:1px solid #d2dae3;border-radius:18px;padding:clamp(10px,1.5vw,20px);box-shadow:0 18px 50px #14263a12}
+.brand-public .sfn-home .bt-comparison-toolbar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:4px 4px 16px}
+.brand-public .sfn-home .bt-comparison-window {display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:#21364a;font-size:14px}
+.brand-public .sfn-home .bt-comparison-window>span {display:flex;gap:4px}
+.brand-public .sfn-home .bt-comparison-window i {width:8px;height:8px;background:#a4b2bf;border-radius:50%}
+.brand-public .sfn-home .bt-comparison-window small {font-size:13px;color:#526477}
+.brand-public .sfn-home .bt-comparison-modes {display:flex;gap:3px;background:#edf2f6;border-radius:9px;padding:4px}
+.brand-public .sfn-home .bt-comparison-modes button {min-height:44px;padding:8px 14px;border-radius:6px;color:#23384b;font-size:14px;font-weight:700}
+.brand-public .sfn-home .bt-comparison-modes button[aria-pressed=true] {background:#14263a;color:#fff}
+.brand-public .sfn-home .bt-comparison-editorial .bt-comparison-scene {aspect-ratio:16/9;min-height:470px;border-radius:12px;container-type:inline-size}
+.brand-public .sfn-home .bt-comparison-editorial [hidden] {display:none!important}
+.brand-public .sfn-home .bt-comparison-editorial .bt-comparison-tag {top:12px;font-size:13px;padding:8px 12px;background:#13253a;color:#fff}
+.brand-public .sfn-home .bt-comparison-editorial .bt-comparison-divider span {width:46px;height:46px;box-shadow:0 4px 18px #0004}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-example {box-sizing:border-box;padding:54px clamp(20px,3.5cqw,48px) 20px;gap:18px}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-nav {display:flex;align-items:center;justify-content:space-between;font-size:14px;line-height:1.4;padding-bottom:16px}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-nav b {font-size:clamp(17px,2cqw,26px);letter-spacing:-.04em}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-nav-action {display:flex;align-items:center;gap:5px;font-size:14px;border-bottom:1px solid currentColor}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-content {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3cqw,42px)}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-copy {min-width:0}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-kicker {font-size:clamp(12px,1.2cqw,14px);font-weight:700;letter-spacing:.08em;line-height:1.45}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-copy strong {font-size:clamp(27px,4.8cqw,64px);line-height:1.08;letter-spacing:-.045em;margin:12px 0 16px;color:inherit!important}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-copy p {font-size:clamp(15px,1.65cqw,20px)!important;line-height:1.55!important;margin:0;max-width:34ch}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-cta {display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:10px 16px;margin-top:18px;font-size:15px;line-height:1.3}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-image {height:100%;min-height:0;position:relative;display:flex;align-items:center}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-image img {width:100%;height:100%;max-height:100%;min-height:0;object-fit:cover}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-basic {background:#f2f3f4;color:#263444}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-basic .bt-design-copy strong {font-size:clamp(24px,3.2cqw,40px);letter-spacing:-.025em}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-basic .bt-design-copy p {color:#37475a!important}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-basic .bt-design-image img {height:65%;border-radius:0}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-refined {background:#16332e;color:#fff5e8}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-refined .bt-design-copy p {color:#e5eee8!important}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-refined .bt-design-kicker,.brand-public .sfn-home .bt-comparison-editorial .bt-design-refined .bt-design-brand-slash {color:#e3c49b}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-refined .bt-design-image img {border-radius:10px;box-shadow:0 12px 30px #091b1838}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-refined .bt-design-cta {background:#eed2aa;color:#172c2a;border-radius:5px;font-weight:800}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-reassurance {display:flex;gap:7px;align-items:center;margin-top:14px;font-size:14px;color:#e5eee8}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-image-note {position:absolute;bottom:12px;left:12px;background:#132d28;color:#fff5e8;padding:8px 10px;border-radius:4px;font-size:12px;letter-spacing:.06em}
+.brand-public .sfn-home .bt-comparison-editorial .bt-design-footer {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid currentColor;padding-top:12px;font-size:13px;line-height:1.4}
+.brand-public .sfn-home .bt-comparison-editorial .bt-comparison-controls {font-size:14px;color:#24384b;padding:12px 4px}
+.brand-public .sfn-home .bt-comparison-editorial figcaption {font-size:13px;color:#405469;opacity:1;padding:0 4px 4px;line-height:1.55}
+.brand-public .sfn-home .bt-comparison-insights {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:28px}
+.brand-public .sfn-home .bt-comparison-insights>div {border-top:1px solid #cbd7e2;padding-top:16px}
+.brand-public .sfn-home .bt-comparison-insights span {font-size:12px;font-weight:800;letter-spacing:.08em;color:#245783}
+.brand-public .sfn-home .bt-comparison-insights strong {display:block;font-size:19px;line-height:1.35;color:#14263a;margin:8px 0}
+.brand-public .sfn-home .bt-comparison-insights p {font-size:15px!important;line-height:1.6;color:#405469!important;margin:0}
+.brand-public .sfn-home .bt-comparison-modes button:focus-visible {outline:3px solid #245ec7;outline-offset:2px}
+@media(max-width:760px){
+ .brand-public .sfn-home .bt-comparison-editorial .bt-comparison-scene {aspect-ratio:auto;height:660px;min-height:0}
+ .brand-public .sfn-home .bt-comparison-editorial .bt-design-example {padding:54px 16px 16px;gap:12px}
+ .brand-public .sfn-home .bt-comparison-editorial .bt-design-nav>span {display:none}
+ .brand-public .sfn-home .bt-comparison-editorial .bt-design-content {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:18px;align-items:start}
+ .brand-public .sfn-home .bt-comparison-editorial .bt-design-copy strong {font-size:32px}
+ .brand-public .sfn-home .bt-comparison-editorial .bt-design-image img {height:100%}
+ .brand-public .sfn-home .bt-comparison-editorial .bt-design-footer {font-size:12px;gap:6px}
+ .brand-public .sfn-home .bt-comparison-insights {grid-template-columns:1fr;gap:18px}
+ .brand-public .sfn-home .bt-comparison-controls label {flex-basis:100%}
+}
+@media(max-width:380px){.brand-public .sfn-home .bt-comparison-editorial .bt-comparison-scene {height:720px}.brand-public .sfn-home .bt-comparison-window small {display:none}}
