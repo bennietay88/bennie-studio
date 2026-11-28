@@ -204,3 +204,8 @@
   .brand-public .sfn-home .sfn-hero .c26-assurances {margin-top:1rem!important;padding-top:.8rem!important}
   .brand-public .sfn-home .sfn-hero .sfn-signature-canvas {min-height:0}
 }
+
+/* Give the first benefit the same breathing room as the other columns. */
+.brand-public .sfn-home .c26-value-grid .c26-value-items {margin-top:clamp(1.25rem,2.8vw,2.75rem);border-left:0}
+.brand-public .sfn-home .c26-value-grid .c26-value-item:first-child {padding-left:clamp(1rem,2vw,1.5rem);border-left:1px solid #ffffff2e}
+@media(max-width:760px){.brand-public .sfn-home .c26-value-grid .c26-value-items {margin-top:.9rem}.brand-public .sfn-home .c26-value-grid .c26-value-item:first-child {padding-left:.7rem;border-left:0}}
