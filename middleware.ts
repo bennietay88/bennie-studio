@@ -3,7 +3,7 @@ import { SECONDARY_SITE_ROUTE_FIELDS, secondaryDomainFailure, type SecondaryRout
 import { choosePrimaryWebsite } from "./src/lib/primaryWebsite.js";
 import { next, rewrite } from "@vercel/functions";
 import { classifyTenantHost, getPlatformHosts, normalizeDomainInput } from "./src/lib/tenantDomains.js";
-import { isHandoverGraceActive } from "./src/lib/billingLifecycle.js";
+import { isHandoverGraceActive, publicSubscriptionAllowed } from "./src/lib/billingLifecycle.js";
 
 type TenantResolveResult =
   | { ok: true; businessId: string; websiteId: string; kind: string }
@@ -44,19 +44,13 @@ async function fetchSupabase(path: string) {
   return response.json();
 }
 
-function subscriptionIsAllowed(business: any) {
-  const status = String(business.subscription_status || "").toLowerCase();
-  const graceUntil = business.subscription_grace_until ? new Date(business.subscription_grace_until).getTime() : 0;
-  return status === "active" || (graceUntil > Date.now() && ["past_due", "trialing", "grace"].includes(status)) || isHandoverGraceActive(business.handover_grace_until);
-}
-
 function validateBusinessForHost(business: any, kind: string): TenantResolveResult | null {
   if (!business) return { ok: false, status: 404, code: "DOMAIN_NOT_FOUND", message: "Domain not found." };
   const handoverGraceActive = isHandoverGraceActive(business.handover_grace_until);
   if (business.status !== "active" && !handoverGraceActive) {
     return { ok: false, status: 403, code: business.status === "suspended" ? "BUSINESS_SUSPENDED" : "BUSINESS_INACTIVE", message: "This website is not available." };
   }
-  if (!subscriptionIsAllowed(business)) {
+  if (!publicSubscriptionAllowed(business, { allowHandover: true })) {
     return { ok: false, status: 402, code: "SUBSCRIPTION_INACTIVE", message: "This website is not available." };
   }
   if (kind === "custom_domain") {

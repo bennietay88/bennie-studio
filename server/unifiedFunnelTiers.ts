@@ -107,12 +107,14 @@ async function downgradeToFree(db: any, businessId: string) {
   let publishable = 0;
   for (const funnel of funnels || []) {
     if (funnel.status !== "published") continue;
-    const [{ data: steps }, { data: workflows }, { data: offers }, { data: variants }] = await Promise.all([
+    const results = await Promise.all([
       db.from("funnel_steps").select("step_type").eq("funnel_id", funnel.id),
       db.from("funnel_workflows").select("id").eq("funnel_id", funnel.id).eq("status", "active").limit(1),
       db.from("funnel_offers").select("id").eq("funnel_id", funnel.id).eq("active", true).limit(1),
       db.from("funnel_variants").select("id").eq("funnel_id", funnel.id).eq("status", "active").limit(1),
     ]);
+    for (const result of results) if (result.error) throw result.error;
+    const [{ data: steps }, { data: workflows }, { data: offers }, { data: variants }] = results;
     const valid = publishable < allowedCount && (steps || []).length <= config.free.maxSteps
       && (steps || []).every((s: any) => ["lead_form","thank_you"].includes(s.step_type))
       && !(workflows || []).length && !(offers || []).length && !(variants || []).length;

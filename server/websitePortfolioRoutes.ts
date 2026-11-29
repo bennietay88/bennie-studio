@@ -43,9 +43,11 @@ export function registerWebsitePortfolioRoutes(app:any, db:any, authenticate:any
     try {
       const profile=await actor(req,res); if(!profile)return;
       const businessId=profile.business_id;
-      const {data:business,error:be}=await db.from("businesses").select("id,plan,status,subscription_status").eq("id",businessId).single();
+      const [{data:business,error:be},{data:settings,error:se}]=await Promise.all([
+        db.from("businesses").select("id,plan,status,subscription_status").eq("id",businessId).single(),
+        db.from("settings").select("content").eq("id","plans").maybeSingle(),
+      ]);
       if(be||!business)throw be||new Error("Business missing");
-      const {data:settings,error:se}=await db.from("settings").select("content").eq("id","plans").maybeSingle();
       if(se)throw se;
       const pagePlan=findPlan(settings?.content?.pricing,business.plan);
       let plans=await db.from("plans").select("slug,project_limit,website_limit").eq("slug",business.plan).maybeSingle();
