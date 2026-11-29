@@ -8,7 +8,7 @@ This is an inventory, not a deletion list. Applied migrations and historical bil
 | Legacy `plans` table | Admin catalogue endpoint and historical subscriptions | INFREQUENT/HISTORICAL | Retain; stop adding new public offers |
 | One-time checkout/order records | Stripe webhook and `orders` references; historical compatibility comments | HISTORICAL/COMPATIBILITY | Retain, do not expose as new offer |
 | Trial fields | Businesses, legacy migrations, admin settings | HISTORICAL/UNKNOWN | Keep schema; remove only stale public UX after telemetry review |
-| WordPress integration | Multiple API routes, feature flag, migrations, existing adapter types | ACTIVE/INFREQUENT | Do not remove; isolate from current WAAS offer |
+| WordPress integration | Current platform-cleanup regression test prohibits retired CMS SDK and direct API imports; historical records may remain | RETIRED CODE / HISTORICAL DATA | Keep migration history; verify current runtime sources before any further removal |
 | AI providers/generation logs | Current internal content routes and `ai_generation_logs` | ACTIVE INTERNAL | Consolidate later; no deletion |
 | Analytics V1/V2 | Raw events plus V2 aggregation | ACTIVE/TRANSITIONING | Keep raw history; retire UI only after usage proof |
 | SEO tasks/jobs | Admin and customer SEO workspace callers | ACTIVE | Reuse for delivery integration |
