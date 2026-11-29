@@ -14,3 +14,10 @@ Rollback: revert this commit on the optimisation branch. No schema changes.
 - Metadata-only secondary domain resolution no longer retrieves theme, pages and SEO payloads, while retaining all eligibility filters.
 - Added targeted authentication and site-scope regression cases. Full route integration and source-inspection tests must be reconciled during verification.
 - Remaining: full API decomposition, complete role/tenant audit, canonical multi-site migration, all entitlement consolidation, measured database plans and unused-code audit. No runtime tests performed.
+
+## Batches 1–7 additional implementation
+- Business access service extracted with existing role checks preserved; no blanket platform-role policy change.
+- Baseline now includes gzip and Brotli artifact sizes.
+- Public middleware rejects malformed custom hosts before queries, bounds database fetch durations, and avoids fetching page bodies for robots.txt. No authorization decisions are cached.
+- Job claims respect run_after, terminal failure and attempt budget. Admin retry uses compare-and-swap. Worker retry status reflects actual retry decision. QStash dispatch has a bounded timeout.
+- Pending: full dead-code inventory, comprehensive entitlement/site migration and query plans, versioned snapshot/CDN invalidation, AI generation worker and polling UI, staging verification. No tests run or schema changes applied.

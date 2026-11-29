@@ -2,7 +2,7 @@ import { matchWebsiteRedirect } from "./src/lib/websiteRedirects.js";
 import { SECONDARY_SITE_ROUTE_FIELDS, secondaryDomainFailure, type SecondaryRouteRow } from "./src/lib/secondarySiteRouting.js";
 import { choosePrimaryWebsite } from "./src/lib/primaryWebsite.js";
 import { next, rewrite } from "@vercel/functions";
-import { classifyTenantHost, getPlatformHosts, normalizeDomainInput } from "./src/lib/tenantDomains.js";
+import { classifyTenantHost, getPlatformHosts, normalizeDomainInput, isValidCustomDomain } from "./src/lib/tenantDomains.js";
 import { isHandoverGraceActive, publicSubscriptionAllowed } from "./src/lib/billingLifecycle.js";
 
 type TenantResolveResult =
@@ -39,6 +39,7 @@ async function fetchSupabase(path: string) {
   const response = await fetch(url, {
     headers: supabaseHeaders(),
     cache: "no-store",
+    signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) throw new Error(`SUPABASE_HTTP_${response.status}`);
   return response.json();
@@ -72,6 +73,8 @@ async function resolveTenantHost(host: string): Promise<TenantResolveResult> {
   const tenant = classifyTenantHost(host, process.env as Record<string, string | undefined>);
   if (tenant.kind === "platform") return { ok: false, status: 404, code: "DOMAIN_NOT_FOUND", message: "Domain not found." };
 
+  if (tenant.kind === "custom_domain" && !isValidCustomDomain(host)) return { ok: false, status: 404, code: "DOMAIN_NOT_FOUND", message: "Domain not found." };
+
   // Site-level routing is opt-in until the database rollout has been validated.
   if (tenant.kind === "custom_domain" && process.env.MULTI_SITE_DRAFT_LIFECYCLE === "true" && process.env.MULTI_SITE_DOMAINS === "true" && process.env.MULTI_SITE_PUBLICATION === "true") {
     const rows: SecondaryRouteRow[] = await fetchSupabase(`websites?select=${SECONDARY_SITE_ROUTE_FIELDS}&custom_domain=eq.${encodeURIComponent(host)}&is_primary=eq.false&limit=2`);
@@ -83,7 +86,7 @@ async function resolveTenantHost(host: string): Promise<TenantResolveResult> {
       const owners=await fetchSupabase(`businesses?select=${TENANT_SELECT}&id=eq.${encodeURIComponent(site.business_id)}&limit=1`);
       const owner=owners?.[0];
       if(!owner||owner.id!==site.business_id||owner.status!=="active"||owner.subscription_status!=="active")return {ok:false,status:403,code:"BUSINESS_INACTIVE",message:"This website is not available."};
-      const allowedResponse=await fetch(new URL("rpc/website_slot_available",`${process.env.VITE_SUPABASE_URL}/rest/v1/`),{method:"POST",headers:{...supabaseHeaders(),"Content-Type":"application/json"},body:JSON.stringify({p_business:site.business_id,p_website:site.id}),cache:"no-store"});
+      const allowedResponse=await fetch(new URL("rpc/website_slot_available",`${process.env.VITE_SUPABASE_URL}/rest/v1/`),{method:"POST",headers:{...supabaseHeaders(),"Content-Type":"application/json"},body:JSON.stringify({p_business:site.business_id,p_website:site.id}),cache:"no-store",signal:AbortSignal.timeout(5_000)});
       if(!allowedResponse.ok)throw Error("Website allowance verification failed");
       if(await allowedResponse.json()!==true)return {ok:false,status:402,code:"WEBSITE_ALLOWANCE_EXCEEDED",message:"This website is not available."};
       return {ok:true,businessId:site.business_id,websiteId:site.id,kind:tenant.kind};
@@ -128,7 +131,8 @@ export default async function middleware(request: Request) {
   if (result.ok === false) return jsonError(result.status, result.code, result.message);
 
   if(url.pathname==="/robots.txt"||url.pathname==="/sitemap.xml"){
-    const rows=await fetchSupabase("websites?select=id,business_id,status,pages&business_id=eq."+encodeURIComponent(result.businessId)+"&id=eq."+encodeURIComponent(result.websiteId)+"&limit=1").catch(()=>[]);
+    const fields=url.pathname==="/robots.txt"?"id,business_id,status":"id,business_id,status,pages";
+    const rows=await fetchSupabase("websites?select="+fields+"&business_id=eq."+encodeURIComponent(result.businessId)+"&id=eq."+encodeURIComponent(result.websiteId)+"&limit=1").catch(()=>[]);
     const site=rows?.[0];
     if(!site||site.status!=="published"||site.id!==result.websiteId||site.business_id!==result.businessId)return jsonError(404,"WEBSITE_NOT_PUBLISHED","This website is not available.");
     const origin="https://"+host;

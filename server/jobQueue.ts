@@ -99,23 +99,29 @@ export async function getAsyncJob(
   return data as AsyncJobRecord | null;
 }
 
+/** Failed jobs require an explicit administrative reset; scheduled retries remain queued. */
+export function canClaimAsyncJob(job: Pick<AsyncJobRecord,"status"|"attempts"|"max_attempts"|"run_after">, now = Date.now()) {
+  const due = Date.parse(job.run_after);
+  return job.status === "queued" && job.attempts < job.max_attempts && Number.isFinite(due) && due <= now;
+}
+
 export async function claimAsyncJob(
   supabaseAdmin: SupabaseClient,
   jobId?: string,
   workerId = `worker-${Date.now()}`,
 ) {
   let candidate: AsyncJobRecord | null = null;
+  const now = new Date().toISOString();
 
   if (jobId) {
     candidate = await getAsyncJob(supabaseAdmin, jobId);
-    if (!candidate || !["queued", "failed"].includes(candidate.status)) return null;
-    if (candidate.status === "failed" && candidate.attempts >= candidate.max_attempts) return null;
+    if (!candidate || candidate.status !== "queued") return null;
   } else {
     const { data, error } = await supabaseAdmin
       .from("async_jobs")
       .select("*")
-      .in("status", ["queued", "failed"])
-      .lte("run_after", new Date().toISOString())
+      .eq("status", "queued")
+      .lte("run_after", now)
       .order("priority", { ascending: true })
       .order("created_at", { ascending: true })
       .limit(1)
@@ -124,7 +130,7 @@ export async function claimAsyncJob(
     candidate = data as AsyncJobRecord | null;
   }
 
-  if (!candidate) return null;
+  if (!candidate || !canClaimAsyncJob(candidate, Date.parse(now))) return null;
 
   const nextAttempt = candidate.attempts + 1;
   const { data: claimed, error } = await supabaseAdmin
@@ -224,6 +230,7 @@ export async function publishJobToQstash(jobId: string) {
       "Upstash-Forward-Authorization": `Bearer ${workerSecret}`,
     },
     body: JSON.stringify({ jobId }),
+    signal: AbortSignal.timeout(8_000),
   });
 
   if (!response.ok) {

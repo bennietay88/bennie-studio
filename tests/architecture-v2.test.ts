@@ -31,3 +31,14 @@ test("site scope never accepts an inactive or unrelated staff profile", async ()
   assert.equal(await resolveSiteBusiness(db,{role:"super_admin",status:"active"},""),null);
   assert.equal(await resolveSiteBusiness(db,{role:"business_admin",status:"active",business_id:"b"},"site"),"b");
 });
+
+import { canClaimAsyncJob } from "../server/jobQueue.js";
+test("worker claims only due queued jobs within their attempt budget", () => {
+ const ready={status:"queued" as const,attempts:1,max_attempts:3,run_after:past};
+ assert.equal(canClaimAsyncJob(ready,now),true);
+ assert.equal(canClaimAsyncJob({...ready,status:"failed"},now),false);
+ assert.equal(canClaimAsyncJob({...ready,status:"completed"},now),false);
+ assert.equal(canClaimAsyncJob({...ready,attempts:3},now),false);
+ assert.equal(canClaimAsyncJob({...ready,run_after:future},now),false);
+ assert.equal(canClaimAsyncJob({...ready,run_after:"invalid"},now),false);
+});
