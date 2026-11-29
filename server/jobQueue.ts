@@ -195,12 +195,13 @@ export async function failAsyncJob(
   errorStatusCode?: number,
 ) {
   const retry = shouldRetryAsyncJobFailure(job, errorStatusCode);
-  const delayMs = Math.min(15 * 60 * 1000, 30_000 * Math.max(job.attempts, 1));
+  const delayMs = Math.min(15 * 60 * 1000, 30_000 * 2 ** Math.max(job.attempts - 1, 0));
+  const runAfter = retry ? new Date(Date.now() + delayMs).toISOString() : job.run_after;
   let query = supabaseAdmin
     .from("async_jobs")
     .update({
       status: retry ? "queued" : "failed",
-      run_after: retry ? new Date(Date.now() + delayMs).toISOString() : job.run_after,
+      run_after: runAfter,
       locked_at: null,
       locked_by: null,
       last_error: errorMessage,
@@ -209,11 +210,13 @@ export async function failAsyncJob(
     .eq("id", job.id);
   // Do not requeue or fail an attempt after its lease has been replaced.
   if (job.locked_by) query = query.eq("status", "processing").eq("locked_by", job.locked_by).eq("attempts", job.attempts);
-  const { error } = await query;
+  const { data, error } = await query.select("id").maybeSingle();
   if (error) throw error;
+  if (!data) return null;
+  return { status: retry ? "queued" as const : "failed" as const, run_after: runAfter };
 }
 
-export async function publishJobToQstash(jobId: string) {
+export async function publishJobToQstash(jobId: string, delaySeconds = 0) {
   const token = process.env.QSTASH_TOKEN;
   const workerSecret = getJobWorkerSecret();
   const baseUrl = getWorkerBaseUrl();
@@ -228,6 +231,7 @@ export async function publishJobToQstash(jobId: string) {
       authorization: `Bearer ${token}`,
       "content-type": "application/json",
       "Upstash-Forward-Authorization": `Bearer ${workerSecret}`,
+      ...(delaySeconds > 0 ? { "Upstash-Delay": `${Math.ceil(delaySeconds)}s` } : {}),
     },
     body: JSON.stringify({ jobId }),
     signal: AbortSignal.timeout(8_000),

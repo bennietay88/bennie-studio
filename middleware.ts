@@ -65,7 +65,19 @@ function validateBusinessForHost(business: any, kind: string): TenantResolveResu
   return null;
 }
 
-async function resolveTenantHost(host: string): Promise<TenantResolveResult> {
+// Coalesce concurrent reads only; never retain a resolved authorization decision.
+const inFlightResolutions = new Map<string, Promise<TenantResolveResult>>();
+function resolveTenantHost(host: string): Promise<TenantResolveResult> {
+  const existing = inFlightResolutions.get(host);
+  if (existing) return existing;
+  if (inFlightResolutions.size >= 256) return resolveTenantHostUncached(host);
+  const request = resolveTenantHostUncached(host).finally(() => {
+    if (inFlightResolutions.get(host) === request) inFlightResolutions.delete(host);
+  });
+  inFlightResolutions.set(host, request);
+  return request;
+}
+async function resolveTenantHostUncached(host: string): Promise<TenantResolveResult> {
   if (!hasRequiredSupabaseEnv()) {
     return { ok: false, status: 503, code: "TENANT_RESOLVER_NOT_CONFIGURED", message: "Tenant routing is not configured." };
   }
