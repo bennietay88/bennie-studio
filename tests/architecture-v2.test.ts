@@ -14,3 +14,20 @@ test("public subscription policies preserve explicit trial and handover differen
   assert.equal(publicSubscriptionAllowed({subscription_status:"cancelled",handover_grace_until:future}, {}, now), false);
   assert.equal(publicSubscriptionAllowed({subscription_status:"past_due",subscription_grace_until:"invalid"}, {}, now), false);
 });
+
+import { createAuthenticateRequest } from "../server/authenticateRequest.js";
+import { resolveSiteBusiness } from "../server/websiteAdminScope.js";
+test("authentication rejects missing tokens without contacting auth provider", async () => {
+  let calls=0; let status=0; let nextCalled=false;
+  const auth=createAuthenticateRequest({auth:{getUser:async()=>{calls++;return {data:{user:null},error:null};}}});
+  const res={status(code:number){status=code;return this;},json(){return this;}};
+  await auth({headers:{},method:"GET",path:"/api/test"},res,()=>{nextCalled=true;});
+  assert.equal(status,401);assert.equal(calls,0);assert.equal(nextCalled,false);
+});
+test("site scope never accepts an inactive or unrelated staff profile", async () => {
+  const db={from(){throw Error("unexpected database lookup");}};
+  assert.equal(await resolveSiteBusiness(db,{role:"business_admin",status:"suspended",business_id:"b"},"site"),null);
+  assert.equal(await resolveSiteBusiness(db,{role:"platform_staff",status:"active",business_id:"b"},"site"),null);
+  assert.equal(await resolveSiteBusiness(db,{role:"super_admin",status:"active"},""),null);
+  assert.equal(await resolveSiteBusiness(db,{role:"business_admin",status:"active",business_id:"b"},"site"),"b");
+});
