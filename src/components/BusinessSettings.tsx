@@ -322,14 +322,7 @@ export function BusinessSettings() {
           stripe_secret_key: business.stripeSecretKey,
           stripe_publishable_key: business.stripePublishableKey,
           stripe_webhook_secret: business.stripeWebhookSecret,
-          stripe_connected_account_id: business.stripeConnectedAccountId,
           ai_model_config: business.aiModelConfig || DEFAULT_MODEL_CONFIG,
-          trial_ends_at: business.trialEndsAt
-            ? new Date(business.trialEndsAt).toISOString()
-            : null,
-          plan: business.plan,
-          ai_credits: business.aiCredits,
-          status: business.status,
         })
         .eq("id", profile.businessId);
 
@@ -1718,17 +1711,6 @@ export function BusinessSettings() {
                   }}
                 >
                   +30 Day Trial
-                </Button>
-                <Button
-                  className="bg-indigo-600 hover:bg-indigo-700 text-xs font-bold"
-                  onClick={() => {
-                    setBusiness({
-                      ...business,
-                      aiCredits: (business.aiCredits || 0) + 100,
-                    });
-                  }}
-                >
-                  Refill 100 Credits
                 </Button>
                 <Button
                   variant="destructive"

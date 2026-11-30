@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 const front = readFileSync(new URL("../src/components/SuperAdmin/ProspectExplorer.tsx", import.meta.url), "utf8");
 const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
+const salesInbox = readFileSync(new URL("../server/salesInboxRoutes.ts", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/salesOperations.ts", import.meta.url), "utf8");
 
 test("contacted prospects open follow-up draft, never a generic first email or new audit", () => {
@@ -22,7 +23,7 @@ test("backend verifies stage history and does not restart the 3/2/3 sequence", (
   assert.match(server, /followUpStage === 1 \? 2 : followUpStage === 2 \? 3 : 3/);
   assert.match(server, /Superseded by manually sent follow-up/);
   assert.match(api, /templateId: z.string\(\).trim\(\).max\(80\).regex\(\/\^\[a-z\]\[a-z0-9_-\]\*\$\/i\)/);
-  assert.match(api, /provider_message_id,provider_payload/);
+  assert.match(salesInbox, /provider_message_id,provider_payload/);
 });
 
 test("short secured report URLs work as follow-up assets", () => {

@@ -98,7 +98,9 @@ export function useFeatures() {
       try {
         const { data: bData } = await supabase
           .from("businesses")
-          .select("*")
+          .select(
+            "id,name,owner_id,plan,status,industry,business_nature,location,subdomain,custom_domain,trial_ends_at,stripe_customer_id,stripe_subscription_id,subscription_status,ai_credits,ai_credits_used,dashboard_visible_features,dashboard_hidden_features,dashboard_admin_only_features,dashboard_visibility_profile,dashboard_visibility_notes,custom_enabled_features,sales_funnels_access_mode,created_at",
+          )
           .eq("id", profile.businessId)
           .single();
 

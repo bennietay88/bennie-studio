@@ -90,6 +90,7 @@ export async function askAI(
 ) {
   const maxRetries = options.maxRetries ?? 2;
   let lastError: any = null;
+  const requestId = crypto.randomUUID();
 
   // Map useCase to feature_key if not provided
   const featureKey = options.featureKey || (useCase === "synthesis" ? "website_draft" : "rewrite_section");
@@ -104,6 +105,7 @@ export async function askAI(
         {
           project_id: options.businessId,
           website_id: options.websiteId,
+          request_id: requestId,
           feature_key: featureKey,
           input: {
             prompt,

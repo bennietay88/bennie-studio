@@ -525,8 +525,9 @@ test("saving a call twice creates one follow-up and cancelling stops queued remi
 });
 
 test("customer users and platform staff without sales permission cannot operate outreach", () => {
-  assert.equal(canManageSalesOperations({ role: "super_admin" }), true);
-  assert.equal(canManageSalesOperations({ role: "platform_staff", staff_permissions: ["sales"] }), true);
+  assert.equal(canManageSalesOperations({ role: "super_admin", status: "active" }), true);
+  assert.equal(canManageSalesOperations({ role: "platform_staff", status: "active", staff_permissions: ["sales"] }), true);
+  assert.equal(canManageSalesOperations({ role: "super_admin", status: "suspended" }), false);
   for (const role of ["business_admin", "staff", "customer_staff", "platform_staff"]) {
     assert.equal(canManageSalesOperations({ role, staff_permissions: ["customer_health"] }), false);
   }

@@ -1,0 +1,5 @@
+# Target architecture
+
+Retain the React/Vite + Express modular monolith + Supabase/Postgres + Stripe + Vercel stack. Keep `api/index.ts` as composition, middleware setup and route registration, with domain behavior in focused server modules. Use server-resolved tenant context, one authoritative entitlement service, and durable idempotent background jobs.
+
+For public delivery, resolve domain and current eligibility, retrieve a versioned published snapshot, then serve through tenant/site/version-aware cache keys with invalidation on publication, domain, suspension and entitlement changes. The first implementation slice now uses Redis read-through snapshots keyed by tenant, site and `websites.updated_at`, after current subscription, domain, suspension and site-slot checks. Public HTTP responses remain `private, no-store`; Redis is an internal content optimization, not a CDN. A database trigger migration maintains `updated_at` on website updates, but it has not been run against PostgreSQL. Publication lifecycle coverage, atomic snapshots, CDN delivery and workload measurements remain outstanding, so the target is only partially implemented.

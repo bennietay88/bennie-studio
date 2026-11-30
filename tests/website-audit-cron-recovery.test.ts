@@ -7,7 +7,7 @@ const jobQueue = readFileSync(new URL("../server/jobQueue.ts", import.meta.url),
 
 test("audit cron dispatches bounded independent workers and never runs inline Promise.all", () => {
   const start = api.indexOf('app.get("/api/cron/website-audits"');
-  const end = api.indexOf('app.get("/api/public/website-audit/jobs/:jobId"', start);
+  const end = api.indexOf("registerPublicWebsiteAuditRoutes({", start);
   assert.ok(start > 0 && end > start);
   const cron = api.slice(start, end);
   assert.match(cron, /\.limit\(4\)/);
@@ -39,7 +39,7 @@ test("lease tokens guard claims and completion against old executions", () => {
 });
 
 test("website audit fetch has a bounded overall redirect budget", () => {
-  assert.match(api, /const totalBudgetMs = 16_000/);
+  assert.match(api, /const totalBudgetMs = Math\.max\(1_000, Math\.min\(16_000, requestedBudgetMs\)\)/);
   assert.match(api, /Math\.min\(5_000, remainingMs\)/);
 });
 
@@ -51,4 +51,14 @@ test("production public asynchronous audit is dispatched outside the HTTP reques
   assert.match(route, /waitUntil\(workerPromise\)/);
   assert.match(route, /inlineTestFallback/);
   assert.match(route, /status !== "completed" && !existing \? 202 : 200/);
+});
+
+test("public audit jobs are bound to the business verified from the submitted lead", () => {
+  const start = api.indexOf('app.post(\n    "/api/public/website-audit"');
+  const end = api.indexOf('app.post(\n    "/api/admin/prospects/:prospectId/website-review"', start);
+  assert.ok(start > 0 && end > start);
+  const route = api.slice(start, end);
+  assert.match(route, /\.select\("id,business_id"\)/);
+  assert.match(route, /if \(!matchingLead\?\.business_id\)/);
+  assert.match(route, /businessId: matchingLead\.business_id/);
 });

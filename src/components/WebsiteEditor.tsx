@@ -5651,21 +5651,7 @@ export function WebsiteEditor({
                         onClick={async () => {
                           if (!profile?.email) return;
                           toast.promise(
-                            emailService.sendEmail({
-                              to: profile.email,
-                              subject: "Test Transactional Email",
-                              html: `
-                                <div style="font-family: sans-serif; padding: 20px; color: #333;">
-                                  <h2 style="color: #4f46e5;">Transactional Email Working!</h2>
-                                  <p>This is a test email sent from your website editor to verify that your <strong>Resend</strong> integration is configured correctly.</p>
-                                  <div style="background: #f9fafb; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                                    <p><strong>Business:</strong> ${business?.name || "Your Business"}</p>
-                                    <p><strong>Environment:</strong> Production / Sandbox</p>
-                                  </div>
-                                  <p>You can now use transactional emails for lead captures, welcome messages, and more.</p>
-                                </div>
-                              `,
-                            }),
+                            emailService.sendTestEmail(),
                             {
                               loading: "Sending test email...",
                               success: "Test email sent successfully!",

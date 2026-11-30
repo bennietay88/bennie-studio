@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration = readFileSync("supabase/migrations/20260922100000_finance_v2_safe_aggregation.sql", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
+const financeRoutes = readFileSync("server/financeRoutes.ts", "utf8");
 const dashboard = readFileSync("src/components/SuperAdmin/FinanceDashboard.tsx", "utf8");
 
 test("Finance V2 excludes unresolved FX from consolidated totals", () => {
@@ -13,8 +14,8 @@ test("Finance V2 excludes unresolved FX from consolidated totals", () => {
 });
 
 test("bank imports remain neutral until reconciled", () => {
-  assert.match(api, /source_type: "BANK_TRANSACTION"[^]*transaction_type: "other"/);
-  assert.match(api, /classificationRequired: true/);
+  assert.match(financeRoutes, /source_type: "BANK_TRANSACTION"[^]*transaction_type: "other"/);
+  assert.match(financeRoutes, /classificationRequired: true/);
   assert.match(migration, /BANK_UNCLASSIFIED/);
 });
 
@@ -24,7 +25,7 @@ test("Stripe refunds use refund identifiers", () => {
 });
 
 test("dashboard reads authoritative server summary", () => {
-  assert.match(api, /app\.get\("\/api\/admin\/finance\/summary"/);
+  assert.match(financeRoutes, /app\.get\("\/api\/admin\/finance\/summary"/);
   assert.match(dashboard, /api\/admin\/finance\/summary/);
   assert.match(dashboard, /Authoritative period summary/);
 });

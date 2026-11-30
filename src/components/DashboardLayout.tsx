@@ -118,7 +118,9 @@ export function DashboardLayout({
       if (profileData?.business_id) {
         const { data: bizData } = await supabase
           .from("businesses")
-          .select("*")
+          .select(
+            "id,name,owner_id,plan,status,ai_credits,ai_credits_used,trial_ends_at,subscription_status,created_at",
+          )
           .eq("id", profileData.business_id)
           .single();
 

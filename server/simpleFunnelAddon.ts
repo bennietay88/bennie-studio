@@ -42,8 +42,7 @@ export async function loadSimpleFunnelAddonConfig(db: Store) {
 async function loadCustomer(db: Store, req: any, authorize: HandlerOptions["assertBusinessAdminAccess"]) {
   const { data: profile } = await check(db.from("profiles")
     .select("id,role,business_id,status").eq("id", req.user.id).maybeSingle());
-  if (!profile || profile.role !== "business_admin" || !profile.business_id ||
-      ["suspended", "terminated"].includes(profile.status)) return null;
+  if (!profile || profile.role !== "business_admin" || !profile.business_id || profile.status !== "active") return null;
   await authorize(req.user.id, profile.business_id);
   const { data: business } = await check(db.from("businesses")
     .select("id,name,plan,status,subscription_status,stripe_customer_id,stripe_subscription_id,custom_enabled_features")

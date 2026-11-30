@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useParams } from "react-router-dom";
-import { supabase } from "@/src/lib/supabase";
 import { generateId } from "@/src/lib/utils";
 import { trackPinterestPageVisit } from "@/src/lib/pinterestTracking";
 
@@ -39,6 +38,8 @@ export function useTrafficTracker() {
         // If we're on a dashboard route, we'll try to get businessId from the profile later
         // But for now, we just log what we can. Standard page views might not have a businessId.
 
+        const { supabase } = await import("@/src/lib/supabase");
+        if (cancelled) return;
         await supabase.from("page_views").insert({
           visitor_id: visitorId,
           session_id: sessionId,

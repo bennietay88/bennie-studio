@@ -24,7 +24,7 @@ test("monthly reporting routes are permission-gated and remain off by default", 
     res.setHeader("Content-Type", "application/json");
     if (req.method !== "GET") writes += 1;
     if (req.url?.startsWith("/auth/v1/user")) return res.end(JSON.stringify({ id, email: "fixture@example.test" }));
-    if (req.url?.startsWith("/rest/v1/profiles")) return res.end(JSON.stringify({ id, role, staff_permissions: [] }));
+    if (req.url?.startsWith("/rest/v1/profiles")) return res.end(JSON.stringify({ id, role, status: "active", staff_permissions: [] }));
     if (req.url?.startsWith("/rest/v1/settings")) return res.end(JSON.stringify({ content: { monthly_reporting_workflow: monthlyReportingEnabled } }));
     if (req.url?.includes("/rpc/")) {
       const rpc = req.url.split("/rpc/")[1]?.split("?")[0] || "";

@@ -5,6 +5,7 @@ import { buildOutreachReport, deterministicVariant, reviewOutreachTasks, type Ou
 import { prepareExperimentCopy } from "../src/lib/outreachExperiments.js";
 import { salesEmailPermissionBlockReason } from "../src/lib/salesAutomation.js";
 import { canManageSalesOperations } from "./salesOperations.js";
+import { handleProfileAccessError } from "./businessAccess.js";
 
 /** Server-only, authenticated outreach research and reporting. Never sends email. */
 type Dependencies = {
@@ -115,7 +116,7 @@ export function registerOutreachCompletionRoutes({app,db,authenticate,getProfile
       const profile=await getProfileForUser(req.user.id);
       if(!canManageSalesOperations(profile))return res.status(403).json({error:"Sales access required"});
       return next();
-    }catch{return res.status(503).json({error:"Sales authorization unavailable"});}
+    }catch(error){const accessError=handleProfileAccessError(res,error);if(accessError)return accessError;return res.status(503).json({error:"Sales authorization unavailable"});}
   };
   const throttle=rateLimit({windowMs:60_000,max:30,keyPrefix:"outreach-completion",key:(req:any)=>req.user?.id||"anonymous"});
   const gate=[authenticate,salesOnly,throttle];

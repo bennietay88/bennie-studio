@@ -8,6 +8,8 @@ const resendValidationFix = readFileSync(new URL("../supabase/migrations/2026111
 const multiResendMigration = readFileSync(new URL("../supabase/migrations/20261115062335_resend_multi_account_routing.sql", import.meta.url), "utf8");
 const roleFix = readFileSync(new URL("../supabase/migrations/20261113022143_hostinger_vault_service_role_claim_fix_20261113.sql", import.meta.url), "utf8");
 const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
+const emailProviderRoutes = readFileSync(new URL("../server/emailProviderRoutes.ts", import.meta.url), "utf8");
+const emailTestRoutes = readFileSync(new URL("../server/emailTestRoutes.ts", import.meta.url), "utf8");
 const portal = readFileSync(new URL("../src/components/SuperAdmin/EmailProviderSettings.tsx", import.meta.url), "utf8");
 
 test("Hostinger Vault secret is not exposed to anonymous or authenticated PostgREST callers", () => {
@@ -33,15 +35,12 @@ test("Hostinger new mailbox requires its own SMTP secret", () => {
 });
 
 test("Hostinger admin endpoints authorize super admin and do not return the password", () => {
-  const start = api.indexOf('app.get("/api/admin/email-providers/status"');
-  const end = api.indexOf('app.post("/api/admin/prospects/:prospectId/outreach"', start);
-  assert.ok(start > -1 && end > start);
-  const endpoints = api.slice(start, end);
-  assert.equal((endpoints.match(/profile\?\.role !== "super_admin"/g) || []).length, 7);
-  assert.match(endpoints, /\.select\("smtp_user,from_email,smtp_port,updated_at"\)/);
-  assert.doesNotMatch(endpoints, /res\.json\([^\n]*smtp_password/);
-  assert.match(endpoints, /save_hostinger_smtp_settings/);
-  assert.match(endpoints, /verifyHostingerSmtp\(await loadHostingerSettings\(\)\)/);
+  assert.equal((emailProviderRoutes.match(/profile\?\.role !== "super_admin"/g) || []).length, 7);
+  assert.match(emailProviderRoutes, /\.select\("smtp_user,from_email,smtp_port,updated_at"\)/);
+  assert.doesNotMatch(emailProviderRoutes, /res\.json\([^\n]*smtp_password/);
+  assert.match(emailProviderRoutes, /save_hostinger_smtp_settings/);
+  assert.match(emailProviderRoutes, /verifyHostingerSmtp\(await loadHostingerSettings\(\)\)/);
+  assert.match(api, /registerEmailProviderRoutes\(\{ app, authenticate, supabaseAdmin, getProfileForUser, refreshPlatformSettings/);
 });
 
 test("Portal sends secret once and never displays saved password", () => {
@@ -68,11 +67,11 @@ test("Resend API settings use encrypted Vault storage and deny direct client acc
 
 test("Resend portal configuration is server-only and covers all server-side sending paths", () => {
   assert.match(api, /supabaseAdmin\.rpc\("get_resend_provider_credentials_for_purpose"/);
-  assert.match(api, /supabaseAdmin\.rpc\("save_resend_provider_account"/);
-  assert.match(api, /app\.put\("\/api\/admin\/email-providers\/resend\/accounts", authenticate/);
-  assert.match(api, /app\.put\("\/api\/admin\/email-providers\/resend\/assignments\/\:purpose", authenticate/);
-  assert.match(api, /app\.delete\("\/api\/admin\/email-providers\/resend\/accounts\/\:accountId", authenticate/);
-  assert.match(api, /resendConfigCache\.clear\(\)/);
+  assert.match(emailProviderRoutes, /supabaseAdmin\.rpc\("save_resend_provider_account"/);
+  assert.match(emailProviderRoutes, /app\.put\("\/api\/admin\/email-providers\/resend\/accounts", authenticate/);
+  assert.match(emailProviderRoutes, /app\.put\("\/api\/admin\/email-providers\/resend\/assignments\/\:purpose", authenticate/);
+  assert.match(emailProviderRoutes, /app\.delete\("\/api\/admin\/email-providers\/resend\/accounts\/\:accountId", authenticate/);
+  assert.match(emailProviderRoutes, /clearResendConfigCache\(\)/);
   assert.match(api, /getResendProvider\("sales"\)/);
   assert.match(api, /getResendProvider\("transactional"\)/);
   assert.doesNotMatch(api, /getResend\(\)/);
@@ -81,7 +80,8 @@ test("Resend portal configuration is server-only and covers all server-side send
   assert.match(portal, /selectDeliveryProvider/);
   assert.doesNotMatch(portal, /Transactional email account|Sales follow-ups account/);
   assert.match(api, /const sendConfiguredEmail = async/);
-  assert.match(api, /sendConfiguredEmail\("transactional", \{ to, subject, html \}\)/);
+  assert.match(api, /registerEmailTestRoutes\(\{ app, authenticate, rateLimit, getProfileForUser, EMAIL_SCHEMA, sendConfiguredEmail \}\)/);
+  assert.match(emailTestRoutes, /sendConfiguredEmail\("transactional", \{\s*to: recipient,\s*subject: TEST_EMAIL_SUBJECT,\s*html: TEST_EMAIL_HTML/);
   assert.match(api, /sendConfiguredEmail\("sales", \{ to, subject, html \}\)/);
   assert.match(portal, /setResendApiKey\(""\)/);
   assert.match(portal, /Leave blank to keep saved key/);
@@ -94,7 +94,7 @@ test("Resend key validation hotfix avoids PostgreSQL excessive regex repetition 
 });
 
 test("Hostinger manual sends use server-verified recipient permission instead of a duplicate confirmation", () => {
-  const direct = api.slice(api.indexOf("const sendDirectSalesEmail = async"), api.indexOf("const isPrivateAddress", api.indexOf("const sendDirectSalesEmail = async")));
+  const direct = api.slice(api.indexOf("const sendDirectSalesEmail = async"), api.indexOf("const fetchAuditResource", api.indexOf("const sendDirectSalesEmail = async")));
   assert.match(direct, /message\.provider_payload\?\.directSend !== true/);
   assert.match(direct, /message\.provider_payload\?\.manualProspectEmail !== true && message\.provider_payload\?\.recipientPermissionVerified !== true/);
   assert.match(direct, /CONTACT_PERMISSION_NOT_VERIFIED/);

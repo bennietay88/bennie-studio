@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import {
   DEFAULT_SIMPLE_FUNNEL_ADDON_CONFIG, normalizeSimpleFunnelAddonConfig,
@@ -58,6 +58,7 @@ test("managed funnel addon is paid-gated, two-page-only and customer scoped", ()
   // Legacy billing data and webhook compatibility remain, but new Simple Funnel orders
   // and the duplicate portal have been retired in favour of the unified engine.
   assert.equal(app.includes("<SimpleFunnelAddonPortal />"), false);
+  assert.equal(existsSync("src/components/funnels/SimpleFunnelAddonPortal.tsx"), false);
   assert.match(route, /SIMPLE_FUNNEL_NEW_SALES_RETIRED = true/);
   assert.match(app, /FunnelPlansPortal/);
 });

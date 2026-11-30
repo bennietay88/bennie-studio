@@ -17,8 +17,8 @@ const SENT = ["sent", "delivered", "opened", "clicked"];
 const STOPPED_CONTACT = ["won", "lost", "closed", "converted", "paid", "meeting", "call_booked", "appointment_booked", "replied"];
 
 export const canManageSalesOperations = (profile: Row | null | undefined) =>
-  profile?.role === "super_admin" || (profile?.role === "platform_staff"
-    && Array.isArray(profile.staff_permissions) && profile.staff_permissions.includes("sales"));
+  profile?.status === "active" && (profile.role === "super_admin" || (profile.role === "platform_staff"
+    && Array.isArray(profile.staff_permissions) && profile.staff_permissions.includes("sales")));
 
 function checked<T extends { error: unknown }>(result: T): T {
   if (result.error) throw result.error;

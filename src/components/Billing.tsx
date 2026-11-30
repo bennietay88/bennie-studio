@@ -60,7 +60,9 @@ export const Billing = () => {
       try {
         const { data, error } = await supabase
           .from("businesses")
-          .select("*")
+          .select(
+            "id,name,owner_id,plan,status,industry,location,subdomain,stripe_customer_id,stripe_subscription_id,subscription_status,trial_ends_at,created_at",
+          )
           .eq("id", profile.businessId)
           .single();
 
@@ -79,9 +81,10 @@ export const Billing = () => {
           stripeCustomerId: data.stripe_customer_id,
           stripeSubscriptionId: data.stripe_subscription_id,
           subscriptionStatus: data.subscription_status,
-          // Retained for backward-compatible business records; intentionally not shown to customers.
-          aiCredits: data.ai_credits || 0,
-          aiCreditsUsed: data.ai_credits_used || 0,
+          // Billing does not read or expose the legacy credit balance. Current
+          // AI entitlements are resolved through the server usage endpoint.
+          aiCredits: 0,
+          aiCreditsUsed: 0,
           trialEndsAt: data.trial_ends_at
             ? new Date(data.trial_ends_at).getTime()
             : 0,
@@ -121,7 +124,7 @@ export const Billing = () => {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          customerId: business.stripeCustomerId,
+          businessId: business.id,
         }),
       });
 

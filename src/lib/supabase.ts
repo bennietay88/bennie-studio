@@ -1,9 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
+import { isSupabaseConfigured } from "./supabaseConfig";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 if (!isSupabaseConfigured) {
   console.warn(
     "Supabase credentials missing. Public pages will continue to render, but authenticated features are unavailable in this deployment.",

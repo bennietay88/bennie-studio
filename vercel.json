@@ -14,6 +14,33 @@
       ]
     }
   },
+  "redirects": [
+    { "source": "/images/case-studies/photography/tuition-centre.jpg", "destination": "/template-assets/flagship-education.jpg", "permanent": true },
+    { "source": "/images/case-studies/photography/dental-clinic.jpg", "destination": "/template-assets/flagship-clinic.jpg", "permanent": true },
+    { "source": "/images/case-studies/photography/beauty-wellness.jpg", "destination": "/template-assets/flagship-beauty.jpg", "permanent": true },
+    { "source": "/images/case-studies/photography/professional-advisory.jpg", "destination": "/template-assets/flagship-professional.jpg", "permanent": true },
+    { "source": "/images/case-studies/photography/renovation-contractor.jpg", "destination": "/template-assets/flagship-renovation.jpg", "permanent": true },
+    { "source": "/images/case-studies/beauty-studio-desktop.png", "destination": "/images/case-studies/optimized/beauty-studio-desktop.jpg", "permanent": true },
+    { "source": "/images/case-studies/consultant-desktop.png", "destination": "/images/case-studies/optimized/consultant-desktop.jpg", "permanent": true },
+    { "source": "/images/case-studies/dental-clinic-desktop.png", "destination": "/images/case-studies/optimized/dental-clinic-desktop.jpg", "permanent": true },
+    { "source": "/images/case-studies/renovation-contractor-desktop.png", "destination": "/images/case-studies/optimized/renovation-contractor-desktop.jpg", "permanent": true },
+    { "source": "/images/case-studies/tuition-centre-desktop.png", "destination": "/images/case-studies/optimized/tuition-centre-desktop.jpg", "permanent": true },
+    { "source": "/images/case-studies/beauty-studio-mobile.png", "destination": "/images/case-studies/optimized/legacy/beauty-studio-mobile.jpg", "permanent": true },
+    { "source": "/images/case-studies/consultant-mobile.png", "destination": "/images/case-studies/optimized/legacy/consultant-mobile.jpg", "permanent": true },
+    { "source": "/images/case-studies/dental-clinic-mobile.png", "destination": "/images/case-studies/optimized/legacy/dental-clinic-mobile.jpg", "permanent": true },
+    { "source": "/images/case-studies/renovation-contractor-mobile.png", "destination": "/images/case-studies/optimized/legacy/renovation-contractor-mobile.jpg", "permanent": true },
+    { "source": "/images/case-studies/tuition-centre-mobile.png", "destination": "/images/case-studies/optimized/legacy/tuition-centre-mobile.jpg", "permanent": true },
+    { "source": "/images/case-studies/catering-desktop.png", "destination": "/images/case-studies/optimized/legacy/catering-desktop.jpg", "permanent": true },
+    { "source": "/images/case-studies/catering-mobile.png", "destination": "/images/case-studies/optimized/legacy/catering-mobile.jpg", "permanent": true },
+    { "source": "/images/case-studies/electrical-service-desktop.png", "destination": "/images/case-studies/optimized/legacy/electrical-service-desktop.jpg", "permanent": true },
+    { "source": "/images/case-studies/electrical-service-mobile.png", "destination": "/images/case-studies/optimized/legacy/electrical-service-mobile.jpg", "permanent": true },
+    { "source": "/images/case-studies/it-support-desktop.png", "destination": "/images/case-studies/optimized/legacy/it-support-desktop.jpg", "permanent": true },
+    { "source": "/images/case-studies/it-support-mobile.png", "destination": "/images/case-studies/optimized/legacy/it-support-mobile.jpg", "permanent": true },
+    { "source": "/images/studio-hero-v2.png", "destination": "/images/optimized/studio-hero-v2.jpg", "permanent": true },
+    { "source": "/images/studio-process-v2.png", "destination": "/images/optimized/studio-process-v2.jpg", "permanent": true },
+    { "source": "/images/studio-work-v2.png", "destination": "/images/optimized/studio-work-v2.jpg", "permanent": true },
+    { "source": "/images/studio-insights-v2.png", "destination": "/images/optimized/studio-insights-v2.jpg", "permanent": true }
+  ],
   "crons": [
     {
       "path": "/api/cron/sales-automation",

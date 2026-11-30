@@ -203,22 +203,24 @@ export function ProspectExplorer() {
     if (!importAuditBatchId) return;
     let active = true;
     let processing = false;
-    let poll: ReturnType<typeof setInterval> | undefined;
+    let poll: ReturnType<typeof setTimeout> | undefined;
+    let keepPolling = true;
     const refresh = async () => {
-      if (processing) return;
+      if (processing) return true;
       processing = true;
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.access_token) return;
+        if (!session?.access_token) return true;
         const endpoint = `/api/admin/prospects/import-audits/${encodeURIComponent(importAuditBatchId)}`;
         const headers = { Authorization: `Bearer ${session.access_token}` };
         const response = await fetch(endpoint, { headers, cache: "no-store" });
         if (!response.ok) throw new Error("Could not load import audit progress.");
         const result = await response.json();
-        if (active) { setImportAuditResults(result.audits || []); setImportAuditError(""); }
+        let audits = result.audits || [];
+        if (active) { setImportAuditResults(audits); setImportAuditError(""); }
         // Process the next bounded queue segment automatically while the results
         // screen is open. Cron continues recovery independently if it closes.
-        const queued = (result.audits || []).some((audit: any) => audit.status === "queued");
+        const queued = audits.some((audit: any) => audit.status === "queued");
         if (active && queued) {
           const processed = await fetch(`${endpoint}/process`, {
             method: "POST", headers: { ...headers, "Content-Type": "application/json" },
@@ -228,24 +230,50 @@ export function ProspectExplorer() {
             const updated = await fetch(endpoint, { headers, cache: "no-store" });
             if (updated.ok) {
               const latest = await updated.json();
-              if (active) setImportAuditResults(latest.audits || []);
+              audits = latest.audits || [];
+              if (active) setImportAuditResults(audits);
             }
           }
           // Rate limiting or temporary worker errors do not erase the displayed
           // queue; the next poll or scheduled worker retries it.
         }
+        return audits.some((audit: any) => ["queued", "running", "processing"].includes(audit.status));
       } catch (error: any) {
         if (active) setImportAuditError(error.message || "Audit progress is temporarily unavailable.");
+        return true;
       } finally {
         processing = false;
         if (active) setImportAuditLoading(false);
       }
     };
+    const schedule = (delay = 10000) => {
+      if (!active || !keepPolling || document.hidden) return;
+      if (poll) clearTimeout(poll);
+      poll = setTimeout(() => { void tick(); }, delay);
+    };
+    const tick = async () => {
+      poll = undefined;
+      if (!active || document.hidden) return;
+      keepPolling = await refresh();
+      schedule();
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden && poll) {
+        clearTimeout(poll);
+        poll = undefined;
+      } else if (!document.hidden && keepPolling) {
+        schedule(0);
+      }
+    };
     setImportAuditResults([]);
     setImportAuditLoading(true);
-    void refresh();
-    poll = setInterval(() => { void refresh(); }, 10000);
-    return () => { active = false; if (poll) clearInterval(poll); };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    void tick();
+    return () => {
+      active = false;
+      if (poll) clearTimeout(poll);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [importAuditBatchId]);
 
   const exportImportAudits = () => {

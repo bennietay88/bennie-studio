@@ -33,6 +33,13 @@ test("public funnel data is limited to published funnels and checkout remains St
   assert.match(api, /revenue_verified:\s*true/);
 });
 
+test("public funnel lead deduplication uses bounded lead projections", () => {
+  const submitRoute = api.slice(api.indexOf('"/api/public/funnels/:funnelId/submit"'), api.indexOf('"/api/public/funnels/:funnelId/checkout"'));
+  assert.match(submitRoute, /from\("leads"\)\.select\("id,name,phone,message,raw_fields,last_touch_source,referrer,campaign"\)/);
+  assert.match(submitRoute, /\.select\("id,name,email,automation_score"\)\.single\(\)/);
+  assert.doesNotMatch(submitRoute, /from\("leads"\)\.select\("\*"\)/);
+});
+
 test("funnel delays reuse the existing automation cron instead of adding another Vercel cron", () => {
   const salesCrons = vercel.crons.filter((item: any) => item.path === "/api/cron/sales-automation");
   assert.equal(salesCrons.length, 1);

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const api = readFileSync("api/index.ts", "utf8");
+const adminUserAccessRoutes = readFileSync("server/adminUserAccessRoutes.ts", "utf8");
+const publicLeadCaptureRoutes = readFileSync("server/publicLeadCaptureRoutes.ts", "utf8");
 const pricing = readFileSync("src/components/Pricing.tsx", "utf8");
 const marketing = readFileSync("src/components/PublicMarketingPages.tsx", "utf8");
 const previewOrder = readFileSync("src/components/PreviewOrderPage.tsx", "utf8");
@@ -16,10 +18,10 @@ const accountMembershipHardening = readFileSync("supabase/migrations/20260927112
 const affiliateE2eHardening = readFileSync("supabase/migrations/20260927121400_affiliate_e2e_hardening.sql", "utf8");
 
 test("role changes out of tenant scope clear inherited tenant associations", () => {
-  assert.match(api, /leavesTenantScope = \["platform_staff", "affiliate"\]\.includes\(body\.role\)/);
-  assert.match(api, /business_id: null, default_account_id: null/);
-  assert.match(api, /BUSINESS_OWNERSHIP_TRANSFER_REQUIRED/);
-  assert.match(api, /ACCOUNT_OWNERSHIP_TRANSFER_REQUIRED/);
+  assert.match(adminUserAccessRoutes, /leavesTenantScope = \["platform_staff", "affiliate"\]\.includes\(body\.role\)/);
+  assert.match(adminUserAccessRoutes, /business_id: null, default_account_id: null/);
+  assert.match(adminUserAccessRoutes, /BUSINESS_OWNERSHIP_TRANSFER_REQUIRED/);
+  assert.match(adminUserAccessRoutes, /ACCOUNT_OWNERSHIP_TRANSFER_REQUIRED/);
   assert.match(migration, /profiles_non_tenant_role_scope_check/);
   assert.match(migration, /role not in \('platform_staff', 'affiliate'\)/);
   assert.match(migration, /p\.role in \('business_admin', 'staff', 'client'\)/);
@@ -94,7 +96,7 @@ test("platform click tracking accepts only active platform affiliate codes", () 
 });
 
 test("business website affiliate tracking requires an active affiliate for that business", () => {
-  assert.match(api, /\.eq\("referral_code", normalizeAffiliateReferralCode\(refCode\)\)[\s\S]{0,180}\.eq\("business_id", businessId\)[\s\S]{0,180}\.in\("status", \["active", "approved"\]\)/);
+  assert.match(publicLeadCaptureRoutes, /\.eq\("referral_code", normalizeAffiliateReferralCode\(refCode\)\)[\s\S]{0,180}\.eq\("business_id", businessId\)[\s\S]{0,180}\.in\("status", \["active", "approved"\]\)/);
 });
 
 test("commission recording is atomic and idempotent", () => {

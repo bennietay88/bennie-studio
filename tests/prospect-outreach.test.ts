@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const ui = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
 const sales = readFileSync("server/salesOperations.ts", "utf8");
+const lifecycleRoutes = readFileSync("server/prospectLifecycleRoutes.ts", "utf8");
 
 test("prospect table exposes sorting and uses sorted rows", () => {
   assert.match(ui, /setSortMode/);
@@ -68,7 +69,8 @@ test("bulk prospect deletion uses caller-authenticated soft delete and reports a
   const bulk = readFileSync("server/prospectFollowUps.ts", "utf8");
   assert.match(bulk, /actorDb\.rpc\("soft_delete_prospect"/);
   assert.doesNotMatch(bulk, /from\("prospects"\)\.delete\(/);
-  assert.match(api, /bulkManageProspectFollowUps\(supabaseAdmin, body\.ids, body\.action, actorDb\)/);
+  assert.match(api, /registerProspectLifecycleRoutes\(/);
+  assert.match(lifecycleRoutes, /bulkManageProspectFollowUps\(supabaseAdmin, body\.ids, body\.action, actorDb\)/);
   assert.match(ui, /result\.processedIds/);
 });
 

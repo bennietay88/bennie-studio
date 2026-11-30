@@ -330,9 +330,13 @@ export function LeadCRM() {
     if (!profile?.businessId || !newLead.name || !newLead.email) return;
     setSaving(true);
     try {
-      const response = await fetch("/api/leads/submit", {
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch("/api/business/leads", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token || ""}`,
+        },
         body: JSON.stringify({
           businessId: profile.businessId,
           ...newLead,

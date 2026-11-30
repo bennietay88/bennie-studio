@@ -4,8 +4,8 @@
  */
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { User } from "@supabase/supabase-js";
-import { isSupabaseConfigured, supabase } from "../lib/supabase";
+import type { User } from "@supabase/supabase-js";
+import { isSupabaseConfigured } from "../lib/supabaseConfig";
 import { UserProfile, UserRole } from "../types";
 import { toast } from "sonner";
 
@@ -31,6 +31,7 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const loadSupabase = async () => (await import("../lib/supabase")).supabase;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -51,45 +52,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    let cancelled = false;
+    let subscription: { unsubscribe: () => void } | null = null;
+    void loadSupabase().then(async (supabase) => {
+      if (cancelled) return;
+      const { data: { session } } = await supabase.auth.getSession();
+      if (cancelled) return;
       setUser(session?.user ?? null);
       if (session?.user) {
-        fetchProfile(session.user.id);
+        void fetchProfile(session.user.id, supabase);
       } else {
         setLoading(false);
         setIsAuthReady(true);
       }
+
+      const authState = supabase.auth.onAuthStateChange((_event, nextSession) => {
+        if (cancelled) return;
+        const currentUser = nextSession?.user ?? null;
+        setUser(currentUser);
+        if (currentUser) {
+          void fetchProfile(currentUser.id, supabase);
+        } else {
+          setProfile(null);
+          setBusiness(null);
+          setLoading(false);
+          setIsAuthReady(true);
+        }
+      });
+      subscription = authState.data.subscription;
     }).catch((err) => {
+      if (cancelled) return;
       console.error("Supabase session initialization failed:", err);
       setLoading(false);
       setIsAuthReady(true);
     });
 
-    // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-
-      if (currentUser) {
-        fetchProfile(currentUser.id);
-      } else {
-        setProfile(null);
-        setBusiness(null);
-        setLoading(false);
-        setIsAuthReady(true);
-      }
-    });
-
     return () => {
-      subscription.unsubscribe();
+      cancelled = true;
+      subscription?.unsubscribe();
     };
   }, []);
 
-  const fetchProfile = async (uid: string) => {
+  const fetchProfile = async (uid: string, client?: Awaited<ReturnType<typeof loadSupabase>>) => {
     try {
+      const supabase = client || await loadSupabase();
       const { data, error: profileError } = await supabase
         .from("profiles")
         .select("*")
@@ -168,6 +174,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setIsSigningIn(true);
     try {
+      const supabase = await loadSupabase();
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password: pass,
@@ -207,6 +214,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // classes. The server still owns the actual profile role and never
       // accepts an arbitrary role supplied by the browser.
       const signupKind = role === "affiliate" ? "affiliate" : "customer";
+      const supabase = await loadSupabase();
       const { error } = await supabase.auth.signUp({
         email,
         password: pass,
@@ -235,6 +243,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     if (!isSupabaseConfigured) return;
     try {
+      const supabase = await loadSupabase();
       await supabase.auth.signOut();
     } catch (error) {
       console.error("Logout error:", error);
@@ -260,6 +269,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
+      const supabase = await loadSupabase();
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
       });
@@ -285,6 +295,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
+      const supabase = await loadSupabase();
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       toast.success("Password updated successfully!");
