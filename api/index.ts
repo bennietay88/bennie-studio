@@ -1,9 +1,11 @@
 import { registerFinanceRoutes } from "../server/financeRoutes.js";
 import { createBusinessAccess } from "../server/businessAccess.js";
 import { createAuthenticateRequest } from "../server/authenticateRequest.js";
-import { PILOT_SETTINGS_ID, readPilotControls, signPilotRelease } from "../server/commercialPilotControls.js";
+import { getPilotRelease, registerCommercialReleaseRoutes } from "../server/commercialReleaseRoutes.js";
+import { registerStripeConnectRoutes } from "../server/stripeConnectRoutes.js";
+import { registerOtcWaiverRoutes } from "../server/otcWaiverRoutes.js";
+import { registerAdminContractRoutes } from "../server/adminContractRoutes.js";
 import { collectedCheckout, proposalExpired, proposalCharge, quoteSignature, approvedPilot, proposalCanShare, proposalPaymentMatches, nextPilotStage } from "../server/commercialProposal.js";
-import { loadCommercialReadiness } from "../server/commercialReadiness.js";
 import { registerCustomDomainResolveRoutes } from "../server/customDomainResolveRoutes.js";
 import { choosePrimaryWebsite } from "../src/lib/primaryWebsite.js";
 import { registerWebsiteAddonRoutes, handleWebsiteAddonWebhook, cancelWebsiteAddonsWithParent } from "../server/websiteAddonRoutes.js";
@@ -29,13 +31,15 @@ import { registerGooglePlacesRoutes } from "../server/googlePlacesRoutes.js";
 import { applyStripeCreditTopup } from "../server/stripeCreditTopups.js";
 import { defaultApiCachePolicy } from "../server/apiCachePolicy.js";
 import { registerWebsitePortfolioRoutes } from "../server/websitePortfolioRoutes.js";
+import { registerPrimaryCustomDomainRoutes } from "../server/primaryCustomDomainRoutes.js";
 import { fetchPublishedPreviewContent, isPreviewPublicRead } from "../server/previewPublicContent.js";
-import { buildInboundNewsletterMessages, INBOUND_NEWSLETTER_CONSENT, isSupportedNewsletterMarket } from "../server/inboundNewsletter.js";
+import { registerPlatformLeadRoutes } from "../server/platformLeadRoutes.js";
+import { registerPublicPreviewPublisherRoutes } from "../server/publicPreviewPublisherRoutes.js";
+import { registerPublicProspectPreviewRoutes } from "../server/publicProspectPreviewRoutes.js";
 import express from "express";
 import compression from "compression";
 import cors from "cors";
 import path from "path";
-import dns from "node:dns";
 import { fileURLToPath } from "url";
 import crypto from "crypto";
 import Stripe from "stripe";
@@ -50,22 +54,7 @@ import { Redis } from "@upstash/redis";
 import { SharedAbuseProtection, getRateLimitClientIp, isSensitiveRateLimit } from "../server/sharedAbuseProtection.js";
 import { callDeepSeek, callOpenAI } from "../src/lib/ai-providers.js";
 import { analyzeWebsiteHtml, normalizeWebsiteAuditResult } from "../src/lib/websiteAudit.js";
-import {
-  classifyTenantHost,
-  getAcceptedVercelCnames,
-  getDomainLookupCandidates,
-  getPlatformHosts,
-  getPrimaryVercelCname,
-  isValidCustomDomain,
-  normalizeDomainInput,
-  VERCEL_APEX_A,
-} from "../src/lib/tenantDomains.js";
-import {
-  ensureVercelProjectDomain,
-  getVercelDnsInstructions,
-  isVercelDomainsConfigured,
-  removeVercelProjectDomain,
-} from "../server/vercelDomains.js";
+import { getPlatformHosts, normalizeDomainInput } from "../src/lib/tenantDomains.js";
 import { auditReportPath, createAuditShareCode } from "../server/auditShareLinks.js";
 import {
   claimAsyncJob,
@@ -86,11 +75,7 @@ import {
 } from "../server/observability.js";
 import { analyzeTechnicalSeo } from "../server/seo/auditEngine.js";
 import { loadSeoWorkspace, resolveSeoAccess } from "../server/seo/service.js";
-import {
-  escapeHtml as escapePortfolioHtml,
-  normalizePortfolioLead,
-  PORTFOLIO_LEAD_MAX_BODY_BYTES,
-} from "../src/lib/portfolioLead.js";
+import { registerPublicPortfolioLeadRoutes } from "../server/publicPortfolioLeadRoutes.js";
 import { registerPublicCallBookingRoutes } from "../server/publicCallBookingRoutes.js";
 import {
   buildAvailableSalesCallSlots,
@@ -106,6 +91,8 @@ import { canManageSalesOperations, isSalesSuppressed, exactEmailPattern, normali
 import { registerOutreachCompletionRoutes } from "../server/outreachCompletionRoutes.js";
 import { registerProspectConsentImportRoutes } from "../server/prospectConsentImportRoutes.js";
 import { registerProspectLifecycleRoutes } from "../server/prospectLifecycleRoutes.js";
+import { registerProspectImportRoutes } from "../server/prospectImportRoutes.js";
+import { registerProspectConversionRoutes } from "../server/prospectConversionRoutes.js";
 import { attachUploaderOutreachDeclaration, parseProspectCsv } from "../src/lib/prospectImport.js";
 import { parseRecipientConsentCsv } from "../src/lib/recipientConsentImport.js";
 import { manualRecipientEvidenceSchema } from "../src/lib/manualRecipientEvidence.js";
@@ -138,6 +125,8 @@ import { registerCustomerLeadRoutes } from "../server/customerLeadRoutes.js";
 import { registerPublicLeadInteractionRoutes } from "../server/publicLeadInteractionRoutes.js";
 import { registerCustomerAppointmentRoutes } from "../server/customerAppointmentRoutes.js";
 import { registerAdminAccountLifecycleRoutes } from "../server/adminAccountLifecycleRoutes.js";
+import { registerAdminRevenueHealthRoutes } from "../server/adminRevenueHealthRoutes.js";
+import { registerAdminTerminationExportRoutes } from "../server/adminTerminationExportRoutes.js";
 import { HANDOVER_GRACE_DAYS, handoverGraceUntil, subscriptionAllowsPermanentDeletion } from "../src/lib/billingLifecycle.js";
 import { nextStepForSubmission } from "../src/lib/funnelEngine.js";
 import { registerSimpleFunnelAddonRoutes, handleSimpleFunnelAddonWebhook, cancelSimpleFunnelWithParent } from "../server/simpleFunnelAddon.js";
@@ -158,6 +147,7 @@ import { registerMonthlyGrowthReportRoutes } from "../server/monthlyGrowthReport
 import { registerEmailProviderRoutes } from "../server/emailProviderRoutes.js";
 import { registerEmailTestRoutes } from "../server/emailTestRoutes.js";
 import { registerDashboardSummaryRoutes } from "../server/dashboardSummaryRoutes.js";
+import { normalizeAffiliateReferralCode, registerAffiliateRoutes, resolvePlatformAffiliateAttribution as findPlatformAffiliateAttribution } from "../server/affiliateRoutes.js";
 import {
   inspectServerSupabaseEnvironment,
   SUPABASE_UNCONFIGURED_KEY,
@@ -563,22 +553,6 @@ const PUBLIC_URL_SCHEMA = z
   }, "URL must use http or https");
 
 
-const PORTFOLIO_LEAD_ORIGIN = "https://portfolio.bennietay.com";
-
-function portfolioLeadCors(req: any, res: any, next: any) {
-  const origin = String(req.headers.origin || "");
-  res.setHeader("Vary", "Origin");
-  if (origin === PORTFOLIO_LEAD_ORIGIN) {
-    res.setHeader("Access-Control-Allow-Origin", PORTFOLIO_LEAD_ORIGIN);
-    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-  }
-  if (origin !== PORTFOLIO_LEAD_ORIGIN) {
-    return res.status(403).json({ error: "Origin not allowed" });
-  }
-  return next();
-}
-
 function getClientIp(req: any) {
   return getRateLimitClientIp(req);
 }
@@ -852,84 +826,6 @@ function verifyStatePayload(state: string) {
   return payload;
 }
 
-const dnsPromises = dns.promises;
-
-async function checkDomainDns(domain: string) {
-  const isWww = domain.startsWith("www.");
-  const records: Array<{
-    type: string;
-    name: string;
-    value: string;
-    expected: string;
-    detected: boolean;
-  }> = [];
-  const expected = isWww ? getPrimaryVercelCname() : VERCEL_APEX_A;
-  const acceptedCnames = getAcceptedVercelCnames();
-  const isAcceptedCname = (record: string) => acceptedCnames.includes(record.replace(/\.$/, "").toLowerCase());
-  let dnsDetected = false;
-  let error = "";
-
-  try {
-    if (isWww) {
-      const cnameRecords = await dnsPromises.resolveCname(domain).catch(() => []);
-      const aRecords = await dnsPromises.resolve4(domain).catch(() => []);
-      dnsDetected =
-        cnameRecords.some(isAcceptedCname) ||
-        aRecords.includes(VERCEL_APEX_A);
-      records.push({
-        type: "CNAME",
-        name: "www",
-        value: cnameRecords.join(", ") || "Not detected",
-        expected,
-        detected: cnameRecords.some(isAcceptedCname),
-      });
-      records.push({
-        type: "A",
-        name: "www",
-        value: aRecords.join(", ") || "Not detected",
-        expected: VERCEL_APEX_A,
-        detected: aRecords.includes(VERCEL_APEX_A),
-      });
-    } else {
-      const aRecords = await dnsPromises.resolve4(domain).catch(() => []);
-      dnsDetected = aRecords.includes(VERCEL_APEX_A);
-      records.push({
-        type: "A",
-        name: "@",
-        value: aRecords.join(", ") || "Not detected",
-        expected,
-        detected: dnsDetected,
-      });
-      const wwwDomain = `www.${domain}`;
-      const cnameRecords = await dnsPromises.resolveCname(wwwDomain).catch(() => []);
-      records.push({
-        type: "CNAME",
-        name: "www",
-        value: cnameRecords.join(", ") || "Optional",
-        expected: getPrimaryVercelCname(),
-        detected: cnameRecords.some(isAcceptedCname),
-      });
-    }
-  } catch (err: any) {
-    error = err?.message || "DNS lookup failed";
-  }
-
-  return { dnsDetected, records, error };
-}
-
-async function checkHttpsIssued(domain: string) {
-  try {
-    await axios.get(`https://${domain}`, {
-      timeout: 6000,
-      maxRedirects: 0,
-      validateStatus: () => true,
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function startServer() {
   // Supabase Auth Middleware
   const authenticate = createAuthenticateRequest(supabase);
@@ -1011,22 +907,8 @@ async function startServer() {
 
   const { getProfileForUser, assertBusinessAccess, assertBusinessRoleAccess, assertBusinessAdminAccess, handleAccessError } = createBusinessAccess(supabaseAdmin);
 
-  const normalizeAffiliateReferralCode = (value: unknown) =>
-    String(value || "").trim().toUpperCase().replace(/\s+/g, "").slice(0, 120);
-
-  const resolvePlatformAffiliateAttribution = async (value: unknown) => {
-    const referralCode = normalizeAffiliateReferralCode(value);
-    if (!referralCode) return null;
-    const { data, error } = await supabaseAdmin
-      .from("affiliates")
-      .select("id,uid,referral_code,status,business_id")
-      .eq("referral_code", referralCode)
-      .is("business_id", null)
-      .in("status", ["active", "approved"])
-      .maybeSingle();
-    if (error) throw error;
-    return data || null;
-  };
+  const resolvePlatformAffiliateAttribution = (value: unknown) =>
+    findPlatformAffiliateAttribution(supabaseAdmin, value);
 
   const canManageLeadInbox = (profile: any) =>
     String(profile?.status || "").toLowerCase() === "active" &&
@@ -1075,16 +957,7 @@ async function startServer() {
 
   const aiAccessGuard = createAiAccessGuard({ getProfileForUser, refreshLaunchFlags, supabaseAdmin });
 
-  app.get(
-    "/api/admin/affiliates/unpaid-total",
-    authenticate,
-    superAdminOnly,
-    async (_req: any, res: any) => {
-      const { data, error } = await supabaseAdmin.rpc("sum_unpaid_earnings");
-      if (error) return res.status(500).json({ error: error.message });
-      return res.json({ unpaidTotal: Number(data || 0) });
-    },
-  );
+  registerAffiliateRoutes({ app, supabaseAdmin, authenticate, superAdminOnly, rateLimit, z, UUID_SCHEMA });
 
   registerWebsitePortfolioRoutes(app, supabaseAdmin, authenticate, getProfileForUser);
   registerInternalRoleTestRoutes(app,supabaseAdmin,authenticate,getProfileForUser);
@@ -3211,234 +3084,19 @@ async function startServer() {
     },
   );
 
-  app.get(
-    "/api/public/prospect-preview/:previewId",
-    rateLimit({ windowMs: 60 * 60 * 1000, max: 120, keyPrefix: "prospect-preview-read" }),
-    async (req: any, res: any) => {
-      const requestedId = String(req.params.previewId || "").trim();
-      const isShortShareToken = /^s_[A-Za-z0-9_-]{20}$/.test(requestedId);
-      if ((!isShortShareToken && (requestedId.length < 8 || requestedId.length > 160))) return res.status(404).json({ error: "Preview not found." });
-      try {
-        let leadQuery = supabaseAdmin
-          .from("leads")
-          .select("id,name,business_id,preview_id,raw_fields,source")
-          .eq("source", "sales_preview");
-        leadQuery = isShortShareToken
-          ? leadQuery.contains("raw_fields", { previewShareToken: requestedId })
-          : leadQuery.eq("preview_id", requestedId);
-        const { data: lead, error: leadError } = await leadQuery.maybeSingle();
-        if (leadError) throw leadError;
-        if (!lead?.business_id) return res.status(404).json({ error: "Preview not found." });
-        const previewId = String(lead.preview_id || requestedId);
+  registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAdmin, publicAppUrl });
 
-        const raw = lead.raw_fields && typeof lead.raw_fields === "object" ? lead.raw_fields : {};
-        const summary = raw.salesPreviewSummary && typeof raw.salesPreviewSummary === "object" ? raw.salesPreviewSummary : null;
-        if (!summary) return res.status(404).json({ error: "Preview not found." });
-
-        let websiteQuery = supabaseAdmin
-          .from("websites")
-          .select("id,business_id,theme,pages,seo,status,updated_at")
-          .eq("business_id", lead.business_id);
-        if (raw.previewWebsiteId) websiteQuery = websiteQuery.eq("id", raw.previewWebsiteId);
-        const { data: website, error: websiteError } = await websiteQuery
-          .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (websiteError) throw websiteError;
-        if (!website) return res.status(404).json({ error: "Preview not found." });
-
-        return res.json({
-          preview: {
-            previewId,
-            businessName: String(raw.previewProfile?.businessName || raw.businessName || lead.name || "Your business").slice(0, 160),
-            businessType: String(raw.industry || raw.businessTypeId || "").slice(0, 160),
-            sourceUrl: String(raw.previewProfile?.sourceUrl || raw.websiteUrl || "").slice(0, 500),
-            websiteOnlyUrl: `${publicAppUrl()}/w/${lead.business_id}`,
-            headline: String(summary.headline || "").slice(0, 220),
-            opportunitySummary: String(summary.opportunitySummary || "").slice(0, 700),
-            proposedStructure: Array.isArray(summary.proposedStructure) ? summary.proposedStructure.slice(0, 5) : [],
-            proofSignals: Array.isArray(summary.proofSignals) ? summary.proofSignals.slice(0, 8) : [],
-            primaryConversionPath: String(summary.primaryConversionPath || "").slice(0, 160),
-            recommendedProduct: summary.recommendedProduct || null,
-            website: {
-              id: website.id,
-              businessId: website.business_id,
-              theme: website.theme || {},
-              pages: Array.isArray(website.pages) ? website.pages.slice(0, 5) : [],
-              seo: website.seo || {},
-              status: website.status || "draft",
-              updatedAt: website.updated_at ? new Date(website.updated_at).getTime() : Date.now(),
-            },
-          },
-        });
-      } catch (error: any) {
-        console.error("Prospect preview read failed", error?.message || error);
-        return res.status(500).json({ error: "Preview could not be loaded." });
-      }
-    },
-  );
-
-  app.post(
-    "/api/public/preview-site",
-    rateLimit({
-      windowMs: 60 * 1000,
-      max: 120,
-      keyPrefix: "preview-site-burst-v3",
-    }),
-    rateLimit({
-      windowMs: 60 * 60 * 1000,
-      max: 500,
-      keyPrefix: "preview-site-lead-v3",
-      key: (req) => String(req.body?.leadId || req.body?.previewId || getClientIp(req)).trim().toLowerCase(),
-    }),
-    async (req: any, res: any) => {
-      const body = validateBody(z.object({
-        previewId: z.string().trim().min(8).max(160),
-        leadId: UUID_SCHEMA,
-        email: EMAIL_SCHEMA,
-        website: z.object({
-          theme: z.record(z.string(), z.any()),
-          pages: z.array(z.any()).min(1).max(5),
-          seo: z.record(z.string(), z.any()),
-        }),
-      }), req, res);
-      if (!body) return;
-
-      const serialized = JSON.stringify(body.website);
-      if (Buffer.byteLength(serialized, "utf8") > 400_000) {
-        return res.status(413).json({ error: "Preview payload is too large." });
-      }
-
-      try {
-        const { data: lead, error: leadError } = await supabaseAdmin
-          .from("leads")
-          .select("id,name,email,phone,business_id,preview_id,raw_fields")
-          .eq("id", body.leadId)
-          .ilike("email", body.email)
-          .maybeSingle();
-        if (leadError) throw leadError;
-        if (!lead || lead.preview_id !== body.previewId) {
-          return res.status(403).json({ error: "This preview could not be verified." });
-        }
-
-        const raw = lead.raw_fields && typeof lead.raw_fields === "object" ? lead.raw_fields : {};
-        const profile = raw.previewProfile && typeof raw.previewProfile === "object" ? raw.previewProfile : {};
-        const businessName = String(profile.businessName || raw.businessName || lead.name || "Website preview").trim().slice(0, 160);
-        const industry = String(raw.industry || raw.service || "Professional Services").trim().slice(0, 160);
-        const location = String(profile.location || raw.location || "").trim().slice(0, 160);
-
-        let businessId = lead.business_id as string | null;
-        if (businessId) {
-          const { data: existingBusiness } = await supabaseAdmin
-            .from("businesses")
-            .select("id,owner_id")
-            .eq("id", businessId)
-            .maybeSingle();
-          if (!existingBusiness || existingBusiness.owner_id) businessId = null;
-        }
-
-        if (!businessId) {
-          const { data: business, error: businessError } = await supabaseAdmin
-            .from("businesses")
-            .insert({
-              name: businessName,
-              owner_id: null,
-              plan: "business",
-              status: "pending",
-              subscription_status: "incomplete",
-              industry,
-              location: location || null,
-              business_nature: String(profile.description || raw.mainService || industry).slice(0, 500),
-              business_type: "local_service",
-              lifecycle_stage: "prospect",
-              lifecycle_stage_changed_at: new Date().toISOString(),
-              admin_notes: `Shareable public preview generated from lead preview ${body.previewId}. No domain attached.`,
-            })
-            .select("id")
-            .single();
-          if (businessError || !business) throw businessError || new Error("BUSINESS_CREATE_FAILED");
-          businessId = business.id;
-          const { error: linkError } = await supabaseAdmin
-            .from("leads")
-            .update({ business_id: businessId })
-            .eq("id", lead.id);
-          if (linkError) throw linkError;
-        }
-
-        const { data: currentWebsite, error: currentWebsiteError } = await supabaseAdmin
-          .from("websites")
-          .select("id")
-          .eq("business_id", businessId)
-          .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (currentWebsiteError) throw currentWebsiteError;
-
-        const websitePayload = {
-          business_id: businessId,
-          theme: body.website.theme,
-          pages: body.website.pages,
-          seo: body.website.seo,
-          status: "published",
-          slug: `preview-${body.previewId.replace(/[^a-zA-Z0-9_-]/g, "").slice(-48)}`,
-          generation_status: "complete",
-          preview_status: "ready",
-          design_profile: String(body.website.theme?.designProfile || "modern").slice(0, 120),
-          design_profile_version: "1",
-          template_version: "1",
-          renderer_version: "1",
-          content_schema_version: "1",
-          updated_at: new Date().toISOString(),
-        };
-
-        let websiteId: string;
-        if (currentWebsite?.id) {
-          const { data: updated, error: updateError } = await supabaseAdmin
-            .from("websites")
-            .update(websitePayload)
-            .eq("id", currentWebsite.id)
-            .select("id")
-            .single();
-          if (updateError || !updated) throw updateError || new Error("WEBSITE_UPDATE_FAILED");
-          websiteId = updated.id;
-        } else {
-          const { data: created, error: createError } = await supabaseAdmin
-            .from("websites")
-            .insert(websitePayload)
-            .select("id")
-            .single();
-          if (createError || !created) throw createError || new Error("WEBSITE_CREATE_FAILED");
-          websiteId = created.id;
-        }
-
-        const shareUrl = `${publicAppUrl()}/w/${businessId}`;
-        await supabaseAdmin.from("leads").update({
-          raw_fields: {
-            ...raw,
-            previewBusinessId: businessId,
-            previewWebsiteId: websiteId,
-            shareablePreviewUrl: shareUrl,
-            previewPublishedAt: new Date().toISOString(),
-          },
-        }).eq("id", lead.id);
-
-        const { error: observationError } = await supabaseAdmin.rpc("observe_preview", {
-          p_preview: body.previewId, p_event: "completed", p_time: new Date().toISOString(),
-        });
-        if (observationError) throw observationError;
-        return res.json({
-          success: true,
-          businessId,
-          websiteId,
-          shareUrl,
-          noindex: true,
-        });
-      } catch (error: any) {
-        console.error("Shareable preview persistence failed", error?.message || error);
-        return res.status(500).json({ error: "The preview was generated, but the shareable link could not be saved yet." });
-      }
-    },
-  );
+  registerPublicPreviewPublisherRoutes({
+    app,
+    rateLimit,
+    getClientIp,
+    validateBody,
+    z,
+    uuidSchema: UUID_SCHEMA,
+    emailSchema: EMAIL_SCHEMA,
+    supabaseAdmin,
+    publicAppUrl,
+  });
 
   const runSeoAudit = async (payload: {
     auditRunId: string;
@@ -4259,227 +3917,16 @@ async function startServer() {
 
   registerAiCreditBalanceSyncRoutes({ app, authenticate, superAdminOnly, supabaseAdmin });
 
-  app.post(
-    "/api/admin/businesses/:businessId/termination-export",
+  registerAdminTerminationExportRoutes({
+    app,
     authenticate,
     superAdminOnly,
-    async (req: any, res: any) => {
-      const businessId = req.params.businessId;
-      if (!UUID_SCHEMA.safeParse(businessId).success) {
-        return res.status(400).json({ error: "Invalid business ID" });
-      }
-
-      try {
-        const { data: business, error: businessError } = await supabaseAdmin
-          .from("businesses")
-          .select("*")
-          .eq("id", businessId)
-          .maybeSingle();
-
-        if (businessError) throw businessError;
-        if (!business) return res.status(404).json({ error: "Business not found" });
-
-        const readTableByBusiness = async (table: string) => {
-          const { data, error } = await supabaseAdmin
-            .from(table)
-            .select("*")
-            .eq("business_id", businessId);
-          if (error) {
-            console.warn(`[Termination Export] Skipping ${table}: ${error.message}`);
-            return { rows: [], error: error.message };
-          }
-          return { rows: data || [], error: null };
-        };
-
-        const readNamedTable = async (key: string, table: string) => {
-          const result = await readTableByBusiness(table);
-          return [key, result] as const;
-        };
-
-        const ownerProfilePromise = business.owner_id
-          ? supabaseAdmin
-              .from("profiles")
-              .select("*")
-              .eq("id", business.owner_id)
-              .maybeSingle()
-          : Promise.resolve({ data: null, error: null } as any);
-
-        const businessProfilesPromise = supabaseAdmin
-          .from("profiles")
-          .select("*")
-          .eq("business_id", businessId);
-
-        const [
-          ownerProfileRes,
-          businessProfilesRes,
-          websitesResult,
-          leadsResult,
-          eventsResult,
-          trackingResult,
-          appointmentsResult,
-          appointmentSettingsResult,
-          postsResult,
-          productsResult,
-          ordersResult,
-          localSeoResult,
-          updateRequestsResult,
-          supportResult,
-          syncLogsResult,
-          notificationsResult,
-          campaignsResult,
-          projectsResult,
-          apiKeysResult,
-        ] = await Promise.all([
-          ownerProfilePromise,
-          businessProfilesPromise,
-          readNamedTable("websites", "websites"),
-          readNamedTable("leads", "leads"),
-          readNamedTable("analytics_events", "analytics_events"),
-          readNamedTable("tracking_events", "tracking_events"),
-          readNamedTable("appointments", "appointments"),
-          readNamedTable("appointment_settings", "appointment_settings"),
-          readNamedTable("posts", "posts"),
-          readNamedTable("products", "products"),
-          readNamedTable("orders", "orders"),
-          readNamedTable("local_seo_pages", "local_seo_pages"),
-          readNamedTable("monthly_update_requests", "monthly_update_requests"),
-          readNamedTable("support_messages", "support_messages"),
-          readNamedTable("sync_logs", "sync_logs"),
-          readNamedTable("notifications", "notifications"),
-          readNamedTable("campaigns", "campaigns"),
-          readNamedTable("projects", "projects"),
-          readNamedTable("api_keys", "api_keys"),
-        ]);
-
-        const tableResults = Object.fromEntries([
-          websitesResult,
-          leadsResult,
-          eventsResult,
-          trackingResult,
-          appointmentsResult,
-          appointmentSettingsResult,
-          postsResult,
-          productsResult,
-          ordersResult,
-          localSeoResult,
-          updateRequestsResult,
-          supportResult,
-          syncLogsResult,
-          notificationsResult,
-          campaignsResult,
-          projectsResult,
-          apiKeysResult,
-        ]);
-
-        const ownerAuthUser =
-          business.owner_id
-            ? await supabaseAdmin.auth.admin
-                .getUserById(business.owner_id)
-                .then(({ data, error }) =>
-                  error
-                    ? { error: error.message, user: null }
-                    : {
-                        error: null,
-                        user: data.user
-                          ? {
-                              id: data.user.id,
-                              email: data.user.email,
-                              created_at: data.user.created_at,
-                              last_sign_in_at: data.user.last_sign_in_at,
-                              app_metadata: data.user.app_metadata,
-                              user_metadata: data.user.user_metadata,
-                            }
-                          : null,
-                      },
-                )
-                .catch((error: any) => ({ error: error.message, user: null }))
-            : { error: null, user: null };
-
-        const websites = tableResults.websites?.rows || [];
-        const websiteSnapshots = websites.map((website: any) => ({
-          websiteId: website.id,
-          status: website.status,
-          fileName: `${sanitizeFileName(business.name)}-${sanitizeFileName(website.slug || website.id)}.html`,
-          html: buildWebsiteHtmlSnapshot(website, business),
-        }));
-
-        const exportedAt = new Date().toISOString();
-        const exportPackage = {
-          exportMeta: {
-            type: "paid_service_termination_export",
-            exportedAt,
-            exportedByUserId: req.user.id,
-            exportedByEmail: req.user.email,
-            businessId,
-            businessName: business.name,
-            version: "2026-06-21",
-            notes: [
-              "Generated by superadmin only.",
-              "Use for paid service termination handover.",
-              "Secrets such as API key hashes are included only as stored records; raw secret values cannot be recovered.",
-              "Review personal data and legal obligations before sharing this package externally.",
-            ],
-          },
-          business,
-          owner: {
-            profile: ownerProfileRes.data || null,
-            authUser: ownerAuthUser,
-          },
-          profiles: {
-            ownerProfileError: ownerProfileRes.error?.message || null,
-            businessProfiles: businessProfilesRes.data || [],
-            businessProfilesError: businessProfilesRes.error?.message || null,
-          },
-          data: Object.fromEntries(
-            Object.entries(tableResults).map(([key, result]: any) => [
-              key,
-              result.rows,
-            ]),
-          ),
-          readWarnings: Object.fromEntries(
-            Object.entries(tableResults)
-              .filter(([, result]: any) => result.error)
-              .map(([key, result]: any) => [key, result.error]),
-          ),
-          websiteSnapshots,
-          deployment: {
-            subdomain: business.subdomain || null,
-            customDomain: business.custom_domain || null,
-            customDomainStatus: business.custom_domain_status || null,
-            sslStatus: business.ssl_status || null,
-            siteUrl: business.site_url || null,
-          },
-        };
-
-        await supabaseAdmin
-          .from("sync_logs")
-          .insert({
-            business_id: businessId,
-            direction: "export",
-            event_type: "termination_export_generated",
-            status: "completed",
-            message: `Termination export generated by ${req.user.email || req.user.id}`,
-            payload: {
-              exportedAt,
-              exportedByUserId: req.user.id,
-              dataSections: Object.keys(exportPackage.data),
-              websiteCount: websites.length,
-            },
-          })
-          .then(({ error }) => {
-            if (error) console.warn("[Termination Export] Audit log skipped:", error.message);
-          });
-
-        const filename = `${sanitizeFileName(business.name)}-termination-export-${exportedAt.slice(0, 10)}.json`;
-        res.setHeader("Content-Type", "application/json; charset=utf-8");
-        res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-        return res.status(200).send(JSON.stringify(exportPackage, null, 2));
-      } catch (error: any) {
-        console.error("[Termination Export] Failed:", error);
-        return res.status(500).json({ error: safeErrorMessage(error) });
-      }
-    },
-  );
+    uuidSchema: UUID_SCHEMA,
+    supabaseAdmin,
+    sanitizeFileName,
+    buildWebsiteHtmlSnapshot,
+    safeErrorMessage,
+  });
 
   // Fallback Synthesis Generator for when AI fails (Permanent Fix)
   function getFallbackSynthesis(context: any) {
@@ -4582,707 +4029,62 @@ async function startServer() {
   // Unified AI Generation Route
   registerCustomerAiGenerationRoutes({ app, authenticate, aiAccessGuard, rateLimit, getClientIp, validateBody, uuidSchema: UUID_SCHEMA, supabaseAdmin, getProfileForUser, assertBusinessAccess, handleAccessError, getFallbackSynthesis });
 
-  app.options("/api/portfolio-leads", portfolioLeadCors, (_req, res) => res.status(204).end());
-  app.post(
-    "/api/portfolio-leads",
-    portfolioLeadCors,
-    rateLimit({
-      windowMs: 60 * 60 * 1000,
-      max: 8,
-      keyPrefix: "portfolio-leads",
-      key: (req) => `${getClientIp(req)}:${String(req.headers.origin || "")}`,
-    }),
-    async (req, res) => {
-      const contentType = String(req.headers["content-type"] || "").toLowerCase();
-      const declaredLength = Number(req.headers["content-length"] || 0);
-      if (!contentType.startsWith("application/json")) {
-        return res.status(400).json({ error: "Content-Type must be application/json" });
-      }
-      const rawBodyLength = Buffer.isBuffer((req as any).rawBody) ? (req as any).rawBody.length : 0;
-      if (declaredLength > PORTFOLIO_LEAD_MAX_BODY_BYTES || rawBodyLength > PORTFOLIO_LEAD_MAX_BODY_BYTES) {
-        return res.status(400).json({ error: "Request body is too large" });
-      }
-
-      let leadBody;
-      try {
-        leadBody = normalizePortfolioLead(req.body);
-      } catch {
-        return res.status(400).json({ error: "Please check the enquiry details." });
-      }
-      if (leadBody.honeypot) {
-        return res.status(400).json({ error: "Please check the enquiry details." });
-      }
-
-      const referrer = String(req.get("referer") || "").slice(0, 500) || null;
-      const sourcePage = leadBody.sourcePage || referrer || "/";
-      const automationSnapshot = buildInboundLeadSnapshot({
-        message: leadBody.message,
-        leadType: "portfolio_enquiry",
-        source: "portfolio",
-      });
-      const notificationState = { status: "pending", attemptedAt: null as string | null };
-      const rawFields = {
-        industry: leadBody.industry || null,
-        consent: true,
-        consentGiven: true,
-        consentTimestamp: leadBody.consentTimestamp,
-        privacyPolicyVersion: leadBody.privacyPolicyVersion,
-        utmSource: leadBody.utmSource || null,
-        utmMedium: leadBody.utmMedium || null,
-        utmCampaign: leadBody.utmCampaign || null,
-        utmContent: leadBody.utmContent || null,
-        utmTerm: leadBody.utmTerm || null,
-        referrer,
-        landingPage: sourcePage,
-        notification: notificationState,
-      };
-
-      try {
-        const payloads = [
-          {
-            name: leadBody.name,
-            email: leadBody.email,
-            message: leadBody.message,
-            source: "portfolio",
-            source_platform: "portfolio",
-            source_page: sourcePage,
-            form_name: "Portfolio enquiry",
-            raw_fields: rawFields,
-            consent_given: true,
-            consent_timestamp: leadBody.consentTimestamp,
-            referrer,
-            campaign: leadBody.utmCampaign || null,
-            status: "new",
-            ...automationSnapshot,
-          },
-          {
-            name: leadBody.name,
-            email: leadBody.email,
-            message: leadBody.message,
-            source: "portfolio",
-            source_page: sourcePage,
-            form_name: "Portfolio enquiry",
-            raw_fields: rawFields,
-            status: "new",
-          },
-          {
-            name: leadBody.name,
-            email: leadBody.email,
-            message: leadBody.message,
-            source: "portfolio",
-            status: "new",
-          },
-        ];
-        let lead: any = null;
-        let lastError: any = null;
-        for (const payload of payloads) {
-          const result = await supabaseAdmin.from("leads").insert(payload).select("id").single();
-          if (!result.error) {
-            lead = result.data;
-            lastError = null;
-            break;
-          }
-          lastError = result.error;
-          const missingOptionalColumn = result.error.code === "42703" || /column|schema cache/i.test(String(result.error.message || ""));
-          if (!missingOptionalColumn) break;
-        }
-        if (lastError || !lead?.id) throw lastError || new Error("LEAD_INSERT_FAILED");
-
-        await supabaseAdmin.from("tracking_events").insert({
-          event_type: "portfolio_lead_submitted",
-          source_platform: "portfolio",
-          source_page: sourcePage,
-          metadata: { leadId: lead.id, industry: leadBody.industry || null, utmSource: leadBody.utmSource || null, utmMedium: leadBody.utmMedium || null, utmCampaign: leadBody.utmCampaign || null },
-        }).then(({ error }) => {
-          if (error) console.warn("Portfolio lead tracking skipped:", error.message);
-        });
-
-        const notificationAttemptedAt = new Date().toISOString();
-        let notificationStatus = "sent";
-        try {
-          const recipient = process.env.SALES_REPLY_TO || platformSettings?.supportEmail || "support@bennietay.com";
-          const safeName = escapePortfolioHtml(leadBody.name);
-          const safeEmail = escapePortfolioHtml(leadBody.email);
-          const safeIndustry = escapePortfolioHtml(leadBody.industry || "Not specified");
-          const safeMessage = escapePortfolioHtml(leadBody.message).replace(/\n/g, "<br />");
-          const { error: emailError } = await sendConfiguredEmail("sales", {
-            to: recipient,
-            replyTo: leadBody.email,
-            subject: `New portfolio enquiry from ${safeName}`,
-            html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>New portfolio enquiry</h2><p><strong>Name:</strong> ${safeName}</p><p><strong>Email:</strong> ${safeEmail}</p><p><strong>Industry:</strong> ${safeIndustry}</p><p><strong>Message:</strong><br />${safeMessage}</p><p style="font-size:12px;color:#64748b">Source: portfolio · ${escapePortfolioHtml(sourcePage)}</p></div>`,
-          });
-          if (emailError) throw new Error("EMAIL_SEND_FAILED");
-        } catch (emailError) {
-          notificationStatus = "failed";
-          console.warn("Portfolio lead notification failed:", emailError instanceof Error ? emailError.message : "unknown error");
-        }
-        notificationState.status = notificationStatus;
-        notificationState.attemptedAt = notificationAttemptedAt;
-        await supabaseAdmin.from("leads").update({ raw_fields: { ...rawFields, notification: notificationState } }).eq("id", lead.id);
-        await supabaseAdmin.from("sales_tasks").insert({
-          lead_id: lead.id,
-          title: "Respond to new portfolio enquiry",
-          task_type: "new_lead_response",
-          priority: automationSnapshot.automation_temperature === "Hot" ? "high" : "medium",
-          due_at: automationSnapshot.next_follow_up_at,
-          notes: automationSnapshot.automation_next_action,
-        }).then(({ error }) => {
-          if (error) console.warn("Portfolio lead sales task skipped:", error.message);
-        });
-
-        return res.status(201).json({ success: true, submissionId: `lead_${lead.id}`, message: "Enquiry received." });
-      } catch (error) {
-        console.error("Portfolio lead submission failed:", error instanceof Error ? error.message : "unknown error");
-        return res.status(500).json({ error: "We could not receive your enquiry. Please try again." });
-      }
-    },
-  );
-  app.all("/api/portfolio-leads", portfolioLeadCors, (_req, res) => res.status(405).json({ error: "Method not allowed" }));
-
-  // Newsletter-specific limits protect the public form from unsolicited email
-  // amplification without throttling legitimate business preview enquiries.
-  const newsletterIpLimiter = rateLimit({
-    windowMs: 60 * 60 * 1000, max: 5, keyPrefix: "newsletter-ip-v1",
-    key: (req) => getClientIp(req),
+  registerPublicPortfolioLeadRoutes({
+    app,
+    rateLimit,
+    getClientIp,
+    buildInboundLeadSnapshot,
+    supabaseAdmin,
+    getPlatformSettings: () => platformSettings,
+    sendConfiguredEmail,
   });
-  const newsletterAddressLimiter = rateLimit({
-    windowMs: 24 * 60 * 60 * 1000, max: 3, keyPrefix: "newsletter-address-v1",
-    key: (req) => crypto.createHash("sha256").update(String(req.body?.email || "").trim().toLowerCase()).digest("hex"),
+
+  registerPlatformLeadRoutes({
+    app,
+    rateLimit,
+    getClientIp,
+    validateBody,
+    z,
+    TEXT_SCHEMA,
+    EMAIL_SCHEMA,
+    OPTIONAL_TEXT_SCHEMA,
+    supabaseAdmin,
+    isSalesSuppressed,
+    normalizeSalesEmail,
+    exactEmailPattern,
+    verifyPreviewTurnstile,
+    buildInboundLeadSnapshot,
+    processDueSalesMessages,
+    waitUntil,
+    structuredLog,
+    safeErrorMessage,
   });
-  app.post(
-    "/api/platform-leads",
-    (req, res, next) => req.body?.leadType === "newsletter_opt_in"
-      ? newsletterIpLimiter(req, res, next) : next(),
-    (req, res, next) => req.body?.leadType === "newsletter_opt_in"
-      ? newsletterAddressLimiter(req, res, next) : next(),
-    rateLimit({ windowMs: 60 * 1000, max: 120, keyPrefix: "platform-leads-burst-v3" }),
-    rateLimit({
-      windowMs: 60 * 60 * 1000,
-      max: 200,
-      keyPrefix: "platform-leads-identity-v3",
-      key: (req) => String(
-        req.body?.previewId
-        || req.body?.email
-        || getClientIp(req)
-      ).trim().toLowerCase(),
-    }),
-    async (req, res) => {
-      const leadBody = validateBody(
-        z.object({
-          name: TEXT_SCHEMA,
-          email: EMAIL_SCHEMA,
-          phone: z.string().trim().max(80).optional().nullable(),
-          businessName: z.string().trim().max(160).optional().nullable(),
-          industry: z.string().trim().max(160).optional().nullable(),
-          websiteUrl: z.string().trim().max(500).optional().nullable(),
-          message: OPTIONAL_TEXT_SCHEMA,
-          sourcePage: z.string().trim().max(500).optional().nullable(),
-          formName: z.string().trim().max(120).optional().nullable(),
-          referralCode: z.string().trim().max(120).optional().nullable(),
-          leadType: z.string().trim().max(80).optional().nullable(),
-          country: z.string().trim().max(80).optional().nullable(),
-          pageTitle: z.string().trim().max(180).optional().nullable(),
-          utmSource: z.string().trim().max(120).optional().nullable(),
-          utmMedium: z.string().trim().max(120).optional().nullable(),
-          utmCampaign: z.string().trim().max(160).optional().nullable(),
-          campaign: z.string().trim().max(160).optional().nullable(),
-          referrer: z.string().trim().max(500).optional().nullable(),
-          previewId: z.string().trim().max(160).optional().nullable(),
-          market: z.string().trim().max(20).optional().nullable(),
-          currency: z.string().trim().max(10).optional().nullable(),
-          landingPage: z.string().trim().max(500).optional().nullable(),
-          service: z.string().trim().max(160).optional().nullable(),
-          selectedProduct: z.string().trim().max(80).optional().nullable(),
-          turnstileToken: z.string().trim().max(4096).optional().nullable(),
-          website: z.string().trim().max(200).optional().nullable(),
-          marketingConsent: z.boolean().optional().default(false),
-          recipientType: z.enum(["business", "individual"]).optional(),
-          firstTouch: z.record(z.string(), z.any()).optional(),
-          lastTouch: z.record(z.string(), z.any()).optional(),
-        }),
-        req,
-        res,
-      );
-      if (!leadBody) return;
 
-      const {
-        name,
-        email,
-        phone,
-        businessName,
-        industry,
-        websiteUrl,
-        message,
-        sourcePage,
-        formName,
-        referralCode,
-        leadType,
-        country,
-        pageTitle,
-        utmSource,
-        utmMedium,
-        utmCampaign,
-        campaign,
-        referrer,
-        previewId,
-        market,
-        currency,
-        landingPage,
-        service,
-        selectedProduct,
-        turnstileToken,
-        website: honeypot,
-        marketingConsent,
-        recipientType,
-        firstTouch,
-        lastTouch,
-      } = leadBody;
-
-      if (honeypot) {
-        // Honeypot submissions are acknowledged but deliberately discarded.
-        return res.status(200).json({ success: true, filtered: true });
-      }
-
-      if ((leadType || "").includes("preview")) {
-        try {
-          await verifyPreviewTurnstile(req, turnstileToken);
-        } catch (verificationError: any) {
-          const code = String(verificationError?.message || "");
-          const status = code === "PREVIEW_PROTECTION_NOT_CONFIGURED" ? 503 : 403;
-          return res.status(status).json({
-            success: false,
-            message: status === 503
-              ? "Preview protection is temporarily unavailable."
-              : "Please complete the human verification and try again.",
-          });
-        }
-      }
-
-      if (leadType === "newsletter_opt_in") {
-        if (marketingConsent !== true) {
-          return res.status(400).json({ success: false, message: "Explicit marketing consent is required to subscribe." });
-        }
-        if (!isSupportedNewsletterMarket(country) || !["business", "individual"].includes(recipientType || "")) {
-          return res.status(422).json({ success: false, message: "Select your country and recipient type before subscribing." });
-        }
-        try {
-          if (await isSalesSuppressed(supabaseAdmin, normalizeSalesEmail(email))) {
-            return res.status(409).json({ success: false, message: "This email has opted out of marketing. Contact support if you wish to change your preferences." });
-          }
-          // Repeated clicks or retries cannot create fresh nurture series.
-          const { data: previous, error: lookupError } = await supabaseAdmin.from("leads")
-            .select("id,marketing_consent").ilike("email", exactEmailPattern(email))
-            .contains("raw_fields", { leadType: "newsletter_opt_in" })
-            .order("created_at", { ascending: false }).limit(1).maybeSingle();
-          if (lookupError) throw lookupError;
-          if (previous?.id) {
-            if (previous.marketing_consent !== true) {
-              return res.status(409).json({ success: false, message: "The previous subscription was withdrawn. Contact support to review your preferences." });
-            }
-            const { error: queueError } = await supabaseAdmin.from("sales_messages")
-              .upsert(buildInboundNewsletterMessages({ email, leadId: previous.id, sourcePage }), { onConflict: "idempotency_key", ignoreDuplicates: true });
-            if (queueError) throw queueError;
-            // An existing subscription is already scheduled; do not resend a
-            // welcome to an address simply because the user submits twice.
-            return res.status(200).json({ success: true, leadId: previous.id, reused: true });
-          }
-        } catch {
-          return res.status(503).json({ success: false, message: "Subscription processing is temporarily unavailable." });
-        }
-      }
-
-      const automationSnapshot = buildInboundLeadSnapshot({ message, leadType, source: sourcePage, phone });
-
-      const salesMessage = [
-        leadType ? `Lead type: ${leadType}` : null,
-        businessName ? `Business: ${businessName}` : null,
-        industry ? `Industry: ${industry}` : null,
-        country ? `Country/market: ${country}` : null,
-        websiteUrl ? `Website URL: ${websiteUrl}` : null,
-        referralCode ? `Referral code: ${referralCode}` : null,
-        message ? `Message: ${message}` : null,
-      ].filter(Boolean).join("\n");
-
-      if (previewId) {
-        const { data: existingLead, error: duplicateLookupError } = await supabaseAdmin
-          .from("leads")
-          .select("id")
-          .eq("preview_id", previewId)
-          .ilike("email", email)
-          .maybeSingle();
-        if (duplicateLookupError) return res.status(503).json({ success: false, message: "Lead intake is temporarily unavailable" });
-        if (existingLead?.id) {
-          // Re-submitting an already verified preview must not manufacture consent.
-          // Only an explicitly checked optional box can add the marketing permission.
-          if (marketingConsent) {
-            const optedInAt = new Date().toISOString();
-            const { data: previous } = await supabaseAdmin.from("leads").select("raw_fields").eq("id", existingLead.id).maybeSingle();
-            const { error: consentError } = await supabaseAdmin.from("leads").update({
-              marketing_consent: true,
-              consent_timestamp: optedInAt,
-              consent_text: "Optional checkbox: send me occasional website-improvement tips and relevant Bennie Studio offers; unsubscribe at any time.",
-              raw_fields: { ...(previous?.raw_fields || {}), marketingConsentEmail: email.trim().toLowerCase(), marketingConsentSource: "Optional unchecked-by-default preview form checkbox", marketingConsent: true, marketingConsentAt: optedInAt },
-            }).eq("id", existingLead.id);
-            if (consentError) return res.status(503).json({ success: false, message: "Could not record consent. Please retry." });
-          }
-          return res.status(200).json({ success: true, leadId: existingLead.id, reused: true });
-        }
-      }
-
-      const optedInAt = marketingConsent ? new Date().toISOString() : null;
-      const explicitConsent = {
-        marketing_consent: marketingConsent === true,
-        consent_timestamp: optedInAt,
-        consent_text: marketingConsent ? (leadType === "newsletter_opt_in" ? INBOUND_NEWSLETTER_CONSENT : "Optional checkbox: send me occasional website-improvement tips and relevant Bennie Studio offers; unsubscribe at any time.") : null,
-      };
-      const payloads: Record<string, any>[] = [
-        {
-          name,
-          email,
-          ...explicitConsent,
-          ...(leadType === "newsletter_opt_in" ? {
-            contact_jurisdiction: country,
-            contact_recipient_type: recipientType,
-            contact_lawful_basis: "consent",
-          } : {}),
-          phone,
-          message: salesMessage || "Free website preview requested from landing page.",
-          source_platform: "bennie_studio",
-          source_page: sourcePage || req.get("referer") || "/",
-          form_name: formName || "Website preview request",
-          raw_fields: {
-            businessName,
-            industry,
-            websiteUrl,
-            referralCode,
-            leadType: leadType || "free_website_preview",
-            country,
-            pageTitle,
-            utmSource,
-            utmMedium,
-            utmCampaign,
-            campaign,
-            referrer,
-            previewId,
-            market,
-            currency,
-            landingPage,
-            service,
-            selectedProduct,
-            firstTouch,
-            lastTouch,
-            intent: leadType || "free_website_preview",
-            marketingConsent: marketingConsent === true,
-            marketingConsentEmail: marketingConsent ? email.trim().toLowerCase() : null,
-            marketingConsentSource: marketingConsent ? (leadType === "newsletter_opt_in" ? "Explicit homepage newsletter checkbox, unchecked by default" : "Optional unchecked-by-default preview form checkbox") : null,
-            marketingConsentAt: optedInAt,
-            ...(leadType === "newsletter_opt_in" ? { recipientType, newsletterVersion: "bs-inbound-opt-in-v1" } : {}),
-          },
-          status: "new",
-          ...automationSnapshot,
-          first_touch_source: firstTouch?.sourcePage || firstTouch?.utmSource || null,
-          last_touch_source: lastTouch?.sourcePage || lastTouch?.utmSource || null,
-          referrer: referrer || null,
-          preview_id: previewId || null,
-          market: market || null,
-          currency: currency || null,
-          campaign: campaign || utmCampaign || null,
-        },
-        {
-          name,
-          email,
-          phone,
-          message: salesMessage || "Free website preview requested from landing page.",
-          source_page: sourcePage || req.get("referer") || "/",
-          form_name: formName || "Website preview request",
-          ...explicitConsent,
-          status: "new",
-        },
-        {
-          name,
-          email,
-          phone,
-          message: salesMessage || "Free website preview requested from landing page.",
-          ...explicitConsent,
-          status: "new",
-        },
-      ];
-
-      try {
-        let lead: any = null;
-        let lastError: any = null;
-
-        // Never fall back to a schema that silently drops opt-in consent.
-        for (const payload of (leadType === "newsletter_opt_in" ? payloads.slice(0, 1) : payloads)) {
-          const { data, error } = await supabaseAdmin
-            .from("leads")
-            .insert(payload)
-            .select("id")
-            .single();
-
-          if (!error) {
-            lead = data;
-            lastError = null;
-            break;
-          }
-
-          lastError = error;
-        }
-
-        if (lastError) throw lastError;
-
-        if (leadType === "newsletter_opt_in") {
-          if (!lead?.id) throw new Error("SUBSCRIPTION_NOT_SAVED");
-          const messages = buildInboundNewsletterMessages({ email, leadId: lead.id, sourcePage });
-          const { error: queueError } = await supabaseAdmin.from("sales_messages")
-            .upsert(messages, { onConflict: "idempotency_key", ignoreDuplicates: true });
-          if (queueError) throw queueError;
-          // Deliver the requested checklist promptly, without waiting for the
-          // once-daily cron. The existing worker verifies consent, suppression
-          // and provider status, and atomically claims the exact message once.
-          if (process.env.VERCEL_ENV === "production" && messages[0]?.id) {
-            waitUntil(processDueSalesMessages(1, [String(messages[0].id)])
-              .catch((error) => structuredLog("warn", "newsletter_welcome_delivery_deferred", { reason: safeErrorMessage(error) })));
-          }
-        }
-
-        await supabaseAdmin.from("tracking_events").insert({
-          event_type: leadType === "newsletter_opt_in" ? "newsletter_opt_in" : "platform_lead_submitted",
-          source_platform: "bennie_studio_public",
-          source_page: sourcePage || req.get("referer") || "/",
-          metadata: {
-            leadId: lead?.id,
-            businessName,
-            industry,
-            referralCode,
-            leadType: leadType || "free_website_preview",
-            country,
-            pageTitle,
-            utmSource,
-            utmMedium,
-            utmCampaign,
-            firstTouch,
-            lastTouch,
-          },
-        }).then(({ error }) => {
-          if (error) console.warn("Platform lead tracking log failed:", error.message);
-        });
-
-        await supabaseAdmin.from("analytics_events").insert({
-          event_type: leadType === "newsletter_opt_in" ? "newsletter_opt_in" : "platform_preview_request",
-          page_path: sourcePage || req.get("referer") || "/",
-          metadata: {
-            leadId: lead?.id,
-            businessName,
-            industry,
-            referralCode,
-            leadType: leadType || "free_website_preview",
-            country,
-            pageTitle,
-            utmSource,
-            utmMedium,
-            utmCampaign,
-          },
-        }).then(({ error }) => {
-          if (error) console.warn("Platform lead analytics log failed:", error.message);
-        });
-
-        if (leadType !== "newsletter_opt_in") await supabaseAdmin.from("sales_tasks").insert({
-          lead_id: lead?.id,
-          title: "Respond to new website enquiry",
-          task_type: "new_lead_response",
-          priority: automationSnapshot.automation_temperature === "Hot" ? "high" : "medium",
-          due_at: automationSnapshot.next_follow_up_at,
-          notes: automationSnapshot.automation_next_action,
-        }).then(({ error }) => {
-          if (error) console.warn("Platform lead sales task skipped:", error.message);
-        });
-
-        res.status(201).json({ success: true, leadId: lead?.id, ...(leadType === "newsletter_opt_in" ? { subscribed: true } : {}) });
-      } catch (err: any) {
-        console.error("Platform lead submission error:", err);
-        res.status(500).json({ success: false, message: "Failed to submit preview request" });
-      }
-    },
-  );
-
-  // CRM-wide overdue task queue. Uses the identical open/due predicate as the
-  // revenue-health headline, with exact count and pagination (not an arbitrary
-  // latest-prospects-only subset). Read-only; never edits or sends on click.
-  app.get(
-    "/api/admin/revenue-health/overdue-tasks",
+  registerAdminRevenueHealthRoutes({
+    app,
     authenticate,
-    rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "admin-overdue-sales-tasks", key: (req) => req.user?.id || getClientIp(req) }),
-    async (req: any, res: any) => {
-      try {
-        const profile = await getProfileForUser(req.user.id);
-        if (!canManageSalesOperations(profile)) return res.status(403).json({ error: "Sales permission required." });
-        const requested = Number(req.query.page ?? 1);
-        if (!Number.isInteger(requested) || requested < 1 || requested > 10000) {
-          return res.status(400).json({ error: "Invalid overdue task page" });
-        }
-        const pageSize = 50;
-        const offset = (requested - 1) * pageSize;
-        const priority = req.query.priority === "high" ? "high" : null;
-        let taskQuery = supabaseAdmin.from("sales_tasks")
-          .select("id,lead_id,prospect_id,title,task_type,priority,notes,status,due_at", { count: "exact" })
-          .eq("status", "open").lte("due_at", new Date().toISOString());
-        if(priority)taskQuery=taskQuery.eq("priority",priority);
-        const {data,count,error}=await taskQuery.order("due_at", { ascending: true }).order("id", { ascending: true })
-          .range(offset, offset + pageSize - 1);
-        if (error) throw error;
-        const rows = data || [];
-        const leadIds = [...new Set(rows.map((task: any) => task.lead_id).filter(Boolean))];
-        const prospectIds = [...new Set(rows.map((task: any) => task.prospect_id).filter(Boolean))];
-        const [leads, prospects] = await Promise.all([
-          leadIds.length ? supabaseAdmin.from("leads").select("id,name,email,status,automation_next_action").in("id", leadIds) : Promise.resolve({ data: [], error: null }),
-          prospectIds.length ? supabaseAdmin.from("prospects").select("id,name,contact_email,outreach_status").in("id", prospectIds) : Promise.resolve({ data: [], error: null }),
-        ]);
-        if (leads.error || prospects.error) throw leads.error || prospects.error;
-        const leadLookup = new Map((leads.data || []).map((lead: any) => [lead.id, lead]));
-        const prospectLookup = new Map((prospects.data || []).map((prospect: any) => [prospect.id, prospect]));
-        res.setHeader("Cache-Control", "no-store");
-        return res.json({
-          page: requested, pageSize, total: count ?? 0,
-          tasks: rows.map((task: any) => ({
-            ...task,
-            lead: task.lead_id ? leadLookup.get(task.lead_id) || null : null,
-            prospect: task.prospect_id ? prospectLookup.get(task.prospect_id) || null : null,
-          })),
-        });
-      } catch (error: any) {
-        structuredLog("warn", "admin_overdue_tasks_unavailable", { reason: String(error?.code || "unknown").slice(0, 32) });
-        return res.status(503).json({ error: "Could not load overdue sales tasks." });
-      }
-    },
-  );
+    superAdminOnly,
+    rateLimit,
+    getClientIp,
+    getProfileForUser,
+    canManageSalesOperations,
+    supabaseAdmin,
+    structuredLog,
+  });
 
   // Commercial data integrity is read-only. Never recreate historical leads from
   // anonymous tracking events: those events do not contain a verified enquiry.
-  app.get("/api/admin/commercial-readiness", authenticate, superAdminOnly, rateLimit({windowMs:60000,max:5,keyPrefix:"commercial-readiness"}), async (_req:any,res:any)=>{
-    try{res.setHeader("Cache-Control","no-store");return res.json(await loadCommercialReadiness(supabaseAdmin,()=>getStripe()));}
-    catch{return res.status(503).json({error:"Commercial readiness data unavailable"});}
+  registerCommercialReleaseRoutes({
+    app,
+    supabaseAdmin,
+    getStripe: () => getStripe(),
+    authenticate,
+    superAdminOnly,
+    rateLimit,
+    z,
+    validateBody,
+    previewClaimSecret,
   });
-
-  app.get(
-    "/api/admin/revenue-health",
-    authenticate,
-    superAdminOnly,
-    rateLimit({ windowMs: 60 * 1000, max: 30, keyPrefix: "admin-revenue-health", key: (req) => req.user?.id || getClientIp(req) }),
-    async (_req: any, res: any) => {
-      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-      try {
-        const [
-          leads, trackedLeads, previewEvents, checkoutEvents, salesTasks,
-          prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount
-        ] = await Promise.all([
-          supabaseAdmin.from("leads").select("id,status,created_at,first_response_at,next_follow_up_at").order("created_at", { ascending: false }).limit(1000),
-          supabaseAdmin.from("tracking_events").select("metadata").eq("event_type", "platform_lead_submitted").gte("created_at", since).limit(1000),
-          supabaseAdmin.from("tracking_events").select("event_type,metadata").in("event_type", ["preview_generated", "preview_lead_captured"]).gte("created_at", since).limit(1000),
-          supabaseAdmin.from("tracking_events").select("event_type,metadata").eq("event_type", "checkout_started").gte("created_at", since).limit(1000),
-          supabaseAdmin.from("sales_tasks").select("id,lead_id,prospect_id,status,due_at,task_type").limit(2000),
-          supabaseAdmin.from("prospects").select("id,outreach_status,converted_at").limit(2000),
-          supabaseAdmin.from("sales_messages").select("direction,status,channel,delivery_state,provider_accepted_at,classification").gte("created_at", since).limit(2000),
-          supabaseAdmin.from("sales_call_bookings").select("id,status,created_at").limit(1000),
-          supabaseAdmin.from("proposals").select("id,status,created_at").limit(1000),
-          supabaseAdmin.from("customer_services").select("id,status,stripe_subscription_id,product_slug").limit(1000),
-          supabaseAdmin.from("stripe_webhook_events").select("event_type,status").gte("created_at", since).limit(1000),
-          supabaseAdmin.rpc("admin_sales_follow_up_summary"),
-        ]);
-        const queries = [leads, trackedLeads, previewEvents, checkoutEvents, salesTasks, prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount];
-        const failed = queries.find((response) => response.error);
-        if (failed?.error) throw failed.error;
-        const leadRows = leads.data || [];
-        const taskRows = salesTasks.data || [];
-        const leadIds = new Set(leadRows.map((row: any) => row.id));
-        const trackedIds = Array.from(new Set((trackedLeads.data || []).map((event: any) => String(event.metadata?.leadId || "")).filter(Boolean)));
-        const taskLeadIds = new Set(taskRows.filter((task: any) => task.status === "open" || task.status === "completed").map((task: any) => task.lead_id).filter(Boolean));
-        const now = Date.now();
-        const openTasks = taskRows.filter((task: any) => task.status === "open");
-        const recentLeads = leadRows.filter((lead: any) => lead.created_at >= since);
-        const completedCheckoutWebhooks = (checkouts.data || []).filter((event: any) => event.event_type === "checkout.session.completed" && event.status === "completed").length;
-        res.setHeader("Cache-Control", "no-store");
-        return res.json({
-          periodDays: 30,
-          generatedAt: new Date().toISOString(),
-          counts: {
-            actualLeads30d: recentLeads.length,
-            trackedLeadEvents30d: (trackedLeads.data || []).length,
-            trackedLeadIdsNotInActiveCRM: trackedIds.filter((id) => !leadIds.has(id)).length,
-            newLeadsWithoutFollowUpTask: recentLeads.filter((lead: any) => lead.status === "new" && !taskLeadIds.has(lead.id)).length,
-            pendingLeadResponses: leadRows.filter((lead: any) => lead.status === "new" && !lead.first_response_at).length,
-            previewsGenerated30d: (previewEvents.data || []).filter((event: any) => event.event_type === "preview_generated").length,
-            checkoutStartedEvents30d: (checkoutEvents.data || []).length,
-            overdueFollowUps: Number((overdueTaskCount.data as any)?.overdueFollowUps || 0),
-            overdueOpenTasks: Number((overdueTaskCount.data as any)?.overdueOpenTasks || 0),
-            openSalesTasks: openTasks.length,
-            providerAcceptedOutreach30d: (messages.data || []).filter((message: any) => message.direction === "outbound" && Boolean(message.provider_accepted_at)).length,
-            deliveryConfirmedOutreach30d: (messages.data || []).filter((message: any) => message.direction === "outbound" && message.delivery_state === "delivery_confirmed").length,
-            deliveryUnconfirmedOutreach30d: (messages.data || []).filter((message: any) => message.direction === "outbound" && ["delivery_unconfirmed", "uncertain"].includes(message.delivery_state)).length,
-            bouncedOutreach30d: (messages.data || []).filter((message: any) => message.direction === "outbound" && message.delivery_state === "bounced").length,
-            recordedInboundReplies30d: (messages.data || []).filter((message: any) => message.direction === "inbound" && !["automatic_reply", "delivery_notification"].includes(message.classification)).length,
-            automaticInboundReplies30d: (messages.data || []).filter((message: any) => message.direction === "inbound" && ["automatic_reply", "delivery_notification"].includes(message.classification)).length,
-            bookedCalls: (calls.data || []).filter((call: any) => !["cancelled", "declined"].includes(call.status)).length,
-            proposals: (proposals.data || []).length,
-            convertedProspects: (prospects.data || []).filter((prospect: any) => Boolean(prospect.converted_at)).length,
-            activeStripeLinkedServices: (customerServices.data || []).filter((service: any) => service.status === "active" && Boolean(service.stripe_subscription_id)).length,
-            checkoutCompletedWebhookEvents30d: completedCheckoutWebhooks,
-          },
-          notes: [
-            "Tracking events are not proof of a saved or qualified lead.",
-            "A checkout webhook is not proof of a currently paying customer; test transactions can be recorded.",
-            "Missing lead references may be test records that were deleted. Do not recreate them from events.",
-            "Counts represent records in the connected studio database, not external email or payments.",
-          ],
-        });
-      } catch (error: any) {
-        console.error("Revenue health overview failed:", error?.message || error);
-        return res.status(503).json({ error: "Revenue integrity checks temporarily unavailable" });
-      }
-    },
-  );
-
-  // Operator-invoked, idempotent repair for real saved enquiries only.
-  // Missing tracking event IDs are deliberately never turned into CRM leads.
-  app.post(
-    "/api/admin/revenue-health/repair-follow-ups",
-    authenticate,
-    superAdminOnly,
-    rateLimit({ windowMs: 60 * 60 * 1000, max: 3, keyPrefix: "repair-sales-followups", key: (req) => req.user?.id || getClientIp(req) }),
-    async (_req: any, res: any) => {
-      try {
-        const [leads, tasks] = await Promise.all([
-          supabaseAdmin.from("leads").select("id,status,next_follow_up_at,automation_next_action,created_at").eq("status","new").limit(1000),
-          supabaseAdmin.from("sales_tasks").select("lead_id,status,task_type").not("lead_id","is",null).limit(2000),
-        ]);
-        if (leads.error || tasks.error) throw leads.error || tasks.error;
-        const tasked = new Set((tasks.data || []).filter((task: any) =>
-          ["open", "completed"].includes(String(task.status)) && task.task_type === "new_lead_response"
-        ).map((task: any) => task.lead_id));
-        const missing = (leads.data || []).filter((lead: any) => !tasked.has(lead.id));
-        let created = 0;
-        const failed: string[] = [];
-        for (const lead of missing) {
-          const { error } = await supabaseAdmin.from("sales_tasks").insert({
-            lead_id: lead.id,
-            title: "Respond to saved website enquiry",
-            task_type: "new_lead_response",
-            status: "open",
-            priority: "high",
-            due_at: lead.next_follow_up_at || new Date().toISOString(),
-            notes: lead.automation_next_action || "Review this saved enquiry and respond personally. Task recovered by revenue integrity check.",
-          });
-          if (error) failed.push(lead.id);
-          else created++;
-        }
-        res.setHeader("Cache-Control", "no-store");
-        return res.json({ reviewedNewLeads: (leads.data || []).length, created, failedCount: failed.length, success: failed.length === 0 });
-      } catch (error: any) {
-        console.error("Lead follow-up recovery failed:", error?.message || error);
-        return res.status(503).json({ error: "Could not repair follow-up tasks. No lead records were modified." });
-      }
-    },
-  );
 
   app.get(
     "/api/admin/leads",
@@ -5348,20 +4150,12 @@ async function startServer() {
     },
   );
 
-  const getPilotRelease=async(id:string)=>{try{return (await readPilotControls(supabaseAdmin,previewClaimSecret())).releases[id]||null;}catch{return null;}};
-  app.get("/api/admin/commercial-pilot-controls",authenticate,superAdminOnly,async(_req:any,res:any)=>{try{const {releases,updatedAt}=await readPilotControls(supabaseAdmin,previewClaimSecret());res.setHeader("Cache-Control","no-store");return res.json({releases,updatedAt});}catch{return res.status(503).json({error:"Pilot release settings unavailable."});}});
-  app.patch("/api/admin/commercial-pilot-controls",authenticate,superAdminOnly,rateLimit({windowMs:60000,max:12,keyPrefix:"pilot-release"}),async(req:any,res:any)=>{
-    const body=validateBody(z.object({id:z.enum(["conversion-sprint","website-care","agency-partner"]),enabled:z.boolean(),terms:z.string().trim().min(20).max(3000),confirmation:z.literal("APPROVE COMMERCIAL PILOT")}).strict(),req,res);if(!body)return;
-    try{const current=await readPilotControls(supabaseAdmin,previewClaimSecret());const release={enabled:body.enabled,terms:body.terms,approvedAt:new Date().toISOString(),approvedBy:req.user.id};const content={...current.raw,[body.id]:{...release,signature:signPilotRelease(body.id,release,previewClaimSecret())}};
-    const result=current.updatedAt?await supabaseAdmin.from("settings").update({content,updated_at:release.approvedAt}).eq("id",PILOT_SETTINGS_ID).eq("updated_at",current.updatedAt).select("id").maybeSingle():await supabaseAdmin.from("settings").insert({id:PILOT_SETTINGS_ID,content,updated_at:release.approvedAt}).select("id").maybeSingle();
-    if(result.error||!result.data)return res.status(409).json({error:"Settings changed; refresh and retry."});return res.json({success:true,release});}catch{return res.status(503).json({error:"Pilot release setting could not be saved."});}
-  });
   // Explicit owner approval; approval signature binds the exact scoped quote.
   app.post("/api/admin/proposals/:proposalId/approve-pilot", authenticate, superAdminOnly, async(req:any,res:any)=>{
     if(!UUID_SCHEMA.safeParse(req.params.proposalId).success||req.body?.confirm!==true)return res.status(400).json({error:"Explicit approval required"});
     const {data:row,error}=await supabaseAdmin.from("proposals").select("*").eq("id",req.params.proposalId).maybeSingle();
     if(error||!row||row.status!=="Draft"||!row.config?.pilotId||!proposalCharge(row)||proposalExpired(row)||row.checkout_url)return res.status(409).json({error:"Review a current, unpaid scoped pilot draft first."});
-    const release=await getPilotRelease(row.config.pilotId);
+    const release=await getPilotRelease(supabaseAdmin,row.config.pilotId,previewClaimSecret());
     if(!release?.enabled)return res.status(409).json({error:"Pilot release is disabled. Approve the service in Commercial execution first."});
     const config={...row.config,approvalState:"approved",approvedAt:new Date().toISOString(),approvedBy:req.user.id,releaseApprovedAt:release.approvedAt,approvalSignature:quoteSignature(row,previewClaimSecret())};
     const {data:updated,error:writeError}=await supabaseAdmin.from("proposals").update({config,updated_at:new Date().toISOString()}).eq("id",row.id).eq("updated_at",row.updated_at).select("id").maybeSingle();
@@ -5397,7 +4191,7 @@ async function startServer() {
       if(proposal.config?.acceptance?.quoteSignature!==quoteSignature(proposal,previewClaimSecret()))return res.status(409).json({error:"Accepted quote has changed or is legacy. Obtain acceptance of a new quote."});
       if(!charge)return res.status(409).json({error:"Quote terms could not be verified. Issue a new quote."});
       const pilot=Boolean(proposal.config?.pilotId);
-      if(pilot){const release=await getPilotRelease(proposal.config.pilotId);if(!release?.enabled||release.approvedAt!==proposal.config.releaseApprovedAt||profile.role!=="super_admin"||!approvedPilot(proposal,previewClaimSecret()))return res.status(403).json({error:"Pilot payments are not approved for these release terms."});}
+      if(pilot){const release=await getPilotRelease(supabaseAdmin,proposal.config.pilotId,previewClaimSecret());if(!release?.enabled||release.approvedAt!==proposal.config.releaseApprovedAt||profile.role!=="super_admin"||!approvedPilot(proposal,previewClaimSecret()))return res.status(403).json({error:"Pilot payments are not approved for these release terms."});}
       let planId="";
       if(!pilot){
         const {data:product,error:priceError}=await supabaseAdmin.from("commercial_products").select("slug,entitlement_plan_slug,commercial_market_prices!inner(currency,recurring_monthly_price,recurring_setup_fee,minimum_term_months,recurring_config_status,active)").eq("slug",proposal.config.commercialProductSlug).eq("active",true).eq("commercial_market_prices.market","INTL").eq("commercial_market_prices.active",true).maybeSingle();
@@ -5487,7 +4281,7 @@ async function startServer() {
         if (leadEmail && leadEmail !== body.email.toLowerCase()) return res.status(403).json({ error: "Use the email address that received this proposal." });
         if(!leadEmail)return res.status(409).json({error:"This proposal needs a verified recipient email. Ask for a lead-linked quote."});
         if(proposal.config?.payment?.paidAt)return res.json({success:true,paid:true,checkoutUrl:null});
-        if(proposal.config?.pilotId){const release=await getPilotRelease(proposal.config.pilotId);if(!release?.enabled||release.approvedAt!==proposal.config.releaseApprovedAt)return res.status(409).json({error:"This service quote needs updated commercial approval."});}
+        if(proposal.config?.pilotId){const release=await getPilotRelease(supabaseAdmin,proposal.config.pilotId,previewClaimSecret());if(!release?.enabled||release.approvedAt!==proposal.config.releaseApprovedAt)return res.status(409).json({error:"This service quote needs updated commercial approval."});}
         if(proposal.status==="Accepted"&&proposal.config?.acceptance?.termsAcceptedAt){if(proposal.config.acceptance.quoteSignature!==quoteSignature(proposal,previewClaimSecret()))return res.status(409).json({error:"Quote changed; request a new quote."});return res.json({success:true,checkoutUrl:proposal.checkout_url||null});}
         const acceptedAt = new Date().toISOString();
         const acceptance = { termsAcceptedAt: acceptedAt, termsVersion: COMMERCIAL_TERMS_VERSION, quoteSignature:quoteSignature(proposal,previewClaimSecret()) };
@@ -5782,223 +4576,32 @@ async function startServer() {
 
   registerIntegrationApiKeyRoutes({ app, authenticate, supabaseAdmin, assertBusinessAdminAccess, handleAccessError, safeErrorMessage, generateIntegrationApiKey, hashIntegrationApiKey });
 
-  // Approval-first sales automation. Cron and manual runs share conditional
-  // database claims and provider idempotency keys; uncertain sends need review.
-  app.post("/api/admin/prospects/:prospectId/recalculate-score", authenticate, async (req: any, res) => {
-    try {
-      const profile = await getProfileForUser(req.user.id);
-      if (!canManageSalesOperations(profile)) return res.status(403).json({ error: "Sales access required" });
-      const { data: prospect, error } = await supabaseAdmin.from("prospects").select("*").eq("id", req.params.prospectId).maybeSingle();
-      if (error) throw error;
-      if (!prospect) return res.status(404).json({ error: "Prospect not found" });
-      const score = scoreProspect(prospect, new Date());
-      const { data, error: updateError } = await supabaseAdmin.from("prospects").update({
-        qualification_score: score.score, qualification_category: score.category,
-        score_factors: score.factors, qualification_component_scores: score.componentScores,
-        recommended_next_action: score.recommendedNextAction, scoring_version: score.version,
-        qualification_score_version: score.version, scored_at: score.calculatedAt,
-        qualification_calculated_at: score.calculatedAt, updated_at: new Date().toISOString(),
-      }).eq("id", prospect.id).select("*").single();
-      if (updateError) throw updateError;
-      return res.json({ prospect: data, score });
-    } catch (error: any) {
-      return res.status(500).json({ error: "Prospect score could not be recalculated" });
-    }
+  registerProspectImportRoutes({
+    app,
+    authenticate,
+    supabaseAdmin,
+    getProfileForUser,
+    canManageSalesOperations,
+    validateBody,
+    z,
+    uuidSchema: UUID_SCHEMA,
+    publicUrlSchema: PUBLIC_URL_SCHEMA,
+    parseProspectCsv,
+    attachUploaderOutreachDeclaration,
+    scoreProspect,
+    publishJobToQstash,
+    getJobWorkerSecret,
+    qstashConfigured: Boolean(process.env.QSTASH_TOKEN),
+    processQueuedJob,
+    publicAppUrl,
+    processRateLimit: rateLimit({
+      windowMs: 60 * 1000,
+      max: 6,
+      keyPrefix: "admin-import-audit-process",
+      key: (req) => req.user?.id || getClientIp(req),
+    }),
+    waitUntil,
   });
-
-  app.post("/api/admin/prospects/import", authenticate, async (req: any, res) => {
-    try {
-      const profile = await getProfileForUser(req.user.id);
-      if (!canManageSalesOperations(profile)) return res.status(403).json({ error: "Sales access required" });
-      const body = validateBody(z.object({ csv: z.string().min(1).max(500000) }), req, res);
-      if (!body) return;
-      let parsed;
-      try { parsed = parseProspectCsv(body.csv); }
-      catch (error: any) { return res.status(400).json({ error: error.message }); }
-      const domains = new Set<string>(); const emails = new Set<string>(); const names = new Set<string>();
-      const domainKey = (value: string) => String(value || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
-      // Read every page rather than silently checking only PostgREST's first 1,000 records.
-      for (let offset = 0; ; offset += 1000) {
-        if (offset >= 20000) return res.status(409).json({ error: "Large-list import needs a dedicated duplicate review before adding more prospects." });
-        const { data, error } = await supabaseAdmin.from("prospects").select("id,name,location,domain,contact_email").order("id").range(offset, offset + 999);
-        if (error) throw error;
-        for (const row of data || []) {
-          if (row.domain) domains.add(domainKey(row.domain));
-          if (row.contact_email) emails.add(row.contact_email.trim().toLowerCase());
-          names.add(`${String(row.name || "").trim().toLowerCase()}|${String(row.location || "").trim().toLowerCase()}`);
-        }
-        if ((data || []).length < 1000) break;
-      }
-      const skippedReasons = { withinFile: parsed.duplicates, existingEmail: 0, existingDomain: 0, existingBusiness: 0 };
-      const rows = parsed.prospects.filter((row) => {
-        const businessKey = `${row.name.toLowerCase()}|${(row.location || "").toLowerCase()}`;
-        if (row.contact_email && emails.has(row.contact_email)) { skippedReasons.existingEmail++; return false; }
-        if (row.domain && domains.has(row.domain)) { skippedReasons.existingDomain++; return false; }
-        if (names.has(businessKey)) { skippedReasons.existingBusiness++; return false; }
-        if (row.domain) domains.add(row.domain);
-        if (row.contact_email) emails.add(row.contact_email);
-        names.add(businessKey);
-        return true;
-      });
-      const duplicates = Object.values(skippedReasons).reduce((total, n) => total + n, 0);
-      if (!rows.length) return res.json({ prospects: [], imported: 0, duplicates, skippedReasons, submitted: parsed.prospects.length + parsed.duplicates });
-      // CSV upload is the operator's declaration of authority for manual outreach.
-      // Preserve provenance without inventing a recipient opt-in or overriding suppression.
-      const importedAt = new Date().toISOString();
-      const { data, error } = await supabaseAdmin.from("prospects").insert(
-        rows.map((row) => {
-          const imported = { ...attachUploaderOutreachDeclaration(row, importedAt), created_by: req.user.id };
-          const score = scoreProspect(imported as any, new Date(importedAt));
-          return { ...imported, qualification_score: score.score, qualification_category: score.category,
-            qualification_component_scores: score.componentScores, qualification_score_version: score.version,
-            qualification_calculated_at: score.calculatedAt, recommended_next_action: score.recommendedNextAction };
-        }),
-      ).select("*");
-      if (error) throw error;
-      // Importing prospects schedules evidence-based website checks without
-      // blocking the CSV response or triggering any unsolicited emails.
-      const importBatchId = crypto.randomUUID();
-      const imported = data || [];
-      const auditCandidates: Array<{ prospect: any; url: string }> = [];
-      const auditSkipped: Array<{ prospectId: string; name: string; domain: string; status: string; reason: string }> = [];
-      for (const prospect of imported) {
-        const domain = String(prospect.domain || "").trim();
-        if (!domain) {
-          auditSkipped.push({ prospectId: prospect.id, name: prospect.name, domain: "", status: "unknown", reason: "No website URL supplied; research is required" });
-          continue;
-        }
-        const url = /^https?:\/\//i.test(domain) ? domain : `https://${domain}`;
-        const parsedUrl = PUBLIC_URL_SCHEMA.safeParse(url);
-        if (!parsedUrl.success || new URL(url).username || new URL(url).password) {
-          auditSkipped.push({ prospectId: prospect.id, name: prospect.name, domain, status: "invalid_url", reason: "Invalid public website URL" });
-          continue;
-        }
-        auditCandidates.push({ prospect, url: parsedUrl.data });
-      }
-      let auditJobs: any[] = [];
-      let auditQueueError: string | null = null;
-      if (auditCandidates.length) {
-        const jobs = auditCandidates.map(({ prospect, url }) => ({
-          job_type: "website_audit",
-          status: "queued",
-          user_id: req.user.id,
-          priority: 80,
-          max_attempts: 3,
-          idempotency_key: `prospect-import-website-audit:${prospect.id}`,
-          payload: {
-            importBatchId, prospectId: prospect.id, url,
-            businessName: String(prospect.name || "").slice(0, 160),
-            industry: String(prospect.industry || "").slice(0, 160),
-            reportAccessKey: crypto.randomBytes(32).toString("hex"),
-          },
-        }));
-        const created = await supabaseAdmin.from("async_jobs").insert(jobs).select("id,status,payload");
-        if (created.error) {
-          auditQueueError = "Audit queue could not be created. The prospects were imported but their audits need retry.";
-          console.warn("[ProspectImportAudits] Queue failed:", created.error.message);
-        } else {
-          auditJobs = created.data || [];
-          // Dispatch jobs after responding. QStash runs the existing hardened audit
-          // worker. The recurring cron independently recovers undelivered jobs.
-          const dispatchJobs = async () => {
-            let next = 0;
-            const workers = Array.from({ length: Math.min(12, auditJobs.length) }, async () => {
-              while (next < auditJobs.length) {
-                const job = auditJobs[next++];
-                try { await publishJobToQstash(job.id); }
-                catch (dispatchError: any) { console.warn("[ProspectImportAudits] Dispatch deferred to recovery:", job.id, dispatchError?.message); }
-              }
-            });
-            await Promise.all(workers);
-          };
-          const background = process.env.QSTASH_TOKEN && getJobWorkerSecret()
-            ? dispatchJobs()
-            : Promise.all(auditJobs.slice(0, 4).map(async (job: any) => {
-                // Accelerate the first few audits even without an external queue.
-                // All remaining jobs persist for authenticated batch processing
-                // and scheduled recovery, independent of the uploader's browser.
-                try { await processQueuedJob(job.id); }
-                catch (error: any) { console.warn("[ProspectImportAudits] Initial processing deferred:", job.id, error?.message); }
-              }));
-          if (process.env.VERCEL === "1") waitUntil(background);
-          else void background;
-        }
-      }
-      res.setHeader("Cache-Control", "private, no-store");
-      return res.status(201).json({
-        prospects: imported, imported: imported.length, duplicates, skippedReasons,
-        submitted: parsed.prospects.length + parsed.duplicates, importBatchId,
-        auditsQueued: auditJobs.length, auditSkipped, auditQueueError,
-      });
-    } catch {
-      return res.status(503).json({ error: "Prospect import could not be completed. Please retry; existing records will be checked again." });
-    }
-  });
-
-  app.get("/api/admin/prospects/import-audits/:batchId", authenticate, async (req: any, res: any) => {
-    if (!UUID_SCHEMA.safeParse(req.params.batchId).success) return res.status(400).json({ error: "Invalid import batch" });
-    try {
-      const profile = await getProfileForUser(req.user.id);
-      if (!canManageSalesOperations(profile)) return res.status(403).json({ error: "Sales access required" });
-      const { data, error } = await supabaseAdmin.from("async_jobs")
-        .select("id,status,payload,result,last_error,created_at,updated_at,completed_at")
-        .eq("job_type", "website_audit")
-        .eq("user_id", req.user.id)
-        .contains("payload", { importBatchId: req.params.batchId })
-        .order("created_at", { ascending: true }).limit(500);
-      if (error) throw error;
-      const audits = (data || []).map((job: any) => {
-        const report = job.status === "completed" ? job.result?.report : null;
-        const findings = Array.isArray(report?.findings) ? report.findings : [];
-        const reportKey = String(job.payload?.reportAccessKey || "");
-        return {
-          id: job.id,
-          prospectId: job.payload?.prospectId || null,
-          name: job.payload?.businessName || "Prospect",
-          domain: job.payload?.url || "",
-          status: job.status,
-          findingsCount: report ? findings.length : null,
-          highPriorityCount: report ? findings.filter((finding: any) => finding.priority === "high").length : null,
-          summary: report ? String(report.summary || "") : null,
-          topFinding: findings[0]?.title || null,
-          reportUrl: report && reportKey ? `${publicAppUrl()}/website-audit?report=${encodeURIComponent(job.id)}&key=${encodeURIComponent(reportKey)}` : null,
-          error: job.status === "failed" ? String(job.last_error || "The audit could not be completed.") : null,
-          completedAt: job.completed_at,
-        };
-      });
-      res.setHeader("Cache-Control", "private, no-store");
-      return res.json({ importBatchId: req.params.batchId, audits });
-    } catch (error: any) {
-      return res.status(503).json({ error: "Import audit results are temporarily unavailable." });
-    }
-  });
-
-  app.post("/api/admin/prospects/import-audits/:batchId/process", authenticate,
-    rateLimit({ windowMs: 60 * 1000, max: 6, keyPrefix: "admin-import-audit-process", key: (req) => req.user?.id || getClientIp(req) }),
-    async (req: any, res: any) => {
-      if (!UUID_SCHEMA.safeParse(req.params.batchId).success) return res.status(400).json({ error: "Invalid import batch" });
-      try {
-        const profile = await getProfileForUser(req.user.id);
-        if (!canManageSalesOperations(profile)) return res.status(403).json({ error: "Sales access required" });
-        const { data, error } = await supabaseAdmin.from("async_jobs")
-          .select("id").eq("job_type", "website_audit").eq("user_id", req.user.id)
-          .contains("payload", { importBatchId: req.params.batchId })
-          .eq("status", "queued").lte("run_after", new Date().toISOString())
-          .order("created_at", { ascending: true }).limit(4);
-        if (error) throw error;
-        const results = await Promise.all((data || []).map((job: any) => processQueuedJob(job.id)));
-        res.setHeader("Cache-Control", "private, no-store");
-        return res.json({
-          processed: results.filter((item) => item.processed).length,
-          completed: results.filter((item) => item.job?.status === "completed").length,
-          queuedForRetry: results.filter((item) => item.job?.status === "failed").length,
-        });
-      } catch (error: any) {
-        console.warn("[ProspectImportAudits] Batch processing failed:", error?.message || error);
-        return res.status(503).json({ error: "Automatic audit processing is temporarily unavailable." });
-      }
-    },
-  );
 
   registerSalesInboxRoutes({ app, authenticate, supabaseAdmin, getProfileForUser, canManageSalesOperations, uuidSchema: UUID_SCHEMA, publicAppUrl });
   registerProspectLifecycleRoutes({
@@ -6016,268 +4619,19 @@ async function startServer() {
 
   registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getProfileForUser, validateBody, uuidSchema: UUID_SCHEMA });
 
-  app.post("/api/admin/prospects/:prospectId/convert", authenticate, async (req: any, res: any) => {
-    const prospectId = String(req.params.prospectId || "");
-    if (!UUID_SCHEMA.safeParse(prospectId).success) {
-      return res.status(400).json({ error: "Invalid prospect ID" });
-    }
-    const body = validateBody(
-      z.object({
-        productSlug: z.enum(["personal-profile", "managed-website", "website-growth", "growth-partner", "custom-website"]).default("managed-website"),
-        market: z.enum(["MY", "SG", "GB", "INTL"]).default("INTL"),
-        termMonths: z.number().int().min(1).max(120).optional(),
-        setupFee: z.number().finite().min(0).max(1000000).default(0),
-        recurringFee: z.number().finite().min(0).max(1000000).default(0),
-        customerName: z.string().trim().min(1).max(160).optional(),
-        contactName: z.string().trim().max(160).optional().nullable(),
-        contactEmail: z.string().trim().email().max(320).optional().nullable(),
-        contactPhone: z.string().trim().max(60).optional().nullable(),
-        contactWhatsapp: z.string().trim().max(60).optional().nullable(),
-      }).strict(),
-      req,
-      res,
-    );
-    if (!body) return;
-
-    try {
-      const profile = await getProfileForUser(req.user.id);
-      if (!canManageSalesOperations(profile)) {
-        return res.status(403).json({ error: "Sales access required" });
-      }
-
-      const { data: prospect, error: prospectError } = await supabaseAdmin
-        .from("prospects")
-        .select("*")
-        .eq("id", prospectId)
-        .maybeSingle();
-      if (prospectError) throw prospectError;
-      if (!prospect) return res.status(404).json({ error: "Prospect not found" });
-
-      const now = new Date().toISOString();
-      const businessId = prospect.converted_business_id || salesRecordId(`prospect-business:${prospectId}`);
-      const projectId = salesRecordId(`prospect-project:${prospectId}`);
-      const onboardingId = salesRecordId(`prospect-onboarding:${prospectId}`);
-      const currencyByMarket: Record<string, string> = { MY: "MYR", SG: "SGD", GB: "GBP", INTL: "USD" };
-      const plan = ["website-growth", "growth-partner"].includes(body.productSlug) ? "growth" : "business";
-      let effectiveTermMonths = body.termMonths || COMMERCIAL_DEFAULT_COMMITMENT_MONTHS;
-      if (body.productSlug !== "custom-website" && body.termMonths === undefined) {
-        const { data: catalogueProduct } = await supabaseAdmin
-          .from("commercial_products")
-          .select("id,commercial_market_prices!inner(market,minimum_term_months,active)")
-          .eq("slug", body.productSlug)
-          .eq("commercial_market_prices.market", body.market)
-          .eq("commercial_market_prices.active", true)
-          .maybeSingle();
-        const cataloguePrice = catalogueProduct && (Array.isArray((catalogueProduct as any).commercial_market_prices)
-          ? (catalogueProduct as any).commercial_market_prices[0]
-          : (catalogueProduct as any).commercial_market_prices);
-        effectiveTermMonths = getMinimumTermMonths({ minimumTermMonths: cataloguePrice?.minimum_term_months });
-      }
-
-      let ownerId: string | null = null;
-      const prospectEmail = normalizeSalesEmail(body.contactEmail || prospect.contact_email);
-      const customerName = String(body.customerName || prospect.name || "New customer").trim().slice(0, 160);
-      const commercialAgreement = {
-        productSlug: body.productSlug, market: body.market, currency: currencyByMarket[body.market],
-        setupFee: body.setupFee, recurringFee: body.recurringFee, termMonths: effectiveTermMonths,
-        agreedAt: now, sourceProspectId: prospectId,
-      };
-      const customerContact = {
-        name: body.contactName || null, email: prospectEmail || null,
-        phone: body.contactPhone || prospect.contact_phone || null,
-        whatsapp: body.contactWhatsapp || prospect.contact_whatsapp || null,
-      };
-      if (prospectEmail) {
-        const { data: existingProfile } = await supabaseAdmin
-          .from("profiles")
-          .select("id,business_id,role")
-          .ilike("email", prospectEmail)
-          .maybeSingle();
-        if (
-          existingProfile &&
-          !existingProfile.business_id &&
-          !["super_admin", "platform_staff"].includes(existingProfile.role)
-        ) {
-          ownerId = existingProfile.id;
-        }
-      }
-
-      const { data: existingBusiness, error: existingBusinessError } = await supabaseAdmin
-        .from("businesses")
-        .select("id,owner_id,onboarding_steps")
-        .eq("id", businessId)
-        .maybeSingle();
-      if (existingBusinessError) throw existingBusinessError;
-
-      if (!existingBusiness) {
-        const { error: businessError } = await supabaseAdmin.from("businesses").insert({
-          id: businessId,
-          name: customerName,
-          owner_id: ownerId,
-          plan,
-          status: "pending",
-          subscription_status: "incomplete",
-          industry: prospect.industry || null,
-          location: prospect.location || null,
-          business_nature: prospect.notes ? String(prospect.notes).slice(0, 500) : prospect.industry || null,
-          lifecycle_stage: "onboarding",
-          lifecycle_stage_changed_at: now,
-          onboarding_started_at: now,
-          commercial_product_slug: body.productSlug,
-          commercial_market: body.market,
-          commercial_currency: currencyByMarket[body.market],
-          commercial_term_months: effectiveTermMonths,
-          onboarding_steps: {
-            commercialAgreement,
-            customerContact,
-            sourceProspect: { id: prospectId, previewUrl: prospect.preview_url || null, website: prospect.domain || null },
-          },
-          admin_notes: `Converted from prospect ${prospectId}. Agreed ${currencyByMarket[body.market]} ${body.setupFee} setup + ${body.recurringFee} recurring; ${effectiveTermMonths}-month initial commitment. Customer account/payment may still need to be attached.`,
-        });
-        if (businessError) throw businessError;
-      } else if (ownerId && !existingBusiness.owner_id) {
-        const { error: ownerError } = await supabaseAdmin
-          .from("businesses")
-          .update({ owner_id: ownerId })
-          .eq("id", businessId)
-          .is("owner_id", null);
-        if (ownerError) throw ownerError;
-      }
-
-      if (ownerId) {
-        const { error: profileUpdateError } = await supabaseAdmin
-          .from("profiles")
-          .update({ business_id: businessId, role: "business_admin", status: "active", onboarding_completed: false })
-          .eq("id", ownerId).is("business_id", null);
-        if (profileUpdateError) throw profileUpdateError;
-      }
-
-      let customerAccess: Record<string, any> = prospectEmail
-        ? { status: ownerId ? "existing_user_attached" : "invite_pending", email: prospectEmail }
-        : { status: "missing_customer_email" };
-      if (prospectEmail) {
-        try {
-          customerAccess = await deliverCustomerOnboardingInvite({
-            businessId,
-            businessName: customerName,
-            email: prospectEmail,
-            contactName: customerContact.name,
-            hasAccount: Boolean(ownerId),
-            requestId: "conversion-v1",
-          });
-        } catch (inviteError: any) {
-          console.warn("[Prospect Conversion] Customer onboarding invite could not be delivered:", inviteError?.message || inviteError);
-          customerAccess = {
-            status: ownerId ? "existing_user_attached" : "invite_delivery_pending",
-            email: prospectEmail,
-            onboardingUrl: customerOnboardingUrl(prospectEmail, Boolean(ownerId)),
-            error: "Invite delivery pending",
-          };
-        }
-      }
-      const onboardingSteps = {
-        commercialAgreement, customerContact,
-        sourceProspect: { id: prospectId, previewUrl: prospect.preview_url || null, website: prospect.domain || null },
-        customerAccess,
-      };
-      const { error: handoffUpdateError } = await supabaseAdmin.from("businesses").update({
-        commercial_product_slug: body.productSlug, commercial_market: body.market,
-        commercial_currency: currencyByMarket[body.market], commercial_term_months: effectiveTermMonths,
-        onboarding_steps: onboardingSteps, updated_at: now,
-      }).eq("id", businessId);
-      if (handoffUpdateError) throw handoffUpdateError;
-
-      const { error: onboardingError } = await supabaseAdmin.from("onboarding_sessions").upsert({
-        id: onboardingId,
-        business_id: businessId,
-        current_step: "Awaiting customer onboarding",
-        progress: 5,
-        status: "In Progress",
-        notes: prospectEmail
-          ? "Prospect converted. Collect the complete customer brief before production."
-          : "Prospect converted without an email address. Attach a customer account before onboarding.",
-        updated_at: now,
-      }, { onConflict: "id" });
-      if (onboardingError) throw onboardingError;
-
-      const { error: projectError } = await supabaseAdmin.from("projects").upsert({
-        id: projectId,
-        business_id: businessId,
-        type: "waas",
-        package_name: body.productSlug,
-        title: `${prospect.name} Managed Website`,
-        status: "awaiting_onboarding",
-        priority: prospect.opportunity_level === "high" ? "high" : "medium",
-        delivery_checklist: [],
-        creation_key: `prospect-conversion:${prospectId}`,
-        updated_at: now,
-      }, { onConflict: "id" });
-      if (projectError) throw projectError;
-
-      const { data: convertedProspect, error: updateError } = await supabaseAdmin
-        .from("prospects")
-        .update({
-          converted_business_id: businessId,
-          converted_at: prospect.converted_at || now,
-          outreach_status: "won",
-          status: "converted",
-          next_follow_up_at: null,
-          updated_at: now,
-        })
-        .eq("id", prospectId)
-        .select("*")
-        .single();
-      if (updateError) throw updateError;
-
-      await supabaseAdmin
-        .from("sales_tasks")
-        .update({ status: "completed", updated_at: now })
-        .eq("prospect_id", prospectId)
-        .eq("status", "open");
-
-      if (!prospect.converted_business_id) {
-        await supabaseAdmin.from("deal_stage_events").insert({
-          prospect_id: prospectId,
-          from_stage: prospect.outreach_status || prospect.status || null,
-          to_stage: "won",
-          event_type: "prospect_converted",
-          metadata: {
-            businessId,
-            projectId,
-            onboardingId,
-            productSlug: body.productSlug,
-            market: body.market,
-            currency: currencyByMarket[body.market],
-            setupFee: body.setupFee,
-            recurringFee: body.recurringFee,
-            termMonths: effectiveTermMonths,
-            customerName,
-            customerContact,
-            actorId: req.user.id,
-          },
-        });
-      }
-
-      return res.json({
-        success: true,
-        alreadyConverted: Boolean(prospect.converted_business_id),
-        prospect: convertedProspect,
-        business: {
-          id: businessId,
-          ownerId,
-          accountStatus: customerAccess.status,
-          onboardingPath: "/dashboard/onboarding",
-          customerAccess,
-        },
-        project: { id: projectId, status: "awaiting_onboarding" },
-        onboarding: { id: onboardingId, progress: 5 },
-        commercial: commercialAgreement,
-        contact: customerContact,
-      });
-    } catch (error: any) {
-      console.error("[Prospect Conversion] Failed:", error?.message || error);
-      return res.status(503).json({ error: "Prospect could not be converted. No duplicate customer should be created on retry." });
-    }
+  registerProspectConversionRoutes({
+    app,
+    authenticate,
+    UUID_SCHEMA,
+    validateBody,
+    z,
+    getProfileForUser,
+    canManageSalesOperations,
+    supabaseAdmin,
+    salesRecordId,
+    normalizeSalesEmail,
+    deliverCustomerOnboardingInvite,
+    customerOnboardingUrl,
   });
 
   app.post(
@@ -7150,64 +5504,9 @@ async function startServer() {
     processDueSalesMessages, safeErrorMessage,
   });
 
-  app.get("/api/admin/otc-waivers", authenticate, superAdminOnly, async (_req:any,res:any)=>{
-    const [waivers,businesses]=await Promise.all([
-      supabaseAdmin.from("commercial_otc_waivers").select("scope,business_id,waived,reason,updated_at").order("updated_at",{ascending:false}),
-      supabaseAdmin.from("businesses").select("id,name,commercial_market").order("name").limit(500),
-    ]);
-    if(waivers.error || businesses.error)return res.status(503).json({error:"OTC waiver controls unavailable"});
-    return res.json({waivers:waivers.data||[],businesses:businesses.data||[]});
-  });
-  app.patch("/api/admin/otc-waivers/global", authenticate, superAdminOnly, async (req:any,res:any)=>{
-    const body=validateBody(z.object({waived:z.boolean(),reason:z.string().trim().max(500)}).strict(),req,res);
-    if(!body)return;
-    if(body.waived&&!body.reason)return res.status(400).json({error:"Enter a reason for enabling the global waiver."});
-    const old=await supabaseAdmin.from("commercial_otc_waivers").select("waived").eq("scope","global").single();
-    if(old.error)return res.status(503).json({error:"Unable to load global waiver"});
-    const update=await supabaseAdmin.from("commercial_otc_waivers")
-      .update({waived:body.waived,reason:body.reason,updated_by:req.user.id,updated_at:new Date().toISOString()})
-      .eq("scope","global").select("scope,waived,reason,updated_at").single();
-    if(update.error)return res.status(503).json({error:"Unable to save global waiver"});
-    const audit=await supabaseAdmin.from("admin_action_audit_logs").insert({
-      actor_user_id:req.user.id,actor_email:req.user.email||null,
-      action_type:"otc_global_waiver_changed",target_type:"catalogue",target_id:"global",
-      target_label:"Global OTC waiver",metadata:{from:old.data.waived,to:body.waived,reason:body.reason},
-    });
-    if(audit.error)console.error("OTC global waiver audit failed:",audit.error.message);
-    return res.json({waiver:update.data});
-  });
-  app.patch("/api/admin/otc-waivers/customers/:businessId", authenticate, superAdminOnly, async (req:any,res:any)=>{
-    const id=String(req.params.businessId||"");
-    if(!UUID_SCHEMA.safeParse(id).success)return res.status(400).json({error:"Invalid customer ID"});
-    const body=validateBody(z.object({waived:z.boolean(),reason:z.string().trim().max(500)}).strict(),req,res);
-    if(!body)return;
-    if(body.waived&&!body.reason)return res.status(400).json({error:"Enter a reason for the customer waiver."});
-    const business=await supabaseAdmin.from("businesses").select("id,name").eq("id",id).maybeSingle();
-    if(business.error)return res.status(503).json({error:"Unable to check customer"});
-    if(!business.data)return res.status(404).json({error:"Customer not found"});
-    const old=await supabaseAdmin.from("commercial_otc_waivers").select("waived").eq("scope","customer").eq("business_id",id).maybeSingle();
-    if(old.error)return res.status(503).json({error:"Unable to check previous waiver"});
-    const update=await supabaseAdmin.from("commercial_otc_waivers").upsert({
-      scope:"customer",business_id:id,waived:body.waived,reason:body.reason,
-      updated_by:req.user.id,updated_at:new Date().toISOString(),
-    },{onConflict:"business_id"}).select("scope,business_id,waived,reason,updated_at").single();
-    if(update.error)return res.status(503).json({error:"Unable to save customer waiver"});
-    const audit=await supabaseAdmin.from("admin_action_audit_logs").insert({
-      actor_user_id:req.user.id,actor_email:req.user.email||null,
-      action_type:"otc_customer_waiver_changed",target_type:"business",target_id:id,target_label:business.data.name,
-      metadata:{from:old.data?.waived||false,to:body.waived,reason:body.reason},
-    });
-    if(audit.error)console.error("OTC customer waiver audit failed:",audit.error.message);
-    return res.json({waiver:update.data});
-  });
-  app.get("/api/account/otc-waiver", authenticate, async (req:any,res:any)=>{
-    const id=String(req.query.businessId||"");
-    if(!UUID_SCHEMA.safeParse(id).success)return res.status(400).json({error:"Invalid customer ID"});
-    try {
-      await assertBusinessAdminAccess(req.user.id,id);
-      const source=await resolveOtcWaiver(id);
-      return res.json({waived:Boolean(source),source});
-    }catch(error){return res.status(403).json({error:"Could not verify customer waiver"});}
+  registerOtcWaiverRoutes({
+    app, authenticate, superAdminOnly, supabaseAdmin, validateBody, z,
+    UUID_SCHEMA, assertBusinessAdminAccess, resolveOtcWaiver,
   });
   registerPublicCommercialRoutes({
     app, supabaseAdmin, rateLimit, refreshLaunchFlags, resolveOtcWaiver, commercialCurrencyForMarket,
@@ -7309,79 +5608,8 @@ async function startServer() {
 
   registerMonthlyGrowthReportRoutes({ app, authenticate, superAdminOnly, supabaseAdmin, refreshLaunchFlags, validateBody, uuidSchema: UUID_SCHEMA });
 
-  app.get("/api/admin/contracts/renewals", authenticate, superAdminOnly, async (req: any, res: any) => {
-    const horizonDays = Math.min(Math.max(Number(req.query.horizonDays || 60), 1), 365);
-    const horizon = new Date(Date.now() + horizonDays * 86400000).toISOString().slice(0, 10);
-    const { data, error } = await supabaseAdmin.from("user_subscriptions")
-      .select("id,user_id,commercial_product_slug,commercial_market,status,renewal_state,minimum_term_end_date,cancel_at_period_end,last_payment_status,payment_failure_count")
-      .lte("minimum_term_end_date", horizon)
-      .not("renewal_state", "eq", "cancelled")
-      .order("minimum_term_end_date", { ascending: true })
-      .limit(200);
-    if (error) return res.status(503).json({ error: "Contract renewals are temporarily unavailable" });
-    const subscriptions = data || [];
-    const userIds = Array.from(new Set(subscriptions.map((item: any) => item.user_id).filter(Boolean)));
-    const { data: profiles, error: profileError } = userIds.length
-      ? await supabaseAdmin.from("profiles").select("id,business_id").in("id", userIds)
-      : { data: [], error: null };
-    if (profileError) return res.status(503).json({ error: "Renewal customer associations are temporarily unavailable" });
-    const businessByUser = new Map((profiles || []).map((profile: any) => [profile.id, profile.business_id]));
-    const businessIds = Array.from(new Set((profiles || []).map((profile: any) => profile.business_id).filter(Boolean)));
-    const { data: businesses, error: businessError } = businessIds.length
-      ? await supabaseAdmin.from("businesses").select("id,name,plan").in("id", businessIds)
-      : { data: [], error: null };
-    if (businessError) return res.status(503).json({ error: "Renewal business names are temporarily unavailable" });
-    const businessById = new Map((businesses || []).map((business: any) => [business.id, business]));
-    return res.json({ horizonDays, renewals: subscriptions.map((subscription: any) => {
-      const businessId = businessByUser.get(subscription.user_id) || null;
-      const business = businessId ? businessById.get(businessId) : null;
-      return {
-        ...subscription,
-        business_id: businessId,
-        business_name: business?.name || null,
-        business_plan: business?.plan || null,
-        attribution_status: business ? "matched" : "unmatched",
-      };
-    }) });
-  });
-
-  // Customer-specific commitment override. The commercial catalogue remains
-  // the default source of truth; a super admin may set a negotiated term for
-  // a specific customer. Null restores the current catalogue term.
-  app.patch("/api/admin/businesses/:businessId/contract-term", authenticate, superAdminOnly, async (req: any, res: any) => {
-    const businessId = String(req.params.businessId || "");
-    if (!UUID_SCHEMA.safeParse(businessId).success) return res.status(400).json({ error: "Invalid business ID" });
-    const body = validateBody(z.object({ termMonths: z.number().int().min(1).max(120).nullable() }).strict(), req, res);
-    if (!body) return;
-    const { data: current, error: readError } = await supabaseAdmin.from("businesses").select("id,name,commercial_term_months,commercial_product_slug,commercial_market").eq("id", businessId).maybeSingle();
-    if (readError) return res.status(503).json({ error: "Business could not be loaded" });
-    if (!current) return res.status(404).json({ error: "Business not found" });
-    let effectiveTermMonths = body.termMonths;
-    if (effectiveTermMonths === null && current.commercial_product_slug && current.commercial_market) {
-      const { data: catalogueProduct } = await supabaseAdmin
-        .from("commercial_products")
-        .select("id,commercial_market_prices!inner(market,minimum_term_months,active)")
-        .eq("slug", current.commercial_product_slug)
-        .eq("commercial_market_prices.market", current.commercial_market)
-        .eq("commercial_market_prices.active", true)
-        .maybeSingle();
-      const cataloguePrice = catalogueProduct && (Array.isArray((catalogueProduct as any).commercial_market_prices)
-        ? (catalogueProduct as any).commercial_market_prices[0]
-        : (catalogueProduct as any).commercial_market_prices);
-      effectiveTermMonths = getMinimumTermMonths({ minimumTermMonths: cataloguePrice?.minimum_term_months });
-    }
-    const { data, error } = await supabaseAdmin.from("businesses").update({ commercial_term_months: effectiveTermMonths }).eq("id", businessId).select("id,name,commercial_term_months").single();
-    if (error) return res.status(400).json({ error: "Contract term could not be updated" });
-    await supabaseAdmin.from("admin_action_audit_logs").insert({
-      actor_user_id: req.user.id,
-      action_type: "business.contract_term_updated",
-      target_type: "business",
-      target_id: businessId,
-      target_label: current.name || businessId,
-      metadata: { previousTermMonths: current.commercial_term_months, requestedTermMonths: body.termMonths, effectiveTermMonths },
-    });
-    return res.json({ business: data, effectiveTermMonths });
-  });
+  // Keep renewal projections and negotiated commitment overrides together in the commercial admin boundary.
+  registerAdminContractRoutes({ app, authenticate, superAdminOnly, supabaseAdmin, UUID_SCHEMA, z, validateBody, getMinimumTermMonths });
 
   app.patch("/api/admin/commercial-catalogue/prices/:id", authenticate, superAdminOnly, async (req: any, res: any) => {
     const id = String(req.params.id || "");
@@ -9594,367 +7822,35 @@ async function startServer() {
 
   registerDashboardSummaryRoutes({ app, authenticate, supabaseAdmin, safeErrorMessage });
 
-  // Affiliate Endpoints
-  app.post("/api/affiliate/track-click", async (req, res) => {
-    try {
-      const referralCode = String(req.body?.referralCode || "").trim();
-      const visitorId = String(req.body?.visitorId || "").trim();
-      const sourceUrl = String(req.body?.sourceUrl || "").slice(0, 1000);
-
-      if (!referralCode) {
-        return res.status(400).json({ error: "Referral code is required" });
-      }
-
-      const affiliate = await resolvePlatformAffiliateAttribution(referralCode);
-
-      if (!affiliate) {
-        return res.status(404).json({ error: "Affiliate code not found" });
-      }
-
-      if (visitorId) {
-        const { data: existingClick } = await supabaseAdmin
-          .from("affiliate_referrals")
-          .select("id")
-          .eq("affiliate_id", affiliate.id)
-          .eq("event_type", "click")
-          .eq("visitor_id", visitorId)
-          .maybeSingle();
-
-        if (existingClick) {
-          return res.json({ success: true, deduped: true });
-        }
-      }
-
-      await supabaseAdmin.from("affiliate_referrals").insert({
-        affiliate_id: affiliate.id,
-        status: "pending",
-        event_type: "click",
-        source_url: sourceUrl || null,
-        visitor_id: visitorId || null,
-        commission_status: "pending",
-        metadata: {
-          userAgent: req.headers["user-agent"] || null,
-          referer: req.headers.referer || null,
-        },
-      });
-
-      res.json({ success: true });
-    } catch (error: any) {
-      res.status(500).json({ error: safeErrorMessage(error) });
-    }
-  });
-
-  app.post(
-    "/api/affiliate/request-payout",
+  registerStripeConnectRoutes({
+    app,
     authenticate,
-    async (req: any, res) => {
-      const parsed = z.object({ affiliateId: UUID_SCHEMA.optional() }).strict().safeParse(req.body || {});
-      if (!parsed.success) return res.status(400).json({ error: "Invalid payout request." });
-      try {
-        let affiliateQuery = supabaseAdmin
-          .from("affiliates")
-          .select("id,uid,business_id,status")
-          .eq("uid", req.user.id);
-        affiliateQuery = parsed.data.affiliateId
-          ? affiliateQuery.eq("id", parsed.data.affiliateId)
-          : affiliateQuery.is("business_id", null);
-
-        const { data: affiliate, error: affiliateError } = await affiliateQuery.maybeSingle();
-        if (affiliateError) throw affiliateError;
-        if (!affiliate) return res.status(404).json({ error: "Affiliate record not found" });
-
-        const { data, error } = await supabaseAdmin.rpc("request_affiliate_payout", {
-          p_affiliate_id: affiliate.id,
-          p_user_id: req.user.id,
-        });
-        if (error) {
-          const message = String(error.message || "");
-          if (message.includes("AFFILIATE_NOT_ACTIVE")) return res.status(403).json({ error: "Affiliate account is not active." });
-          if (message.includes("PAYOUT_METHOD_REQUIRED")) return res.status(409).json({ error: "Add a payout method before requesting payment." });
-          if (message.includes("PAYOUT_ALREADY_PENDING")) return res.status(409).json({ error: "A payout request is already pending." });
-          if (message.includes("PAYOUT_MINIMUM_NOT_MET")) return res.status(400).json({ error: "Your available earnings have not reached the payout minimum." });
-          throw error;
-        }
-
-        const payout = Array.isArray(data) ? data[0] : data;
-        return res.json({
-          success: true,
-          payoutId: payout?.payout_id || null,
-          amount: Number(payout?.amount || 0),
-        });
-      } catch (error: any) {
-        console.error("Affiliate payout request failed:", error?.message || error);
-        return res.status(500).json({ error: "Payout request could not be completed." });
-      }
-    },
-  );
-
-  // STRIPE CONNECT ROUTES (Single Click Integration)
-  app.get(
-    "/api/stripe/connect/:businessId",
-    authenticate,
-    async (req: any, res) => {
-      const { businessId } = req.params;
-      const clientId =
-        (platformSettings?.stripeConnectClientId?.trim() || "") ||
-        (process.env.STRIPE_CONNECT_CLIENT_ID?.trim() || "");
-
-      if (!clientId || clientId.startsWith("TODO") || clientId === "") {
-        return res.status(400).json({
-          error: "Stripe Connect is not configured on this platform. Super Admins must set the 'Connect Client ID' in Platform Settings.",
-          isConfigError: true
-        });
-      }
-
-      const platformSecretKey = process.env.STRIPE_SECRET_KEY;
-      if (!platformSecretKey || !platformSecretKey.startsWith("sk_")) {
-         return res.status(400).json({
-          error: "Platform Stripe Secret Key is not configured. Connect integration requires a valid platform secret key.",
-          isConfigError: true
-        });
-      }
-
-      try {
-        await assertBusinessAdminAccess(req.user.id, businessId);
-      } catch (err: any) {
-        return handleAccessError(res, err);
-      }
-
-      const state = signStatePayload({
-        businessId,
-        userId: req.user.id,
-        createdAt: Date.now(),
-      });
-      const redirectUri = `${publicAppUrl()}/api/stripe/callback`;
-
-      const stripeUrl = `https://connect.stripe.com/oauth/authorize?response_type=code&client_id=${clientId}&scope=read_write&state=${state}&redirect_uri=${redirectUri}`;
-
-      res.json({ url: stripeUrl });
-    },
-  );
-
-  app.get("/api/stripe/callback", async (req: any, res) => {
-    const { code, state } = req.query;
-
-    if (!code || !state) {
-      return res.redirect("/dashboard/settings?error=missing_parameters");
-    }
-
-    try {
-      const decodedState = verifyStatePayload(state as string);
-      const { businessId, userId } = decodedState;
-      await assertBusinessAdminAccess(userId, businessId);
-
-      const stripe = await getStripe();
-      const response = await stripe.oauth.token({
-        grant_type: "authorization_code",
-        code: code as string,
-      });
-
-      const connectedAccountId = response.stripe_user_id;
-
-      if (connectedAccountId) {
-        // Use supabaseAdmin to bypass RLS for this update
-        await supabaseAdmin
-          .from("businesses")
-          .update({
-            stripe_connected_account_id: connectedAccountId,
-            // Clear manual keys if they exist to prefer Connect
-            stripe_secret_key: null,
-            stripe_publishable_key: null,
-          })
-          .eq("id", businessId);
-
-        res.redirect("/dashboard/settings?success=stripe_connected");
-      } else {
-        res.redirect("/dashboard/settings?error=connection_failed");
-      }
-    } catch (error: any) {
-      console.error("Stripe Connect error:", error);
-      res.redirect(
-        `/dashboard/settings?error=${encodeURIComponent(error.message)}`,
-      );
-    }
+    getStripe,
+    getConnectClientId: () => platformSettings?.stripeConnectClientId?.trim() || process.env.STRIPE_CONNECT_CLIENT_ID?.trim() || "",
+    hasStripeSecret: () => Boolean(process.env.STRIPE_SECRET_KEY?.startsWith("sk_")),
+    publicAppUrl,
+    signStatePayload,
+    verifyStatePayload,
+    assertBusinessAdminAccess,
+    handleAccessError,
+    supabaseAdmin,
+    UUID_SCHEMA,
+    logFailure: () => structuredLog("error", "stripe_connect_callback_failed"),
   });
 
   registerLeadWebhookRoutes({ app, rateLimit, validateBody, z, TEXT_SCHEMA, EMAIL_SCHEMA, OPTIONAL_TEXT_SCHEMA, supabaseAdmin });
 
   registerCustomDomainResolveRoutes(app, supabaseAdmin, { cache: redis, rateLimit });
 
-  app.post("/api/custom-domain/verify", authenticate, async (req: any, res) => {
-    const body = validateBody(
-      z.object({
-        businessId: z.string().uuid(),
-        domain: z.string().trim().min(4).max(253),
-      }),
-      req,
-      res,
-    );
-    if (!body) return;
-
-    const domain = normalizeDomainInput(body.domain);
-    if (!isValidCustomDomain(domain)) {
-      return res.status(400).json({
-        error: "Enter a valid custom domain, such as example.com or www.example.com.",
-      });
-    }
-
-    try {
-      await assertBusinessAdminAccess(req.user.id, body.businessId, ["delivery"]);
-
-      const candidates = getDomainLookupCandidates(domain);
-      const { data: existingBusinesses, error: existingError } = await supabaseAdmin
-        .from("businesses")
-        .select("id, custom_domain")
-        .in("custom_domain", candidates);
-
-      if (existingError) throw existingError;
-
-      const conflict = (existingBusinesses || []).find(
-        (item: any) => item.id !== body.businessId && candidates.includes(normalizeDomainInput(item.custom_domain || "")),
-      );
-      if (conflict) {
-        return res.status(409).json({
-          error: "This domain is already connected to another business.",
-        });
-      }
-
-      if(process.env.MULTI_SITE_DRAFT_LIFECYCLE==="true"){
-        const {data:claimed,error:ce}=await supabaseAdmin.from("websites").select("id").in("custom_domain",candidates).eq("is_primary",false).limit(1);
-        if(ce)throw ce;if(claimed?.length)return res.status(409).json({error:"This domain is reserved by an independent website."});
-      }
-      const vercelDomain = await ensureVercelProjectDomain(domain).catch((error: any) => ({
-        configured: isVercelDomainsConfigured(),
-        error: error?.message || "Vercel domain sync failed",
-        status: error?.status || 500,
-        instructions: getVercelDnsInstructions(domain),
-      }));
-      const dnsResult = await checkDomainDns(domain);
-      const sslIssued = dnsResult.dnsDetected ? await checkHttpsIssued(domain) : false;
-      const customDomainStatus = !dnsResult.dnsDetected
-        ? "dns_pending"
-        : sslIssued
-          ? "connected"
-          : "ssl_pending";
-      const sslStatus = !dnsResult.dnsDetected ? "not_connected" : sslIssued ? "issued" : "pending";
-      const now = new Date().toISOString();
-      const customDomainError =
-        (vercelDomain as any)?.error ||
-        dnsResult.error ||
-        (!dnsResult.dnsDetected
-          ? "DNS record not detected yet. Update your DNS records and check again."
-          : !sslIssued
-            ? "DNS was detected. SSL may still be issuing or the domain may need hosting approval."
-            : null);
-
-      const { data: updatedBusiness, error: updateError } = await supabaseAdmin
-        .from("businesses")
-        .update({
-          custom_domain: domain,
-          custom_domain_status: customDomainStatus,
-          custom_domain_permission_confirmed: true,
-          custom_domain_suspended: false,
-          custom_domain_verified_at: customDomainStatus === "connected" ? now : null,
-          custom_domain_last_checked_at: now,
-          custom_domain_error: customDomainError,
-          ssl_status: sslStatus,
-          ssl_checked_at: now,
-          domain_dns_records: dnsResult.records,
-        })
-        .eq("id", body.businessId)
-        .select("custom_domain, custom_domain_status, custom_domain_verified_at, custom_domain_last_checked_at, custom_domain_error, ssl_status, ssl_checked_at, domain_dns_records")
-        .single();
-
-      if (updateError) throw updateError;
-
-      res.json({
-        success: true,
-        customDomain: updatedBusiness.custom_domain,
-        customDomainStatus: updatedBusiness.custom_domain_status,
-        customDomainVerifiedAt: updatedBusiness.custom_domain_verified_at,
-        customDomainLastCheckedAt: updatedBusiness.custom_domain_last_checked_at,
-        customDomainError: updatedBusiness.custom_domain_error,
-        sslStatus: updatedBusiness.ssl_status,
-        sslCheckedAt: updatedBusiness.ssl_checked_at,
-        domainDnsRecords: updatedBusiness.domain_dns_records || [],
-        vercelDomain,
-      });
-    } catch (error: any) {
-      console.error("Custom domain verify error:", error);
-      if (
-        error?.message === "BUSINESS_ID_REQUIRED" ||
-        error?.message === "BUSINESS_NOT_FOUND" ||
-        error?.message === "PROFILE_NOT_FOUND" ||
-        error?.message === "ACCOUNT_DISABLED" ||
-        error?.message === "FORBIDDEN_BUSINESS_ACCESS"
-      ) {
-        return handleAccessError(res, error);
-      }
-      res.status(500).json({
-        error:
-          error?.message?.includes("custom_domain_status") ||
-          error?.message?.includes("domain_dns_records")
-            ? "Apply the latest Supabase migration before using custom domain checks."
-            : safeErrorMessage(error),
-      });
-    }
-  });
-
-  app.delete("/api/custom-domain/vercel", authenticate, async (req: any, res) => {
-    const body = validateBody(
-      z.object({
-        businessId: z.string().uuid(),
-        domain: z.string().trim().min(4).max(253),
-      }),
-      req,
-      res,
-    );
-    if (!body) return;
-
-    const domain = normalizeDomainInput(body.domain);
-    if (!isValidCustomDomain(domain)) {
-      return res.status(400).json({ error: "Enter a valid custom domain." });
-    }
-
-    try {
-      await assertBusinessAdminAccess(req.user.id, body.businessId, ["delivery"]);
-      const {data:assigned,error:assignmentError}=await supabaseAdmin.from("businesses").select("custom_domain").eq("id",body.businessId).single();
-      if(assignmentError)throw assignmentError;
-      if(normalizeDomainInput(assigned?.custom_domain||"")!==domain)return res.status(409).json({error:"Domain is not assigned to this business."});
-      if (isVercelDomainsConfigured()) {
-        await removeVercelProjectDomain(domain).catch((error: any) => {
-          if (Number(error?.status) !== 404) throw error;
-        });
-      }
-      const { error: updateError } = await supabaseAdmin
-        .from("businesses")
-        .update({
-          custom_domain: null,
-          custom_domain_status: "not_connected",
-          custom_domain_permission_confirmed: false,
-          custom_domain_verified_at: null,
-          custom_domain_last_checked_at: new Date().toISOString(),
-          custom_domain_error: null,
-          ssl_status: "not_connected",
-          ssl_checked_at: new Date().toISOString(),
-          domain_dns_records: [],
-        })
-        .eq("id", body.businessId).eq("custom_domain",assigned.custom_domain);
-      if (updateError) throw updateError;
-      res.json({ success: true });
-    } catch (error: any) {
-      console.error("Custom domain Vercel removal error:", error);
-      if (
-        error?.message === "BUSINESS_ID_REQUIRED" ||
-        error?.message === "BUSINESS_NOT_FOUND" ||
-        error?.message === "PROFILE_NOT_FOUND" ||
-        error?.message === "ACCOUNT_DISABLED" ||
-        error?.message === "FORBIDDEN_BUSINESS_ACCESS"
-      ) {
-        return handleAccessError(res, error);
-      }
-      res.status(500).json({ error: safeErrorMessage(error) });
-    }
+  registerPrimaryCustomDomainRoutes({
+    app,
+    authenticate,
+    validateBody,
+    z,
+    supabaseAdmin,
+    assertBusinessAdminAccess,
+    handleAccessError,
+    safeErrorMessage,
   });
 
   // API 404 Catch-all (to prevent HTML responses for API errors)

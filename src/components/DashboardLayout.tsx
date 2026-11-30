@@ -119,7 +119,7 @@ export function DashboardLayout({
         const { data: bizData } = await supabase
           .from("businesses")
           .select(
-            "id,name,owner_id,plan,status,ai_credits,ai_credits_used,trial_ends_at,subscription_status,created_at",
+            "id,name,owner_id,plan,status,trial_ends_at,subscription_status,created_at",
           )
           .eq("id", profileData.business_id)
           .single();
@@ -131,8 +131,9 @@ export function DashboardLayout({
             ownerId: bizData.owner_id,
             plan: bizData.plan,
             status: bizData.status,
-            aiCredits: bizData.ai_credits || 0,
-            aiCreditsUsed: bizData.ai_credits_used || 0,
+            // AI usage is resolved separately from the current server balance.
+            aiCredits: 0,
+            aiCreditsUsed: 0,
             trialEndsAt: new Date(bizData.trial_ends_at).getTime(),
             subscriptionStatus: bizData.subscription_status,
             createdAt: new Date(bizData.created_at).getTime(),

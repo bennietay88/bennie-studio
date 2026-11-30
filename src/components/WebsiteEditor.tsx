@@ -154,6 +154,8 @@ import {
 import { emailService } from "../services/emailService";
 import { toast } from "sonner";
 
+const WEBSITE_EDITOR_BUSINESS_FIELDS = "id,name,owner_id,plan,status,industry,business_nature,location,address,city,state,description,service1,service2,service3,phone,email,subdomain,custom_domain,trial_ends_at,subscription_status,commercial_product_slug,ga_measurement_id,meta_pixel_id,tracking_scripts_header,tracking_scripts_footer";
+
 const WebsiteGenerator = React.lazy(() =>
   import("./WebsiteGenerator").then((module) => ({
     default: module.WebsiteGenerator,
@@ -1239,7 +1241,7 @@ export function WebsiteEditor({
             !isTemplateMode && activeBusinessId && activeBusinessId !== "template"
               ? supabase
                   .from("businesses")
-                  .select("*")
+                  .select(WEBSITE_EDITOR_BUSINESS_FIELDS)
                   .eq("id", activeBusinessId)
                   .maybeSingle()
               : Promise.resolve({ data: null, error: null }),
@@ -2654,7 +2656,7 @@ export function WebsiteEditor({
       try {
         const { data, error } = await supabase
           .from("businesses")
-          .select("*")
+          .select(WEBSITE_EDITOR_BUSINESS_FIELDS)
           .eq("id", profile.businessId)
           .maybeSingle();
         
@@ -10825,7 +10827,7 @@ export function WebsiteEditor({
                           // Fallback to profile business if possible
                           if (!targetBusiness && profile?.businessId) {
                             try {
-                              const { data } = await supabase.from("businesses").select("*").eq("id", profile.businessId).maybeSingle();
+                              const { data } = await supabase.from("businesses").select(WEBSITE_EDITOR_BUSINESS_FIELDS).eq("id", profile.businessId).maybeSingle();
                               if (data) {
                                 targetBusiness = data;
                                 // Optionally update state if it helps
@@ -10840,7 +10842,7 @@ export function WebsiteEditor({
                             try {
                               const { data: bData } = await supabase
                                 .from("businesses")
-                                .select("*")
+                                .select(WEBSITE_EDITOR_BUSINESS_FIELDS)
                                 .eq("id", bId)
                                 .maybeSingle();
                               targetBusiness = bData;

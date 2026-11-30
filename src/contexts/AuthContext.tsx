@@ -32,6 +32,10 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const loadSupabase = async () => (await import("../lib/supabase")).supabase;
+// Auth context is shared with every authenticated screen. Keep this projection
+// explicit so private payment credentials and stale credit counters never enter
+// browser memory through a business-row wildcard read.
+const AUTH_BUSINESS_FIELDS = "id,name,owner_id,plan,status,industry,business_type,business_nature,location,address,city,description,service1,service2,service3,email,phone,whatsapp_number,logo_url,subdomain,custom_domain,custom_domain_status,custom_domain_verified_at,custom_domain_last_checked_at,custom_domain_error,ssl_status,ssl_checked_at,domain_dns_records,trial_ends_at,subscription_status,subscription_grace_until,handover_grace_until,lifecycle_stage,onboarding_completed,onboarding_steps,commercial_product_slug,commercial_market,commercial_currency,commercial_term_months,commercial_started_at,internal_access_mode,custom_enabled_features,sales_funnels_access_mode,dashboard_visible_features,dashboard_hidden_features,dashboard_admin_only_features,dashboard_visibility_profile,dashboard_visibility_notes,stripe_customer_id,stripe_subscription_id,stripe_connected_account_id,stripe_publishable_key,ga_measurement_id,meta_pixel_id,chatbot_enabled,chatbot_welcome_message,chatbot_model,tracking_scripts_header,tracking_scripts_footer,ai_model_config,created_at,updated_at";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -120,7 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (payload.profile.business_id) {
           const { data: bizData } = await supabase
             .from("businesses")
-            .select("*")
+            .select(AUTH_BUSINESS_FIELDS)
             .eq("id", payload.profile.business_id)
             .maybeSingle();
           if (bizData) setBusiness(bizData);
@@ -133,7 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (data.business_id) {
           const { data: bizData } = await supabase
             .from("businesses")
-            .select("*")
+            .select(AUTH_BUSINESS_FIELDS)
             .eq("id", data.business_id)
             .maybeSingle();
           if (bizData) setBusiness(bizData);

@@ -11,6 +11,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
+import { BUSINESS_ADMIN_OVERVIEW_FIELDS } from "../lib/businessAdminOverviewFields";
 import {
   Users,
   UserCheck,
@@ -942,7 +943,7 @@ export default function SuperAdminDashboard() {
     const fetchData = async () => {
       try {
         const settled = await Promise.allSettled([
-          supabase.from("businesses").select("*").order("created_at", { ascending: false }),
+          supabase.from("businesses").select(BUSINESS_ADMIN_OVERVIEW_FIELDS).order("created_at", { ascending: false }),
           supabase.from("profiles").select("*").order("created_at", { ascending: false }),
           supabase
             .from("appointments")
@@ -1358,7 +1359,7 @@ export default function SuperAdminDashboard() {
       // Fetch fresh data to ensure we have the correct subscription_status and trial dates
       const { data: freshBiz } = await supabase
         .from("businesses")
-        .select("*")
+        .select(BUSINESS_ADMIN_OVERVIEW_FIELDS)
         .eq("id", editingBusiness.id)
         .single();
 

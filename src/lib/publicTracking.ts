@@ -82,3 +82,54 @@ export function trackPublicEvent(input: PublicEventInput) {
     // Never block the sales page because tracking failed.
   });
 }
+
+export function buildAffiliateClickPayload(input: {
+  referralCode: string;
+  visitorId: string | null;
+  sourceUrl: string;
+  businessId?: string;
+}) {
+  const referralCode = input.referralCode.trim().slice(0, 120);
+  if (!referralCode) return null;
+  let sourceUrl = "";
+  try {
+    const parsedUrl = new URL(input.sourceUrl);
+    parsedUrl.search = "";
+    parsedUrl.hash = "";
+    sourceUrl = parsedUrl.toString().slice(0, 1000);
+  } catch {
+    // Omit an invalid source URL rather than persisting untrusted text.
+  }
+  return {
+    referralCode,
+    visitorId: input.visitorId?.slice(0, 120) || undefined,
+    sourceUrl: sourceUrl || undefined,
+    ...(input.businessId ? { businessId: input.businessId } : {}),
+  };
+}
+
+export function trackAffiliateClick(referralCode: string, businessId?: string) {
+  if (typeof window === "undefined") return;
+  let visitorId: string | null = null;
+  try {
+    visitorId = getOrCreateStorageValue(window.localStorage, "bt_visitor_id");
+    if (!businessId) window.localStorage.setItem("bt_platform_affiliate_ref", referralCode.trim().slice(0, 120));
+  } catch {
+    // Attribution remains best effort when browser storage is unavailable.
+  }
+  const payload = buildAffiliateClickPayload({
+    referralCode,
+    visitorId,
+    sourceUrl: `${window.location.origin}${window.location.pathname}`,
+    businessId,
+  });
+  if (!payload) return;
+  fetch("/api/affiliate/track-click", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    keepalive: true,
+  }).catch(() => {
+    // Referral attribution must not block the public website.
+  });
+}

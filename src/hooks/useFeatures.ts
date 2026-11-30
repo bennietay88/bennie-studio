@@ -99,7 +99,7 @@ export function useFeatures() {
         const { data: bData } = await supabase
           .from("businesses")
           .select(
-            "id,name,owner_id,plan,status,industry,business_nature,location,subdomain,custom_domain,trial_ends_at,stripe_customer_id,stripe_subscription_id,subscription_status,ai_credits,ai_credits_used,dashboard_visible_features,dashboard_hidden_features,dashboard_admin_only_features,dashboard_visibility_profile,dashboard_visibility_notes,custom_enabled_features,sales_funnels_access_mode,created_at",
+            "id,name,owner_id,plan,status,industry,business_nature,location,subdomain,custom_domain,trial_ends_at,stripe_customer_id,stripe_subscription_id,subscription_status,dashboard_visible_features,dashboard_hidden_features,dashboard_admin_only_features,dashboard_visibility_profile,dashboard_visibility_notes,custom_enabled_features,sales_funnels_access_mode,created_at",
           )
           .eq("id", profile.businessId)
           .single();
@@ -122,8 +122,9 @@ export function useFeatures() {
             stripeCustomerId: bData.stripe_customer_id,
             stripeSubscriptionId: bData.stripe_subscription_id,
             subscriptionStatus: bData.subscription_status,
-            aiCredits: bData.ai_credits || 0,
-            aiCreditsUsed: bData.ai_credits_used || 0,
+            // The legacy business counters are no longer the AI balance source.
+            aiCredits: 0,
+            aiCreditsUsed: 0,
             dashboardVisibleFeatures: Array.isArray(bData.dashboard_visible_features)
               ? bData.dashboard_visible_features
               : null,

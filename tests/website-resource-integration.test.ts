@@ -26,11 +26,11 @@ test("website revision history requires customer ownership or delivery-scoped st
 });
 test("custom-domain mutations map disabled-account access errors to the shared 403 handler",()=>{
  const api=read("api/index.ts");
- for(const [verb,route] of [["post","/api/custom-domain/verify"],["delete","/api/custom-domain/vercel"]]){
-  const start=api.indexOf(`app.${verb}("${route}"`);
-  assert.notEqual(start,-1,`${verb} ${route} is registered`);
-  const end=api.indexOf("\n  app.",start+1);
-  const block=api.slice(start,end===-1?undefined:end);
-  assert.match(block,/error\?\.message === "ACCOUNT_DISABLED"/);
+ const routes=read("server/primaryCustomDomainRoutes.ts");
+ assert.match(api,/registerPrimaryCustomDomainRoutes\(/);
+ for(const route of ["/api/custom-domain/verify","/api/custom-domain/vercel"]){
+  assert.ok(routes.includes(route),`${route} is registered by the extracted module`);
  }
+ assert.equal((routes.match(/"ACCOUNT_DISABLED"/g)||[]).length,2);
+ assert.equal((routes.match(/handleAccessError\(res, error\)/g)||[]).length,2);
 });

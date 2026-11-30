@@ -6,7 +6,7 @@ import {
   Check,
 } from "lucide-react";
 import { PublicSiteFooter, PublicSiteHeader } from "./PublicSiteChrome";
-import { trackPublicEvent } from "../lib/publicTracking";
+import { trackAffiliateClick, trackPublicEvent } from "../lib/publicTracking";
 import { supabase } from "../lib/supabase";
 import {
   COMMERCIAL_FALLBACK_PRODUCTS,
@@ -64,6 +64,12 @@ export default function BrandLedLandingPage() {
       return null;
     }
   });
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const referralCode = params.get("ref") || params.get("referral") || "";
+    if (referralCode) trackAffiliateClick(referralCode);
+  }, []);
 
   React.useEffect(() => {
     let cancelled = false;

@@ -1,13 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const migration = readFileSync(
   "supabase/migrations/20261129231532_guard_business_entitlement_updates.sql",
   "utf8",
 );
 const businessSettings = readFileSync("src/components/BusinessSettings.tsx", "utf8");
+const authContext = readFileSync("src/contexts/AuthContext.tsx", "utf8");
+const websiteEditor = readFileSync("src/components/WebsiteEditor.tsx", "utf8");
+const localSeoDashboard = readFileSync("src/components/LocalSeoDashboard.tsx", "utf8");
+const monthlyUpdateRequests = readFileSync("src/components/MonthlyUpdateRequests.tsx", "utf8");
+const superAdminDashboard = readFileSync("src/components/SuperAdminDashboard.tsx", "utf8");
+const operationsControlCenter = readFileSync("src/components/SuperAdmin/OperationsControlCenter.tsx", "utf8");
+const websiteRenderer = readFileSync("src/components/WebsiteRenderer.tsx", "utf8");
 const websiteGenerator = readFileSync("src/components/WebsiteGenerator.tsx", "utf8");
+
+function collectTypeScriptFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = `${directory}/${entry.name}`;
+    if (entry.isDirectory()) return collectTypeScriptFiles(path);
+    return /\.(?:ts|tsx)$/.test(entry.name) ? [path] : [];
+  });
+}
 
 test("customer business inserts cannot grant billing, trial, credit, or verified-domain state", () => {
   assert.match(migration, /if tg_op = 'INSERT' then/i);
@@ -68,4 +83,50 @@ test("customer business settings no longer submit server-owned billing fields", 
   const updateBlock = websiteGenerator.split(".from(\"businesses\")")[2]?.split(".eq(\"id\", businessId)")[0] || "";
   assert.ok(updateBlock, "existing-business details update should be present");
   assert.doesNotMatch(updateBlock, /\bplan\s*:/);
+});
+
+test("customer settings never fetch stored Stripe secrets or legacy AI balances", () => {
+  const businessRead = businessSettings.split('.from("businesses")')[1]?.split('.eq("id", profile.businessId)')[0] || "";
+  assert.doesNotMatch(businessRead, /select\("\*"\)/);
+  assert.doesNotMatch(businessRead, /stripe_secret_key|stripe_webhook_secret|ai_credits(?:_used)?/);
+  assert.doesNotMatch(businessSettings, /stripeSecretKey:\s*data\.stripe_secret_key|stripeWebhookSecret:\s*data\.stripe_webhook_secret/);
+  assert.match(businessSettings, /Saved secret keys are never shown here/);
+
+  for (const source of [
+    readFileSync("src/hooks/useFeatures.ts", "utf8"),
+    readFileSync("src/components/DashboardLayout.tsx", "utf8"),
+  ]) {
+    assert.doesNotMatch(source, /ai_credits(?:_used)?/);
+  }
+
+  const saveBlock = businessSettings.split("const manualStripeCredentials:")[1]?.split("for (const [key, value]")[0] || "";
+  assert.match(saveBlock, /business\.stripeSecretKey/);
+  assert.doesNotMatch(saveBlock, /data\.stripe_secret_key|data\.stripe_webhook_secret/);
+});
+
+test("shared auth context uses an explicit business projection without payment secrets", () => {
+  assert.equal((authContext.match(/\.from\("businesses"\)/g) || []).length, 2);
+  assert.equal((authContext.match(/\.select\(AUTH_BUSINESS_FIELDS\)/g) || []).length, 2);
+  const projection = authContext.match(/const AUTH_BUSINESS_FIELDS = "([^"]+)"/)?.[1] || "";
+  assert.ok(projection);
+  assert.doesNotMatch(projection, /stripe_secret_key|stripe_webhook_secret|ai_credits(?:_used)?/);
+});
+
+test("browser business reads use explicit projections and public rendering avoids the private table", () => {
+  for (const file of collectTypeScriptFiles("src")) {
+    const source = readFileSync(file, "utf8");
+    assert.doesNotMatch(
+      source,
+      /\.from\(["']businesses["']\)\s*\.select\(\s*["']\*["']\s*(?:,|\))/,
+      `${file} must select an explicit business projection`,
+    );
+  }
+
+  const editorProjection = websiteEditor.match(/const WEBSITE_EDITOR_BUSINESS_FIELDS = "([^"]+)"/)?.[1] || "";
+  assert.ok(editorProjection, "website editor should use its safe business projection");
+  assert.doesNotMatch(editorProjection, /stripe_secret_key|stripe_webhook_secret|ai_credits(?:_used)?/);
+
+  const adminProjection = readFileSync("src/lib/businessAdminOverviewFields.ts", "utf8");
+  assert.doesNotMatch(adminProjection, /stripe_secret_key|stripe_webhook_secret|ai_credits(?:_used)?/);
+  assert.doesNotMatch(websiteRenderer, /\.from\("businesses"\)/);
 });

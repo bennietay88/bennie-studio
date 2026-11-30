@@ -1,5 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { buildPortableWebsiteFiles } from "../src/lib/websiteHandover.js";
+import { fetchAllExportRows } from "./paginatedExportRows.js";
 
 type Dependencies = {
   app: any;
@@ -10,19 +11,6 @@ type Dependencies = {
   supabaseAdmin: any;
   sanitizeFileName: (value: string) => string;
 };
-
-const EXPORT_PAGE_SIZE = 1000;
-
-async function fetchAllExportRows(createQuery: () => any) {
-  const allRows: any[] = [];
-  for (let offset = 0; ; offset += EXPORT_PAGE_SIZE) {
-    const { data, error } = await createQuery().range(offset, offset + EXPORT_PAGE_SIZE - 1);
-    if (error) throw error;
-    const page = data || [];
-    allRows.push(...page);
-    if (page.length < EXPORT_PAGE_SIZE) return allRows;
-  }
-}
 
 export function buildWebsiteHandoverTarGz(files: Array<{ name: string; content: string }>) {
   const blocks: Buffer[] = [];

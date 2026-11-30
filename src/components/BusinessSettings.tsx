@@ -215,7 +215,7 @@ export function BusinessSettings() {
         setError(null);
         const { data, error } = await supabase
           .from("businesses")
-          .select("*")
+          .select("id,name,owner_id,plan,status,industry,business_type,business_nature,location,subdomain,custom_domain,custom_domain_status,custom_domain_verified_at,custom_domain_last_checked_at,custom_domain_error,ssl_status,ssl_checked_at,domain_dns_records,trial_ends_at,stripe_customer_id,stripe_subscription_id,stripe_publishable_key,stripe_connected_account_id,subscription_status,ga_measurement_id,meta_pixel_id,chatbot_enabled,chatbot_welcome_message,chatbot_model,tracking_scripts_header,tracking_scripts_footer,ai_model_config,created_at")
           .eq("id", profile.businessId)
           .maybeSingle();
 
@@ -261,13 +261,12 @@ export function BusinessSettings() {
               : undefined,
             stripeCustomerId: data.stripe_customer_id,
             stripeSubscriptionId: data.stripe_subscription_id,
-            stripeSecretKey: data.stripe_secret_key,
             stripePublishableKey: data.stripe_publishable_key,
-            stripeWebhookSecret: data.stripe_webhook_secret,
             stripeConnectedAccountId: data.stripe_connected_account_id,
             subscriptionStatus: data.subscription_status,
-            aiCredits: data.ai_credits || 0,
-            aiCreditsUsed: data.ai_credits_used || 0,
+            // AI usage is server-owned in ai_credit_balances; these legacy counters are not authoritative.
+            aiCredits: 0,
+            aiCreditsUsed: 0,
             gaMeasurementId: data.ga_measurement_id,
             metaPixelId: data.meta_pixel_id,
             chatbotEnabled: data.chatbot_enabled,
@@ -278,7 +277,7 @@ export function BusinessSettings() {
             aiModelConfig: data.ai_model_config || DEFAULT_MODEL_CONFIG,
             createdAt: new Date(data.created_at).getTime(),
           });
-          if (data.stripe_secret_key || data.stripe_publishable_key) {
+          if (data.stripe_publishable_key) {
             setShowManualStripe(true);
           }
         } else {
@@ -302,9 +301,7 @@ export function BusinessSettings() {
     setSaving(true);
 
     try {
-      const { error } = await supabase
-        .from("businesses")
-        .update({
+      const update: Record<string, unknown> = {
           name: business.name,
           industry: business.industry,
           business_type: business.businessType,
@@ -319,14 +316,26 @@ export function BusinessSettings() {
           chatbot_model: business.chatbotModel,
           tracking_scripts_header: business.trackingScriptsHeader,
           tracking_scripts_footer: business.trackingScriptsFooter,
-          stripe_secret_key: business.stripeSecretKey,
-          stripe_publishable_key: business.stripePublishableKey,
-          stripe_webhook_secret: business.stripeWebhookSecret,
           ai_model_config: business.aiModelConfig || DEFAULT_MODEL_CONFIG,
-        })
+      };
+      // Stored secret credentials are never fetched. Blank fields preserve the
+      // saved values; only explicitly entered replacements are written.
+      const manualStripeCredentials: Record<string, string | undefined> = {
+        stripe_secret_key: business.stripeSecretKey?.trim(),
+        stripe_publishable_key: business.stripePublishableKey?.trim(),
+        stripe_webhook_secret: business.stripeWebhookSecret?.trim(),
+      };
+      for (const [key, value] of Object.entries(manualStripeCredentials)) {
+        if (value) update[key] = value;
+      }
+
+      const { error } = await supabase
+        .from("businesses")
+        .update(update)
         .eq("id", profile.businessId);
 
       if (error) throw error;
+      setBusiness((current) => current ? { ...current, stripeSecretKey: undefined, stripeWebhookSecret: undefined } : current);
       toast.success("Business settings updated successfully");
     } catch (err: any) {
       console.error("Error updating business:", err);
@@ -1500,6 +1509,10 @@ export function BusinessSettings() {
                         By providing your own Stripe keys, customers will pay
                         you directly. You are responsible for managing your own
                         Stripe dashboard and refunds.
+                      </p>
+                      <p className="mt-2">
+                        Saved secret keys are never shown here. Leave a field
+                        blank to keep its current value, or enter a replacement.
                       </p>
                     </div>
                   </div>

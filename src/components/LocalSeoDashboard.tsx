@@ -173,7 +173,7 @@ export default function LocalSeoDashboard({ businessIdOverride }: LocalSeoDashbo
       const [businessResult, planTableResult, planFallbackResult] = await Promise.all([
         supabase
           .from("businesses")
-          .select("*")
+          .select("id,name,industry,location,country,city,phone,email,whatsapp_number,website_url,plan,business_nature,address,description")
           .eq("id", effectiveBusinessId)
           .maybeSingle(),
         supabase

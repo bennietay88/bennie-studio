@@ -33,6 +33,7 @@ import {
   TableRow,
 } from "./ui/table";
 import { toast } from "sonner";
+import { fetchAllSupabaseRows } from "../lib/paginatedSupabaseRows";
 
 const currency = (value: number | string | null | undefined) =>
   `$${Number(value || 0).toFixed(2)}`;
@@ -64,14 +65,12 @@ export function AffiliateDashboard() {
   const fetchAffiliateData = async () => {
     setLoading(true);
     try {
-      const { data: affiliates, error: affiliateError } = await supabase
+      const affiliates = await fetchAllSupabaseRows(() => supabase
         .from("affiliates")
-        .select("*")
+        .select("id,business_id,referral_code,status,total_earnings,total_referrals,unpaid_earnings,payout_method,created_at")
         .eq("uid", user?.id)
-        .order("created_at", { ascending: false });
-
-      if (affiliateError) throw affiliateError;
-
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false }));
       const records = affiliates || [];
       setAffiliateRecords(records);
       const selectedAffiliate =
@@ -88,30 +87,32 @@ export function AffiliateDashboard() {
         return;
       }
 
-      const [programRes, referralRes, payoutRes] = await Promise.all([
+      const [programRes, referralRows, payoutRows] = await Promise.all([
         selectedAffiliate.business_id
           ? supabase
               .from("affiliate_programs")
-              .select("*, commission_tiers(*)")
+              .select("id,payout_minimum,base_commission_rate,commission_tiers(id,name,requirement_value,commission_rate)")
               .eq("business_id", selectedAffiliate.business_id)
               .eq("is_enabled", true)
               .maybeSingle()
           : supabase
               .from("affiliate_programs")
-              .select("*, commission_tiers(*)")
+              .select("id,payout_minimum,base_commission_rate,commission_tiers(id,name,requirement_value,commission_rate)")
               .eq("is_platform_program", true)
               .eq("is_enabled", true)
               .maybeSingle(),
-        supabase
+        fetchAllSupabaseRows(() => supabase
           .from("affiliate_referrals")
-          .select("*")
+          .select("id,event_type,status,commission_status,commission_amount,created_at,plan_slug")
           .eq("affiliate_id", selectedAffiliate.id)
-          .order("created_at", { ascending: false }),
-        supabase
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })),
+        fetchAllSupabaseRows(() => supabase
           .from("affiliate_payouts")
-          .select("*")
+          .select("id,status,amount,created_at")
           .eq("affiliate_id", selectedAffiliate.id)
-          .order("created_at", { ascending: false }),
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })),
       ]);
 
       setProgram(programRes.data);
@@ -120,8 +121,8 @@ export function AffiliateDashboard() {
           (a, b) => Number(a.requirement_value || 0) - Number(b.requirement_value || 0),
         ),
       );
-      setReferrals(referralRes.data || []);
-      setPayouts(payoutRes.data || []);
+      setReferrals(referralRows);
+      setPayouts(payoutRows);
     } catch (err) {
       console.error("Error fetching affiliate dashboard:", err);
       toast.error("Failed to load affiliate dashboard");

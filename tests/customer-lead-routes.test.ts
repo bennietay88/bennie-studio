@@ -91,6 +91,8 @@ test("manual lead creation denies cross-tenant access before database writes", a
 test("CRM uses the authenticated manual lead route instead of public website capture", () => {
   const source = readFileSync("src/components/LeadCRM.tsx", "utf8");
   const api = readFileSync("api/index.ts", "utf8");
+  assert.match(source, /fetchAllSupabaseRows\(\(\)\s*=>/);
+  assert.match(source, /\.order\("created_at", \{ ascending: false \}\)\s*\.order\("id", \{ ascending: true \}\)/);
   assert.match(source, /fetch\("\/api\/business\/leads"/);
   assert.match(source, /Authorization: `Bearer \$\{session\?\.access_token/);
   assert.match(api, /registerCustomerLeadRoutes\(\{/);

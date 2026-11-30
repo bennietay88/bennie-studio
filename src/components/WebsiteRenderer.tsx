@@ -7,6 +7,7 @@ import { choosePrimaryWebsite } from "../lib/primaryWebsite";
 import React, { useEffect, useRef, useState } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { trackAffiliateClick } from "../lib/publicTracking";
 import { Website, WebsiteSection, BlogPost } from "../types";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -987,12 +988,8 @@ export function WebsiteRenderer({
           return;
         }
 
-        const { data: privateBusiness } = await supabase
-          .from("businesses")
-          .select("*")
-          .eq("id", businessId)
-          .maybeSingle();
-        if (privateBusiness) setBusinessInfo(privateBusiness);
+        // The public view is the only client-readable business projection.
+        // Never fall back to the private table on a public website route.
       };
       fetchBusiness();
     }
@@ -1000,9 +997,12 @@ export function WebsiteRenderer({
     const searchParams = new URLSearchParams(location.search);
     const refCode = searchParams.get("ref");
     if (refCode && businessId) {
-      localStorage.setItem(`ref_${businessId}`, refCode);
+      try { localStorage.setItem(`ref_${businessId}`, refCode); } catch { /* Attribution storage is best effort. */ }
+      if (website?.status === "published" && !draftPreview && !accountThumbnail && !isTemplatePreview && !isEditingPreview) {
+        trackAffiliateClick(refCode, businessId);
+      }
     }
-  }, [businessId, location.search, initialData, website?.seo?.title, website?.seo?.businessType, website?.seo?.brandVoice, website?.seo?.placename,accountThumbnail]);
+  }, [businessId, location.search, initialData, website?.seo?.title, website?.seo?.businessType, website?.seo?.brandVoice, website?.seo?.placename, website?.status, draftPreview, isTemplatePreview, isEditingPreview, accountThumbnail]);
 
   useEffect(() => {
     if(accountThumbnail)return;

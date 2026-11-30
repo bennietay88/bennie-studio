@@ -7,6 +7,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
+import { fetchAllSupabaseRows } from "../lib/paginatedSupabaseRows";
 import {
   Card,
   CardHeader,
@@ -153,13 +154,14 @@ export function LeadCRM() {
 
     const fetchLeads = async () => {
       try {
-        const { data, error } = await supabase
-          .from("leads")
-          .select("*")
-          .eq("business_id", profile.businessId)
-          .order("created_at", { ascending: false });
-
-        if (error) throw error;
+        const data = await fetchAllSupabaseRows(() =>
+          supabase
+            .from("leads")
+            .select("*")
+            .eq("business_id", profile.businessId)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: true }),
+        );
         setLeads(data.map(mapLead));
       } catch (err) {
         console.error("Error fetching leads:", err);
@@ -219,96 +221,10 @@ export function LeadCRM() {
         .eq("id", leadId);
       if (error) throw error;
 
-      if (newStatus === "closed") {
-        await handleAffiliateConversion(leadId);
-      }
       toast.success(`Status updated to ${newStatus}`);
     } catch (error) {
       console.error("Update failed:", error);
       toast.error("Failed to update status");
-    }
-  };
-
-  const handleAffiliateConversion = async (leadId: string) => {
-    try {
-      // 1. Find if there's a referral for this lead
-      const { data: referral } = await supabase
-        .from("affiliate_referrals")
-        .select("*, affiliates(*)")
-        .eq("lead_id", leadId)
-        .eq("status", "pending")
-        .maybeSingle();
-
-      if (!referral) return;
-
-      const affiliate = referral.affiliates;
-      const businessId = affiliate.business_id;
-
-      // 2. Fetch program settings
-      const { data: program } = await supabase
-        .from("affiliate_programs")
-        .select("*")
-        .eq("business_id", businessId)
-        .single();
-
-      if (!program || !program.is_enabled) return;
-
-      // 3. Fetch tiers
-      const { data: tiers } = await supabase
-        .from("commission_tiers")
-        .select("*")
-        .eq("program_id", program.id)
-        .order("requirement_value", { ascending: false });
-
-      // 4. Calculate commission
-      let commissionRate = program.base_commission_rate;
-
-      // Check for applicable tier based on total sales/referrals
-      if (tiers && tiers.length > 0) {
-        for (const tier of tiers) {
-          let meetsRequirement = false;
-          if (
-            tier.requirement_type === "referral_count" &&
-            affiliate.total_referrals >= tier.requirement_value
-          ) {
-            meetsRequirement = true;
-          } else if (
-            tier.requirement_type === "revenue_generated" &&
-            affiliate.total_earnings >= tier.requirement_value
-          ) {
-            meetsRequirement = true;
-          }
-
-          if (meetsRequirement) {
-            commissionRate = tier.commission_rate;
-            break; // Found highest applicable tier due to ordering
-          }
-        }
-      }
-
-      // 5. Update referral and affiliate stats
-      const saleAmount = 100; // Placeholder: In a real app, this would be the actual transaction value
-      const commissionAmount = saleAmount * commissionRate;
-
-      await supabase
-        .from("affiliate_referrals")
-        .update({
-          status: "converted",
-          sale_amount: saleAmount,
-          commission_amount: commissionAmount,
-        })
-        .eq("id", referral.id);
-
-      await supabase
-        .from("affiliates")
-        .update({
-          total_earnings: affiliate.total_earnings + commissionAmount,
-          unpaid_earnings: affiliate.unpaid_earnings + commissionAmount,
-          total_referrals: affiliate.total_referrals + 1,
-        })
-        .eq("id", affiliate.id);
-    } catch (err) {
-      console.error("Affiliate conversion processing failed:", err);
     }
   };
 

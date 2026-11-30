@@ -9,6 +9,7 @@ const customerCheckoutRoutes = readFileSync("server/customerCheckoutRoutes.ts", 
 const sales = readFileSync("server/salesOperations.ts", "utf8");
 const salesInbox = readFileSync("server/salesInboxRoutes.ts", "utf8");
 const prospectLifecycleRoutes = readFileSync("server/prospectLifecycleRoutes.ts", "utf8");
+const prospectConversionRoutes = readFileSync("server/prospectConversionRoutes.ts", "utf8");
 const prospects = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
 const onboarding = readFileSync("src/components/SuperAdmin/ClientOnboarding.tsx", "utf8");
 const approvals = readFileSync("src/components/CustomerApprovals.tsx", "utf8");
@@ -42,10 +43,11 @@ test("direct outreach can reply to a stored inbound message", () => {
 });
 
 test("prospect conversion creates the connected customer handoff", () => {
-  assert.match(api, /\/api\/admin\/prospects\/:prospectId\/convert/);
-  assert.match(api, /prospect-business:/);
-  assert.match(api, /Awaiting customer onboarding/);
-  assert.match(api, /awaiting_onboarding/);
+  assert.match(api, /registerProspectConversionRoutes\(/);
+  assert.match(prospectConversionRoutes, /\/api\/admin\/prospects\/:prospectId\/convert/);
+  assert.match(prospectConversionRoutes, /prospect-business:/);
+  assert.match(prospectConversionRoutes, /Awaiting customer onboarding/);
+  assert.match(prospectConversionRoutes, /awaiting_onboarding/);
   assert.match(api, /claimPendingCustomerBusiness/);
   assert.match(api, /customer-onboarding-/);
   assert.match(api, /Start onboarding/);
@@ -108,9 +110,9 @@ test("sales inbox summaries surface reply preview, unread handling and follow-up
 });
 
 test("prospect conversion captures agreed commercial and contact terms", () => {
-  assert.match(api, /setupFee: z\.number/);
-  assert.match(api, /recurringFee: z\.number/);
-  assert.match(api, /commercialAgreement/);
+  assert.match(prospectConversionRoutes, /setupFee: z\.number/);
+  assert.match(prospectConversionRoutes, /recurringFee: z\.number/);
+  assert.match(prospectConversionRoutes, /commercialAgreement/);
   assert.match(prospects, /Setup fee/);
   assert.match(prospects, /Recurring fee/);
 });
