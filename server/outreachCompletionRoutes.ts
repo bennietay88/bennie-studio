@@ -60,8 +60,8 @@ const experimentSchema=z.object({
   hypothesis:z.string().trim().min(8).max(2000),
   segment:z.string().trim().min(1).max(120).default("all"),
   primaryMetric:z.enum(["human_reply","positive_reply","meeting","verified_payment"]).default("human_reply"),
-  variantA:z.object({subject:z.string().trim().min(4).max(240),body:z.string().trim().min(20).max(12000)}),
-  variantB:z.object({subject:z.string().trim().min(4).max(240),body:z.string().trim().min(20).max(12000)}),
+  variantA:z.object({subject:z.string().trim().min(4).max(160).regex(/^[^\r\n]+$/),body:z.string().trim().min(20).max(12000)}),
+  variantB:z.object({subject:z.string().trim().min(4).max(160).regex(/^[^\r\n]+$/),body:z.string().trim().min(20).max(12000)}),
 });
 const manualAttribution=z.object({
   prospectId:oneId.optional(),
@@ -147,7 +147,7 @@ export function registerOutreachCompletionRoutes({app,db,authenticate,getProfile
           // out of report reads. Source rows remain in Supabase; only aggregates return.
           const [prospects,messages,tasks,leads,bookings,proposals,businesses,attribution,experiments,assignments,suppressions,costs]=await Promise.all([
             getAll(db,"prospects","id,name,industry,contact_email,status,outreach_status,website_status,website_verified_at,qualification_score_version,qualification_category,contact_jurisdiction,tags,marketing_consent,consent_email,consent_timestamp,consent_source,contact_recipient_type,contact_lawful_basis,converted_business_id,created_at"),
-            getAll(db,"sales_messages","id,prospect_id,lead_id,direction,channel,classification,delivery_state,delivery_confirmed_at,provider_accepted_at,status,provider_name,sent_at,attempted_at,created_at,reply_to_message_id,provider_payload,campaign_id,outreach_experiment_id,outreach_experiment_variant"),
+            getAll(db,"sales_messages","id,prospect_id,lead_id,direction,channel,subject,classification,delivery_state,delivery_confirmed_at,provider_accepted_at,status,provider_name,sent_at,attempted_at,created_at,reply_to_message_id,provider_payload,campaign_id,outreach_experiment_id,outreach_experiment_variant"),
             getAll(db,"sales_tasks","id,prospect_id,lead_id,proposal_id,title,task_type,status,priority,due_at,created_at"),
             getAll(db,"leads","id,status,created_at"),
             getAll(db,"sales_call_bookings","id,prospect_id,lead_id,start_at,status,created_at"),

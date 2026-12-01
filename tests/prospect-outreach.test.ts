@@ -74,10 +74,11 @@ test("bulk prospect deletion uses caller-authenticated soft delete and reports a
   assert.match(ui, /result\.processedIds/);
 });
 
-test("bulk draft preparation is independent of dispatch eligibility and distinguishes zero submissions", () => {
+test("bulk introduction preview enforces eligibility and follow-up drafts remain independently reviewable", () => {
   for (const name of ["ManualBulkProspectFollowUps", "ManualBulkProspectIntros"]) {
     const modal = readFileSync("src/components/SuperAdmin/" + name + ".tsx", "utf8");
-    assert.match(modal, /draftOnly: true/);
+    if (name === "ManualBulkProspectIntros") assert.doesNotMatch(modal, /draftOnly: true/);
+    else assert.match(modal, /draftOnly: true/);
     assert.match(modal, /No emails submitted/);
   }
   assert.match(api, /error\?\.code === "P0001" && error\?\.message === "prospect is not eligible for outreach"/);

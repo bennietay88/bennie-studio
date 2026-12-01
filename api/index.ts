@@ -2472,7 +2472,9 @@ async function startServer() {
     await refreshPlatformSettings();
     const unsubscribeUrl = `${publicAppUrl()}/api/public/unsubscribe/${message.unsubscribe_token}`;
     const html = `<div style="font-family:Arial,sans-serif;line-height:1.65;color:#172033">${escapeHtml(message.body_text).replace(/\n/g, "<br>")}<p style="margin-top:24px;font-size:12px;color:#64748b"><a href="${unsubscribeUrl}">Stop receiving these emails</a></p></div>`;
-    const selectedProvider = selectEmailProvider(platformSettings?.salesEmailProvider);
+    // Sales recovery uses Resend for direct and queued delivery; transactional mail is unaffected.
+    if (!message.reply_to_message_id && message.provider_payload?.recipientPermissionVerified !== true) throw new Error("CONTACT_PERMISSION_NOT_VERIFIED");
+    const selectedProvider = "resend" as "resend" | "hostinger";
     if (selectedProvider === "hostinger") {
       // Only the authenticated server-created manual outreach message or a verified
       // permissioned message may use direct dispatch; never fabricate consent.
@@ -5456,25 +5458,27 @@ async function startServer() {
       const now = new Date().toISOString();
       if (event.type === "email.received") {
         event.provider = "resend";
-        await recordSalesReply(supabaseAdmin, event, async () => {
-          // Keep the optional receiving credential server-side. Permission failures
-          // are recorded as a manual-review task instead of failing delivery.
-          const receiver = process.env.RESEND_RECEIVING_API_KEY ? new Resend(process.env.RESEND_RECEIVING_API_KEY) : (await getResendProvider()).client;
-          const received = await receiver.emails.receiving.get(event.data.email_id);
-          if (received.error || !received.data) {
-            const statusCode = Number((received.error as any)?.statusCode || (received.error as any)?.status || 0);
-            if (statusCode === 401 || statusCode === 403) {
-              // Preserve the reply and stop its sequence even when this key cannot
-              // read inbound content. The original remains available in Resend.
-              structuredLog("warn", "sales_reply_body_unavailable", {
-                reason: "receiving_api_key_required",
-              });
-              return `[Reply body unavailable. Add a receiving-capable RESEND_RECEIVING_API_KEY and review this email in Resend (email ID: ${event.data.email_id}).]`;
-            }
-            throw new Error("REPLY_RETRIEVAL_UNAVAILABLE");
+        // Fetch the received message before correlation so RFC thread headers are available.
+        const receiver = process.env.RESEND_RECEIVING_API_KEY ? new Resend(process.env.RESEND_RECEIVING_API_KEY) : (await getResendProvider()).client;
+        const received = await receiver.emails.receiving.get(event.data.email_id);
+        const incoming = received.data as any;
+        if (incoming) {
+          const headers: Record<string, string> = {};
+          for (const [key, value] of Object.entries(incoming.headers || {})) {
+            if (typeof value === "string") headers[key.toLowerCase()] = value;
           }
-          return received.data.text || received.data.html?.replace(/<[^>]+>/g, " ") || "";
+          event.data.headers = { ...event.data.headers, ...headers };
+          event.data.in_reply_to = headers["in-reply-to"] || event.data.in_reply_to;
+          event.data.references = headers.references || event.data.references;
+        }
+        await recordSalesReply(supabaseAdmin, event, async () => {
+          if (received.error || !incoming) {
+            structuredLog("warn", "sales_reply_body_unavailable", { reason: "receiving_api_key_or_retrieval" });
+            return "[Reply body unavailable. Review this message in Resend before responding.]";
+          }
+          return incoming.text || incoming.html?.replace(/<[^>]+>/g, " ") || "";
         }, now);
+        if (received.error || !incoming) return res.status(503).json({ error: "Reply stored for review; body retrieval requires retry." });
       } else {
         await recordSalesDeliveryEvent(supabaseAdmin, event, now);
       }

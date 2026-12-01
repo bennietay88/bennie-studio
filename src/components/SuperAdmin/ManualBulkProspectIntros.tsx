@@ -63,8 +63,8 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
               if (!response.ok) throw new Error("Current prospect history could not be verified.");
               const history = await response.json();
               if (!history.prospect || !Array.isArray(history.messages)) throw new Error("Current prospect history is incomplete.");
-              const preview = prepareManualBulkIntro(history.prospect, history.messages, overrides, { draftOnly: true });
-              // Defensive fallback for an eligibility-mode result; draft-only previews do not check recipient consent.
+              const preview = prepareManualBulkIntro(history.prospect, history.messages, overrides);
+              // Defensive fallback for an eligibility-mode result; permission-ineligible recipients cannot be selected for dispatch.
               if (preview.kind === "permission_review") return { ...preview, kind: "skip", requestId, delivery: "skipped", reason: preview.reason || "Recipient permission evidence is incomplete. No email attempted." };
               return { ...preview, requestId, delivery: preview.kind === "ready" ? "ready" : "skipped" };
             } catch (error: any) {
@@ -126,7 +126,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
               subject: row.subject,
               bodyText: row.bodyText,
               templateId: "bulk-introduction",
-              observation: "",
+              observation: row.observation || "",
               reviewUrl: null,
               replyToMessageId: null,
               requestId: row.requestId,

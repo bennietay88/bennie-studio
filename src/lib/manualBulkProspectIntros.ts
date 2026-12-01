@@ -1,3 +1,4 @@
+import { hasWebsiteProof } from "./outreachSegmentation";
 import type { ProspectSentMessage } from "./prospectFollowUpComposer";
 import { describeSalesEmailPermissionBlockReason, salesEmailPermissionBlockReason } from "./salesAutomation";
 import { PORTFOLIO_URL, renderProspectEmailTemplate } from "./prospectOutreachTemplates";
@@ -12,11 +13,19 @@ export type ManualBulkIntroPreview = {
   kind: "ready" | "skip" | "permission_review";
   subject?: string;
   bodyText?: string;
+  observation?: string;
   reason?: string;
 };
 
 type Prospect = {
   id: string;
+  website_status?: string | null;
+  website_verified_at?: string | null;
+  website_evidence_source_url?: string | null;
+  website_verification_method?: string | null;
+  website_finding?: string | null;
+  website_verified_by?: string | null;
+  website_evidence_confidence?: string | null;
   name?: string | null;
   contact_email?: string | null;
   contact_first_name?: string | null;
@@ -76,15 +85,19 @@ export function prepareManualBulkIntro(
   // Draft-only previews are not authorization to dispatch. The send endpoint independently verifies recipient eligibility.
   const permissionReason = options.draftOnly ? null : salesEmailPermissionBlockReason(prospect);
   if (permissionReason) return { ...base, kind: "permission_review", reason: describeSalesEmailPermissionBlockReason(permissionReason) };
+  if (!hasWebsiteProof(prospect)) return skip("Research and save a recent verified website finding first.");
+  const observation = String(prospect.website_finding || "").trim();
   const firstName = String(prospect.contact_first_name || prospect.contact_name || "").trim().split(/\s+/)[0] || name + " team";
   const rendered = renderProspectEmailTemplate("intro", {
     first_name: firstName,
     business_name: name,
     portfolio_url: PORTFOLIO_URL,
+    specific_observation: observation,
   }, overrides);
   if (!rendered.subject.trim() || !rendered.body_text.trim()
     || /\{\{[^}]+\}\}|\[[^\]\n]{3,}\]/.test(rendered.subject + "\n" + rendered.body_text)) {
     return skip("Email template contains missing information. Fix the saved template before sending.");
   }
-  return { ...base, kind: "ready", subject: rendered.subject, bodyText: rendered.body_text };
+  if (!rendered.body_text.includes(observation)) return skip("Saved introduction must include the verified observation.");
+  return { ...base, kind: "ready", subject: rendered.subject, bodyText: rendered.body_text, observation };
 }

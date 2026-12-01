@@ -8,15 +8,15 @@ const isValidEvidence = (e:any,now=new Date()) => {
   const t=Date.parse(String(e?.verifiedAt||""));
   return e?.verified===true && e?.value===true && typeof e.sourceUrl==="string"
     && /^https?:\/\//i.test(e.sourceUrl) && String(e.method||"").trim().length>=5
-    && Number.isFinite(t) && t<=now.getTime();
+    && Number.isFinite(t) && t<=now.getTime() && now.getTime()-t<=90*86400000 && e.confidence!=="low";
 };
-const hasWebsiteProof = (p:ProspectSegmentInput,now=new Date())=>{
+export const hasWebsiteProof = (p:ProspectSegmentInput,now=new Date())=>{
   const t=Date.parse(String(p.website_verified_at||""));
   return Boolean(p.website_evidence_source_url && /^https?:\/\//i.test(p.website_evidence_source_url)
     && String(p.website_verification_method||"").trim().length>=5
     && String(p.website_finding||"").trim().length>=15
     && p.website_verified_by && p.website_evidence_confidence
-    && Number.isFinite(t) && t<=now.getTime());
+    && Number.isFinite(t) && t<=now.getTime() && now.getTime()-t<=90*86400000 && p.website_evidence_confidence!=="low");
 };
 export function segmentIntroEvidenceError(
   templateId:string|undefined,
@@ -42,7 +42,10 @@ export function segmentIntroEvidenceError(
   const field=templateId==="social_first_intro"?"social_first"
     :templateId==="recent_launch_intro"?"recent_launch"
       :templateId==="booking_friction_intro"?"booking_friction":null;
-  if(field && !isValidEvidence(prospect.qualification_evidence?.[field],now))
-    return "OUTREACH_SEGMENT_EVIDENCE_REQUIRED";
+  if(field) {
+    const evidence=prospect.qualification_evidence?.[field];
+    if(!isValidEvidence(evidence,now)) return "OUTREACH_SEGMENT_EVIDENCE_REQUIRED";
+    if(text!==String(evidence.observation||evidence.description||"").trim()) return "OUTREACH_SEGMENT_FINDING_MISMATCH";
+  }
   return null;
 }
