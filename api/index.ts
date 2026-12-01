@@ -7917,7 +7917,12 @@ async function startServer() {
       res.sendFile(routeDocument, (error) => {
         if (!error) return;
         if (res.headersSent) return next(error);
-        if (error.code === "ENOENT" || error.status === 404) return res.sendFile(path.join(distPath, "index.html"));
+        // Express types the callback as Error, while send attaches HTTP and
+        // filesystem metadata. Narrow the optional properties at runtime.
+        const missingFile = ("code" in error && error.code === "ENOENT")
+          || ("status" in error && error.status === 404)
+          || ("statusCode" in error && error.statusCode === 404);
+        if (missingFile) return res.sendFile(path.join(distPath, "index.html"));
         return next(error);
       });
     });
