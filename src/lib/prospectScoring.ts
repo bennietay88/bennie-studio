@@ -42,14 +42,14 @@ export type ProspectScore = {
 
 const TARGET_INDUSTRIES = ["clinic", "dental", "wellness", "beauty", "aesthetic", "renovation", "contractor", "plumb", "roof", "legal", "consult", "home service"];
 const MAX: Record<string, number> = {
-  service_product_fit: 15, operating_activity: 10, specific_need: 20, ability_to_pay: 15,
-  buying_intent: 15, decision_maker: 10, contact_quality: 10, timing_urgency: 5,
+  service_product_fit: 10, operating_activity: 10, specific_need: 20, ability_to_pay: 20,
+  buying_intent: 25, decision_maker: 10, contact_quality: 5, timing_urgency: 0,
 };
 
 function verified(evidence: Evidence | undefined, now: Date): evidence is Evidence {
-  if (!evidence?.verified || !evidence.sourceUrl || !evidence.verifiedAt || !evidence.method) return false;
+  if (!evidence?.verified || !/^https?:\/\//i.test(String(evidence.sourceUrl || "")) || !evidence.verifiedAt || !evidence.method || evidence.confidence === "low") return false;
   const at = new Date(evidence.verifiedAt).getTime();
-  return Number.isFinite(at) && at <= now.getTime();
+  return Number.isFinite(at) && at <= now.getTime() && now.getTime() - at <= 90 * 86400000;
 }
 
 function cap(value: unknown, max: number): number {
@@ -60,8 +60,8 @@ function cap(value: unknown, max: number): number {
 function verifiedWebsiteRecord(input: ProspectScoreInput, now: Date): boolean {
   const url = String(input.website_evidence_source_url || "");
   const timestamp = new Date(String(input.website_verified_at || "")).getTime();
-  return /^https?:\/\//i.test(url) && Number.isFinite(timestamp) && timestamp <= now.getTime()
-    && Boolean(input.website_verification_method?.trim() && input.website_finding?.trim()
+  return /^https?:\/\//i.test(url) && Number.isFinite(timestamp) && timestamp <= now.getTime() && now.getTime() - timestamp <= 90 * 86400000
+    && input.website_evidence_confidence !== "low" && Boolean(input.website_verification_method?.trim() && input.website_finding?.trim()
       && input.website_verified_by && input.website_evidence_confidence);
 }
 
@@ -78,7 +78,7 @@ export function scoreProspect(input: ProspectScoreInput, now = new Date()): Pros
   const fit = evidence.service_product_fit;
   if (verified(fit, now) && [true, "strong", "moderate"].includes(fit.value as any)
     && TARGET_INDUSTRIES.some((value) => String(input.industry || "").toLowerCase().includes(value))) {
-    add("service_product_fit", fit.value === "strong" ? 15 : 8, "Verified fit for a served service-business niche", fit);
+    add("service_product_fit", fit.value === "strong" ? 10 : 5, "Verified fit for a served service-business niche", fit);
   }
   const activity = evidence.operating_activity;
   if (verified(activity, now) && activity.value === true) add("operating_activity", 10, "Verified recent operating activity", activity);
@@ -102,14 +102,14 @@ export function scoreProspect(input: ProspectScoreInput, now = new Date()): Pros
   }
 
   const ability = evidence.ability_to_pay;
-  if (verified(ability, now)) add("ability_to_pay", cap(ability.value, 15), "Verified ability-to-pay signal", ability);
+  if (verified(ability, now)) add("ability_to_pay", Math.round(cap(ability.value, 15) * 20 / 15), "Verified ability-to-pay signal", ability);
   const intent = evidence.buying_intent_or_trigger;
-  if (verified(intent, now)) add("buying_intent", cap(intent.value, 15), "Verified buying signal or trigger", intent);
+  if (verified(intent, now)) add("buying_intent", Math.round(cap(intent.value, 15) * 25 / 15), "Verified buying signal or trigger", intent);
   const decisionMaker = evidence.decision_maker;
   if (verified(decisionMaker, now) && decisionMaker.value === true) add("decision_maker", 10, "Verified relevant decision-maker", decisionMaker);
 
   const contact = evidence.contact_quality;
-  if (verified(contact, now)) add("contact_quality", cap(contact.value, 10), "Verified contact quality", contact);
+  if (verified(contact, now)) add("contact_quality", Math.round(cap(contact.value, 10) / 2), "Verified contact quality", contact);
   else if (input.contact_email && input.consent_email?.trim().toLowerCase() === input.contact_email.trim().toLowerCase()
     && input.consent_email.includes("@")) {
     // Email syntax alone is not a qualification signal. Verified, recipient-bound
@@ -120,16 +120,16 @@ export function scoreProspect(input: ProspectScoreInput, now = new Date()): Pros
   if (verified(timing, now)) add("timing_urgency", cap(timing.value, 5), "Verified timing or urgency", timing);
 
   const score = Object.values(componentScores).reduce((sum, points) => sum + points, 0);
-  const rejected = ["unsubscribed", "invalid", "duplicate", "irrelevant", "suppressed", "noncompliant"]
-    .includes(String(input.status || "").toLowerCase());
-  const essentialGate = componentScores.service_product_fit >= 8 && componentScores.specific_need >= 8
-    && componentScores.contact_quality >= 4;
-  const category = rejected ? "reject" : score >= 75 && essentialGate ? "tier_a" : score >= 55 ? "tier_b" : "tier_c";
+  const rejected = ["unsubscribed", "invalid", "duplicate", "irrelevant", "suppressed", "noncompliant", "lost", "won", "converted", "closed"]
+    .some(status => [input.status, input.outreach_status].some(value => String(value || "").toLowerCase() === status));
+  const essentialGate = componentScores.service_product_fit >= 5 && componentScores.specific_need >= 8
+    && componentScores.contact_quality >= 2 && componentScores.buying_intent >= 10 && componentScores.operating_activity > 0;
+  const category = rejected ? "reject" : score >= 80 && essentialGate ? "tier_a" : score >= 65 ? "tier_b" : "tier_c";
   const replied = ["replied", "call_booked"].includes(String(input.outreach_status || "").toLowerCase());
   const recommendedNextAction = rejected ? "DO_NOT_CONTACT"
     : replied ? "RESPOND_TO_HUMAN"
-      : !input.website_evidence_source_url && !input.domain ? "RESEARCH_WEBSITE"
-        : score < 55 ? "QUALIFY_EVIDENCE"
+      : !hasVerifiedWebsiteRecord ? "RESEARCH_WEBSITE"
+        : score < 65 ? "QUALIFY_EVIDENCE"
           : "OPERATOR_REVIEW";
   return { score, category, factors, componentScores, recommendedNextAction, version: "v2", calculatedAt: now.toISOString() };
 }
