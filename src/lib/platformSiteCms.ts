@@ -169,3 +169,8 @@ export function normalizePlatformCms(input: unknown): PlatformSiteCms {
     pages: safePages,
   };
 }
+
+/** Replacement pages must not render built-in content before the CMS resolves. */
+export function usePublishedPlatformCmsStatus() {
+  return useSyncExternalStore(publishedCms.subscribe, publishedCms.getStatus, publishedCms.getStatus);
+}

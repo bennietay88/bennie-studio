@@ -50,7 +50,7 @@ import { TurnstileWidget } from "./TurnstileWidget";
 import { PreviewOrderPage } from "./PreviewOrderPage";
 import { StudioEmailOptIn } from "./StudioEmailOptIn";
 import { supabase } from "../lib/supabase";
-import { CMS_REPLACEABLE_PATHS, usePublishedPlatformCms, type PlatformCmsPage } from "../lib/platformSiteCms";
+import { CMS_REPLACEABLE_PATHS, usePublishedPlatformCms, usePublishedPlatformCmsStatus, type PlatformCmsPage } from "../lib/platformSiteCms";
 import { PlatformCmsPageBody, PlatformCmsSections } from "./PlatformCmsSections";
 import {
   normalizeWebsiteAuditResult,
@@ -3038,10 +3038,12 @@ export default function PublicMarketingPages() {
   const location = useLocation();
   const navigate = useNavigate();
   const cms = usePublishedPlatformCms();
+  const cmsStatus = usePublishedPlatformCmsStatus();
   const isPrivateReview = location.pathname.startsWith("/review/");
   const pageKind = (isPrivateReview ? "website-audit" : location.pathname.split("/").filter(Boolean).join("/")) as PublicPageKind;
   const cmsPagePath = `/${pageKind}`;
   const pageCms = cms.pages[cmsPagePath];
+  const waitingForReplacement = !isPrivateReview && CMS_REPLACEABLE_PATHS.has(cmsPagePath) && cmsStatus === "pending";
   const meta = pageMeta[pageKind] || pageMeta.templates;
   const nichePage = nichePages[pageKind as keyof typeof nichePages];
 
@@ -3102,6 +3104,11 @@ export default function PublicMarketingPages() {
         {pageCms?.ogImage && <meta property="og:image" content={pageCms.ogImage} />}
       </Helmet>
       <PublicSiteHeader />
+      {waitingForReplacement ? <section className="brand-shell py-24" role="status" aria-live="polite">
+        <p className="text-xs font-bold uppercase tracking-[.15em] text-[#1741ed]">Bennie Studio</p>
+        <p className="mt-4 text-2xl font-semibold">Preparing this page</p>
+        <div className="bt-public-route-skeleton-body" aria-hidden="true"><span/><span/><span/><span/></div>
+      </section> : <>
       {/*
         Services and pricing already render their own semantic <main>.
         Other public page bodies render fragments; give them a single
@@ -3125,6 +3132,7 @@ export default function PublicMarketingPages() {
           </div>
         </div>
       </section>}
+      </>}
       <PublicSiteFooter showMobileCta={pageKind !== "generate-preview" && pageKind !== "preview-order"} />
     </div>
   );

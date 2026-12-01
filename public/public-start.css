@@ -17,7 +17,7 @@
 #bt-public-start .bt-start-actions>a:last-child{text-decoration:underline;text-underline-offset:5px}
 #bt-public-start .bt-start-art{min-height:490px;background:linear-gradient(145deg,#e1e7f5,#1943d8);border-radius:2px}
 @media(max-width:800px){#bt-public-start nav{display:none}#bt-public-start .bt-start-hero{grid-template-columns:1fr;min-height:0;padding:52px 24px 24px}#bt-public-start .bt-start-art{min-height:220px}#bt-public-start .bt-start-nav{padding:0 24px}}
-@media(max-width:420px){#bt-public-start .bt-start-nav>.bt-start-cta{display:none}}
+@media(max-width:420px){#bt-public-start .bt-start-nav{padding:0 12px;gap:8px}#bt-public-start .bt-start-nav>.bt-start-cta{font-size:11px;padding:8px 10px;min-height:44px}#bt-public-start .bt-start-brand{font-size:12px;gap:6px}}
 
 #bt-public-start .bt-start-interior{grid-template-columns:1fr;min-height:clamp(400px,65vh,640px)}
 #bt-public-start .bt-start-interior h1{max-width:900px;font-size:clamp(2.65rem,5vw,5rem)}

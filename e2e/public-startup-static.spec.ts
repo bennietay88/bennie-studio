@@ -5,7 +5,8 @@ for (const path of ["/","/services","/pricing","/case-studies","/book-demo","/re
     await page.goto(path,{waitUntil:"domcontentloaded"});
     await expect(page.locator("#bt-public-start")).toBeVisible();
     await expect(page.locator("#bt-public-start h1")).toBeVisible();
-    await expect(page.locator("#bt-public-start a[href='/generate-preview']").first()).toBeVisible();
+    await expect(page.locator("#bt-public-start .bt-start-actions a[href='/generate-preview']")).toBeVisible();
+    await expect(page.locator("#bt-public-start .bt-start-nav a[href='/generate-preview']")).toBeVisible();
   });
 }
 test("dashboard never receives the public first-paint shell",async({page})=>{
