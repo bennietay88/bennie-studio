@@ -16,7 +16,8 @@ test("manual bulk review only offers confirmed, due follow-up stages", () => {
   assert.equal(due.kind, "ready");
   assert.equal(due.stage, 1);
   assert.equal(due.templateId, "day3_portfolio_no_site");
-  assert.match(String(due.subject), /Carpentry Service/);
+  assert.equal(due.subject, "What a starter business website could include");
+  assert.match(String(due.bodyText), /Carpentry Service team/);
   assert.match(String(due.bodyText), /app.bennietay.com/);
   const waiting = prepareManualBulkFollowUp(CONTACT, [INTRO], {}, new Date("2026-11-03T09:00:00Z"));
   assert.equal(waiting.kind, "skip");
