@@ -66,11 +66,20 @@ test("unverified prices do not masquerade as monthly quote amounts", async ({pag
 
 test("interactive designs load locally hosted industry photography",async({page})=>{
  await page.route("**/api/public/studio-showcases",route=>route.fulfill({json:{showcases:{}}}));
- for(const slug of ["dental-clinic","accounting-firm","physiotherapy-clinic","event-planning"]){
+ for(const [slug,source] of Object.entries({
+  "dental-clinic":"/template-assets/flagship-clinic.jpg",
+  "renovation-contractor":"/template-assets/flagship-renovation.jpg",
+  "professional-advisory":"/template-assets/flagship-professional.jpg",
+  "tuition-centre":"/template-assets/flagship-education.jpg",
+  "beauty-wellness":"/template-assets/flagship-beauty.jpg",
+  "accounting-firm":"/images/case-studies/photography/accounting-firm.jpg",
+  "physiotherapy-clinic":"/images/case-studies/photography/physiotherapy-clinic.jpg",
+  "event-planning":"/images/case-studies/photography/event-planning.jpg"
+ })) {
   await page.goto("/case-studies/showcase/"+slug+"/preview",{waitUntil:"domcontentloaded"});
   const photo=page.getByTestId("demo-industry-photo").first();
   await expect(photo).toBeVisible();
-  await expect(photo).toHaveAttribute("src","/images/case-studies/photography/"+slug+".jpg");
+  await expect(photo).toHaveAttribute("src",source);
   await expect.poll(()=>photo.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>=500)).toBe(true);
  }
 });
