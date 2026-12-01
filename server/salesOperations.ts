@@ -227,6 +227,11 @@ export async function runSalesDelivery(input: {
       }
       const email = normalizeSalesEmail(message.recipient);
       if (!email) throw new Error("INVALID_SALES_RECIPIENT");
+      if (!message.prospect_id && !message.lead_id) {
+        await release({ status: "draft", error: "Missing prospect or lead attribution; manual reconciliation required." });
+        result.deliveryBlocked++;
+        continue;
+      }
       if (await isSalesSuppressed(db, email)) {
         await release({ status: "suppressed", error: "Recipient is on the suppression list" });
         result.suppressed++;
@@ -479,8 +484,16 @@ export async function recordSalesDeliveryEvent(db: Db, event: Row, now: string) 
   const states: Record<string, string> = { "email.sent": "provider_accepted", "email.delivered": "delivery_confirmed", "email.opened": "engagement_only", "email.clicked": "engagement_only", "email.bounced": "bounced", "email.complained": "complained", "email.suppressed": "rejected", "email.failed": "failed" };
   const state = states[event.type];
   if (!state || !event.data?.email_id) return;
-  const { data: message } = checked(await db.from("sales_messages").select("*")
+  const { data: matchedMessage } = checked(await db.from("sales_messages").select("*")
     .eq("provider_message_id", event.data.email_id).eq("direction", "outbound").maybeSingle());
+  let message = matchedMessage;
+  const tags = event.data.tags;
+  const taggedId = Array.isArray(tags) ? tags.find((tag: Row) => tag.name === "sales_message_id")?.value : tags?.sales_message_id;
+  if (!message && typeof taggedId === "string" && /^[0-9a-f-]{36}$/i.test(taggedId)) {
+    const { data: tagged } = checked(await db.from("sales_messages").select("*").eq("id", taggedId).eq("direction", "outbound").maybeSingle());
+    const recipients = (Array.isArray(event.data.to) ? event.data.to : [event.data.to]).map(normalizeSalesEmail);
+    if (tagged && recipients.includes(normalizeSalesEmail(tagged.recipient)) && (!tagged.provider_message_id || tagged.provider_message_id === event.data.email_id)) message = tagged;
+  }
   const provider = String(event.type || "").startsWith("email.") ? "resend" : "unknown";
   const providerEventId = String(event.id || event.event_id || "");
   const eventKey = providerEventId || `${event.type}:${event.data.email_id}:${event.created_at || now}:${JSON.stringify(event.data).slice(0, 500)}`;
@@ -489,10 +502,15 @@ export async function recordSalesDeliveryEvent(db: Db, event: Row, now: string) 
     event_type: event.type, provider_message_id: event.data.email_id,
     message_id: message?.id || null, prospect_id: message?.prospect_id || null,
     lead_id: message?.lead_id || null, occurred_at: event.created_at || now,
-    match_method: message ? "provider_message_id" : "unmatched",
+    match_method: message ? (matchedMessage ? "provider_message_id" : "verified_message_tag") : "unmatched",
     event_payload: event.data || {},
   }, { onConflict: "provider,event_key", ignoreDuplicates: true }));
-  if (!message || state === "engagement_only") return;
+  if (!message) return;
+  const rfcMessageId = String(event.data.message_id || "").replace(/[<>]/g, "").trim();
+  if (rfcMessageId && !/[\r\n\s]/.test(rfcMessageId)) {
+    checked(await db.from("sales_messages").update({ provider_payload: { ...(message.provider_payload || {}), rfcMessageId }, updated_at: now }).eq("id", message.id));
+  }
+  if (state === "engagement_only") return;
   // Opens and clicks are engagement signals, never proof of recipient-server acceptance.
   // Keep engagement status separate from provider delivery evidence.
   const rank: Record<string, number> = { unknown: 0, provider_accepted: 1, delivery_unconfirmed: 1, delivery_confirmed: 2, bounced: 3, complained: 4, rejected: 3, failed: 3, uncertain: 1 };
@@ -531,6 +549,8 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     const { data } = checked(await db.from("sales_messages").select("*")
       .eq("provider_message_id", referenceId).eq("direction", "outbound").maybeSingle());
     if (data && normalizeSalesEmail(data.recipient) === sender) { prior = data; break; }
+    const { data: rfcMatches } = checked(await db.from("sales_messages").select("*").eq("direction", "outbound").contains("provider_payload", { rfcMessageId: referenceId }).ilike("recipient", exactEmailPattern(sender)).limit(2));
+    if (rfcMatches?.length === 1) { prior = rfcMatches[0]; break; }
   }
   // Hostinger receives RFC Message-ID values while Resend may expose a different API ID.
   // A unique exact sender + original subject match with an explicit reply reference is
@@ -539,16 +559,16 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
   const { data: existing } = checked(await db.from("sales_messages").select("id,classification,body_text")
     .eq("idempotency_key", key).maybeSingle());
   let text = existing?.body_text || "";
-  const missingBody = !text || /^\[(?:Hostinger email received|Reply received but body retrieval failed)/i.test(text.trim());
+  const missingBody = !text || /^\[(?:Hostinger email received|Reply received but body retrieval failed|Reply body unavailable)/i.test(text.trim());
   if (missingBody) {
     try { text = (await getBody()).slice(0, 50_000); }
     catch { text = "[Reply received but body retrieval failed. Review this message in the provider inbox before responding.]"; }
   }
   const replyText = text.split(/\n(?:On [\s\S]{0,500}?wrote:|[- ]*Original Message[- ]*|>)/i)[0].trim();
   const classification = missingBody || !existing?.classification || existing.classification === "unknown"
-    ? (/^\[(?:Hostinger email received|Reply received but body retrieval failed)/i.test(replyText) ? classifyReply(String(event.data.subject || "")) : classifyReply(`${event.data.subject || ""}\n${replyText}`)) : existing.classification;
+    ? (/^\[(?:Hostinger email received|Reply received but body retrieval failed|Reply body unavailable)/i.test(replyText) ? classifyReply(String(event.data.subject || "")) : classifyReply(`${event.data.subject || ""}\n${replyText}`)) : existing.classification;
   const automatic = ["automatic_reply", "delivery_notification"].includes(classification);
-  const attribution = prior ? (references.includes(String(prior.provider_message_id)) ? "provider_thread_reference" : "unmatched") : "unmatched";
+  const attribution = prior ? (references.includes(String(prior.provider_message_id)) || references.includes(String(prior.provider_payload?.rfcMessageId)) ? "provider_thread_reference" : "unmatched") : "unmatched";
   checked(await db.from("sales_messages").upsert({
     id: salesRecordId(key), idempotency_key: key, enrollment_id: prior?.enrollment_id || null,
     prospect_id: prior?.prospect_id || null, lead_id: prior?.lead_id || null,
