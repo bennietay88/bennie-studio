@@ -10,7 +10,8 @@ import { archiveNoReplyProspect, reactivateArchivedProspect } from "../server/pr
 
 type Row = Record<string, any>;
 const NOW = "2026-08-31T10:00:00.000Z";
-const permissioned = { marketing_consent: true, consent_timestamp: "2026-08-25T10:00:00.000Z",
+const websiteProof = { website_status: "weak", website_verified_at: "2026-08-25T10:00:00.000Z", website_evidence_source_url: "https://clinic.example.com/contact", website_verification_method: "manual browser review", website_finding: "Verified the contact page has no clear enquiry button", website_verified_by: "admin", website_evidence_confidence: "high" };
+const permissioned = { ...websiteProof, marketing_consent: true, consent_timestamp: "2026-08-25T10:00:00.000Z",
   consent_source: "Recipient subscribed through a verified email consent form", consent_email: "clinic@example.com",
   contact_jurisdiction: "MY", contact_recipient_type: "business", contact_lawful_basis: "consent" };
 
@@ -94,7 +95,7 @@ test("admin manual send uses verified recipient permission without a checkbox", 
   let sendCount = 0;
   const input = {
     prospectId: "p1", channel: "email" as const,
-    subject: "Your website", bodyText: "Hello, I have a suggestion about your contact page.",
+    subject: "Your website", bodyText: websiteProof.website_finding + ". A visible enquiry button could help.",
     observation: "Verified the contact page has no clear enquiry button",
     requestId: "direct-test-1", actorId: "admin-1",
     deliver: async (_message: Row) => { sendCount++; return { id: "provider-direct-1" }; },
@@ -113,7 +114,7 @@ test("manual bulk intro sends with verified eligibility without modifying consen
     outreach_status: "not_started", contact_email: "clinic@example.com", ...permissioned, notes: "" }] });
   let sends = 0;
   const input = { prospectId: "p1", channel: "email" as const, templateId: "bulk-introduction",
-    subject: "A website question", bodyText: "Hi there, can we help with your business website?",
+    subject: "A website question", bodyText: websiteProof.website_finding + ". Can we help?",
     requestId: "bulk-intro-1", actorId: "admin",
     deliver: async () => { sends++; return { id: "provider-bulk-intro" }; } };
   await sendDirectProspectOutreach(db as any, input, NOW);
@@ -157,7 +158,7 @@ test("manual prospect follow-ups stay as drafts and require explicit sends at ea
     prospects: [{
       id: "p1", name: "Example Clinic", status: "qualified", outreach_status: "not_started",
       contact_email: "clinic@example.com",
-      design_preview_url: "https://app.bennietay.com/preview/prospect/preview_1234567890",
+      ...websiteProof, design_preview_url: "https://app.bennietay.com/preview/prospect/preview_1234567890",
       marketing_consent: true, consent_timestamp: "2026-08-25T10:00:00.000Z",
       consent_source: "Recipient subscribed through a verified email consent form",
       consent_email: "clinic@example.com", contact_jurisdiction: "MY", contact_recipient_type: "business", contact_lawful_basis: "consent", notes: "",
@@ -165,7 +166,7 @@ test("manual prospect follow-ups stay as drafts and require explicit sends at ea
   });
   const intro = await sendDirectProspectOutreach(db as any, {
     prospectId: "p1", channel: "email", subject: "Website idea",
-    bodyText: "I noticed a useful improvement",
+    bodyText: websiteProof.website_finding + ". I noticed a useful improvement",
     observation: "The contact route is not clear enough",
     requestId: "initial-clinic-1", actorId: "admin", recipientPermissionConfirmed: true,
     deliver: async () => ({ id: "intro-provider" }),
@@ -222,7 +223,7 @@ test("no-website prospect receives no automated follow-ups and can be manually c
   });
   const started = await sendDirectProspectOutreach(db as any, {
     prospectId: "p1", channel: "email", templateId: "general-introduction",
-    subject: "A website question", bodyText: "Hello, we build and manage websites.",
+    subject: "A website question", bodyText: "No independent website found after checking company profile and search listings. We build and manage websites.",
     requestId: "no-site-intro-1", actorId: "admin", recipientPermissionConfirmed: true,
     deliver: async () => ({ id: "intro-accepted" }),
   }, NOW);
@@ -286,7 +287,7 @@ test("recipient reply cancels all direct prospect follow-ups before they send", 
       outreach_status: "not_started", contact_email: "clinic@example.com", notes: "", ...permissioned }],
   });
   await sendDirectProspectOutreach(db as any, {
-    prospectId: "p1", channel: "email", subject: "Website idea", bodyText: "Hello",
+    prospectId: "p1", channel: "email", subject: "Website idea", bodyText: websiteProof.website_finding,
     observation: "The contact button is not prominent on the homepage",
     requestId: "reply-test-1", actorId: "admin", recipientPermissionConfirmed: true,
     deliver: async () => ({ id: "initial-provider-1" }),
@@ -644,10 +645,10 @@ test("reactivation fails closed on suppression, active enrollment, sending and c
 });
 
 test("manual bulk send accepts verified external evidence without CRM consent mutation", async () => {
- const prospect = {id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",marketing_consent:false,notes:""};
+ const prospect = {...websiteProof,id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",marketing_consent:false,notes:""};
  const evidence = {email:"clinic@example.com",timestamp:"2026-08-25T10:00:00Z",reference:"Recipient signup form record 123",jurisdiction:"MY",recipientType:"business" as const};
  let sends=0;
- const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:"A website question for you.",requestId:"manual-external-intro",actorId:"admin",
+ const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:websiteProof.website_finding + ". A website question for you.",requestId:"manual-external-intro",actorId:"admin",
   recipientEvidence:evidence,deliver:async(message:Row)=>{sends++;assert.equal(message.provider_payload.recipientPermissionVerified,true);assert.equal(message.provider_payload.permissionSource,"external_record");assert.match(message.provider_payload.permissionEvidenceHash,/^[a-f0-9]{64}$/);return {id:"fixture-external-provider"};}};
  const blocked = new MemoryDb({prospects:[{...prospect}]});
  await assert.rejects(sendDirectProspectOutreach(blocked as any,{...input,templateId:undefined,observation:"Verified contact page enquiry button is missing",recipientEvidence:undefined},NOW),/CONTACT_PERMISSION_NOT_VERIFIED/);
@@ -667,28 +668,21 @@ test("manual bulk send accepts verified external evidence without CRM consent mu
 });
 
 
-test("manual introductions and due staged follow-ups do not require CRM consent but enforce timing and withdrawals", async () => {
-  const db = new MemoryDb({ prospects: [{ id: "p1", name: "Example Clinic", status: "qualified", outreach_status: "not_started", contact_email: "clinic@example.com", marketing_consent: false, notes: "" }] });
-  let sends = 0;
-  const deliver = async (message: Row) => {
-    assert.equal(message.provider_payload.manualProspectEmail, true);
-    assert.equal(message.provider_payload.recipientPermissionVerified, false);
-    assert.equal(message.provider_payload.permissionVerifiedAt, null);
-    return { id: "manual-fixture-" + ++sends };
-  };
-  const intro = { prospectId: "p1", channel: "email" as const, templateId: "bulk-introduction", subject: "Hello", bodyText: "A website question for your business.", requestId: "manual-intro-no-consent", actorId: "admin", deliver };
-  await sendDirectProspectOutreach(db as any, intro, NOW);
-  assert.equal(sends, 1);
-  const followUp = { ...intro, templateId: "day3_neutral", requestId: "manual-stage1-no-consent" };
-  const due = new Date(new Date(NOW).getTime() + 3 * 86400000).toISOString();
-  await assert.rejects(sendDirectProspectOutreach(db as any, followUp, NOW), /OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
-  // A dated withdrawal is not the same as a missing CRM permission flag.
-  db.tables.prospects[0].consent_timestamp = NOW;
-  await assert.rejects(sendDirectProspectOutreach(db as any, followUp, due), /CONTACT_SUPPRESSED/);
-  assert.equal(sends, 1);
-  delete db.tables.prospects[0].consent_timestamp;
-  await sendDirectProspectOutreach(db as any, followUp, due);
-  assert.equal(sends, 2);
-  assert.equal(db.tables.prospects[0].marketing_consent, false);
-  assert.equal(db.tables.prospects[0].consent_timestamp, undefined);
+test("manual introductions and due staged follow-ups require documented permission and respect withdrawals", async () => {
+  const db = new MemoryDb({prospects:[{...websiteProof,id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",marketing_consent:false,notes:""}]});
+  let sends=0;
+  const deliver=async(message:Row)=>{assert.equal(message.provider_payload.recipientPermissionVerified,true);assert.ok(message.provider_payload.permissionVerifiedAt);return {id:"manual-fixture-"+ ++sends};};
+  const intro={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:websiteProof.website_finding,requestId:"manual-intro-permission",actorId:"admin",deliver};
+  await assert.rejects(sendDirectProspectOutreach(db as any,intro,NOW),/CONTACT_PERMISSION_NOT_VERIFIED/);
+  assert.equal(sends,0);
+  Object.assign(db.tables.prospects[0],permissioned);
+  await assert.rejects(sendDirectProspectOutreach(db as any,{...intro,bodyText:"No verified finding"},NOW),/OUTREACH_VERIFIED_FINDING_REQUIRED/);
+  assert.equal(sends,0);
+  await sendDirectProspectOutreach(db as any,intro,NOW);
+  const followUp={...intro,templateId:"day3_neutral",requestId:"manual-stage1-permission"};
+  const due=new Date(new Date(NOW).getTime()+3*86400000).toISOString();
+  await assert.rejects(sendDirectProspectOutreach(db as any,followUp,NOW),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
+  db.tables.prospects[0].marketing_consent=false;
+  await assert.rejects(sendDirectProspectOutreach(db as any,followUp,due),/CONTACT_SUPPRESSED/);
+  assert.equal(sends,1);
 });
