@@ -3,6 +3,9 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { LoadingFallback } from "./LoadingFallback";
 import { lazy } from "../lib/lazyRoute";
+const Profile = lazy(() =>
+  import("./Profile").then((m) => ({ default: m.Profile })),
+);
 const DashboardOverview = lazy(() => import("./DashboardOverview"));
 const SuperAdminDashboard = lazy(
   () => import("./SuperAdminDashboard"),

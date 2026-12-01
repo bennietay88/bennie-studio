@@ -69,9 +69,7 @@ const ForgotPasswordPage = lazy(
 const ResetPasswordPage = lazy(() => import("./components/ResetPasswordPage"));
 const ComingSoonPage = lazy(() => import("./components/ComingSoonPage"));
 
-const Profile = lazy(() =>
-  import("./components/Profile").then((m) => ({ default: m.Profile })),
-);
+
 const PublicFunnelPage = lazy(() =>
   import("./components/funnels/PublicFunnelPage").then((m) => ({ default: m.PublicFunnelPage })),
 );
