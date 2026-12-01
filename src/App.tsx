@@ -19,12 +19,12 @@ import { Toaster } from "./components/ui/sonner";
 import { HelmetProvider, Helmet } from "react-helmet-async";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadingFallback } from "./components/LoadingFallback";
+import "./styles/publicStartup.css";
 
 import { classifyTenantHost } from "./lib/tenantDomains";
 import { shouldRetryLazyChunkLoad } from "./lib/lazyChunkRecovery";
 import { getPublicSiteConfig } from "./lib/publicSiteConfigCache";
-import { fetchPublishedPlatformCms } from "./lib/platformSiteCms";
-import { publicRouteKind, needsPortfolioContent } from "./lib/publicRouteLoading";
+import { publicRouteKind } from "./lib/publicRouteLoading";
 import { normalizeWebsiteForPreview } from "./lib/websiteButtons";
 
 const CHUNK_RETRY_KEY = "bt_chunk_retry_once";
@@ -82,37 +82,31 @@ const AgencyMotionDirector = lazy(() => import("./components/AgencyMotionDirecto
 const AgencyVisualDirector = lazy(() => import("./components/AgencyVisualDirector").then((m) => ({ default: m.AgencyVisualDirector })));
 const AgencyCopyDirector = lazy(() => import("./components/AgencyCopyDirector").then((m) => ({ default: m.AgencyCopyDirector })));
 
-/** Public CMS loading is bounded by its resource timeout. No private data is prefetched. */
-function primePublicContent(kind:ReturnType<typeof publicRouteKind>) {
-  if(!kind)return Promise.resolve();
-  const requests:Promise<unknown>[]=[fetchPublishedPlatformCms()];
-  if(needsPortfolioContent(kind))requests.push(import("./lib/studioShowcaseCms").then(m=>m.preloadStudioShowcaseCms()));
-  return Promise.all(requests);
-}
-// --- Lazy Loaded Components ---
-const loadLandingPage = () => Promise.all([import("./components/BrandLedLandingPage"), primePublicContent("home")]).then(([module]) => module);
+// Route code and public data have independent lifecycles. Components render
+// their local defaults immediately and subscribe to published content in effects.
+const loadLandingPage = () => import("./components/BrandLedLandingPage");
 const LandingPage = lazy(loadLandingPage);
-const loadPersonalProfilePage = () => Promise.all([import("./components/PersonalProfilePage"), primePublicContent("profile")]).then(([module]) => module);
+const loadPersonalProfilePage = () => import("./components/PersonalProfilePage");
 const PersonalProfilePage = lazy(loadPersonalProfilePage);
 const LoginPage = lazy(() => import("./components/LoginPage"));
-const loadOwnSalesSeoPage = () => Promise.all([import("./components/OwnSalesSeoPage"), primePublicContent("sales")]).then(([module]) => module);
+const loadOwnSalesSeoPage = () => import("./components/OwnSalesSeoPage");
 const OwnSalesSeoPage = lazy(loadOwnSalesSeoPage);
-const loadComparisonGuidePage = () => Promise.all([import("./components/ComparisonGuidePage"), primePublicContent("comparison")]).then(([module]) => module);
+const loadComparisonGuidePage = () => import("./components/ComparisonGuidePage");
 const ComparisonGuidePage = lazy(loadComparisonGuidePage);
-const loadPublicMarketingPages = () => Promise.all([import("./components/PublicMarketingPages"), fetchPublishedPlatformCms()]).then(([module]) => module);
+const loadPublicMarketingPages = () => import("./components/PublicMarketingPages");
 const PublicMarketingPages = lazy(loadPublicMarketingPages);
-const PublicPortfolioPage = lazy(() => Promise.all([loadPublicMarketingPages(),primePublicContent("portfolio")]).then(([module])=>module));
-const loadStudioCaseStudyDetail = () => Promise.all([import("./components/StudioCaseStudyDetail"), primePublicContent("showcase-detail")]).then(([module]) => module);
+const PublicPortfolioPage = PublicMarketingPages;
+const loadStudioCaseStudyDetail = () => import("./components/StudioCaseStudyDetail");
 const StudioCaseStudyDetail = lazy(loadStudioCaseStudyDetail);
-const loadStudioShowcaseLivePreview = () => Promise.all([import("./components/StudioShowcasePreviewRouter"), primePublicContent("showcase-preview")]).then(([module]) => module);
+const loadStudioShowcaseLivePreview = () => import("./components/StudioShowcasePreviewRouter");
 const StudioShowcaseLivePreview = lazy(loadStudioShowcaseLivePreview);
-const loadPublicBlogPostPage = () => Promise.all([import("./components/PublicBlogPostPage"), primePublicContent("blog")]).then(([module]) => module);
+const loadPublicBlogPostPage = () => import("./components/PublicBlogPostPage");
 const PublicBlogPostPage = lazy(loadPublicBlogPostPage);
-const loadPublicResourceArticlePage = () => Promise.all([import("./components/PublicResourceArticlePage"), primePublicContent("resource")]).then(([module]) => module);
+const loadPublicResourceArticlePage = () => import("./components/PublicResourceArticlePage");
 const PublicResourceArticlePage = lazy(loadPublicResourceArticlePage);
-const loadWaasSamplePage = () => Promise.all([import("./components/WaasSamplePage"), primePublicContent("sample")]).then(([module]) => module);
+const loadWaasSamplePage = () => import("./components/WaasSamplePage");
 const WaasSamplePage = lazy(loadWaasSamplePage);
-const loadBookDemo = () => Promise.all([import("./components/BookDemo"), primePublicContent("book")]).then(([module]) => module);
+const loadBookDemo = () => import("./components/BookDemo");
 const BookDemo = lazy(loadBookDemo);
 const ManageCallBooking = lazy(() => import("./components/ManageCallBooking"));
 const PublicProposalPage = lazy(() => import("./components/PublicProposalPage"));
@@ -472,7 +466,7 @@ const publicLoaders:Record<NonNullable<ReturnType<typeof publicRouteKind>>,()=>P
   "sample":loadWaasSamplePage,
   "book":loadBookDemo,
   marketing:loadPublicMarketingPages,
-  portfolio:()=>Promise.all([loadPublicMarketingPages(),primePublicContent("portfolio")]),
+  portfolio:loadPublicMarketingPages,
 };
 function PublicNavigationPrefetch(){
   const {pathname}=useLocation();
@@ -509,9 +503,23 @@ function PublicRouteTransition({children}:{children:React.ReactNode}){
   // visible while a new lazy route suspends.
   return <div className={isPublicRoute?"bt-public-route-transition":undefined}>{children}</div>;
 }
+// The static first-paint shell remains available until the actual route commits.
+function RouteReady(){
+  const {pathname}=useLocation();
+  React.useLayoutEffect(()=>{
+    document.getElementById("bt-public-start")?.remove();
+    document.documentElement.removeAttribute("data-bt-public-start");
+  },[pathname]);
+  return null;
+}
 function PublicRouteFallback(){
   const {pathname}=useLocation();
-  return <LoadingFallback delayMs={publicRouteKind(pathname)?300:0}/>;
+  if(!publicRouteKind(pathname)) return <LoadingFallback/>;
+  if(document.documentElement.hasAttribute("data-bt-public-start")) return null;
+  return <div className="bt-public-route-skeleton" aria-label="Preparing page" role="status">
+    <div className="bt-public-route-skeleton-nav"><a href="/">Bennie Studio</a><a href="/pricing">Pricing</a><a href="/generate-preview">Free website preview</a></div>
+    <div className="bt-public-route-skeleton-body" aria-hidden="true"><span/><span/><span/><span/></div>
+  </div>;
 }
 function RouteRobotsMeta() {
   const { pathname } = useLocation();
@@ -683,6 +691,7 @@ export default function App() {
           <TrafficTracker />
             <PublicAnalytics settings={platformSettings} />
           <Suspense fallback={<LoadingFallback />}>
+            <RouteReady />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route
@@ -739,6 +748,7 @@ export default function App() {
           <PublicNavigationPrefetch />
           <Suspense fallback={<PublicRouteFallback />}>
             <PublicRouteTransition>
+              <RouteReady />
               <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/personal-profile" element={<PersonalProfilePage />} />

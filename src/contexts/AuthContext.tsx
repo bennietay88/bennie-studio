@@ -6,6 +6,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "../lib/supabaseConfig";
+import { publicRouteKind } from "../lib/publicRouteLoading";
 import { UserProfile, UserRole } from "../types";
 import { toast } from "sonner";
 
@@ -58,7 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     let cancelled = false;
     let subscription: { unsubscribe: () => void } | null = null;
-    void loadSupabase().then(async (supabase) => {
+    const initialize = () => { if (cancelled) return; void loadSupabase().then(async (supabase) => {
       if (cancelled) return;
       const { data: { session } } = await supabase.auth.getSession();
       if (cancelled) return;
@@ -89,10 +90,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error("Supabase session initialization failed:", err);
       setLoading(false);
       setIsAuthReady(true);
-    });
-
+    }); };
+    // Keep authentication immediate on private and callback routes. Public
+    // marketing pages can paint before session restoration starts.
+    const publicEntry = Boolean(publicRouteKind(window.location.pathname))
+      && !window.location.hash && !new URLSearchParams(window.location.search).has("code");
+    const timer = publicEntry ? window.setTimeout(initialize, 250) : undefined;
+    if (!publicEntry) initialize();
     return () => {
       cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
       subscription?.unsubscribe();
     };
   }, []);

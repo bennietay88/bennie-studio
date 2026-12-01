@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import { PublicSiteFooter, PublicSiteHeader } from "./PublicSiteChrome";
 import { trackAffiliateClick, trackPublicEvent } from "../lib/publicTracking";
-import { supabase } from "../lib/supabase";
 import {
   COMMERCIAL_FALLBACK_PRODUCTS,
   formatCommitmentLabel,
@@ -80,7 +79,7 @@ export default function BrandLedLandingPage() {
       setVerifiedProof([]);
       return () => { cancelled = true; };
     }
-    supabase
+    void import("../lib/supabase").then(({supabase}) => supabase
       .from("customer_testimonials")
       .select("id,title,customer_name,company,testimonial,result_summary,result_metrics,date_approved")
       .in("id", approvedIds)
@@ -88,7 +87,8 @@ export default function BrandLedLandingPage() {
       .eq("consent_status", "approved")
       .order("date_approved", { ascending: false })
       .limit(3)
-      .then(({ data }) => { if (!cancelled) setVerifiedProof(data || []); });
+      .then(({ data }) => { if (!cancelled) setVerifiedProof(data || []); }))
+      .catch(() => { if (!cancelled) setVerifiedProof([]); });
     return () => { cancelled = true; };
   }, [platformSettings?.publicProofTestimonialIds]);
 

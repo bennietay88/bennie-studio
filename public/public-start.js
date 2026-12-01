@@ -1,0 +1,16 @@
+/* Only the Bennie Studio homepage may reveal this static first-paint shell.
+   The same index.html also serves protected and customer-domain routes. */
+(function () {
+  var host = location.hostname.toLowerCase();
+  var platform = host === "app.bennietay.com" || host === "localhost" || host === "127.0.0.1" || host.endsWith(".vercel.app");
+  if (!platform || location.pathname !== "/") return;
+  var shell = document.getElementById("bt-public-start");
+  if (!shell) return;
+  // Preserve previously selected maintenance mode on a returning session.
+  try {
+    var settings = JSON.parse(sessionStorage.getItem("bts_platform_settings") || "null");
+    if (settings && settings.maintenanceMode) return;
+  } catch (_) {}
+  document.documentElement.setAttribute("data-bt-public-start", "");
+  shell.hidden = false;
+})();
