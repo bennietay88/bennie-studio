@@ -43,7 +43,7 @@ test("billing events are isolated from base website subscriptions", () => {
 test("managed funnel addon is paid-gated, two-page-only and customer scoped", () => {
   const migration = readFileSync("supabase/migrations/20261112062000_simple_funnel_addon.sql", "utf8");
   const route = readFileSync("server/simpleFunnelAddon.ts", "utf8");
-  const app = readFileSync("src/App.tsx", "utf8");
+  const app = readFileSync("src/components/PrivateDashboardRoutes.tsx", "utf8");
   assert.match(migration, /business_id uuid not null unique/);
   assert.match(migration, /alter table public\.simple_funnel_addons enable row level security/);
   assert.match(migration, /revoke all on public\.simple_funnel_addons from public, anon, authenticated/);
@@ -58,6 +58,7 @@ test("managed funnel addon is paid-gated, two-page-only and customer scoped", ()
   // Legacy billing data and webhook compatibility remain, but new Simple Funnel orders
   // and the duplicate portal have been retired in favour of the unified engine.
   assert.equal(app.includes("<SimpleFunnelAddonPortal />"), false);
+  assert.equal(readFileSync("src/App.tsx", "utf8").includes("<SimpleFunnelAddonPortal />"), false);
   assert.equal(existsSync("src/components/funnels/SimpleFunnelAddonPortal.tsx"), false);
   assert.match(route, /SIMPLE_FUNNEL_NEW_SALES_RETIRED = true/);
   assert.match(app, /FunnelPlansPortal/);
