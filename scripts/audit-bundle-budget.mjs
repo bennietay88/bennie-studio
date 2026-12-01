@@ -41,10 +41,14 @@ export function auditBundleBudgets(manifest, distDirectory) {
   const mainEntry = entries.find(([, entry]) => entry.name === "main" || /assets\/main-[^/]+\.js$/.test(entry.file || ""))?.[0];
   if (!mainEntry) throw new Error("Build manifest is missing the main frontend entry.");
   const initial = measureJavaScriptFiles(manifest, [mainEntry], distDirectory);
-  const dashboard = measureJavaScriptFiles(manifest, [mainEntry, ...dashboardEntries], distDirectory);
+  const homepage = measureJavaScriptFiles(manifest, [mainEntry, "src/components/BrandLedLandingPage.tsx"], distDirectory);
+  const privateShell = "src/components/PrivateDashboardRoutes.tsx";
+  const dashboard = measureJavaScriptFiles(manifest, [mainEntry, ...dashboardEntries, ...(manifest[privateShell] ? [privateShell] : [])], distDirectory);
   const budgets = { initialGzipBytes: 200_000, dashboardGzipBytes: 350_000 };
   return {
     initial: { ...initial, budgetBytes: budgets.initialGzipBytes, withinBudget: initial.gzipBytes <= budgets.initialGzipBytes },
+    // Report the entire first-view code closure, not only the entry bundle.
+    homepage: { ...homepage, targetBytes: 150_000, withinTarget: homepage.gzipBytes <= 150_000 },
     dashboard: { ...dashboard, budgetBytes: budgets.dashboardGzipBytes, withinBudget: dashboard.gzipBytes <= budgets.dashboardGzipBytes },
   };
 }

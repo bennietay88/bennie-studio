@@ -7,26 +7,21 @@ import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { TemplatePreviewThumbnail } from "./TemplatePreviewThumbnail";
 import { trackPublicEvent } from "../lib/publicTracking";
 import { PublicSiteHeader, PublicSiteFooter } from "./PublicSiteChrome";
-import { useStudioPortfolioCatalog } from "../lib/studioShowcaseCms";
+import { useStudioPortfolioCatalog, useStudioPortfolioStatus } from "../lib/studioShowcaseCms";
 import { PortfolioShowcaseVisual } from "./PortfolioShowcaseVisual";
 import { portfolioDemoSlug } from "../lib/studioInteractiveDemos";
 
-export const STUDIO_SHOWCASES = [
-{slug:"dental-clinic",id:"dental-clinic-v1",category:"Healthcare",title:"Dental clinic",headline:"A calmer path from treatment search to appointment",goal:"Appointment enquiry",challenge:"Patients need treatment clarity, practitioner information and easy-to-find booking options.",approach:"Make treatments easy to scan, introduce the care team, answer common questions and emphasise the appointment path.",sections:["Treatments","Practitioners","Patient FAQs","Opening hours","Appointment CTA"],industry:"clinic",colour:"#17645e"},
-{slug:"renovation-contractor",id:"renovation-contractor-v1",category:"Home services",title:"Renovation contractor",headline:"From project interest to a better quote request",goal:"Quotation request",challenge:"Prospects need to understand services and working areas before sharing project details.",approach:"Lead with renovation capabilities, project imagery areas, a clear process and a structured quote path.",sections:["Services","Project gallery","Process","Service areas","Quote CTA"],industry:"contractor",colour:"#594333"},
-{slug:"professional-advisory",id:"law-firm-v1",category:"Professional services",title:"Professional advisory",headline:"Positioning expertise for a confident first consultation",goal:"Consultation request",challenge:"Prospects need confidence in the firm's relevant experience and a clear view of the service scope.",approach:"Use an editorial, expertise-led introduction supported by qualifications, service structure and one consultation path.",sections:["Expertise","Services","People","Approach","Consultation CTA"],industry:"consultant",colour:"#172534"},
-{slug:"tuition-centre",id:"tuition-centre-v1",category:"Education",title:"Tuition centre",headline:"Helping parents find the right programme",goal:"Trial class enquiry",challenge:"Parents compare classes, levels, teachers and schedules before asking about a trial.",approach:"Organise offerings by programme and level with clear teacher context and a trial enquiry.",sections:["Programmes","Levels","Teachers","Parent FAQs","Trial class CTA"],industry:"education",colour:"#c07929"},
-{slug:"beauty-wellness",id:"salon-spa-v1",category:"Beauty & wellness",title:"Beauty & wellness",headline:"A more inviting route from treatment discovery to booking",goal:"Treatment booking",challenge:"Visitors need to compare services, see the treatment style and find a booking route on mobile.",approach:"Combine atmospheric presentation with concise treatment menus and prominent booking steps.",sections:["Treatment menu","Gallery","Packages","Visit details","Booking CTA"],industry:"beauty",colour:"#875b68"},
-{slug:"accounting-firm",id:"accounting-firm-v1",category:"Finance",title:"Accounting firm",headline:"Making professional services easier to evaluate",goal:"Consultation enquiry",challenge:"Business owners want to confirm the firm's capabilities and client fit before making contact.",approach:"Explain accounting and tax services, qualifications and next steps clearly and succinctly.",sections:["Client fit","Services","Credentials","FAQs","Consultation CTA"],industry:"consultant",colour:"#354f62"}
-] as const;
-export type StudioShowcase={slug:string;id:string;category:string;title:string;headline:string;goal:string;challenge:string;approach:string;sections:readonly string[];industry:string;colour:string};
+import { STUDIO_SHOWCASES, type StudioShowcase } from "../lib/studioShowcaseDefaults";
+export { STUDIO_SHOWCASES, type StudioShowcase } from "../lib/studioShowcaseDefaults";
 export function StudioShowcaseVisual({study,compact=false}:{study:StudioShowcase,compact?:boolean}){
  return <div className="c27-visual" style={{background:study.colour}}><div className="c27-rendered"><TemplatePreviewThumbnail templateId={study.id} templateName={study.title} className={compact?"h-[218px]":"h-[340px] sm:h-[440px]"}/></div></div>
 }
 export default function StudioCaseStudyDetail() {
   const { slug } = useParams();
   const catalog = useStudioPortfolioCatalog();
+  const contentStatus = useStudioPortfolioStatus();
   const study = catalog.find((item) => item.slug === slug && item.published);
+  if (!study && contentStatus !== "ready") return <div className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><main className="brand-shell py-24" aria-live="polite"><h1 className="c27-section-title">{contentStatus === "pending" ? "Design study" : "Design study temporarily unavailable."}</h1><p className="mt-4 text-slate-600">{contentStatus === "pending" ? "Retrieving the published design details…" : "The catalogue could not be reached. Please retry."}</p>{contentStatus === "unavailable" && <button type="button" onClick={()=>window.location.reload()} className="c27-button mt-6">Retry</button>}<Link to="/case-studies" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
   if (!study) return <div className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><main className="brand-shell py-24"><h1 className="c27-section-title">Design study not found.</h1><p className="mt-4 text-slate-600">This design may be unpublished or no longer available.</p><Link to="/case-studies" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
   const activeDemoSlug = portfolioDemoSlug(study.slug,study.livePreviewSlug);
   const previewPath = activeDemoSlug ? "/case-studies/showcase/" + activeDemoSlug + "/preview" : "";

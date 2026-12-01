@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 
 test("portfolio and site editor are protected routes with a tenant-scoped lookup",()=>{
- const app=readFileSync("src/App.tsx","utf8");
+ const app=readFileSync("src/components/PrivateDashboardRoutes.tsx","utf8");
+ const root=readFileSync("src/App.tsx","utf8");
+ assert.match(root,/path="\/dashboard\/\*" element=\{<CustomerDashboardRoute \/>\}/);
+ assert.match(app,/export function CustomerDashboardRoute\(\)[\s\S]*?return \(<ProtectedRoute/);
  const portfolio=readFileSync("src/components/WebsitePortfolio.tsx","utf8");
  const workspace=readFileSync("src/components/WebsitePortfolioEditor.tsx","utf8");
  assert.match(app,/path="websites" element=\{<ProtectedRoute/);

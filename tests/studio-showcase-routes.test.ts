@@ -62,6 +62,7 @@ test("studio showcase public reads expose only published portfolio records", asy
   await route.handlers.at(-1)!({}, res);
   assert.deepEqual(result.body.portfolio, [{ slug: "live", published: true }]);
   assert.equal(result.headers["Cache-Control"], "public, max-age=30, stale-while-revalidate=120");
+  assert.equal(result.headers["Vercel-CDN-Cache-Control"], "public, s-maxage=30, stale-while-revalidate=60");
 });
 
 test("studio portfolio upload is super-admin-only and returns a bounded signed asset path", async () => {

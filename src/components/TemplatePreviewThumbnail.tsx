@@ -10,7 +10,6 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { supabase } from "../lib/supabase";
 import { NICHE_TEMPLATES } from "../constants/nicheTemplates";
 import { resolveAccessibleThemeColors } from "../lib/colorContrast";
 
@@ -156,6 +155,7 @@ async function resolveTemplateConfig(templateId: string) {
   const builtIn = getBuiltInTemplateConfig(templateId);
   if (builtIn) return builtIn;
 
+  const { supabase } = await import("../lib/supabase");
   const { data, error } = await supabase
     .from("templates")
     .select("config")

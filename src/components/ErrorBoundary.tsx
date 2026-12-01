@@ -30,6 +30,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    document.getElementById("bt-public-start")?.remove();
+    document.documentElement.removeAttribute("data-bt-public-start");
     console.error("Uncaught error:", error, errorInfo);
     captureClientError(error, {
       source: "ErrorBoundary",

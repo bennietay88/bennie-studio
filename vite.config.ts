@@ -64,7 +64,8 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks: {
             "vendor-react": ["react", "react-dom", "react-router-dom"],
-            "vendor-ui": ["motion", "lucide-react", "sonner"],
+            // Let Rollup share UI dependencies by their actual usage rather than
+            // forcing every private icon and animation into the public entry.
             "vendor-supabase": ["@supabase/supabase-js"],
             "vendor-head": ["react-helmet-async"],
           },

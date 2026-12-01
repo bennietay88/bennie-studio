@@ -7895,7 +7895,7 @@ async function startServer() {
   });
 
   // Vite middleware for development
-  if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
+  if (process.env.NODE_ENV !== "production" && !process.env.VERCEL && process.env.E2E_TEST !== "true") {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -7905,9 +7905,26 @@ async function startServer() {
   } else {
     // On Vercel, static files are handled by the platform via rewrites in vercel.json
     // But we keep this for other production environments (like Cloud Run)
-    app.use(express.static(distPath));
-    app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+    app.use(express.static(distPath, { redirect: false }));
+    app.get("*", (req, res, next) => {
+      // Match the built public route documents used by Vercel. Only safe
+      // slug segments are eligible; unknown and private routes use the SPA.
+      const routePath = req.path.replace(/\/+$/, "");
+      if (!/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(routePath)) {
+        return res.sendFile(path.join(distPath, "index.html"));
+      }
+      const routeDocument = path.join(distPath, routePath.slice(1), "index.html");
+      res.sendFile(routeDocument, (error) => {
+        if (!error) return;
+        if (res.headersSent) return next(error);
+        // Express types the callback as Error, while send attaches HTTP and
+        // filesystem metadata. Narrow the optional properties at runtime.
+        const missingFile = ("code" in error && error.code === "ENOENT")
+          || ("status" in error && error.status === 404)
+          || ("statusCode" in error && error.statusCode === 404);
+        if (missingFile) return res.sendFile(path.join(distPath, "index.html"));
+        return next(error);
+      });
     });
   }
 

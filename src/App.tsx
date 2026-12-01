@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { lazy as reactLazy, Suspense } from "react";
+import React, { Suspense } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -19,100 +19,46 @@ import { Toaster } from "./components/ui/sonner";
 import { HelmetProvider, Helmet } from "react-helmet-async";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadingFallback } from "./components/LoadingFallback";
+import "./styles/publicStartup.css";
 
 import { classifyTenantHost } from "./lib/tenantDomains";
-import { shouldRetryLazyChunkLoad } from "./lib/lazyChunkRecovery";
+import { lazy } from "./lib/lazyRoute";
 import { getPublicSiteConfig } from "./lib/publicSiteConfigCache";
-import { fetchPublishedPlatformCms } from "./lib/platformSiteCms";
-import { publicRouteKind, needsPortfolioContent } from "./lib/publicRouteLoading";
+import { publicRouteKind } from "./lib/publicRouteLoading";
 import { normalizeWebsiteForPreview } from "./lib/websiteButtons";
 
-const CHUNK_RETRY_KEY = "bt_chunk_retry_once";
-let documentNavigationStarted = false;
-
-if (typeof window !== "undefined") {
-  // Remove legacy persistent preview/contact details from older releases.
-  // Session-scoped preview state remains intact for the current tab.
-  try {
-    window.localStorage.removeItem("bt_preview_intent");
-    window.localStorage.removeItem("bt_contact_brief");
-  } catch { /* Storage can be blocked in privacy-restricted browsers. */ }
-  window.addEventListener("beforeunload", () => { documentNavigationStarted = true; }, { once: true });
-  window.addEventListener("pagehide", () => { documentNavigationStarted = true; }, { once: true });
-}
-
-// Vite assets are content-hashed. A browser that cached the previous index
-// can request an old lazy chunk after a deployment, so recover once with a
-// cache-busting URL before showing the global error boundary.
-const lazy = <T extends React.ComponentType<any>>(
-  importer: () => Promise<{ default: T }>,
-) => reactLazy(async () => {
-  try {
-    const module = await importer();
-    try {
-      sessionStorage.removeItem(CHUNK_RETRY_KEY);
-      const currentUrl = new URL(window.location.href);
-      if (currentUrl.searchParams.has("_chunk_retry")) {
-        currentUrl.searchParams.delete("_chunk_retry");
-        window.history.replaceState({}, "", currentUrl.toString());
-      }
-    } catch {
-      // Storage/history may be unavailable in privacy-restricted browsers.
-    }
-    return module;
-  } catch (error) {
-    try {
-      if (shouldRetryLazyChunkLoad({
-        navigationStarted: documentNavigationStarted,
-        retryUsed: Boolean(sessionStorage.getItem(CHUNK_RETRY_KEY)),
-      })) {
-        sessionStorage.setItem(CHUNK_RETRY_KEY, "1");
-        const retryUrl = new URL(window.location.href);
-        retryUrl.searchParams.set("_chunk_retry", String(Date.now()));
-        window.location.replace(retryUrl.toString());
-      }
-    } catch {
-      // Let ErrorBoundary handle the failure if recovery is unavailable.
-    }
-    throw error;
-  }
-});
+const CustomerDashboardRoute = lazy(() => import("./components/PrivateDashboardRoutes").then(m => ({default:m.CustomerDashboardRoute})));
+const AdminDashboardRoute = lazy(() => import("./components/PrivateDashboardRoutes").then(m => ({default:m.AdminDashboardRoute})));
 
 const AgencyMotionDirector = lazy(() => import("./components/AgencyMotionDirector").then((m) => ({ default: m.AgencyMotionDirector })));
 const AgencyVisualDirector = lazy(() => import("./components/AgencyVisualDirector").then((m) => ({ default: m.AgencyVisualDirector })));
 const AgencyCopyDirector = lazy(() => import("./components/AgencyCopyDirector").then((m) => ({ default: m.AgencyCopyDirector })));
 
-/** Public CMS loading is bounded by its resource timeout. No private data is prefetched. */
-function primePublicContent(kind:ReturnType<typeof publicRouteKind>) {
-  if(!kind)return Promise.resolve();
-  const requests:Promise<unknown>[]=[fetchPublishedPlatformCms()];
-  if(needsPortfolioContent(kind))requests.push(import("./lib/studioShowcaseCms").then(m=>m.preloadStudioShowcaseCms()));
-  return Promise.all(requests);
-}
-// --- Lazy Loaded Components ---
-const loadLandingPage = () => Promise.all([import("./components/BrandLedLandingPage"), primePublicContent("home")]).then(([module]) => module);
+// Route code and public data have independent lifecycles. Components render
+// their local defaults immediately and subscribe to published content in effects.
+const loadLandingPage = () => import("./components/BrandLedLandingPage");
 const LandingPage = lazy(loadLandingPage);
-const loadPersonalProfilePage = () => Promise.all([import("./components/PersonalProfilePage"), primePublicContent("profile")]).then(([module]) => module);
+const loadPersonalProfilePage = () => import("./components/PersonalProfilePage");
 const PersonalProfilePage = lazy(loadPersonalProfilePage);
 const LoginPage = lazy(() => import("./components/LoginPage"));
-const loadOwnSalesSeoPage = () => Promise.all([import("./components/OwnSalesSeoPage"), primePublicContent("sales")]).then(([module]) => module);
+const loadOwnSalesSeoPage = () => import("./components/OwnSalesSeoPage");
 const OwnSalesSeoPage = lazy(loadOwnSalesSeoPage);
-const loadComparisonGuidePage = () => Promise.all([import("./components/ComparisonGuidePage"), primePublicContent("comparison")]).then(([module]) => module);
+const loadComparisonGuidePage = () => import("./components/ComparisonGuidePage");
 const ComparisonGuidePage = lazy(loadComparisonGuidePage);
-const loadPublicMarketingPages = () => Promise.all([import("./components/PublicMarketingPages"), fetchPublishedPlatformCms()]).then(([module]) => module);
+const loadPublicMarketingPages = () => import("./components/PublicMarketingPages");
 const PublicMarketingPages = lazy(loadPublicMarketingPages);
-const PublicPortfolioPage = lazy(() => Promise.all([loadPublicMarketingPages(),primePublicContent("portfolio")]).then(([module])=>module));
-const loadStudioCaseStudyDetail = () => Promise.all([import("./components/StudioCaseStudyDetail"), primePublicContent("showcase-detail")]).then(([module]) => module);
+const PublicPortfolioPage = PublicMarketingPages;
+const loadStudioCaseStudyDetail = () => import("./components/StudioCaseStudyDetail");
 const StudioCaseStudyDetail = lazy(loadStudioCaseStudyDetail);
-const loadStudioShowcaseLivePreview = () => Promise.all([import("./components/StudioShowcasePreviewRouter"), primePublicContent("showcase-preview")]).then(([module]) => module);
+const loadStudioShowcaseLivePreview = () => import("./components/StudioShowcasePreviewRouter");
 const StudioShowcaseLivePreview = lazy(loadStudioShowcaseLivePreview);
-const loadPublicBlogPostPage = () => Promise.all([import("./components/PublicBlogPostPage"), primePublicContent("blog")]).then(([module]) => module);
+const loadPublicBlogPostPage = () => import("./components/PublicBlogPostPage");
 const PublicBlogPostPage = lazy(loadPublicBlogPostPage);
-const loadPublicResourceArticlePage = () => Promise.all([import("./components/PublicResourceArticlePage"), primePublicContent("resource")]).then(([module]) => module);
+const loadPublicResourceArticlePage = () => import("./components/PublicResourceArticlePage");
 const PublicResourceArticlePage = lazy(loadPublicResourceArticlePage);
-const loadWaasSamplePage = () => Promise.all([import("./components/WaasSamplePage"), primePublicContent("sample")]).then(([module]) => module);
+const loadWaasSamplePage = () => import("./components/WaasSamplePage");
 const WaasSamplePage = lazy(loadWaasSamplePage);
-const loadBookDemo = () => Promise.all([import("./components/BookDemo"), primePublicContent("book")]).then(([module]) => module);
+const loadBookDemo = () => import("./components/BookDemo");
 const BookDemo = lazy(loadBookDemo);
 const ManageCallBooking = lazy(() => import("./components/ManageCallBooking"));
 const PublicProposalPage = lazy(() => import("./components/PublicProposalPage"));
@@ -121,79 +67,11 @@ const ForgotPasswordPage = lazy(
   () => import("./components/ForgotPasswordPage"),
 );
 const ResetPasswordPage = lazy(() => import("./components/ResetPasswordPage"));
-const DashboardOverview = lazy(() => import("./components/DashboardOverview"));
 const ComingSoonPage = lazy(() => import("./components/ComingSoonPage"));
-const SuperAdminDashboard = lazy(
-  () => import("./components/SuperAdminDashboard"),
-);
 
-const LeadCRM = lazy(() =>
-  import("./components/LeadCRM").then((m) => ({ default: m.LeadCRM })),
-);
-const Appointments = lazy(() =>
-  import("./components/Appointments").then((m) => ({
-    default: m.Appointments,
-  })),
-);
-const WebsiteEditor = lazy(() =>
-  import("./components/WebsiteEditor").then((m) => ({
-    default: m.WebsiteEditor,
-  })),
-);
-const WebsitePortfolio = lazy(() => import("./components/WebsitePortfolio"));
-const WebsitePortfolioEditor = lazy(() => import("./components/WebsitePortfolioEditor"));
-const PoliciesCMS = lazy(() =>
-  import("./components/PoliciesCMS").then((m) => ({ default: m.PoliciesCMS })),
-);
-const Billing = lazy(() =>
-  import("./components/Billing").then((m) => ({ default: m.Billing })),
-);
-const BusinessSettings = lazy(() =>
-  import("./components/BusinessSettings").then((m) => ({
-    default: m.BusinessSettings,
-  })),
-);
-const Profile = lazy(() =>
-  import("./components/Profile").then((m) => ({ default: m.Profile })),
-);
-const Support = lazy(() =>
-  import("./components/Support").then((m) => ({ default: m.Support })),
-);
-const IndustryContentManager = lazy(() =>
-  import("./components/IndustryContentManager").then((m) => ({
-    default: m.IndustryContentManager,
-  })),
-);
-const ReviewManagement = lazy(() =>
-  import("./components/ReviewManagement").then((m) => ({
-    default: m.ReviewManagement,
-  })),
-);
-const LocalSeoDashboard = lazy(() => import("./components/LocalSeoDashboard"));
-const MarketingHub = lazy(() =>
-  import("./components/MarketingHub").then((m) => ({ default: m.MarketingHub })),
-);
-const BlogCMS = lazy(() =>
-  import("./components/BlogCMS").then((m) => ({ default: m.BlogCMS })),
-);
-const FunnelsDashboard = lazy(() =>
-  import("./components/funnels/FunnelsDashboard").then((m) => ({ default: m.FunnelsDashboard })),
-);
-const FunnelPlansPortal = lazy(() =>
-  import("./components/funnels/FunnelPlansPortal").then((m) => ({ default: m.FunnelPlansPortal })),
-);
-const FunnelWorkspace = lazy(() =>
-  import("./components/funnels/FunnelWorkspace").then((m) => ({ default: m.FunnelWorkspace })),
-);
+
 const PublicFunnelPage = lazy(() =>
   import("./components/funnels/PublicFunnelPage").then((m) => ({ default: m.PublicFunnelPage })),
-);
-const MonthlyUpdateRequests = lazy(() => import("./components/MonthlyUpdateRequests"));
-const TeamManagement = lazy(() => import("./components/TeamManagement"));
-const AffiliateDashboard = lazy(() =>
-  import("./components/AffiliateDashboard").then((m) => ({
-    default: m.AffiliateDashboard,
-  })),
 );
 const AffiliateJoinPage = lazy(() => import("./components/AffiliateJoinPage"));
 const AffiliateAuthPage = lazy(() => import("./components/AffiliateAuthPage"));
@@ -208,47 +86,13 @@ const WebsiteRenderer = lazy(() =>
 
 import { useTrafficTracker } from "./hooks/useTrafficTracker";
 
-const DashboardLayout = lazy(() =>
-  import("./components/DashboardLayout").then((m) => ({ default: m.DashboardLayout })),
-);
-const FeatureGate = lazy(() =>
-  import("./components/FeatureGate").then((m) => ({ default: m.FeatureGate })),
-);
-const ProtectedRoute = lazy(() =>
-  import("./components/ProtectedRoute").then((m) => ({ default: m.ProtectedRoute })),
-);
-const BusinessDashboard = lazy(() =>
-  import("./components/BusinessDashboard").then((m) => ({ default: m.BusinessDashboard })),
-);
-const FeatureTour = lazy(() =>
-  import("./components/FeatureTour").then((m) => ({ default: m.FeatureTour })),
-);
 const PublicNotFoundPage = lazy(() => import("./components/PublicNotFoundPage"));
 const DemoModePage = lazy(() =>
   import("./components/DemoModePage").then((m) => ({ default: m.DemoModePage })),
 );
-const CustomerOnboardingPage = lazy(() =>
-  import("./components/CustomerOnboardingPage").then((m) => ({ default: m.CustomerOnboardingPage })),
-);
 const CheckoutStatusPage = lazy(() =>
   import("./components/CheckoutStatusPage").then((m) => ({ default: m.CheckoutStatusPage })),
 );
-const SEOSetupGuide = lazy(() =>
-  import("./components/SEOSetupGuide").then((m) => ({ default: m.SEOSetupGuide })),
-);
-const TemplateMarketplace = lazy(() =>
-  import("./components/TemplateMarketplace").then((m) => ({ default: m.TemplateMarketplace })),
-);
-const SystemStatusPage = lazy(() =>
-  import("./components/SystemStatusPage").then((m) => ({ default: m.SystemStatusPage })),
-);
-const CustomerApprovals = lazy(() =>
-  import("./components/CustomerApprovals").then((m) => ({ default: m.CustomerApprovals })),
-);
-const MyWebsitePage = lazy(() =>
-  import("./components/MyWebsitePage").then((m) => ({ default: m.MyWebsitePage })),
-);
-const SeoGrowthWorkspace = lazy(() => import("./modules/seo/components/SeoGrowthWorkspace"));
 
 function TrafficTracker() {
   useTrafficTracker();
@@ -472,7 +316,7 @@ const publicLoaders:Record<NonNullable<ReturnType<typeof publicRouteKind>>,()=>P
   "sample":loadWaasSamplePage,
   "book":loadBookDemo,
   marketing:loadPublicMarketingPages,
-  portfolio:()=>Promise.all([loadPublicMarketingPages(),primePublicContent("portfolio")]),
+  portfolio:loadPublicMarketingPages,
 };
 function PublicNavigationPrefetch(){
   const {pathname}=useLocation();
@@ -509,9 +353,23 @@ function PublicRouteTransition({children}:{children:React.ReactNode}){
   // visible while a new lazy route suspends.
   return <div className={isPublicRoute?"bt-public-route-transition":undefined}>{children}</div>;
 }
+// The static first-paint shell remains available until the actual route commits.
+function RouteReady(){
+  const {pathname}=useLocation();
+  React.useLayoutEffect(()=>{
+    document.getElementById("bt-public-start")?.remove();
+    document.documentElement.removeAttribute("data-bt-public-start");
+  },[pathname]);
+  return null;
+}
 function PublicRouteFallback(){
   const {pathname}=useLocation();
-  return <LoadingFallback delayMs={publicRouteKind(pathname)?300:0}/>;
+  if(document.documentElement.hasAttribute("data-bt-public-start")) return null;
+  if(!publicRouteKind(pathname)) return <LoadingFallback/>;
+  return <div className="bt-public-route-skeleton" aria-label="Preparing page" role="status">
+    <div className="bt-public-route-skeleton-nav"><a href="/">Bennie Studio</a><a href="/pricing">Pricing</a><a href="/generate-preview">Free website preview</a></div>
+    <div className="bt-public-route-skeleton-body" aria-hidden="true"><span/><span/><span/><span/></div>
+  </div>;
 }
 function RouteRobotsMeta() {
   const { pathname } = useLocation();
@@ -607,7 +465,7 @@ function CustomDomainWebsiteRoute() {
 }
 
 export default function App() {
-  const { logout, profile } = useAuth();
+  const { profile } = useAuth();
   const [platformSettings, setPlatformSettings] = React.useState<any>(() => {
     try {
       const cached = sessionStorage.getItem("bts_platform_settings");
@@ -683,6 +541,7 @@ export default function App() {
           <TrafficTracker />
             <PublicAnalytics settings={platformSettings} />
           <Suspense fallback={<LoadingFallback />}>
+            <RouteReady />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route
@@ -739,6 +598,7 @@ export default function App() {
           <PublicNavigationPrefetch />
           <Suspense fallback={<PublicRouteFallback />}>
             <PublicRouteTransition>
+              <RouteReady />
               <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/personal-profile" element={<PersonalProfilePage />} />
@@ -822,326 +682,8 @@ export default function App() {
                 element={<Navigate to="/dashboard/profile" replace />}
               />
 
-              <Route
-                path="/dashboard/*"
-                element={
-                  <ProtectedRoute
-                    allowedRoles={[
-                      "business_admin",
-                      "client",
-                      "affiliate",
-                      "staff",
-                    ]}
-                  >
-                    <BusinessDashboard>
-                      <DashboardLayout
-                        role={profile?.role as any}
-                        onLogout={logout}
-                      >
-                        <FeatureTour />
-                        <Suspense fallback={<LoadingFallback />}>
-                          <Routes>
-                            <Route
-                              path=""
-                              element={
-                                profile?.role === "affiliate" ? (
-                                  <AffiliateDashboard />
-                                ) : (
-                                  <DashboardOverview />
-                                )
-                              }
-                            />
-                            <Route
-                              path="my-website"
-                              element={<MyWebsitePage />}
-                            />
-                            <Route
-                              path="leads"
-                              element={
-                                <FeatureGate featureId="lead_crm">
-                                  <LeadCRM />
-                                </FeatureGate>
-                              }
-                            />
-                            <Route
-                              path="appointments"
-                              element={
-                                <FeatureGate featureId="booking">
-                                  <Appointments />
-                                </FeatureGate>
-                              }
-                            />
-                            <Route path="products" element={<Navigate to="/dashboard" replace />} />
-                            <Route
-                              path="industry-content"
-                              element={
-                                <FeatureGate featureId="industry_content">
-                                  <IndustryContentManager />
-                                </FeatureGate>
-                              }
-                            />
-                            <Route path="chatbot" element={<Navigate to="/dashboard" replace />} />
-                            <Route
-                              path="ai-usage"
-                              element={<Navigate to="/dashboard" replace />}
-                            />
-                            <Route
-                              path="onboarding"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin"]}
-                                >
-                                  <CustomerOnboardingPage />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="seo-domain"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin"]}
-                                >
-                                  <SEOSetupGuide />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="local-seo"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin"]}
-                                >
-                                  <FeatureGate featureId="local_seo_geo" marketingCapabilityId="localSeo">
-                                    <LocalSeoDashboard />
-                                  </FeatureGate>
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="seo/*"
-                              element={
-                                <ProtectedRoute allowedRoles={["business_admin", "staff"]}>
-                                  <FeatureGate featureId="advanced_seo" marketingCapabilityId="seoAudit">
-                                    <SeoGrowthWorkspace />
-                                  </FeatureGate>
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="update-requests"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin", "staff", "client"]}
-                                >
-                                  <MonthlyUpdateRequests />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="marketplace"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin"]}
-                                >
-                                  <TemplateMarketplace />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="status"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin", "staff"]}
-                                >
-                                  <SystemStatusPage />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="approvals"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin", "staff", "client"]}
-                                >
-                                  <CustomerApprovals />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="reviews"
-                              element={
-                                <FeatureGate featureId="review_management" marketingCapabilityId="reviews">
-                                  <ReviewManagement />
-                                </FeatureGate>
-                              }
-                            />
-                            <Route
-                              path="team"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin"]}
-                                >
-                                  <TeamManagement />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="affiliates"
-                              element={<AffiliateDashboard />}
-                            />
-                            <Route
-                              path="affiliate/dashboard"
-                              element={<AffiliateDashboard />}
-                            />
-                            <Route path="automations" element={<Navigate to="/dashboard" replace />} />
-                            <Route
-                              path="funnels"
-                              element={
-                                <ProtectedRoute allowedRoles={["business_admin", "staff", "client"]}>
-                                  <FeatureGate featureId="sales_funnels">
-                                    <FunnelsDashboard />
-                                  </FeatureGate>
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="funnels/plans"
-                              element={<ProtectedRoute allowedRoles={["business_admin"]}>{import.meta.env.VITE_UNIFIED_FUNNEL_TIERS_ENABLED === "true" ? <FunnelPlansPortal /> : <Navigate to="/dashboard/funnels" replace />}</ProtectedRoute>}
-                            />
-                            <Route
-                              path="funnel-addon"
-                              element={<Navigate to="/dashboard/funnels/plans" replace />}
-                            />
-                            <Route
-                              path="funnels/advanced"
-                              element={<Navigate to="/dashboard/funnels" replace />}
-                            />
-                            <Route
-                              path="funnels/:funnelId"
-                              element={
-                                <ProtectedRoute allowedRoles={["business_admin", "staff", "client"]}>
-                                  <FeatureGate featureId="sales_funnels">
-                                    <FunnelWorkspace />
-                                  </FeatureGate>
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="marketing-hub"
-                              element={
-                                <ProtectedRoute allowedRoles={["business_admin", "staff"]}>
-                                  <MarketingHub />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="analytics"
-                              element={
-                                <FeatureGate featureId="analytics">
-                                  <DashboardOverview />
-                                </FeatureGate>
-                              }
-                            />
-
-                            {/* Business Admin Only Routes */}
-                            <Route path="websites" element={<ProtectedRoute allowedRoles={["business_admin"]}><WebsitePortfolio /></ProtectedRoute>} />
-                            <Route path="websites/:siteId" element={<ProtectedRoute allowedRoles={["business_admin"]}><FeatureGate featureId="ai_synthesis"><WebsitePortfolioEditor /></FeatureGate></ProtectedRoute>} />
-                            <Route
-                              path="website"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin"]}
-                                >
-                                  <FeatureGate featureId="ai_synthesis">
-                                    <WebsiteEditor />
-                                  </FeatureGate>
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route path="website-editor" element={<Navigate to="/dashboard/website" replace />} />
-                            <Route
-                              path="website/regenerate"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin"]}
-                                >
-                                  <FeatureGate featureId="ai_synthesis">
-                                    <WebsiteEditor forceShowGenerator={true} />
-                                  </FeatureGate>
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="templates"
-                              element={<Navigate to="/dashboard/marketplace" replace />}
-                            />
-                            <Route
-                              path="blog"
-                              element={
-                                <ProtectedRoute allowedRoles={["business_admin", "staff", "client"]}>
-                                  <FeatureGate featureId="blog" marketingCapabilityId="blog">
-                                    <BlogCMS />
-                                  </FeatureGate>
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="policies"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin"]}
-                                >
-                                  <PoliciesCMS />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="billing"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin"]}
-                                >
-                                  <Billing />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route
-                              path="settings"
-                              element={
-                                <ProtectedRoute
-                                  allowedRoles={["business_admin"]}
-                                >
-                                  <BusinessSettings />
-                                </ProtectedRoute>
-                              }
-                            />
-                            <Route path="profile" element={<Profile />} />
-                            <Route path="support" element={<Support />} />
-                            <Route
-                              path="*"
-                              element={<Navigate to="/dashboard" replace />}
-                            />
-                          </Routes>
-                        </Suspense>
-                      </DashboardLayout>
-                    </BusinessDashboard>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Super Admin Routes */}
-              <Route
-                path="/admin/*"
-                element={
-                  <ProtectedRoute allowedRoles={["super_admin", "platform_staff"]}>
-                    <DashboardLayout role={profile?.role as any} onLogout={logout}>
-                      <Routes>
-                        <Route path="/*" element={<SuperAdminDashboard />} />
-                      </Routes>
-                    </DashboardLayout>
-                  </ProtectedRoute>
-                }
-              />
+              <Route path="/dashboard/*" element={<CustomerDashboardRoute />} />
+              <Route path="/admin/*" element={<AdminDashboardRoute />} />
 
               <Route path="*" element={<PublicNotFoundPage />} />
               </Routes>

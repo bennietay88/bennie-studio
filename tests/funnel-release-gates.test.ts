@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const api = readFileSync("api/index.ts", "utf8");
 const hooks = readFileSync("src/hooks/useFunnelTier.ts", "utf8");
 const workspace = readFileSync("src/components/funnels/FunnelWorkspace.tsx", "utf8");
-const app = readFileSync("src/App.tsx", "utf8");
+const app = readFileSync("src/components/PrivateDashboardRoutes.tsx", "utf8");
 const sidebar = readFileSync("src/components/Sidebar.tsx", "utf8");
 const admin = readFileSync("src/components/SuperAdmin/AdminFunnels.tsx", "utf8");
 const automation = readFileSync("server/funnelAutomation.ts", "utf8");

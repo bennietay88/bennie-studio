@@ -1,0 +1,8 @@
+.bt-public-route-skeleton{min-height:70vh;background:#f8f8f5;color:#12151c}
+.bt-public-route-skeleton-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px clamp(20px,5vw,80px);min-height:74px;background:#fff;border-bottom:1px solid #e8eaf0;font-size:14px;font-weight:600}
+.bt-public-route-skeleton-nav a:last-child{color:#1741ed}
+.bt-public-route-skeleton-body{max-width:1300px;margin:auto;padding:80px 24px}
+.bt-public-route-skeleton-body span{display:block;max-width:640px;height:20px;margin:18px 0;background:#e5e8ef;border-radius:4px}
+.bt-public-route-skeleton-body span:first-child{height:54px;width:70%}
+.bt-public-route-skeleton-body span:nth-child(3){width:80%}
+.bt-public-route-skeleton-body span:last-child{height:46px;width:190px}
