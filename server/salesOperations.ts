@@ -538,11 +538,14 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
   const { data: existing } = checked(await db.from("sales_messages").select("id,classification,body_text")
     .eq("idempotency_key", key).maybeSingle());
   let text = existing?.body_text || "";
-  if (!text) {
+  const missingBody = !text || /^\[(?:Hostinger email received|Reply received but body retrieval failed)/i.test(text.trim());
+  if (missingBody) {
     try { text = (await getBody()).slice(0, 50_000); }
     catch { text = "[Reply received but body retrieval failed. Review this message in the provider inbox before responding.]"; }
   }
-  const classification = existing?.classification || classifyReply(`${event.data.subject || ""}\n${text}`);
+  const replyText = text.split(/\n(?:On .+wrote:|[- ]*Original Message[- ]*|>)/i)[0].trim();
+  const classification = missingBody || !existing?.classification || existing.classification === "unknown"
+    ? classifyReply(`${event.data.subject || ""}\n${replyText}`) : existing.classification;
   const automatic = ["automatic_reply", "delivery_notification"].includes(classification);
   const attribution = prior ? (references.includes(String(prior.provider_message_id)) ? "provider_thread_reference" : "unmatched") : "unmatched";
   checked(await db.from("sales_messages").upsert({
@@ -554,11 +557,15 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     reply_to_message_id: prior?.id || null, classification,
     provider_payload: { attribution, references, provider: event.provider || "resend" },
   }, { onConflict: "idempotency_key", ignoreDuplicates: true }));
+  if (existing && (missingBody || prior)) {
+    checked(await db.from("sales_messages").update({ body_text: text, classification,
+      ...(prior ? { prospect_id: prior.prospect_id || null, lead_id: prior.lead_id || null, enrollment_id: prior.enrollment_id || null, reply_to_message_id: prior.id, provider_payload: { attribution, references, provider: event.provider || "resend" } } : {}), updated_at: now }).eq("id", existing.id));
+  }
 
   // A clear opt-out is actionable even without thread correlation. Never wait
   // for an operator to identify which campaign the sender originally received.
-  if (classification === "unsubscribe") {
-    await suppressSalesRecipient(db, sender, "opt_out", "reply_classification", now);
+  if (classification === "unsubscribe" || classification === "not_interested") {
+    await suppressSalesRecipient(db, sender, classification === "unsubscribe" ? "opt_out" : "not_interested", "reply_classification", now);
   }
 
   if (!prior) {
@@ -601,7 +608,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
         .eq("id", prior.prospect_id).in("outreach_status", ["not_started", "queued", "contacted", ...(prospect?.outreach_exhausted_at ? ["lost"] : [])]));
     }
   }
-  if (classification === "unsubscribe") {
+  if (classification === "unsubscribe" || classification === "not_interested") {
     return { matched: true, classification };
   }
   checked(await db.from("sales_tasks").upsert({
@@ -693,6 +700,8 @@ export async function sendDirectProspectOutreach(
   const bulkIntro = input.templateId === "bulk-introduction";
   // Only authenticated, manually selected introduction and staged follow-up sends.
   const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["introduction", "general-introduction"].includes(String(input.templateId || "")));
+  if (input.channel === "email" && !input.replyToMessageId && !followUpStage && !input.experimentId && (!prospect.website_verified_at || !prospect.website_evidence_source_url || !prospect.website_verified_by || String(prospect.website_finding || "").trim().length < 15 || !input.bodyText.includes(String(prospect.website_finding).trim()))) throw new Error("OUTREACH_VERIFIED_FINDING_REQUIRED");
+  if (input.templateId === "day3_audit" && (!reviewUrl || String(input.observation || "").trim().length < 15 || !input.bodyText.includes(String(input.observation).trim()))) throw new Error("OUTREACH_AUDIT_FINDING_REQUIRED");
   if (!input.replyToMessageId && !input.experimentId && input.templateId !== "general-introduction" && input.templateId !== "introduction" && !bulkIntro && !followUpStage && String(input.observation || "").trim().length < 10 && !reviewUrl) {
     throw new Error("OUTREACH_OBSERVATION_REQUIRED");
   }
@@ -731,9 +740,9 @@ export async function sendDirectProspectOutreach(
     }
     // A missing CRM flag is not itself an opt-out for manually reviewed sends.
     // Preserve known withdrawals and leave automated/campaign eligibility intact.
-    if (!externalEvidence && prospect.marketing_consent === false && prospect.consent_timestamp) throw new Error("CONTACT_SUPPRESSED");
+    if (prospect.marketing_consent === false && prospect.consent_timestamp) throw new Error("CONTACT_SUPPRESSED");
     if (!manualProspectEmail && !externalEvidence && prospect.marketing_consent !== true) throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason: "recipient_consent_missing_or_not_bound_to_address" });
-    const permissionBlockReason = !input.replyToMessageId && (!manualProspectEmail || externalEvidence) ? (externalEvidence
+    const permissionBlockReason = !input.replyToMessageId ? (externalEvidence
       ? salesEmailPermissionBlockReason({ ...prospect, ...externalEvidence }, new Date(now))
       : salesEmailPermissionBlockReason(prospect, new Date(now))) : null;
     if (permissionBlockReason) {
@@ -752,7 +761,7 @@ export async function sendDirectProspectOutreach(
     if (suppression) throw new Error("CONTACT_SUPPRESSED");
   }
 
-  // Manual outreach is distinct from consent-gated automated outreach.
+  // Every marketing send is consent-gated, including manually initiated outreach.
   // A manual follow-up is allowed only after confirmed prior sends and its
   // 3/2/3-day interval; never accept a guessed CRM status as send authority.
   if (followUpStage) {
