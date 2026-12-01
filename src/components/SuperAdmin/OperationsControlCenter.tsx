@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
+import { BUSINESS_ADMIN_OVERVIEW_FIELDS } from "../../lib/businessAdminOverviewFields";
 import { useAuth } from "../../contexts/AuthContext";
 import { STAFF_PERMISSIONS } from "../../constants/staffPermissions";
 import { Badge } from "../ui/badge";
@@ -71,7 +72,7 @@ export function OperationsControlCenter() {
     setLoading(true);
     const emptyResult = Promise.resolve({ data: [], error: null });
     const sources = [
-      { name: "Businesses", request: supabase.from("businesses").select("*").order("created_at", { ascending: false }) },
+      { name: "Businesses", request: supabase.from("businesses").select(BUSINESS_ADMIN_OVERVIEW_FIELDS).order("created_at", { ascending: false }) },
       { name: "Projects", request: canView("delivery") || canView("approvals") ? supabase.from("projects").select("*, businesses(name)").order("updated_at", { ascending: false }) : emptyResult },
       { name: "Approvals", request: canView("approvals") ? supabase.from("customer_approvals").select("*, businesses(name)").order("requested_at", { ascending: false }) : emptyResult },
       { name: "Billing lifecycle", request: canView("billing") ? supabase.from("billing_lifecycle_events").select("*, businesses(name)").order("created_at", { ascending: false }) : emptyResult },

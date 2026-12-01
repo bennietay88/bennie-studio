@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {
   buildInboundNewsletterMessages,
@@ -6,6 +7,9 @@ import {
   isSupportedNewsletterMarket,
   newsletterSourceId,
 } from "../server/inboundNewsletter";
+
+const apiSource = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
+const routeSource = readFileSync(new URL("../server/platformLeadRoutes.ts", import.meta.url), "utf8");
 
 const LEAD_ID = "e3fb1465-32a2-4ceb-b8cd-35a844fcf32a";
 const NOW = new Date("2026-11-22T12:00:00Z");
@@ -43,4 +47,19 @@ test("reject malformed email, lead identifier or scheduling timestamp", () => {
   assert.throws(() => buildInboundNewsletterMessages({email:"invalid",leadId:LEAD_ID}), /INVALID_NEWSLETTER_EMAIL/);
   assert.throws(() => buildInboundNewsletterMessages({email:"x@y.com",leadId:"not-a-lead"}), /INVALID_NEWSLETTER_LEAD/);
   assert.throws(() => buildInboundNewsletterMessages({email:"x@y.com",leadId:LEAD_ID,now:new Date("bad")}), /INVALID_NEWSLETTER_DATE/);
+});
+
+test("platform lead intake preserves preview protection and explicit, idempotent newsletter consent", () => {
+  assert.match(apiSource, /registerPlatformLeadRoutes\(\{/);
+  assert.match(routeSource, /app\.post\([\s\S]*?"\/api\/platform-leads"/);
+  assert.match(routeSource, /keyPrefix: "newsletter-ip-v1"/);
+  assert.match(routeSource, /keyPrefix: "newsletter-address-v1"/);
+  assert.match(routeSource, /verifyPreviewTurnstile\(req, turnstileToken\)/);
+  assert.match(routeSource, /marketingConsent !== true/);
+  assert.match(routeSource, /isSupportedNewsletterMarket\(country\)/);
+  assert.match(routeSource, /isSalesSuppressed\(supabaseAdmin, normalizeSalesEmail\(email\)\)/);
+  assert.match(routeSource, /contains\("raw_fields", \{ leadType: "newsletter_opt_in" \}\)/);
+  assert.match(routeSource, /onConflict: "idempotency_key", ignoreDuplicates: true/);
+  assert.match(routeSource, /leadType === "newsletter_opt_in" \? payloads\.slice\(0, 1\) : payloads/);
+  assert.match(routeSource, /waitUntil\(processDueSalesMessages\(1/);
 });

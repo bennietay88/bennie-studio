@@ -1,0 +1,91 @@
+import type { Express } from "express";
+import { z } from "zod";
+import { salesRecordId, canManageSalesOperations } from "./salesOperations.js";
+import { syncProspectNextFollowUp } from "./prospectFollowUps.js";
+import { handleProfileAccessError } from "./businessAccess.js";
+
+type Dependencies = {
+  app: Express;
+  authenticate: any;
+  supabaseAdmin: any;
+  getProfileForUser: (userId: string) => Promise<any>;
+  validateBody: any;
+  uuidSchema: z.ZodTypeAny;
+};
+
+export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getProfileForUser, validateBody, uuidSchema }: Dependencies) {
+  app.post("/api/admin/prospects/:prospectId/follow-up", authenticate, async (req: any, res: any) => {
+    const prospectId = String(req.params.prospectId || "");
+    if (!uuidSchema.safeParse(prospectId).success) return res.status(400).json({ error: "Invalid prospect ID" });
+    const body = validateBody(z.object({
+      dueAt: z.string().datetime({ offset: true }).nullable(),
+      note: z.string().trim().max(1000).optional().nullable(),
+    }).strict(), req, res);
+    if (!body) return;
+    try {
+      const profile = await getProfileForUser(req.user.id);
+      if (!canManageSalesOperations(profile)) return res.status(403).json({ error: "Sales access required" });
+      const { data: prospect, error: prospectError } = await supabaseAdmin.from("prospects").select("id,name,outreach_exhausted_at").eq("id", prospectId).maybeSingle();
+      if (prospectError) throw prospectError;
+      if (!prospect) return res.status(404).json({ error: "Prospect not found" });
+      if (prospect.outreach_exhausted_at) return res.status(409).json({ error: "This prospect is archived. Reactivate before scheduling follow-ups." });
+      const now = new Date().toISOString();
+      await supabaseAdmin.from("sales_tasks").update({ status: "dismissed", updated_at: now })
+        .eq("prospect_id", prospectId).eq("task_type", "follow_up").eq("status", "open");
+      let task: any = null;
+      if (body.dueAt) {
+        const taskId = salesRecordId(`manual-follow-up:${prospectId}:${body.dueAt.slice(0, 10)}`);
+        const { data, error } = await supabaseAdmin.from("sales_tasks").upsert({
+          id: taskId, prospect_id: prospectId, title: `Follow up with ${prospect.name}`, task_type: "follow_up",
+          status: "open", priority: "medium", due_at: body.dueAt, notes: body.note || null,
+          metadata: { source: "prospect_explorer", actorId: req.user.id }, updated_at: now,
+        }, { onConflict: "id" }).select("*").single();
+        if (error) throw error;
+        task = data;
+      }
+      const { data: updatedProspect, error: updateError } = await supabaseAdmin.from("prospects")
+        .update({ next_follow_up_at: body.dueAt, updated_at: now }).eq("id", prospectId).select("*").single();
+      if (updateError) throw updateError;
+      return res.json({ prospect: updatedProspect, task });
+    } catch (error: any) {
+      const accessError = handleProfileAccessError(res, error); if (accessError) return accessError;
+      console.error("[Prospect Follow-up] Failed:", error?.message || error);
+      return res.status(503).json({ error: "Follow-up could not be saved." });
+    }
+  });
+
+  app.patch("/api/admin/sales-tasks/:taskId", authenticate, async (req: any, res: any) => {
+    const taskId = String(req.params.taskId || "");
+    if (!uuidSchema.safeParse(taskId).success) {
+      return res.status(400).json({ error: "Invalid task ID" });
+    }
+    const body = validateBody(
+      z.object({ status: z.enum(["open", "completed", "dismissed"]) }).strict(),
+      req,
+      res,
+    );
+    if (!body) return;
+    try {
+      const profile = await getProfileForUser(req.user.id);
+      if (!canManageSalesOperations(profile)) {
+        return res.status(403).json({ error: "Sales access required" });
+      }
+      const { data, error } = await supabaseAdmin
+        .from("sales_tasks")
+        .update({ status: body.status, updated_at: new Date().toISOString() })
+        .eq("id", taskId)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return res.status(404).json({ error: "Sales task not found" });
+      if (data.prospect_id && data.task_type === "follow_up") {
+        await syncProspectNextFollowUp(supabaseAdmin, data.prospect_id);
+      }
+      return res.json({ task: data });
+    } catch (error: any) {
+      const accessError = handleProfileAccessError(res, error); if (accessError) return accessError;
+      console.error("[Sales Task Update] Failed:", error?.message || error);
+      return res.status(503).json({ error: "Sales task could not be updated." });
+    }
+  });
+}

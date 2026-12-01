@@ -20,6 +20,15 @@ const configLimitsSchema = z.object({
   maxSteps: z.number().int().min(0).max(100),
   workflows: z.boolean(), checkout: z.boolean(), variants: z.boolean(), ai: z.boolean(),
 }).strict();
+export function unifiedFunnelCheckoutIdempotencyKey(entitlement: {
+  id: string; updated_at?: string | null; stripe_checkout_session_id?: string | null;
+}) {
+  // Concurrent requests against the same entitlement version share one key.
+  // An expired prior session starts a distinct attempt, keyed by that session.
+  const attempt = entitlement.stripe_checkout_session_id || entitlement.updated_at || "initial";
+  const safeAttempt = attempt.replace(/[^A-Za-z0-9_-]/g, "-").slice(-48);
+  return `unified-funnel-plan-${entitlement.id}-${safeAttempt}`;
+}
 
 async function checked(task: PromiseLike<{ data: any; error: any }>) {
   const result = await task;
@@ -107,12 +116,14 @@ async function downgradeToFree(db: any, businessId: string) {
   let publishable = 0;
   for (const funnel of funnels || []) {
     if (funnel.status !== "published") continue;
-    const [{ data: steps }, { data: workflows }, { data: offers }, { data: variants }] = await Promise.all([
+    const results = await Promise.all([
       db.from("funnel_steps").select("step_type").eq("funnel_id", funnel.id),
       db.from("funnel_workflows").select("id").eq("funnel_id", funnel.id).eq("status", "active").limit(1),
       db.from("funnel_offers").select("id").eq("funnel_id", funnel.id).eq("active", true).limit(1),
       db.from("funnel_variants").select("id").eq("funnel_id", funnel.id).eq("status", "active").limit(1),
     ]);
+    for (const result of results) if (result.error) throw result.error;
+    const [{ data: steps }, { data: workflows }, { data: offers }, { data: variants }] = results;
     const valid = publishable < allowedCount && (steps || []).length <= config.free.maxSteps
       && (steps || []).every((s: any) => ["lead_form","thank_you"].includes(s.step_type))
       && !(workflows || []).length && !(offers || []).length && !(variants || []).length;
@@ -217,8 +228,7 @@ export function registerUnifiedFunnelTierRoutes({app,db,authenticate,superAdminO
     try {
       const profile = await checked(db.from("profiles").select("id,business_id,role,status")
         .eq("id", req.user.id).maybeSingle());
-      if (!profile || profile.role !== "business_admin" || !profile.business_id ||
-          ["suspended","terminated"].includes(profile.status)) return res.status(403).json({ error: "Business admin required." });
+      if (!profile || profile.role !== "business_admin" || !profile.business_id || profile.status !== "active") return res.status(403).json({ error: "Business admin required." });
       req.funnelBusiness = await readBusiness(db, profile.business_id);
       if (!req.funnelBusiness) return res.status(403).json({ error: "Customer account unavailable." });
       next();
@@ -334,7 +344,7 @@ export function registerUnifiedFunnelTierRoutes({app,db,authenticate,superAdminO
         metadata:meta,subscription_data:{metadata:meta},
         success_url:publicAppUrl()+"/dashboard/funnels/plans?checkout=returned",
         cancel_url:publicAppUrl()+"/dashboard/funnels/plans?checkout=cancelled",
-      },{idempotencyKey:"unified-funnel-plan-"+entitlement.id+"-"+Date.now()});
+      },{idempotencyKey:unifiedFunnelCheckoutIdempotencyKey(entitlement)});
       await checked(db.from("funnel_entitlements").update({
         stripe_checkout_session_id:session.id,updated_at:new Date().toISOString(),
       }).eq("id",entitlement.id));

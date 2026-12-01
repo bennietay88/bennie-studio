@@ -7,6 +7,7 @@ import { choosePrimaryWebsite } from "../lib/primaryWebsite";
 import React, { useEffect, useRef, useState } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { trackAffiliateClick } from "../lib/publicTracking";
 import { Website, WebsiteSection, BlogPost } from "../types";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -58,6 +59,8 @@ import { BeforeAfterComparison, InteractiveProcessTimeline } from "./Interactive
 import { resolveSiteMotionProfile } from "../lib/siteMotionProfiles";
 import { generateChatResponse } from "../lib/gemini";
 import { cn, formatDate, generateId, formatStatValue } from "../lib/utils";
+import { formatLocalDateKey } from "../lib/dateOnly";
+import { getAppointmentCalendarCells, isAppointmentDateSelectable } from "../lib/appointmentCalendar";
 import { Helmet, HelmetProvider } from "react-helmet-async";
 import { toast } from "sonner";
 import { useFeatures } from "../hooks/useFeatures";
@@ -558,6 +561,7 @@ export function WebsiteRenderer({
         "whatsapp_click",
         "booking_click",
         "appointment_requested",
+        "appointment_request_submitted",
         "appointment_booked",
         "quote_button_click",
       ].includes(eventType) ||
@@ -666,6 +670,10 @@ export function WebsiteRenderer({
 
   // Appointment states
   const [bookingDate, setBookingDate] = useState<Date | null>(new Date());
+  const [bookingMonth, setBookingMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
   const [bookingTime, setBookingTime] = useState<string | null>(null);
   const [bookingForm, setBookingForm] = useState({
     name: "",
@@ -674,6 +682,19 @@ export function WebsiteRenderer({
   });
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [bookingLoading, setBookingLoading] = useState(false);
+  const bookingCalendarCells = getAppointmentCalendarCells(bookingMonth);
+  const bookingMonthLabel = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(bookingMonth);
+  const now = new Date();
+  const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const isCurrentBookingMonth = bookingMonth.getFullYear() === currentMonthStart.getFullYear()
+    && bookingMonth.getMonth() === currentMonthStart.getMonth();
+
+  const changeBookingMonth = (offset: number) => {
+    const nextMonth = new Date(bookingMonth.getFullYear(), bookingMonth.getMonth() + offset, 1);
+    setBookingMonth(nextMonth);
+    setBookingDate(null);
+    setBookingTime(null);
+  };
 
   useEffect(() => {
     if (initialData) return;
@@ -777,20 +798,25 @@ export function WebsiteRenderer({
           if(result.siteId!==requestedWebsiteId||result.businessId!==businessId||result.website?.id!==requestedWebsiteId||result.website.business_id!==businessId)throw Error("Preview scope changed.");
           thumbnailData=result.website;
         }
-        let query = supabase
-          .from("websites")
-          .select("*")
-          .eq("business_id", businessId);
-
-        if (requestedWebsiteId) query = query.eq("id", requestedWebsiteId);
-        const { data: rows, error } = thumbnailData?{data:[thumbnailData],error:null}:await query.order("is_primary", { ascending: false }).limit(2);
-        if (error) throw error;
-        let selected = requestedWebsiteId ? rows?.[0] : choosePrimaryWebsite(rows || []);
-        if(websiteIdOverride&&(!selected||selected.is_primary===false)){
+        let selected:any=null;
+        if(thumbnailData){
+          selected=thumbnailData;
+        }else if(websiteIdOverride){
           const response=await fetch("/api/custom-domain/resolve?host="+encodeURIComponent(window.location.hostname)+"&content=1",{cache:"no-store"});
-          const payload=await response.json();
-          if(!response.ok||payload.websiteId!==websiteIdOverride||payload.businessId!==businessId)throw Error("Website unavailable");
-          if(payload.website?.id===websiteIdOverride&&payload.website?.business_id===businessId)selected=payload.website;
+          const payload=await response.json().catch(()=>({}));
+          if(!response.ok||payload.websiteId!==websiteIdOverride||payload.businessId!==businessId||payload.website?.id!==websiteIdOverride||payload.website?.business_id!==businessId)throw Error("Website unavailable");
+          selected=payload.website;
+        }else if(!draftPreview&&!requestedWebsiteId){
+          const response=await fetch("/api/public/websites/"+encodeURIComponent(businessId),{cache:"no-store"});
+          const payload=await response.json().catch(()=>({}));
+          if(!response.ok||payload.businessId!==businessId||payload.website?.business_id!==businessId)throw Error("Website unavailable");
+          selected=payload.website;
+        }else{
+          let query = supabase.from("websites").select("*").eq("business_id", businessId);
+          if (requestedWebsiteId) query = query.eq("id", requestedWebsiteId);
+          const { data: rows, error } = await query.order("is_primary", { ascending: false }).limit(2);
+          if (error) throw error;
+          selected = requestedWebsiteId ? rows?.[0] : choosePrimaryWebsite(rows || []);
         }
         const data = selected && !selected.is_internal_pilot && !selected.archived_at &&
           (draftPreview || (selected.status === "published" && (selected.is_primary !== false || Boolean(websiteIdOverride)))) ? selected : null;
@@ -962,12 +988,8 @@ export function WebsiteRenderer({
           return;
         }
 
-        const { data: privateBusiness } = await supabase
-          .from("businesses")
-          .select("*")
-          .eq("id", businessId)
-          .maybeSingle();
-        if (privateBusiness) setBusinessInfo(privateBusiness);
+        // The public view is the only client-readable business projection.
+        // Never fall back to the private table on a public website route.
       };
       fetchBusiness();
     }
@@ -975,9 +997,12 @@ export function WebsiteRenderer({
     const searchParams = new URLSearchParams(location.search);
     const refCode = searchParams.get("ref");
     if (refCode && businessId) {
-      localStorage.setItem(`ref_${businessId}`, refCode);
+      try { localStorage.setItem(`ref_${businessId}`, refCode); } catch { /* Attribution storage is best effort. */ }
+      if (website?.status === "published" && !draftPreview && !accountThumbnail && !isTemplatePreview && !isEditingPreview) {
+        trackAffiliateClick(refCode, businessId);
+      }
     }
-  }, [businessId, location.search, initialData, website?.seo?.title, website?.seo?.businessType, website?.seo?.brandVoice, website?.seo?.placename,accountThumbnail]);
+  }, [businessId, location.search, initialData, website?.seo?.title, website?.seo?.businessType, website?.seo?.brandVoice, website?.seo?.placename, website?.status, draftPreview, isTemplatePreview, isEditingPreview, accountThumbnail]);
 
   useEffect(() => {
     if(accountThumbnail)return;
@@ -1245,9 +1270,9 @@ export function WebsiteRenderer({
           pagePath: window.location.pathname,
           name: bookingForm.name,
           email: bookingForm.email,
-          message: `Appointment requested for ${bookingDate.toISOString().split("T")[0]} at ${bookingTime}. Service: ${bookingForm.service || "General Inquiry"}.`,
+          message: `Appointment requested for ${formatLocalDateKey(bookingDate)} at ${bookingTime}. Service: ${bookingForm.service || "General Inquiry"}.`,
           metadata: {
-            appointmentDate: bookingDate.toISOString().split("T")[0],
+            appointmentDate: formatLocalDateKey(bookingDate),
             appointmentTime: bookingTime,
             service: bookingForm.service || "General Inquiry",
             activePageSlug,
@@ -1255,22 +1280,21 @@ export function WebsiteRenderer({
         }),
       });
 
-      const { error } = await supabase.from("appointments").insert([
-        {
-          id: generateId(),
-          business_id: website.businessId,
-          customer_name: bookingForm.name,
-          customer_email: bookingForm.email,
+      const appointmentResponse = await fetch("/api/public/appointments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          businessId: website.businessId,
+          websiteId: website.id,
+          customerName: bookingForm.name,
+          customerEmail: bookingForm.email,
           service: bookingForm.service || "General Inquiry",
-          date: bookingDate.toISOString().split("T")[0],
+          date: formatLocalDateKey(bookingDate),
           time: bookingTime,
-          status: "pending",
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      ]);
-
-      if (error) throw error;
+        }),
+      });
+      const appointmentResult = await appointmentResponse.json();
+      if (!appointmentResponse.ok) throw new Error(appointmentResult.error || "Appointment could not be booked");
 
       try {
         await fetch("/api/leads/interaction", {
@@ -1280,14 +1304,14 @@ export function WebsiteRenderer({
             businessId: website.businessId,
             visitorId,
             sessionId,
-            eventType: "appointment_booked",
-            label: `Appointment booked: ${bookingForm.service || "General Inquiry"}`,
+            eventType: "appointment_request_submitted",
+            label: `Appointment request sent: ${bookingForm.service || "General Inquiry"}`,
             pagePath: window.location.pathname,
             name: bookingForm.name,
             email: bookingForm.email,
-            message: `Appointment booked for ${bookingDate.toISOString().split("T")[0]} at ${bookingTime}. Service: ${bookingForm.service || "General Inquiry"}.`,
+            message: `Appointment request sent for ${formatLocalDateKey(bookingDate)} at ${bookingTime}. Service: ${bookingForm.service || "General Inquiry"}.`,
             metadata: {
-              appointmentDate: bookingDate.toISOString().split("T")[0],
+              appointmentDate: formatLocalDateKey(bookingDate),
               appointmentTime: bookingTime,
               service: bookingForm.service || "General Inquiry",
             },
@@ -4958,7 +4982,7 @@ export function WebsiteRenderer({
                               Strategic Session
                             </span>
                             <h2 className="text-5xl sm:text-7xl font-bold tracking-tight leading-[0.9] dark:text-white">
-                              {section.content.title || "Reserve Your Time."}
+                              {section.content.title || "Request a consultation."}
                             </h2>
                             <p className="text-xl text-slate-500 leading-relaxed max-w-lg">
                               {section.content.description ||
@@ -4972,7 +4996,7 @@ export function WebsiteRenderer({
                                 <Calendar className="h-5 w-5" />
                               </div>
                               <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
-                                Available Hours
+                                Business hours
                               </p>
                               <p className="text-slate-900 dark:text-white font-bold">
                                 {section.content.workingHours ||
@@ -5002,12 +5026,14 @@ export function WebsiteRenderer({
                               <div className="absolute top-0 right-0 h-32 w-32 bg-primary/20 blur-3xl" />
                               <CheckCircle2 className="h-16 w-16 text-primary mb-8" />
                               <h3 className="text-3xl font-black uppercase tracking-tighter mb-4 text-white">
-                                Confirmed.
+                                Request received.
                               </h3>
                               <p className="text-slate-300 text-lg leading-relaxed mb-8">
-                                Your strategic session has been reserved. A
-                                brief containing the next steps will be
-                                delivered to your inbox.
+                                The business will review your preferred date and
+                                time, then contact you to confirm availability.
+                                Your preferred date and time are saved as a pending
+                                request. The business has not confirmed the
+                                appointment yet.
                               </p>
                               <Button
                                 variant="outline"
@@ -5041,7 +5067,7 @@ export function WebsiteRenderer({
                                 </div>
                                 <div className="space-y-2">
                                   <label className="text-xs font-black uppercase tracking-[0.2em] text-slate-400 px-1">
-                                    Email Domain
+                                    Email address
                                   </label>
                                   <Input
                                     placeholder="Enter your email"
@@ -5094,12 +5120,13 @@ export function WebsiteRenderer({
                                 onClick={handleBookingSubmit}
                                 isLoading={bookingLoading}
                                 disabled={
+                                  !bookingDate ||
                                   !bookingTime ||
                                   !bookingForm.name ||
                                   !bookingForm.email
                                 }
                               >
-                                Reserve Strategic Window
+                                Request appointment
                               </Button>
                             </motion.div>
                           )}
@@ -5112,7 +5139,28 @@ export function WebsiteRenderer({
                               <h3 className="font-black text-2xl tracking-tighter uppercase text-slate-900 dark:text-white">
                                 {section.content.calendarTitle || "Select Date"}
                               </h3>
-                              <p className="text-xs font-semibold text-slate-400">Choose an available day</p>
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  aria-label="Previous month"
+                                  disabled={isCurrentBookingMonth}
+                                  onClick={() => changeBookingMonth(-1)}
+                                  className="rounded-full p-2 text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
+                                >
+                                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                                <p aria-live="polite" className="min-w-32 text-center text-xs font-semibold text-slate-500">
+                                  {bookingMonthLabel}
+                                </p>
+                                <button
+                                  type="button"
+                                  aria-label="Next month"
+                                  onClick={() => changeBookingMonth(1)}
+                                  className="rounded-full p-2 text-slate-500 transition hover:bg-slate-100"
+                                >
+                                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                              </div>
                             </div>
                             <div className="mb-5 grid grid-cols-7 gap-1 sm:mb-8 sm:gap-4">
                               {[
@@ -5133,31 +5181,27 @@ export function WebsiteRenderer({
                               ))}
                             </div>
                             <div className="grid grid-cols-7 gap-1 sm:gap-4">
-                              {Array.from({ length: 35 }).map((_, i) => {
-                                const day = i - 3; // Mock offset
-                                const isToday = day === 15;
-                                const isBefore = day < 1;
-                                const isAfter = day > 31;
-                                const isSelected =
-                                  bookingDate?.getDate() === day;
-
-                                if (isBefore || isAfter) {
+                              {bookingCalendarCells.map((day, i) => {
+                                if (!day) {
                                   return <span key={i} aria-hidden="true" className="aspect-square" />;
                                 }
+                                const dateKey = formatLocalDateKey(day);
+                                const isToday = dateKey === formatLocalDateKey(now);
+                                const isSelected = bookingDate && formatLocalDateKey(bookingDate) === dateKey;
+                                const selectable = isAppointmentDateSelectable(day, now);
 
                                 return (
                                   <button
                                     key={i}
                                     type="button"
-                                    aria-label={`Select day ${day}`}
-                                    aria-pressed={isSelected}
+                                    aria-label={`Select ${new Intl.DateTimeFormat(undefined, { dateStyle: "full" }).format(day)}`}
+                                    aria-pressed={Boolean(isSelected)}
+                                    disabled={!selectable}
                                     onClick={() => {
-                                      const d = new Date();
-                                      d.setDate(day);
-                                      setBookingDate(d);
+                                      setBookingDate(day);
                                     }}
                                     className={cn(
-                                      "aspect-square rounded-lg sm:rounded-2xl flex items-center justify-center text-xs sm:text-sm font-black transition-all",
+                                      "aspect-square rounded-lg sm:rounded-2xl flex items-center justify-center text-xs sm:text-sm font-black transition-all disabled:cursor-not-allowed disabled:opacity-30",
                                       isSelected
                                         ? "bg-slate-950 text-white shadow-2xl"
                                         : isToday
@@ -5165,14 +5209,17 @@ export function WebsiteRenderer({
                                           : "hover:bg-slate-50 text-slate-800",
                                     )}
                                   >
-                                    {day}
+                                    {day.getDate()}
                                   </button>
                                 );
                               })}
                             </div>
                             <div className="mt-12 pt-10 border-t border-slate-50">
                               <p className="text-xs font-black text-slate-300 uppercase tracking-[0.3em] mb-6 text-center">
-                                Available Intervals
+                                Preferred times
+                              </p>
+                              <p className="mb-5 text-center text-xs text-slate-500">
+                                These are requested times, not live availability. The business will confirm with you.
                               </p>
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 {[
@@ -5187,6 +5234,8 @@ export function WebsiteRenderer({
                                 ].map((time) => (
                                   <button
                                     key={time}
+                                    type="button"
+                                    aria-pressed={bookingTime === time}
                                     onClick={() => setBookingTime(time)}
                                     className={cn(
                                       "py-3 rounded-xl border-2 text-[10px] font-black tracking-widest transition-all uppercase",

@@ -7,13 +7,15 @@ const outreachLab = readFileSync("src/components/SuperAdmin/OutreachLab.tsx", "u
 const salesUi = readFileSync("src/components/SuperAdmin/SalesAutomation.tsx", "utf8");
 const operations = readFileSync("server/salesOperations.ts", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
+const prospectImports = readFileSync("server/prospectImportRoutes.ts", "utf8");
 const migration = readFileSync("supabase/migrations/20261014090000_outreach_permission_and_suppression_reconciliation.sql", "utf8");
 const cron = JSON.parse(readFileSync("vercel.json", "utf8"));
 
 test("prospect imports preserve server counts, explain skipped rows, and refresh all pages", () => {
-  assert.match(api, /skippedReasons/);
-  assert.match(api, /existingEmail/);
-  assert.match(api, /existingDomain/);
+  assert.match(api, /registerProspectImportRoutes/);
+  assert.match(prospectImports, /skippedReasons/);
+  assert.match(prospectImports, /existingEmail/);
+  assert.match(prospectImports, /existingDomain/);
   assert.match(prospects, /range\(offset, offset \+ PROSPECT_PAGE_SIZE - 1\)/);
   assert.match(prospects, /await fetchProspects\(\)/);
   assert.match(prospects, /Showing \{sortedProspects.length\} of \{prospectTotal\} matching prospects/);

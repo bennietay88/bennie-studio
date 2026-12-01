@@ -8,6 +8,7 @@ import {
   isFunnelTypeAllowed,
 } from "../src/lib/funnelTiers";
 import { buildTemplateGraph, summarizeFunnelVariants, type FunnelEvent } from "../src/lib/funnelEngine";
+import { unifiedFunnelCheckoutIdempotencyKey } from "../server/unifiedFunnelTiers";
 
 test("the free offer is one managed lead funnel with no setup or advanced checkout", () => {
   assert.equal(DEFAULT_FUNNEL_TIER_CONFIG.free.maxFunnels, 1);
@@ -95,4 +96,17 @@ test("release guards enforce database quota and server-side checkout",()=>{
   assert.match(api,/checkout-status/);
   assert.match(api,/getUnifiedFunnelAccess/);
   assert.match(api,/processFunnelTriggerQueue/);
+});
+
+test("concurrent funnel checkout retries share a stable attempt key while a renewed session gets a new key",()=>{
+  const prior={id:"entitlement-a",updated_at:"2026-11-29T10:00:00.000Z",stripe_checkout_session_id:null};
+  assert.equal(unifiedFunnelCheckoutIdempotencyKey(prior),unifiedFunnelCheckoutIdempotencyKey(prior));
+  assert.notEqual(
+    unifiedFunnelCheckoutIdempotencyKey({...prior,stripe_checkout_session_id:"cs_expired"}),
+    unifiedFunnelCheckoutIdempotencyKey(prior),
+  );
+  assert.notEqual(
+    unifiedFunnelCheckoutIdempotencyKey({...prior,stripe_checkout_session_id:"cs_expired"}),
+    unifiedFunnelCheckoutIdempotencyKey({...prior,stripe_checkout_session_id:"cs_another"}),
+  );
 });

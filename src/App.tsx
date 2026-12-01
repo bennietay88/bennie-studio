@@ -14,7 +14,6 @@ import {
 } from "react-router-dom";
 import { useAuth } from "./contexts/AuthContext";
 import { Globe } from "lucide-react";
-import { supabase } from "./lib/supabase";
 import { Button } from "./components/ui/button";
 import { Toaster } from "./components/ui/sonner";
 import { HelmetProvider, Helmet } from "react-helmet-async";
@@ -26,6 +25,7 @@ import { shouldRetryLazyChunkLoad } from "./lib/lazyChunkRecovery";
 import { getPublicSiteConfig } from "./lib/publicSiteConfigCache";
 import { fetchPublishedPlatformCms } from "./lib/platformSiteCms";
 import { publicRouteKind, needsPortfolioContent } from "./lib/publicRouteLoading";
+import { normalizeWebsiteForPreview } from "./lib/websiteButtons";
 
 const CHUNK_RETRY_KEY = "bt_chunk_retry_once";
 let documentNavigationStarted = false;
@@ -542,6 +542,7 @@ function isCustomerDomainHost() {
 function CustomDomainWebsiteRoute() {
   const [businessId, setBusinessId] = React.useState<string | null>(null);
   const [websiteId, setWebsiteId] = React.useState<string | null>(null);
+  const [initialWebsite, setInitialWebsite] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
 
@@ -551,12 +552,26 @@ function CustomDomainWebsiteRoute() {
     const resolveDomain = async () => {
       try {
         const response = await fetch(
-          `/api/custom-domain/resolve?host=${encodeURIComponent(window.location.hostname)}`,
+          `/api/custom-domain/resolve?host=${encodeURIComponent(window.location.hostname)}&content=1`,
         );
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Domain is not connected.");
-        if (!payload.businessId || !payload.websiteId) throw new Error("Domain has no assigned website.");
-        if (!cancelled) { setBusinessId(payload.businessId); setWebsiteId(payload.websiteId); }
+        if (!payload.businessId || !payload.websiteId || !payload.website) throw new Error("Domain has no assigned published website.");
+        if (payload.website.id !== payload.websiteId || payload.website.business_id !== payload.businessId) throw new Error("Domain website scope did not match.");
+        const mappedWebsite = normalizeWebsiteForPreview({
+          id: payload.website.id,
+          businessId: payload.businessId,
+          theme: payload.website.theme,
+          pages: payload.website.pages,
+          seo: payload.website.seo,
+          status: payload.website.status,
+          updatedAt: new Date(payload.website.updated_at).getTime(),
+        } as any);
+        if (!cancelled) {
+          setBusinessId(payload.businessId);
+          setWebsiteId(payload.websiteId);
+          setInitialWebsite(mappedWebsite);
+        }
       } catch (err: any) {
         if (!cancelled) setError(err.message || "Domain is not connected.");
       } finally {
@@ -588,7 +603,7 @@ function CustomDomainWebsiteRoute() {
     );
   }
 
-  return <WebsiteRenderer key={websiteId} businessIdOverride={businessId} websiteIdOverride={websiteId} />;
+  return <WebsiteRenderer key={websiteId} initialData={initialWebsite} businessIdOverride={businessId} websiteIdOverride={websiteId} />;
 }
 
 export default function App() {

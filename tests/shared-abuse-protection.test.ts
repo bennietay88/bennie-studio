@@ -77,7 +77,7 @@ test("allowlisted sensitive prefixes separate newsletter, checkout and ordinary 
   for (const prefix of [
     "newsletter-ip-v1", "newsletter-address-v1", "platform-leads-burst-v3",
     "preview-intake-lead-v3", "public-plan-checkout", "preview-checkout-email",
-    "public-funnel-submit", "call-bookings", "seo-audit", "public-proposal-accept",
+    "public-funnel-submit", "public-google-reviews", "public-appointment-create", "customer-appointment-create", "customer-appointment-update", "customer-appointment-delete", "call-bookings", "seo-audit", "public-website-audit-share", "public-website-audit-status", "public-website-content", "public-proposal-accept",
   ]) assert.equal(isSensitiveRateLimit(prefix), true, prefix);
   for (const prefix of ["public-pricing", "public-studio-showcases", "admin-leads", "preview-checkout-status", "public-funnel-checkout-status"]) {
     assert.equal(isSensitiveRateLimit(prefix), false, prefix);

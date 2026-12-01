@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const root = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const api = root("api/index.ts");
+const revenue = root("server/adminRevenueHealthRoutes.ts");
 const sales = root("src/components/SuperAdmin/SalesHome.tsx");
 const queue = root("src/components/SuperAdmin/OverdueSalesTasks.tsx");
 const inbox = root("src/components/SuperAdmin/AdminLeadInbox.tsx");
@@ -13,15 +14,16 @@ const preview = root("src/components/PublicMarketingPages.tsx");
 const order = root("src/components/PreviewOrderPage.tsx");
 
 test("overdue overview count and queue share the exact open-task/date predicate", () => {
-  const start = api.indexOf('"/api/admin/revenue-health/overdue-tasks"');
-  const end = api.indexOf("// Commercial data integrity is read-only", start);
+  assert.match(api, /registerAdminRevenueHealthRoutes\(\{/);
+  const start = revenue.indexOf('"/api/admin/revenue-health/overdue-tasks"');
+  const end = revenue.indexOf('"/api/admin/revenue-health",', start);
   assert.ok(start >= 0 && end > start);
-  const taskEndpoint = api.slice(start, end);
+  const taskEndpoint = revenue.slice(start, end);
   assert.match(taskEndpoint, /canManageSalesOperations\(profile\)/);
   assert.match(taskEndpoint, /count: "exact"/);
   assert.match(taskEndpoint, /\.eq\("status", "open"\)\.lte\("due_at", new Date\(\)\.toISOString\(\)\)/);
   assert.match(taskEndpoint, /\.range\(offset, offset \+ pageSize - 1\)/);
-  assert.match(api, /overdueOpenTasks: Number\(\(overdueTaskCount\.data as any\)\?\.overdueOpenTasks \|\| 0\)/);
+  assert.match(revenue, /overdueOpenTasks: Number\(\(overdueTaskCount\.data as any\)\?\.overdueOpenTasks \|\| 0\)/);
   assert.match(sales, /navigate\("\/admin\/overdue_followups"\)/);
   assert.match(queue, /\/admin\/inbound_leads\?lead=/);
   assert.match(queue, /\/admin\/prospect_explorer\?prospect=/);

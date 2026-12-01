@@ -340,6 +340,8 @@ export function WebsiteGenerator({ onSuccess, user: propUser, profile: propProfi
         
         await refreshProfile();
       } else {
+        // Plan changes are committed by the billing lifecycle after payment,
+        // never by this customer-owned business-details update.
         await supabase
           .from("businesses")
           .update({
@@ -348,7 +350,6 @@ export function WebsiteGenerator({ onSuccess, user: propUser, profile: propProfi
             location: data.location,
             phone: data.whatsappNumber,
             email: data.email,
-            plan: data.planId,
           })
           .eq("id", businessId);
       }

@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { z } from "zod";
+import { registerLeadWebhookRoutes } from "../server/leadWebhookRoutes.js";
+import { generateIntegrationApiKey, hashIntegrationApiKey, isValidIntegrationApiKey, matchesIntegrationApiKey } from "../server/integrationApiKey.js";
+
+const businessId = "11111111-1111-4111-8111-111111111111";
+const body = { name: "Ada Lovelace", email: "ada@example.com", phone: "+60123456789", message: "Please contact me" };
+
+function setup(keyRecord: any = null) {
+  let handler: any;
+  const tables: string[] = [];
+  const filters: any[] = [];
+  const writes: any[] = [];
+  const app = { post: (_path: string, _limiter: any, route: any) => { handler = route; } };
+  const supabaseAdmin = {
+    from(table: string) {
+      tables.push(table);
+      const builder: any = {
+        select: () => builder,
+        eq(column: string, value: any) { filters.push({ table, column, value }); return builder; },
+        single: async () => table === "api_keys"
+          ? { data: keyRecord, error: keyRecord ? null : { message: "missing" } }
+          : { data: { id: "lead-1" }, error: null },
+        insert(value: any) { writes.push({ table, value }); return builder; },
+        update(value: any) { writes.push({ table, value }); return builder; },
+        then(resolve: (value: any) => unknown) { resolve({ error: null }); },
+      };
+      return builder;
+    },
+  };
+  const rateLimit = (options: any) => { assert.equal(options.keyPrefix, "lead-webhook"); return "rate-limit"; };
+  const validateBody = (schema: any, req: any, res: any) => {
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Invalid body" }); return null; }
+    return parsed.data;
+  };
+  registerLeadWebhookRoutes({ app, rateLimit, validateBody, z, TEXT_SCHEMA: z.string().trim().min(1).max(200), EMAIL_SCHEMA: z.string().email(), OPTIONAL_TEXT_SCHEMA: z.string().max(1000).optional().nullable(), supabaseAdmin });
+  const output: any = { statusCode: 200, body: null };
+  const res: any = {
+    status(code: number) { output.statusCode = code; return this; },
+    json(value: any) { output.body = value; return this; },
+  };
+  return { tables, filters, writes, output, invoke: (req: any) => handler(req, res) };
+}
+
+test("integration API keys use the documented format and SHA-256 hashes", () => {
+  const key = generateIntegrationApiKey();
+  assert.match(key, /^gros_[a-f0-9]{12}\.[A-Za-z0-9_-]{32}$/);
+  assert.equal(isValidIntegrationApiKey(key), true);
+  assert.equal(isValidIntegrationApiKey(`${key}x`), false);
+  const hash = hashIntegrationApiKey(key);
+  assert.equal(hash.length, 64);
+  assert.equal(matchesIntegrationApiKey(key, hash), true);
+  assert.equal(matchesIntegrationApiKey(key, "f".repeat(64)), false);
+  assert.equal(matchesIntegrationApiKey(key, "malformed"), false);
+  assert.match(readFileSync("server/integrationApiKey.ts", "utf8"), /timingSafeEqual\(actual, expected\)/);
+});
+
+test("malformed API keys are rejected before database access", async () => {
+  const state = setup();
+  await state.invoke({ headers: { "x-api-key": "gros_not-a-valid-key" }, body });
+  assert.equal(state.output.statusCode, 401);
+  assert.deepEqual(state.tables, []);
+  assert.deepEqual(state.output.body, { error: "Invalid or inactive API key" });
+});
+
+test("valid webhook keys write leads only to the business bound to the key", async () => {
+  const key = generateIntegrationApiKey();
+  const keyHash = hashIntegrationApiKey(key);
+  const state = setup({ business_id: businessId, key_hash: keyHash, is_active: true });
+  await state.invoke({ headers: { "x-api-key": key, "user-agent": "external-crm/1.0" }, body });
+  assert.equal(state.output.statusCode, 201);
+  assert.equal(state.output.body.lead_id, "lead-1");
+  const leadWrite = state.writes.find((write) => write.table === "leads");
+  assert.equal(leadWrite.value.business_id, businessId);
+  assert.equal(leadWrite.value.email, body.email);
+  assert.equal(leadWrite.value.metadata.user_agent, "external-crm/1.0");
+  assert.ok(state.filters.some((filter) => filter.table === "api_keys" && filter.column === "key_hash" && filter.value === keyHash));
+});
+
+test("hash mismatch returns the same generic unauthorized response without a lead write", async () => {
+  const key = generateIntegrationApiKey();
+  const state = setup({ business_id: businessId, key_hash: "f".repeat(64), is_active: true });
+  await state.invoke({ headers: { "x-api-key": key }, body });
+  assert.equal(state.output.statusCode, 401);
+  assert.deepEqual(state.output.body, { error: "Invalid or inactive API key" });
+  assert.equal(state.writes.some((write) => write.table === "leads"), false);
+});

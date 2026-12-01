@@ -6,6 +6,7 @@ import { MAX_MANUAL_BULK_INTRO, prepareManualBulkIntro } from "../src/lib/manual
 const CONTACT = {
   id: "p1", name: "Example Carpentry", contact_email: "info@example.com",
   outreach_status: "not_started", status: "qualified",
+  website_status: "weak", website_verified_at: new Date(Date.now()-86400000).toISOString(), website_evidence_source_url: "https://example.com/contact", website_verification_method: "Manual browser review", website_finding: "The contact page has no visible quote button", website_verified_by: "admin", website_evidence_confidence: "high",
   marketing_consent: true, consent_email: "info@example.com",
   consent_timestamp: "2026-08-25T10:00:00Z", consent_source: "Recipient requested information via website signup",
   contact_jurisdiction: "US", contact_recipient_type: "business", contact_lawful_basis: "consent",
@@ -23,7 +24,7 @@ test("manual bulk introductions show up to 25 personalized opening emails", () =
 
 test("saved intro template overrides are rendered for every individual prospect", () => {
   const preview = prepareManualBulkIntro({ ...CONTACT, contact_first_name: "Jamie" }, [], {
-    intro: { subject: "Hello {{business_name}}", body: "Hi {{first_name}},\n\nHere is our portfolio: {{portfolio_url}}\n\nBennie" },
+    intro: { subject: "Hello {{business_name}}", body: "Hi {{first_name}},\n\n{{specific_observation}}\n\nHere is our portfolio: {{portfolio_url}}\n\nBennie" },
   });
   assert.equal(preview.kind, "ready");
   assert.equal(preview.subject, "Hello Example Carpentry");
@@ -116,9 +117,17 @@ test("draft-only composition remains read-only and dispatch validates eligibilit
   assert.equal(prepareManualBulkIntro({...prospect, outreach_status:"replied"}, [], {}, { draftOnly: true }).kind, "skip");
   assert.equal(prepareManualBulkIntro(prospect, []).kind, "permission_review");
   const ui = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
-  assert.match(ui, /draftOnly: true/);
+  assert.match(ui, /prepareManualBulkIntro\(history\.prospect, history\.messages, overrides\)/);
+  assert.doesNotMatch(ui, /draftOnly: true/);
   assert.match(ui, /drafts prepared/);
   const server = readFileSync("server/salesOperations.ts", "utf8");
   assert.match(server, /salesEmailPermissionBlockReason\(prospect, new Date\(now\)\)/);
   assert.match(server, /CONTACT_PERMISSION_NOT_VERIFIED/);
+});
+
+test("unverified and stale findings never become send-ready", () => {
+  for (const prospect of [{...CONTACT, website_verified_at:null}, {...CONTACT, website_verified_at:"2020-01-01T00:00:00Z"}, {...CONTACT,website_evidence_confidence:"low"}]) {
+    assert.equal(prepareManualBulkIntro(prospect, []).kind,"skip");
+  }
+  assert.equal(prepareManualBulkIntro(CONTACT, [], {intro:{subject:"Hello",body:"Hi there, a generic message."}}).kind,"skip");
 });

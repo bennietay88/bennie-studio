@@ -49,6 +49,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
+      manifest: true,
       // Keep heavy admin/editor/chart dependencies out of the initial public
       // chunk. Routes are already lazy-loaded; these stable vendor boundaries
       // make that split effective in production and improve cache reuse.
@@ -64,7 +65,8 @@ export default defineConfig(({ mode }) => {
           manualChunks: {
             "vendor-react": ["react", "react-dom", "react-router-dom"],
             "vendor-ui": ["motion", "lucide-react", "sonner"],
-            "vendor-auth": ["@supabase/supabase-js", "react-helmet-async"],
+            "vendor-supabase": ["@supabase/supabase-js"],
+            "vendor-head": ["react-helmet-async"],
           },
         },
       },

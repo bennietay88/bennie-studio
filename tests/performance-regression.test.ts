@@ -11,6 +11,17 @@ test("marketing pages do not eagerly preload the full Recharts vendor", () => {
   assert.match(source("src/App.tsx"), /lazy\(\(\) => import/);
 });
 
+test("public application defers the Supabase SDK until an authenticated feature needs it", () => {
+  const auth = source("src/contexts/AuthContext.tsx");
+  const vite = source("vite.config.ts");
+  assert.match(auth, /import\("\.\.\/lib\/supabase"\)/);
+  assert.doesNotMatch(auth, /import\s+\{[^}]*\bsupabase\b[^}]*\}\s+from\s+["']\.\.\/lib\/supabase["']/);
+  const traffic = source("src/hooks/useTrafficTracker.ts");
+  assert.match(traffic, /import\(["']@\/src\/lib\/supabase["']\)/);
+  assert.doesNotMatch(traffic, /import\s+\{[^}]*\bsupabase\b[^}]*\}\s+from/);
+  assert.match(vite, /"vendor-supabase"\s*:\s*\["@supabase\/supabase-js"\]/);
+});
+
 test("global animation controller mounts once, not once per root and router", () => {
   assert.doesNotMatch(source("src/main.tsx"), /<AgencyMotionDirector\s*\/>/);
   assert.equal((source("src/App.tsx").match(/<AgencyMotionDirector\s*\/>/g) || []).length, 1);

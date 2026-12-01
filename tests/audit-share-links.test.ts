@@ -19,14 +19,11 @@ test("new reports use short branded paths; existing reports keep their working l
 });
 
 test("short review endpoint validates the code and never returns secret payload", () => {
-  const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
-  const a = api.indexOf('app.get("/api/public/website-audit/shares/:code"');
-  const b = api.indexOf('app.get("/api/public/website-audit/jobs/:jobId"', a);
-  assert.ok(a > 0 && b > a);
-  const route = api.slice(a, b);
+  const route = readFileSync(new URL("../server/publicWebsiteAuditRoutes.ts", import.meta.url), "utf8");
   assert.match(route, /isAuditShareCode\(code\)/);
   assert.match(route, /\.contains\("payload", \{ shareCode: code \}\)/);
   assert.match(route, /Cache-Control", "private, no-store"/);
+  assert.match(route, /report: job\.status === "completed"/);
   assert.doesNotMatch(route, /res\.json\(job\)|payload: job\.payload|reportAccessKey:/);
 });
 

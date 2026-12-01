@@ -198,18 +198,27 @@ export function Appointments() {
     }
     setSaving(true);
     try {
-      const appData = {
-        business_id: profile.businessId,
-        customer_name: newAppointment.customerName,
-        customer_email: newAppointment.customerEmail,
-        service: newAppointment.service,
-        date: newAppointment.date,
-        time: newAppointment.time,
-        status: newAppointment.status,
-      };
-      const { error } = await supabase.from("appointments").insert([appData]);
-
-      if (error) throw error;
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch("/api/business/appointments", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token || ""}`,
+        },
+        body: JSON.stringify({
+          businessId: profile.businessId,
+          customerName: newAppointment.customerName,
+          customerEmail: newAppointment.customerEmail,
+          service: newAppointment.service,
+          date: newAppointment.date,
+          time: newAppointment.time,
+          status: newAppointment.status,
+        }),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || error.error || "Failed to create appointment");
+      }
 
       toast.success("Appointment created successfully");
       setShowAddModal(false);
@@ -232,11 +241,19 @@ export function Appointments() {
 
   const updateStatus = async (id: string, status: Appointment["status"]) => {
     try {
-      const { error } = await supabase
-        .from("appointments")
-        .update({ status })
-        .eq("id", id);
-      if (error) throw error;
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch(`/api/business/appointments/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token || ""}`,
+        },
+        body: JSON.stringify({ businessId: profile?.businessId, status }),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.message || error.error || "Failed to update appointment");
+      }
       toast.success(`Status updated to ${status}`);
       fetchAppointments();
     } catch (error) {
@@ -256,14 +273,19 @@ export function Appointments() {
     setDeletingId(id);
     const deletePromise = async () => {
       try {
-        const { error, count } = await supabase
-          .from("appointments")
-          .delete({ count: "exact" })
-          .eq("id", id);
-
-        if (error) throw error;
-        if (count === 0)
-          throw new Error("No permission or appointment missing");
+        const { data: { session } } = await supabase.auth.getSession();
+        const response = await fetch(`/api/business/appointments/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session?.access_token || ""}`,
+          },
+          body: JSON.stringify({ businessId: profile.businessId }),
+        });
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({}));
+          throw new Error(error.message || error.error || "No permission or appointment missing");
+        }
 
         if (selectedAppointment?.id === id) setSelectedAppointment(null);
         await fetchAppointments();

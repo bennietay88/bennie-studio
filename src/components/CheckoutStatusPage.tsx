@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { CheckCircle2, CircleX, Loader2 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { useAuth } from "../contexts/AuthContext";
 import { PublicSiteHeader, PublicSiteFooter } from "./PublicSiteChrome";
 
 type VerificationState = "checking" | "confirmed" | "failed" | "claiming";
@@ -10,6 +11,7 @@ type VerificationState = "checking" | "confirmed" | "failed" | "claiming";
 export function CheckoutStatusPage({ status }: { status: "success" | "cancel" }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { profile } = useAuth();
   const params = new URLSearchParams(location.search);
   const sessionId = params.get("session_id");
   const publicOrder = params.get("public_order") === "1";
@@ -78,7 +80,9 @@ export function CheckoutStatusPage({ status }: { status: "success" | "cancel" })
     supabase.auth.getSession().then(async ({ data }) => {
       const token = data.session?.access_token;
       if (!token) throw new Error("Sign in to verify this checkout.");
-      const response = await fetch(`/api/checkout-session/status?session_id=${encodeURIComponent(sessionId)}`, {
+      const businessId = new URLSearchParams(window.location.search).get("business_id") || profile?.businessId;
+      if (!businessId) throw new Error("Your business could not be identified. Refresh the page or contact support.");
+      const response = await fetch(`/api/checkout-session/status?session_id=${encodeURIComponent(sessionId)}&business_id=${encodeURIComponent(businessId)}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const payload = await response.json().catch(() => ({}));
@@ -95,7 +99,7 @@ export function CheckoutStatusPage({ status }: { status: "success" | "cancel" })
     });
 
     return () => { active = false; };
-  }, [previewId, publicOrder, sessionId, successful]);
+  }, [previewId, profile?.businessId, publicOrder, sessionId, successful]);
 
   const activatePaidWebsite = React.useCallback(async () => {
     const token = claimToken || (() => {

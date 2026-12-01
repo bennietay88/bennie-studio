@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerPublicProspectPreviewRoutes } from "../server/publicProspectPreviewRoutes.js";
+
+function setup(lead: any = null, website: any = null) {
+  const queries: any[] = [];
+  let handler: ((req: any, res: any) => Promise<any>) | undefined;
+  const app: any = { get: (_path: string, _limit: any, callback: any) => { handler = callback; } };
+  const supabaseAdmin = {
+    from(table: string) {
+      const query: any = { table, filters: [], selected: "" };
+      queries.push(query);
+      query.select = (columns: string) => { query.selected = columns; return query; };
+      query.eq = (column: string, value: any) => { query.filters.push(["eq", column, value]); return query; };
+      query.contains = (column: string, value: any) => { query.filters.push(["contains", column, value]); return query; };
+      query.order = (column: string, options: any) => { query.ordering = [column, options]; return query; };
+      query.limit = (value: number) => { query.limitValue = value; return query; };
+      query.maybeSingle = async () => ({ data: table === "leads" ? lead : website, error: null });
+      return query;
+    },
+  };
+  registerPublicProspectPreviewRoutes({ app, rateLimit: () => () => undefined, supabaseAdmin, publicAppUrl: () => "https://app.example" });
+  return { handler: handler!, queries };
+}
+
+function response() {
+  return { statusCode: 200, status(code: number) { this.statusCode = code; return this; }, json(body: any) { (this as any).body = body; return this; } };
+}
+
+test("public sales preview reads by short share token and returns a bounded, tenant-scoped payload", async () => {
+  const token = `s_${"a".repeat(20)}`;
+  const longText = "x".repeat(1000);
+  const { handler, queries } = setup({
+    id: "lead-1", name: "Studio", business_id: "business-1", preview_id: "preview-long-id", source: "sales_preview",
+    raw_fields: {
+      previewWebsiteId: "website-1", businessName: longText, websiteUrl: "https://source.example", industry: "retail",
+      salesPreviewSummary: { headline: longText, opportunitySummary: longText, proposedStructure: [1, 2, 3, 4, 5, 6], proofSignals: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+    },
+  }, { id: "website-1", business_id: "business-1", theme: {}, pages: [1, 2, 3, 4, 5, 6], seo: {}, status: "draft", updated_at: "2026-01-01T00:00:00Z" });
+  const res = response();
+  await handler({ params: { previewId: token } }, res);
+  assert.equal(res.statusCode, 200);
+  const preview = (res as any).body.preview;
+  assert.equal(preview.businessName.length, 160);
+  assert.equal(preview.headline.length, 220);
+  assert.equal(preview.opportunitySummary.length, 700);
+  assert.equal(preview.proposedStructure.length, 5);
+  assert.equal(preview.proofSignals.length, 8);
+  assert.equal(preview.website.pages.length, 5);
+  assert.deepEqual(queries[0].filters.find((filter: any[]) => filter[0] === "contains"), ["contains", "raw_fields", { previewShareToken: token }]);
+  assert.ok(queries[1].filters.some((filter: any[]) => filter[1] === "business_id" && filter[2] === "business-1"));
+  assert.ok(queries[1].filters.some((filter: any[]) => filter[1] === "id" && filter[2] === "website-1"));
+  assert.equal(queries[1].limitValue, 1);
+});
+
+test("invalid public preview identifiers return not found before database access", async () => {
+  const { handler, queries } = setup();
+  const res = response();
+  await handler({ params: { previewId: "short" } }, res);
+  assert.equal(res.statusCode, 404);
+  assert.deepEqual((res as any).body, { error: "Preview not found." });
+  assert.deepEqual(queries, []);
+});

@@ -37,7 +37,7 @@ export default function MonthlyUpdateRequests() {
     const load = async () => {
       if (!profile?.businessId) return;
       const [{ data: businessData }, { data: requestData }, { data: planData }, allowanceResult] = await Promise.all([
-        supabase.from("businesses").select("*").eq("id", profile.businessId).maybeSingle(),
+        supabase.from("businesses").select("id,name,plan").eq("id", profile.businessId).maybeSingle(),
         supabase
           .from("monthly_update_requests")
           .select("*")

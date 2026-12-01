@@ -3,11 +3,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const api = readFileSync("api/index.ts", "utf8");
+const affiliateRoutes = readFileSync("server/affiliateRoutes.ts", "utf8");
+const adminUserAccessRoutes = readFileSync("server/adminUserAccessRoutes.ts", "utf8");
+const publicLeadCaptureRoutes = readFileSync("server/publicLeadCaptureRoutes.ts", "utf8");
 const pricing = readFileSync("src/components/Pricing.tsx", "utf8");
 const marketing = readFileSync("src/components/PublicMarketingPages.tsx", "utf8");
 const previewOrder = readFileSync("src/components/PreviewOrderPage.tsx", "utf8");
 const affiliateDashboard = readFileSync("src/components/AffiliateDashboard.tsx", "utf8");
+const leadCrm = readFileSync("src/components/LeadCRM.tsx", "utf8");
 const affiliateAuth = readFileSync("src/components/AffiliateAuthPage.tsx", "utf8");
+const publicTracking = readFileSync("src/lib/publicTracking.ts", "utf8");
+const landingPage = readFileSync("src/components/BrandLedLandingPage.tsx", "utf8");
+const websiteRenderer = readFileSync("src/components/WebsiteRenderer.tsx", "utf8");
 const migration = readFileSync("supabase/migrations/20260927111202_account_affiliate_hardening.sql", "utf8");
 const applicationIntegrity = readFileSync("supabase/migrations/20260927111658_affiliate_application_integrity_hardening.sql", "utf8");
 const applicationRlsFix = readFileSync("supabase/migrations/20260927111955_affiliate_application_rls_recursion_fix.sql", "utf8");
@@ -16,10 +23,10 @@ const accountMembershipHardening = readFileSync("supabase/migrations/20260927112
 const affiliateE2eHardening = readFileSync("supabase/migrations/20260927121400_affiliate_e2e_hardening.sql", "utf8");
 
 test("role changes out of tenant scope clear inherited tenant associations", () => {
-  assert.match(api, /leavesTenantScope = \["platform_staff", "affiliate"\]\.includes\(body\.role\)/);
-  assert.match(api, /business_id: null, default_account_id: null/);
-  assert.match(api, /BUSINESS_OWNERSHIP_TRANSFER_REQUIRED/);
-  assert.match(api, /ACCOUNT_OWNERSHIP_TRANSFER_REQUIRED/);
+  assert.match(adminUserAccessRoutes, /leavesTenantScope = \["platform_staff", "affiliate"\]\.includes\(body\.role\)/);
+  assert.match(adminUserAccessRoutes, /business_id: null, default_account_id: null/);
+  assert.match(adminUserAccessRoutes, /BUSINESS_OWNERSHIP_TRANSFER_REQUIRED/);
+  assert.match(adminUserAccessRoutes, /ACCOUNT_OWNERSHIP_TRANSFER_REQUIRED/);
   assert.match(migration, /profiles_non_tenant_role_scope_check/);
   assert.match(migration, /role not in \('platform_staff', 'affiliate'\)/);
   assert.match(migration, /p\.role in \('business_admin', 'staff', 'client'\)/);
@@ -82,6 +89,7 @@ test("public referral attribution reaches the customer business and Stripe metad
   assert.match(previewOrder, /attribution\?:/);
   assert.match(previewOrder, /referralCode: intent\.attribution\?\.referralCode/);
   assert.match(api, /resolvePlatformAffiliateAttribution/);
+  assert.match(affiliateRoutes, /resolvePlatformAffiliateAttribution/);
   assert.match(api, /referred_by_affiliate_id: affiliateAttribution\?\.id \|\| null/);
   assert.match(api, /affiliateId: affiliateAttribution\?\.id \|\| ""/);
   assert.match(migration, /businesses_referred_by_affiliate_id_fkey/);
@@ -89,12 +97,20 @@ test("public referral attribution reaches the customer business and Stripe metad
 
 test("platform click tracking accepts only active platform affiliate codes", () => {
   assert.match(api, /resolvePlatformAffiliateAttribution\(referralCode\)/);
-  assert.match(api, /\.is\("business_id", null\)/);
-  assert.match(api, /\.in\("status", \["active", "approved"\]\)/);
+  assert.match(affiliateRoutes, /\.is\("business_id", null\)/);
+  assert.match(affiliateRoutes, /\.in\("status", \["active", "approved"\]\)/);
+  assert.match(affiliateRoutes, /keyPrefix: "affiliate-click"/);
+  assert.match(affiliateRoutes, /if \(insertError\) throw insertError/);
+  assert.match(landingPage, /trackAffiliateClick\(referralCode\)/);
+  assert.match(publicTracking, /fetch\("\/api\/affiliate\/track-click"/);
+  assert.match(publicTracking, /bt_visitor_id/);
+  assert.match(websiteRenderer, /trackAffiliateClick\(refCode, businessId\)/);
+  assert.match(websiteRenderer, /website\?\.status === "published"/);
+  assert.match(affiliateRoutes, /resolveBusinessAffiliateAttribution/);
 });
 
 test("business website affiliate tracking requires an active affiliate for that business", () => {
-  assert.match(api, /\.eq\("referral_code", normalizeAffiliateReferralCode\(refCode\)\)[\s\S]{0,180}\.eq\("business_id", businessId\)[\s\S]{0,180}\.in\("status", \["active", "approved"\]\)/);
+  assert.match(publicLeadCaptureRoutes, /\.eq\("referral_code", normalizeAffiliateReferralCode\(refCode\)\)[\s\S]{0,180}\.eq\("business_id", businessId\)[\s\S]{0,180}\.in\("status", \["active", "approved"\]\)/);
 });
 
 test("commission recording is atomic and idempotent", () => {
@@ -106,12 +122,17 @@ test("commission recording is atomic and idempotent", () => {
   assert.match(api, /buyerEmail[\s\S]{0,350}affiliateEmail[\s\S]{0,350}isSelfReferral/);
 });
 
+test("closing a CRM lead cannot create affiliate revenue without a verified payment", () => {
+  assert.doesNotMatch(leadCrm, /handleAffiliateConversion|affiliate_referrals|saleAmount\s*=\s*100/);
+  assert.match(api, /supabaseAdmin\.rpc\("record_affiliate_commission"/);
+});
+
 test("payout requests are atomic and affiliates cannot submit arbitrary payout amounts", () => {
   assert.match(migration, /drop policy if exists "Affiliates can insert payout requests"/);
   assert.match(migration, /create or replace function public\.request_affiliate_payout/);
   assert.match(migration, /PAYOUT_ALREADY_PENDING/);
   assert.match(migration, /PAYOUT_MINIMUM_NOT_MET/);
-  assert.match(api, /supabaseAdmin\.rpc\("request_affiliate_payout"/);
+  assert.match(affiliateRoutes, /supabaseAdmin\.rpc\("request_affiliate_payout"/);
   assert.match(affiliateDashboard, /body: JSON\.stringify\(\{ affiliateId: affiliate\.id \}\)/);
 });
 
@@ -147,6 +168,10 @@ test("affiliate dashboard can switch between platform and business-specific acco
   assert.match(affiliateDashboard, /handleAffiliateSwitch/);
   assert.match(affiliateDashboard, /Business program/);
   assert.match(affiliateDashboard, /Your Business Referral Link/);
+  assert.equal((affiliateDashboard.match(/fetchAllSupabaseRows\(\(\)\s*=>\s*supabase/g) || []).length, 3);
+  assert.match(affiliateDashboard, /from\("affiliate_referrals"\)[\s\S]{0,240}\.order\("id", \{ ascending: false \}\)/);
+  assert.match(affiliateDashboard, /from\("affiliate_payouts"\)[\s\S]{0,240}\.order\("id", \{ ascending: false \}\)/);
+  assert.doesNotMatch(affiliateDashboard, /from\("affiliate_referrals"\)[\s\S]{0,80}\.select\("\*"\)/);
 });
 
 test("affiliate join redirects back to the exact account that was created or already exists", () => {

@@ -59,10 +59,39 @@ export default function SeoGrowthWorkspace() {
 
   React.useEffect(() => { void refresh(); }, [refresh]);
   React.useEffect(() => {
-    if (!data?.latestAudit || !["queued", "running"].includes(data.latestAudit.status)) return;
-    const timer = window.setInterval(() => { void refresh(); }, 4000);
-    return () => window.clearInterval(timer);
-  }, [data?.latestAudit, refresh]);
+    const audit = data?.latestAudit;
+    if (!audit || !["queued", "running"].includes(audit.status)) return;
+    let active = true;
+    let timer: number | undefined;
+    let delayMs = 4_000;
+    const schedule = (delay: number) => {
+      if (!active || document.hidden) return;
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => { void poll(); }, delay);
+    };
+    const poll = async () => {
+      timer = undefined;
+      if (!active || document.hidden) return;
+      await refresh();
+      delayMs = Math.min(delayMs * 2, 30_000);
+      schedule(delayMs);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden && timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      } else if (!document.hidden) {
+        schedule(delayMs);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    schedule(delayMs);
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [data?.latestAudit?.id, data?.latestAudit?.status, refresh]);
   React.useEffect(() => {
     if (!data?.access.activated || visibleRoutes.length === 0) return;
     if (!visibleRoutes.some((route) => route.path === section)) {

@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const api = readFileSync("api/index.ts", "utf8");
+const customerApprovalRoutes = readFileSync("server/customerApprovalRoutes.ts", "utf8");
+const launchReadinessRoutes = readFileSync("server/launchReadinessRoutes.ts", "utf8");
+const customerCheckoutRoutes = readFileSync("server/customerCheckoutRoutes.ts", "utf8");
 const sales = readFileSync("server/salesOperations.ts", "utf8");
+const salesInbox = readFileSync("server/salesInboxRoutes.ts", "utf8");
+const prospectLifecycleRoutes = readFileSync("server/prospectLifecycleRoutes.ts", "utf8");
+const prospectConversionRoutes = readFileSync("server/prospectConversionRoutes.ts", "utf8");
 const prospects = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
 const onboarding = readFileSync("src/components/SuperAdmin/ClientOnboarding.tsx", "utf8");
 const approvals = readFileSync("src/components/CustomerApprovals.tsx", "utf8");
@@ -22,9 +28,9 @@ const commercialLifecycleE2e = readFileSync("e2e/commercial-lifecycle.spec.ts", 
 const commercialLiveSmoke = readFileSync("scripts/commercial-live-smoke.mjs", "utf8");
 
 test("prospect engagement API exposes messages and tasks", () => {
-  assert.match(api, /\/api\/admin\/prospects\/:prospectId\/engagement/);
-  assert.match(api, /sales_messages/);
-  assert.match(api, /sales_tasks/);
+  assert.match(salesInbox, /\/api\/admin\/prospects\/:prospectId\/engagement/);
+  assert.match(salesInbox, /sales_messages/);
+  assert.match(salesInbox, /sales_tasks/);
   assert.match(prospects, /Sales Inbox/);
   assert.match(prospects, /Client reply/);
 });
@@ -37,10 +43,11 @@ test("direct outreach can reply to a stored inbound message", () => {
 });
 
 test("prospect conversion creates the connected customer handoff", () => {
-  assert.match(api, /\/api\/admin\/prospects\/:prospectId\/convert/);
-  assert.match(api, /prospect-business:/);
-  assert.match(api, /Awaiting customer onboarding/);
-  assert.match(api, /awaiting_onboarding/);
+  assert.match(api, /registerProspectConversionRoutes\(/);
+  assert.match(prospectConversionRoutes, /\/api\/admin\/prospects\/:prospectId\/convert/);
+  assert.match(prospectConversionRoutes, /prospect-business:/);
+  assert.match(prospectConversionRoutes, /Awaiting customer onboarding/);
+  assert.match(prospectConversionRoutes, /awaiting_onboarding/);
   assert.match(api, /claimPendingCustomerBusiness/);
   assert.match(api, /customer-onboarding-/);
   assert.match(api, /Start onboarding/);
@@ -58,21 +65,26 @@ test("preview-to-outreach workflow is visible in the prospect table", () => {
 });
 
 test("approval requests and customer responses update lifecycle", () => {
-  assert.match(api, /\/api\/admin\/businesses\/:businessId\/approval-request/);
-  assert.match(api, /\/api\/customer\/approvals\/:approvalId\/respond/);
-  assert.match(api, /lifecycle_stage: "launch_ready"/);
-  assert.match(api, /lifecycle_stage: "design_build"/);
+  assert.match(api, /registerCustomerApprovalRoutes\(/);
+  assert.match(api, /customerApprovalRoutes\.js/);
+  assert.match(customerApprovalRoutes, /\/api\/admin\/businesses\/:businessId\/approval-request/);
+  assert.match(customerApprovalRoutes, /\/api\/customer\/approvals\/:approvalId\/respond/);
+  assert.match(customerApprovalRoutes, /lifecycle_stage: "launch_ready"/);
+  assert.match(customerApprovalRoutes, /lifecycle_stage: "design_build"/);
+  assert.match(customerApprovalRoutes, /\.select\("id,business_id,project_id,website_id,status"\)/);
   assert.match(approvals, /\/api\/customer\/approvals\//);
   assert.match(onboarding, /Request Approval/);
 });
 
 test("launch readiness combines delivery, approval, domain and live health checks", () => {
-  assert.match(api, /\/api\/admin\/businesses\/:businessId\/launch-readiness/);
-  assert.match(api, /Customer onboarding complete/);
-  assert.match(api, /No broken website buttons\/links/);
-  assert.match(api, /Customer approved current version/);
-  assert.match(api, /Public website returns a successful HTML page/);
-  assert.match(api, /response\.status >= 200 && response\.status < 400/);
+  assert.match(api, /registerLaunchReadinessRoutes\(/);
+  assert.match(api, /launchReadinessRoutes\.js/);
+  assert.match(launchReadinessRoutes, /\/api\/admin\/businesses\/:businessId\/launch-readiness/);
+  assert.match(launchReadinessRoutes, /Customer onboarding complete/);
+  assert.match(launchReadinessRoutes, /No broken website buttons\/links/);
+  assert.match(launchReadinessRoutes, /Customer approved current version/);
+  assert.match(launchReadinessRoutes, /Public website returns a successful HTML page/);
+  assert.match(launchReadinessRoutes, /response\.status >= 200 && response\.status < 400/);
   assert.match(onboarding, /Launch QA/);
 });
 
@@ -86,8 +98,9 @@ test("daily automation also performs lightweight published-site health monitorin
 
 
 test("sales inbox summaries surface reply preview, unread handling and follow-up tasks", () => {
-  assert.match(api, /\/api\/admin\/sales-inbox/);
-  assert.match(api, /\/api\/admin\/prospects\/:prospectId\/follow-up/);
+  assert.match(salesInbox, /\/api\/admin\/sales-inbox/);
+  assert.match(api, /registerProspectLifecycleRoutes\(/);
+  assert.match(prospectLifecycleRoutes, /\/api\/admin\/prospects\/:prospectId\/follow-up/);
   assert.match(prospects, /Sales Reply Center/);
   assert.match(prospects, /No inbound sales replies yet/);
   assert.match(prospects, /Last send:/);
@@ -97,28 +110,28 @@ test("sales inbox summaries surface reply preview, unread handling and follow-up
 });
 
 test("prospect conversion captures agreed commercial and contact terms", () => {
-  assert.match(api, /setupFee: z\.number/);
-  assert.match(api, /recurringFee: z\.number/);
-  assert.match(api, /commercialAgreement/);
+  assert.match(prospectConversionRoutes, /setupFee: z\.number/);
+  assert.match(prospectConversionRoutes, /recurringFee: z\.number/);
+  assert.match(prospectConversionRoutes, /commercialAgreement/);
   assert.match(prospects, /Setup fee/);
   assert.match(prospects, /Recurring fee/);
 });
 
 test("customer change requests become structured launch-blocking work items", () => {
-  assert.match(api, /website_approval_change/);
-  assert.match(api, /monthly_update_requests/);
+  assert.match(customerApprovalRoutes, /website_approval_change/);
+  assert.match(customerApprovalRoutes, /monthly_update_requests/);
   assert.match(approvals, /Page \(optional\)/);
   assert.match(approvals, /Section \(optional\)/);
 });
 
 test("launch readiness covers the full commercial launch checklist", () => {
-  assert.match(api, /Mobile\/responsive QA approved/);
-  assert.match(api, /No broken website buttons\/links/);
-  assert.match(api, /No broken images reported/);
-  assert.match(api, /Favicon configured/);
-  assert.match(api, /Privacy page present/);
-  assert.match(api, /Analytics\/tracking configured/);
-  assert.match(api, /Publication status:/);
+  assert.match(launchReadinessRoutes, /Mobile\/responsive QA approved/);
+  assert.match(launchReadinessRoutes, /No broken website buttons\/links/);
+  assert.match(launchReadinessRoutes, /No broken images reported/);
+  assert.match(launchReadinessRoutes, /Favicon configured/);
+  assert.match(launchReadinessRoutes, /Privacy page present/);
+  assert.match(launchReadinessRoutes, /Analytics\/tracking configured/);
+  assert.match(launchReadinessRoutes, /Publication status:/);
 });
 
 
@@ -126,7 +139,7 @@ test("admin-configured commitment is authoritative across catalogue, terms and c
   assert.match(api, /getMinimumTermMonths\(\{ minimumTermMonths: price\.minimum_term_months/);
   assert.doesNotMatch(api, /\[3, 6, 9, 12\]/);
   assert.match(prospects, /Defaults from Products & Pricing/);
-  assert.match(api, /currentPrice\.minimum_term_months/);
+  assert.match(customerCheckoutRoutes, /currentPrice\.minimum_term_months/);
   assert.match(commercialCatalogue, /source of truth used by public pricing, checkout, new proposals and the live Terms page/);
   assert.match(pricing, /getMinimumTermMonths\(pendingPrice\)/);
   assert.match(previewOrder, /getMinimumTermMonths\(price\)/);
@@ -135,10 +148,11 @@ test("admin-configured commitment is authoritative across catalogue, terms and c
 });
 
 test("subscription checkout records explicit terms acceptance and business billing identity", () => {
-  assert.match(api, /termsAccepted: z\.literal\(true\)/);
-  assert.match(api, /billing_address_collection: "required"/);
-  assert.match(api, /tax_id_collection: \{ enabled: true \}/);
-  assert.match(api, /termsVersion: COMMERCIAL_TERMS_VERSION/);
+  assert.match(customerCheckoutRoutes, /termsAccepted: z\.boolean\(\)\.optional\(\)/);
+  assert.match(customerCheckoutRoutes, /resolvedProductSlug && checkoutBody\.type !== "credits" && checkoutBody\.termsAccepted !== true/);
+  assert.match(customerCheckoutRoutes, /billing_address_collection: resolvedProductSlug \? "required" : "auto"/);
+  assert.match(customerCheckoutRoutes, /tax_id_collection: \{ enabled: true \}/);
+  assert.match(customerCheckoutRoutes, /termsVersion: resolvedProductSlug \? COMMERCIAL_TERMS_VERSION/);
   assert.match(pricing, /I confirm this scope/);
   assert.match(previewOrder, /I confirm this scope/);
   assert.match(proposals, /I confirm the scope/);
@@ -157,6 +171,13 @@ test("customer confidence flow makes evidence and managed handoff explicit", () 
 test("customer approval access matches the client approval capability", () => {
   assert.match(appRoutes, /allowedRoles=\{\["business_admin", "staff", "client"\]\}[\s\S]{0,180}<CustomerApprovals \/>/);
 });
+
+test("customer approval response reads only ownership metadata before authorization", () => {
+  const responseRoute = customerApprovalRoutes.match(/app\.post\("\/api\/customer\/approvals\/:approvalId\/respond"[\s\S]*$/);
+  assert.ok(responseRoute, "approval response route should be present");
+  assert.match(responseRoute[0], /\.select\("id,business_id,project_id,website_id,status"\)[\s\S]*?await assertBusinessRoleAccess/);
+  assert.doesNotMatch(responseRoute[0].split("await assertBusinessRoleAccess")[0], /\.select\("\*"\)/);
+});
 test("launch hardening migration aligns negotiated terms and least-privilege RLS", () => {
   assert.match(hardeningMigration, /commercial_term_months >= 1 AND commercial_term_months <= 120/);
   assert.match(hardeningMigration, /has_platform_permission\('sales'/);
@@ -173,8 +194,8 @@ test("customer onboarding access can be resent without recreating conversion rec
 });
 
 test("final launch uses a fresh content-aware live crawler", () => {
-  assert.match(api, /runFinalLaunchCrawler/);
-  assert.match(api, /fresh_crawl/);
+  assert.match(launchReadinessRoutes, /runFinalLaunchCrawler/);
+  assert.match(launchReadinessRoutes, /fresh_crawl/);
   assert.match(finalLaunchQa, /brokenResources/);
   assert.match(finalLaunchQa, /duplicate page slug/);
   assert.match(onboarding, /Fresh crawl:/);

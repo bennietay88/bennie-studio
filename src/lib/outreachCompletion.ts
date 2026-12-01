@@ -69,8 +69,8 @@ export function deliveryEvidence(message: OutreachRow) {
 export function eligibleProspectForContact(p: OutreachRow) {
   if (CLOSED.has(lower(p.status)) || CLOSED.has(lower(p.outreach_status))) return false;
   if (p.marketing_consent !== true || !p.consent_email || lower(p.consent_email) !== lower(p.contact_email)) return false;
-  if (!p.consent_timestamp || !asText(p.consent_source)) return false;
-  if (!["US","GB","SG","MY"].includes(asText(p.contact_jurisdiction).toUpperCase())) return false;
+  if (!Number.isFinite(isoTime(p.consent_timestamp)) || isoTime(p.consent_timestamp) > Date.now() || asText(p.consent_source).length < 10) return false;
+  if (!["US","GB","SG","MY","CA","AU"].includes(asText(p.contact_jurisdiction).toUpperCase())) return false;
   if (!["business","individual"].includes(lower(p.contact_recipient_type))) return false;
   return lower(p.contact_lawful_basis) === "consent";
 }
@@ -123,8 +123,8 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
   const automatic=data.messages.filter(m=>isAutomaticReply(m)
     &&inside(m.sent_at||m.created_at,filters.from,filters.to)
     &&(!hasProspectFilter||matchingIds.has(asText(m.prospect_id))));
-  const unmatched=data.messages.filter(m=>lower(m.direction)==="inbound" && !HUMAN.has(lower(m.classification))
-    && !AUTO.has(lower(m.classification)) && inside(m.sent_at||m.created_at,filters.from,filters.to));
+  const unmatched=data.messages.filter(m=>lower(m.direction)==="inbound" && !m.reply_to_message_id && inside(m.sent_at||m.created_at,filters.from,filters.to));
+  const unclassified=data.messages.filter(m=>lower(m.direction)==="inbound" && !HUMAN.has(lower(m.classification)) && !AUTO.has(lower(m.classification)) && inside(m.sent_at||m.created_at,filters.from,filters.to));
   const repliedIds=new Set(human.map(m=>asText(m.reply_to_message_id)).filter(id=>sentIds.has(id)));
   const positiveIds=new Set(human.filter(m=>lower(m.classification)==="interested")
     .map(m=>asText(m.reply_to_message_id)).filter(id=>sentIds.has(id)));
@@ -205,7 +205,10 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
       sent:outbound.filter(m=>m.sent_at).length,uniqueContacted:emailProspects.size,
       accepted,confirmedDelivery:confirmed,unconfirmed,bounced,complaints,
       failed:outbound.filter(m=>deliveryEvidence(m).failed).length,
-      humanReplies:human.length,automaticReplies:automatic.length,unclassifiedReplies:unmatched.length,
+      humanReplies:human.length,automaticReplies:automatic.length,unclassifiedReplies:unclassified.length,
+      unmatchedReplies:unmatched.length,unlinkedSent:outbound.filter(m=>m.sent_at&&!m.prospect_id&&!m.lead_id).length,
+      positiveReplyRate:pct(positiveIds.size,outbound.filter(m=>m.sent_at).length),
+      complaintRate:pct(complaints,accepted),bounceRate:pct(outbound.filter(m=>lower(m.delivery_state)==="bounced"||lower(m.status)==="bounced").length,accepted),
       linkedHumanReplyMessages:repliedIds.size,positiveReplyMessages:positiveIds.size,
       confirmedDeliveryRate:pct(confirmed,accepted),linkedHumanReplyRate:pct(repliedIds.size,outbound.filter(m=>m.sent_at).length),
       bookedConsultations:booked.length,proposals:proposals.length,convertedBusinesses:converted.length,
@@ -228,6 +231,7 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
       tier:breakdown(outbound,m=>asText(scope(m).qualification_category)||"Unscored",repliedIds),
       website:breakdown(outbound,segment,repliedIds),
       template:breakdown(outbound,template,repliedIds,30,positiveIds),
+      subject:breakdown(outbound,m=>asText(m.subject)||"Unknown",repliedIds,30,positiveIds),
       campaign:breakdown(outbound,campaign,repliedIds),
       stage:breakdown(outbound,m=>asText(m.provider_payload?.directStage||m.provider_payload?.followUpStage)||"Intro/unspecified",repliedIds),
     },experiments:byExperiment,campaignCosts:Array.from(costByCampaign.values()).sort((a,b)=>b.spend-a.spend),

@@ -60,3 +60,19 @@ export function subscriptionAllowsPermanentDeletion(status: string | null | unde
   const normalized = String(status || "").toLowerCase();
   return !["active", "trialing", "past_due", "unpaid"].includes(normalized);
 }
+
+/** Keep public delivery policies explicit during migration; legacy API and edge
+ * callers intentionally differ in trial/handover eligibility. */
+export function publicSubscriptionAllowed(
+  business: { subscription_status?: string | null; subscription_grace_until?: string | null; trial_ends_at?: string | null; handover_grace_until?: string | null },
+  policy: { allowTrial?: boolean; allowHandover?: boolean } = {},
+  now = Date.now(),
+): boolean {
+  const status = String(business.subscription_status || "").toLowerCase();
+  const grace = Date.parse(business.subscription_grace_until || "");
+  const trial = Date.parse(business.trial_ends_at || "");
+  return status === "active"
+    || (policy.allowTrial === true && status === "trialing" && trial > now)
+    || (grace > now && ["past_due", "trialing", "grace"].includes(status))
+    || (policy.allowHandover === true && isHandoverGraceActive(business.handover_grace_until, new Date(now)));
+}

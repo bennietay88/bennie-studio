@@ -18,12 +18,17 @@ const listen = async (server: Server) => {
 test("sales API rejects unauthorized callers and malformed privileged actions", { timeout: 20000 }, async () => {
   const id = "00000000-0000-4000-8000-000000000001";
   let role = "business_admin";
+  let status = "active";
+  let leadReads = 0;
+  let catalogueReads = 0;
   let writes = 0;
   const database = createServer((req, res) => {
     res.setHeader("Content-Type", "application/json");
     if (req.method !== "GET") writes++;
     if (req.url?.startsWith("/auth/v1/user")) return res.end(JSON.stringify({ id, email: "fixture@example.test" }));
-    if (req.url?.startsWith("/rest/v1/profiles")) return res.end(JSON.stringify({ id, role, staff_permissions: [] }));
+    if (req.url?.startsWith("/rest/v1/profiles")) return res.end(JSON.stringify({ id, role, status, staff_permissions: ["sales"] }));
+    if (req.url?.startsWith("/rest/v1/leads")) leadReads++;
+    if (req.url?.startsWith("/rest/v1/commercial_products")) catalogueReads++;
     res.end("[]");
   });
   const dbPort = await listen(database);
@@ -45,7 +50,7 @@ test("sales API rejects unauthorized callers and malformed privileged actions", 
   child.stderr.on("data", (chunk) => { output += chunk; });
   const base = `http://127.0.0.1:${port}`;
   const paths = [
-    ["POST", "/api/admin/prospects/import"], ["POST", `/api/admin/prospects/${id}/outreach`],
+    ["POST", "/api/admin/prospects/import"], ["POST", `/api/admin/prospects/${id}/convert`], ["POST", `/api/admin/prospects/${id}/outreach`],
     ["POST", "/api/admin/sales-preview-intake"], ["POST", "/api/admin/sales-preview-site"],
     ["POST", "/api/admin/sales-automation/enroll"], ["POST", "/api/admin/sales-automation/run"],
     ["POST", `/api/admin/sales-automation/messages/${id}/approve`], ["PATCH", `/api/admin/sales-automation/bookings/${id}`],
@@ -74,6 +79,85 @@ test("sales API rejects unauthorized callers and malformed privileged actions", 
     assert.equal(worker.status, 200);
     assert.equal((await worker.json()).sent, 0);
     assert.equal(writes, 0, "No database writes or outbound messages during boundary checks");
+
+    role = "platform_staff";
+    status = "suspended";
+    const suspendedStaff = await fetch(`${base}/api/admin/leads`, { headers: { Authorization: "Bearer fixture-staff" } });
+    assert.equal(suspendedStaff.status, 403, "Suspended sales staff are denied");
+    assert.equal(leadReads, 0, "Suspended sales staff are denied before lead reads");
+
+    role = "super_admin";
+    status = "pending";
+    const writesBeforePending = writes;
+    const pendingAdmin = await fetch(`${base}/api/admin/commercial-catalogue`, { headers: { Authorization: "Bearer fixture-admin" } });
+    assert.equal(pendingAdmin.status, 403, "Pending super-admin profiles are denied");
+    assert.equal(catalogueReads, 0, "Pending super-admin profiles are denied before catalogue reads");
+    for (const route of ["/api/admin/sales-preview-intake", "/api/admin/sales-preview-site"]) {
+      let denied: Response;
+      try {
+        denied = await fetch(base + route, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer fixture-admin" }, body: "{}" });
+      } catch (error) {
+        throw new Error(`Pending staff preview request failed for ${route}: ${output}`, { cause: error });
+      }
+      assert.equal(denied.status, 403, `Pending staff profiles are denied before preview access: ${route}`);
+    }
+    assert.equal(writes, writesBeforePending, "Pending super-admin access has no database writes");
+  } finally {
+    const closed = once(child, "exit");
+    if (child.exitCode === null) { child.kill("SIGTERM"); await closed; }
+    database.closeAllConnections();
+    await new Promise<void>((resolve) => database.close(() => resolve()));
+    await rmdir(cwd);
+  }
+});
+
+test("sales and super-admin endpoints reject suspended staff before protected reads", { timeout: 20000 }, async () => {
+  const id = "00000000-0000-4000-8000-000000000002";
+  let role = "platform_staff";
+  let status = "suspended";
+  let leadReads = 0;
+  let catalogueReads = 0;
+  const database = createServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.url?.startsWith("/auth/v1/user")) return res.end(JSON.stringify({ id, email: "fixture@example.test" }));
+    if (req.url?.startsWith("/rest/v1/profiles")) return res.end(JSON.stringify({ id, role, status, staff_permissions: ["sales"] }));
+    if (req.url?.startsWith("/rest/v1/leads")) leadReads++;
+    if (req.url?.startsWith("/rest/v1/commercial_products")) catalogueReads++;
+    res.end("[]");
+  });
+  const dbPort = await listen(database);
+  const portProbe = createServer();
+  const port = await listen(portProbe);
+  await new Promise<void>((resolve) => portProbe.close(() => resolve()));
+  const cwd = await mkdtemp(path.join(tmpdir(), "bennie-admin-active-test-"));
+  const child = spawn(process.execPath, [path.resolve("dist/server.cjs")], {
+    cwd,
+    env: {
+      PATH: process.env.PATH, NODE_ENV: "production", HOST: "127.0.0.1", PORT: String(port),
+      VITE_SUPABASE_URL: `http://127.0.0.1:${dbPort}`, VITE_SUPABASE_ANON_KEY: "fixture-anon-key",
+      SUPABASE_SERVICE_ROLE_KEY: "fixture-service-key",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  child.stdout.on("data", (chunk) => { output += chunk; });
+  child.stderr.on("data", (chunk) => { output += chunk; });
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    for (let attempt = 0; ; attempt++) {
+      try { await fetch(`${base}/api/health-check`); break; }
+      catch { if (attempt >= 100 || child.exitCode !== null) throw new Error(`Fixture server failed: ${output}`); }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const sales = await fetch(`${base}/api/admin/leads`, { headers: { Authorization: "Bearer fixture-staff" } });
+    assert.equal(sales.status, 403);
+    assert.equal(leadReads, 0, "Suspended sales staff are denied before lead reads");
+
+    role = "super_admin";
+    status = "pending";
+    const admin = await fetch(`${base}/api/admin/commercial-catalogue`, { headers: { Authorization: "Bearer fixture-admin" } });
+    assert.equal(admin.status, 403);
+    assert.equal(catalogueReads, 0, "Pending super-admin profiles are denied before catalogue reads");
   } finally {
     const closed = once(child, "exit");
     if (child.exitCode === null) { child.kill("SIGTERM"); await closed; }

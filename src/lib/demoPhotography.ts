@@ -73,4 +73,12 @@ export const DEMO_PHOTOGRAPHY: Record<string,{source:string;alt:string}> = {
     "alt": "Event reception setting"
   }
 };
-export const demoPhotoPath=(slug:string)=>DEMO_PHOTOGRAPHY[slug]?"/images/case-studies/photography/"+slug+".jpg":"";
+export const demoPhotoPath = (slug: string): string => {
+  const photo = DEMO_PHOTOGRAPHY[slug];
+  if (!photo) return "";
+  // Original flagship imagery already lives in public/template-assets. Newer
+  // concepts use downloaded, locally hosted copies, never remote hotlinks.
+  return photo.source.startsWith("/template-assets/")
+    ? photo.source
+    : "/images/case-studies/photography/" + slug + ".jpg";
+};

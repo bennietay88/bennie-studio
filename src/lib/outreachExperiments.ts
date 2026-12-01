@@ -13,7 +13,7 @@ const segmentMap:Record<string,string> = {
 const sourceEvidence=(value:any)=>{
   const time=Date.parse(String(value?.verifiedAt||""));
   return value?.verified===true && value?.value===true && /^https?:\/\//.test(String(value?.sourceUrl||""))
-    && Number.isFinite(time) && time<=Date.now() && String(value?.method||"").length>=5;
+    && Number.isFinite(time) && time<=Date.now() && Date.now()-time<=90*86400000 && String(value?.method||"").length>=5;
 };
 function observationFor(experiment:ExperimentDraft,p:Prospect):string {
   const kind=String(experiment.segment||"all");
@@ -27,7 +27,7 @@ function observationFor(experiment:ExperimentDraft,p:Prospect):string {
   }
   // Generic campaigns can use a dated website finding, never a raw unverified CRM note.
   const time=Date.parse(String(p.website_verified_at||""));
-  return p.website_evidence_source_url && Number.isFinite(time) && time<=Date.now()
+  return /^https?:\/\//i.test(String(p.website_evidence_source_url||"")) && p.website_verified_by && p.website_verification_method && Number.isFinite(time) && time<=Date.now() && Date.now()-time<=90*86400000
     ? String(p.website_finding||"").trim():"";
 }
 const placeholders=new Set(["first_name","business_name","specific_observation"]);
@@ -48,9 +48,9 @@ export function prepareExperimentCopy(experiment:ExperimentDraft,variant:"A"|"B"
     business_name:String(p.name||""),specific_observation:observation};
   const subject=substitute(template.subject,values);
   const body=substitute(template.body,values);
-  if(!subject||subject.length>160||body.length<20||body.length>10000)
+  if(!subject||subject.length>160||/[\r\n]/.test(subject)||body.length<20||body.length>10000||/\[[^\]\n]{3,}\]/.test(subject+"\n"+body))
     throw new Error("OUTREACH_EXPERIMENT_COPY_INVALID");
-  if((template.subject+template.body).includes("{{specific_observation}}")&&observation.length<15)
+  if(observation.length<15 || !body.includes(observation))
     throw new Error("OUTREACH_EXPERIMENT_OBSERVATION_MISSING");
   const gate=segmentMap[String(experiment.segment||"").toLowerCase()];
   if(gate){

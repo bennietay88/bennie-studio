@@ -2,8 +2,8 @@ import { matchWebsiteRedirect } from "./src/lib/websiteRedirects.js";
 import { SECONDARY_SITE_ROUTE_FIELDS, secondaryDomainFailure, type SecondaryRouteRow } from "./src/lib/secondarySiteRouting.js";
 import { choosePrimaryWebsite } from "./src/lib/primaryWebsite.js";
 import { next, rewrite } from "@vercel/functions";
-import { classifyTenantHost, getPlatformHosts, normalizeDomainInput } from "./src/lib/tenantDomains.js";
-import { isHandoverGraceActive } from "./src/lib/billingLifecycle.js";
+import { classifyTenantHost, getPlatformHosts, normalizeDomainInput, isValidCustomDomain } from "./src/lib/tenantDomains.js";
+import { isHandoverGraceActive, publicSubscriptionAllowed } from "./src/lib/billingLifecycle.js";
 
 type TenantResolveResult =
   | { ok: true; businessId: string; websiteId: string; kind: string }
@@ -39,15 +39,10 @@ async function fetchSupabase(path: string) {
   const response = await fetch(url, {
     headers: supabaseHeaders(),
     cache: "no-store",
+    signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) throw new Error(`SUPABASE_HTTP_${response.status}`);
   return response.json();
-}
-
-function subscriptionIsAllowed(business: any) {
-  const status = String(business.subscription_status || "").toLowerCase();
-  const graceUntil = business.subscription_grace_until ? new Date(business.subscription_grace_until).getTime() : 0;
-  return status === "active" || (graceUntil > Date.now() && ["past_due", "trialing", "grace"].includes(status)) || isHandoverGraceActive(business.handover_grace_until);
 }
 
 function validateBusinessForHost(business: any, kind: string): TenantResolveResult | null {
@@ -56,7 +51,7 @@ function validateBusinessForHost(business: any, kind: string): TenantResolveResu
   if (business.status !== "active" && !handoverGraceActive) {
     return { ok: false, status: 403, code: business.status === "suspended" ? "BUSINESS_SUSPENDED" : "BUSINESS_INACTIVE", message: "This website is not available." };
   }
-  if (!subscriptionIsAllowed(business)) {
+  if (!publicSubscriptionAllowed(business, { allowHandover: true })) {
     return { ok: false, status: 402, code: "SUBSCRIPTION_INACTIVE", message: "This website is not available." };
   }
   if (kind === "custom_domain") {
@@ -70,13 +65,27 @@ function validateBusinessForHost(business: any, kind: string): TenantResolveResu
   return null;
 }
 
-async function resolveTenantHost(host: string): Promise<TenantResolveResult> {
+// Coalesce concurrent reads only; never retain a resolved authorization decision.
+const inFlightResolutions = new Map<string, Promise<TenantResolveResult>>();
+function resolveTenantHost(host: string): Promise<TenantResolveResult> {
+  const existing = inFlightResolutions.get(host);
+  if (existing) return existing;
+  if (inFlightResolutions.size >= 256) return resolveTenantHostUncached(host);
+  const request = resolveTenantHostUncached(host).finally(() => {
+    if (inFlightResolutions.get(host) === request) inFlightResolutions.delete(host);
+  });
+  inFlightResolutions.set(host, request);
+  return request;
+}
+async function resolveTenantHostUncached(host: string): Promise<TenantResolveResult> {
   if (!hasRequiredSupabaseEnv()) {
     return { ok: false, status: 503, code: "TENANT_RESOLVER_NOT_CONFIGURED", message: "Tenant routing is not configured." };
   }
 
   const tenant = classifyTenantHost(host, process.env as Record<string, string | undefined>);
   if (tenant.kind === "platform") return { ok: false, status: 404, code: "DOMAIN_NOT_FOUND", message: "Domain not found." };
+
+  if (tenant.kind === "custom_domain" && !isValidCustomDomain(host)) return { ok: false, status: 404, code: "DOMAIN_NOT_FOUND", message: "Domain not found." };
 
   // Site-level routing is opt-in until the database rollout has been validated.
   if (tenant.kind === "custom_domain" && process.env.MULTI_SITE_DRAFT_LIFECYCLE === "true" && process.env.MULTI_SITE_DOMAINS === "true" && process.env.MULTI_SITE_PUBLICATION === "true") {
@@ -89,7 +98,7 @@ async function resolveTenantHost(host: string): Promise<TenantResolveResult> {
       const owners=await fetchSupabase(`businesses?select=${TENANT_SELECT}&id=eq.${encodeURIComponent(site.business_id)}&limit=1`);
       const owner=owners?.[0];
       if(!owner||owner.id!==site.business_id||owner.status!=="active"||owner.subscription_status!=="active")return {ok:false,status:403,code:"BUSINESS_INACTIVE",message:"This website is not available."};
-      const allowedResponse=await fetch(new URL("rpc/website_slot_available",`${process.env.VITE_SUPABASE_URL}/rest/v1/`),{method:"POST",headers:{...supabaseHeaders(),"Content-Type":"application/json"},body:JSON.stringify({p_business:site.business_id,p_website:site.id}),cache:"no-store"});
+      const allowedResponse=await fetch(new URL("rpc/website_slot_available",`${process.env.VITE_SUPABASE_URL}/rest/v1/`),{method:"POST",headers:{...supabaseHeaders(),"Content-Type":"application/json"},body:JSON.stringify({p_business:site.business_id,p_website:site.id}),cache:"no-store",signal:AbortSignal.timeout(5_000)});
       if(!allowedResponse.ok)throw Error("Website allowance verification failed");
       if(await allowedResponse.json()!==true)return {ok:false,status:402,code:"WEBSITE_ALLOWANCE_EXCEEDED",message:"This website is not available."};
       return {ok:true,businessId:site.business_id,websiteId:site.id,kind:tenant.kind};
@@ -134,7 +143,8 @@ export default async function middleware(request: Request) {
   if (result.ok === false) return jsonError(result.status, result.code, result.message);
 
   if(url.pathname==="/robots.txt"||url.pathname==="/sitemap.xml"){
-    const rows=await fetchSupabase("websites?select=id,business_id,status,pages&business_id=eq."+encodeURIComponent(result.businessId)+"&id=eq."+encodeURIComponent(result.websiteId)+"&limit=1").catch(()=>[]);
+    const fields=url.pathname==="/robots.txt"?"id,business_id,status":"id,business_id,status,pages";
+    const rows=await fetchSupabase("websites?select="+fields+"&business_id=eq."+encodeURIComponent(result.businessId)+"&id=eq."+encodeURIComponent(result.websiteId)+"&limit=1").catch(()=>[]);
     const site=rows?.[0];
     if(!site||site.status!=="published"||site.id!==result.websiteId||site.business_id!==result.businessId)return jsonError(404,"WEBSITE_NOT_PUBLISHED","This website is not available.");
     const origin="https://"+host;
