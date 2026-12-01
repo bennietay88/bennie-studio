@@ -12,6 +12,7 @@ import { Badge } from "../ui/badge";
 type Json = Record<string, any>;
 type Metric = {label:string;value:string|number;hint?:string};
 const formatNumber = (value:unknown) => value == null ? "N/A" : Number(value).toLocaleString("en-US");
+const pct = (value:unknown) => value == null ? "N/A" : Number(value).toLocaleString("en-US", {maximumFractionDigits: 2}) + "%";
 const m = (label:string,value:string|number,hint?:string):Metric => ({label,value,hint});
 function MetricPanel({label,value,hint}:Metric) {
   return <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
@@ -32,10 +33,10 @@ function Breakdown({title,rows}:{title:string;rows:any[]}) {
   return <Card className="rounded-2xl border-[#E2E8F0] bg-white shadow-sm"><CardHeader><CardTitle className="text-xl">{title}</CardTitle></CardHeader><CardContent>
     {!rows?.length?<p className="text-base text-[#475569]">No attributable records.</p>:
       <div className="overflow-x-auto"><table className="w-full text-base">
-        <thead><tr className="border-b text-left text-sm text-[#475569]"><th className="py-3">Group</th><th>Sent</th><th>Delivered</th><th>Human replies</th><th>Reply rate</th></tr></thead>
+        <thead><tr className="border-b text-left text-sm text-[#475569]"><th className="py-3">Group</th><th>Sent</th><th>Delivered</th><th>Human replies</th><th>Positive</th><th>Reply rate</th><th>Failed / uncertain</th></tr></thead>
         <tbody>{rows.map(row=><tr key={row.key} className="border-b border-[#E2E8F0]">
           <td className="py-3 pr-4 font-semibold">{row.key}</td><td>{row.sent}</td>
-          <td>{row.delivered}</td><td>{row.replied}</td><td>{row.replyRate==null?"N/A":row.replyRate+"%"}</td>
+          <td>{row.delivered}</td><td>{row.replied}</td><td>{formatNumber(row.positive)}</td><td>{pct(row.replyRate)}</td><td>{formatNumber(row.failed)} / {formatNumber(row.uncertain)}</td>
         </tr>)}</tbody></table></div>}
   </CardContent></Card>;
 }
@@ -45,7 +46,7 @@ export function OutreachCompletionWorkbench() {
   const [review,setReview]=React.useState<Json|null>(null);
   const [busy,setBusy]=React.useState(false);
   const [error,setError]=React.useState("");
-  const [filters,setFilters]=React.useState({from:"",to:"",country:"",industry:"",tier:"",websiteStatus:"",provider:"",template:"",campaign:""});
+  const [filters,setFilters]=React.useState({from:"",to:"",country:"",industry:"",tier:"",websiteStatus:"",provider:"resend",template:"",campaign:""});
   const [view,setView]=React.useState("funnel");
   const [scorePreview,setScorePreview]=React.useState<Json|null>(null);
   const [scoreOffset,setScoreOffset]=React.useState(0);
@@ -53,7 +54,7 @@ export function OutreachCompletionWorkbench() {
   const [taskPreview,setTaskPreview]=React.useState<Json|null>(null);
   const [website,setWebsite]=React.useState({prospectId:"",websiteStatus:"unknown",sourceUrl:"",method:"Manual website/search-engine verification",finding:"",confidence:"medium",verifiedAt:new Date().toISOString(),reviewedEvidence:false});
   const [experiment,setExperiment]=React.useState({name:"",hypothesis:"",segment:"all",primaryMetric:"human_reply",
-    variantA:{subject:"",body:""},variantB:{subject:"",body:""}});
+    variantA:{subject:"A practical suggestion for {{business_name}}",body:"Hi {{first_name}},\n\n{{specific_observation}}\n\nA clearer enquiry action beside the service details could simplify the next step for customers. Is this on your list?\n\nBennie\nBennie Studio"},variantB:{subject:"Making customer enquiries easier",body:"Hi {{first_name}},\n\n{{specific_observation}}\n\nA clearer enquiry action beside the service details could simplify the next step for customers. Is this on your list?\n\nBennie\nBennie Studio"}});
   const [selectedExperiment,setSelectedExperiment]=React.useState("");
   const [experimentProspect,setExperimentProspect]=React.useState("");
   const [experimentPreview,setExperimentPreview]=React.useState<Json|null>(null);
@@ -110,7 +111,7 @@ export function OutreachCompletionWorkbench() {
         <label key={key} className="space-y-2 text-base font-semibold text-[#475569]">{label}
           <Input value={filters[key]} onChange={e=>setFilters(old=>({...old,[key]:e.target.value}))} placeholder={label}/>
         </label>)}
-      <div className="flex items-end"><Button variant="outline" className="w-full" onClick={()=>setFilters({from:"",to:"",country:"",industry:"",tier:"",websiteStatus:"",provider:"",template:"",campaign:""})}>Reset filters</Button></div>
+      <div className="flex items-end"><Button variant="outline" className="w-full" onClick={()=>setFilters({from:"",to:"",country:"",industry:"",tier:"",websiteStatus:"",provider:"resend",template:"",campaign:""})}>Reset filters</Button></div>
     </div>
     {error&&<div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-base text-amber-900">
       <FileWarning className="mr-2 inline h-5 w-5"/>{error}
@@ -118,7 +119,7 @@ export function OutreachCompletionWorkbench() {
     </div>}
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <MetricPanel {...m("Prospects",formatNumber(metrics.prospects),"Filtered records")}/>
-      <MetricPanel {...m("Evidence-scored v2",formatNumber(metrics.scoredV2),"Missing facts score zero")}/>
+      <MetricPanel {...m("Evidence-scored",formatNumber(metrics.scoredV2),"Missing facts score zero")}/>
       <MetricPanel {...m("Contact eligible",formatNumber(metrics.contactEligible),"Documented opt-in and reviewed jurisdiction")}/>
       <MetricPanel {...m("Unique contacted",formatNumber(metrics.uniqueContacted),"Distinct linked prospects")}/>
       <MetricPanel {...m("Provider accepted",formatNumber(metrics.accepted),"Not inbox delivery")}/>
@@ -126,7 +127,12 @@ export function OutreachCompletionWorkbench() {
       <MetricPanel {...m("Delivery unconfirmed",formatNumber(metrics.unconfirmed),"Do not count as failed")}/>
       <MetricPanel {...m("Linked human replies",formatNumber(metrics.linkedHumanReplyMessages),metrics.linkedHumanReplyRate==null?"Rate unavailable":metrics.linkedHumanReplyRate+"% of sent messages")}/>
       <MetricPanel {...m("Automated replies",formatNumber(metrics.automaticReplies),"Excluded from positive reply rate")}/>
-      <MetricPanel {...m("Bounce / complaints",formatNumber(metrics.bounced)+" / "+formatNumber(metrics.complaints))}/>
+      <MetricPanel {...m("Bounce rate",pct(metrics.bounceRate),"Hard bounces / provider-accepted messages")}/>
+      <MetricPanel {...m("Complaint rate",pct(metrics.complaintRate),"Complaints / provider-accepted messages")}/>
+      <MetricPanel {...m("Positive reply rate",pct(metrics.positiveReplyRate),formatNumber(metrics.positiveReplyMessages)+" linked positive replies")}/>
+      <MetricPanel {...m("Unmatched replies",formatNumber(metrics.unmatchedReplies),"Inbound records without an original message; review separately")}/>
+      <MetricPanel {...m("Unattributed sends",formatNumber(metrics.unlinkedSent),"Sent without a prospect or lead association")}/>
+      <MetricPanel {...m("Unclassified replies",formatNumber(metrics.unclassifiedReplies),"Not counted as qualified engagement")}/>
       <MetricPanel {...m("Recorded consultations",formatNumber(metrics.bookedConsultations))}/>
       <MetricPanel {...m("Open / overdue tasks",formatNumber(metrics.openTasks)+" / "+formatNumber(metrics.overdueTasks))}/>
     </div>
@@ -193,13 +199,13 @@ export function OutreachCompletionWorkbench() {
           <Input type="number" min={0} value={scoreOffset} onChange={e=>setScoreOffset(Math.max(0,Number(e.target.value)||0))}/></label>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={busy} onClick={async()=>{
-            const result=await post("/api/admin/outreach-completion/rescore",{dryRun:true,offset:scoreOffset,limit:50,onlyUnscored:true});
+            const result=await post("/api/admin/outreach-completion/rescore",{dryRun:true,offset:scoreOffset,limit:50,onlyUnscored:false});
             if(result)setScorePreview(result);
           }}>Preview next 50</Button>
           <Button disabled={busy||!scorePreview||scorePreview.offset!==scoreOffset} className="bg-[#1D4ED8] text-white hover:bg-[#2563EB]"
             onClick={async()=>{
-              if(!window.confirm("Write evidence-based v2 scores for this batch? Missing evidence scores zero."))return;
-              const result=await post("/api/admin/outreach-completion/rescore",{dryRun:false,offset:scoreOffset,limit:50,onlyUnscored:true});
+              if(!window.confirm("Recalculate commercial qualification scores for this batch? Missing evidence scores zero."))return;
+              const result=await post("/api/admin/outreach-completion/rescore",{dryRun:false,offset:scoreOffset,limit:50,onlyUnscored:false});
               if(result){setScoreOffset(scoreOffset+50);setScorePreview(null);void load();}
             }}>Save reviewed batch</Button>
         </div>
@@ -250,7 +256,7 @@ export function OutreachCompletionWorkbench() {
       </CardContent></Card>
       <Card className="rounded-2xl border-[#E2E8F0] bg-white shadow-sm"><CardHeader><CardTitle className="text-xl">Assignments and measured results</CardTitle></CardHeader><CardContent className="space-y-3">
         <select aria-label="Experiment" className="w-full rounded-xl border border-[#E2E8F0] bg-white p-3 text-base"
-          value={selectedExperiment} onChange={e=>setSelectedExperiment(e.target.value)}>
+          value={selectedExperiment} onChange={e=>{setSelectedExperiment(e.target.value);setExperimentPreview(null);setExperimentSendConfirmed(false);}}>
           <option value="">Select experiment</option>
           {(report?.experiments||[]).map((exp:any)=><option key={exp.id} value={exp.id}>{exp.name} ({exp.status})</option>)}
         </select>
@@ -307,7 +313,7 @@ export function OutreachCompletionWorkbench() {
         {(report?.experiments||[]).map((exp:any)=><div key={exp.id} className="rounded-xl border border-[#E2E8F0] p-4">
           <p className="font-semibold">{exp.name}</p>
           <p className="mt-1 text-base text-[#475569]">{exp.note}</p>
-          {exp.variants?.map((v:any)=><p key={v.variant} className="mt-2 text-base">Variant {v.variant}: {v.assigned} assigned · {v.sent} sent · {v.humanReplies} human replies</p>)}
+          {exp.variants?.map((v:any)=><p key={v.variant} className="mt-2 text-base">Variant {v.variant}: {v.assigned} assigned · {v.sent} sent · {v.humanReplies} human replies · {v.positiveReplies} positive · {pct(v.replyRate)} response rate</p>)}
         </div>)}
       </CardContent></Card>
     </div>}
