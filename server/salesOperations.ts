@@ -7,7 +7,7 @@ import { PORTFOLIO_URL, renderProspectEmailTemplate } from "../src/lib/prospectO
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../src/lib/prospectOutreachTemplates.js";
 import { chooseProspectFollowUp, FOLLOW_UP_TEMPLATE_STAGES } from "../src/lib/prospectFollowUpComposer.js";
 import { scheduleNoReplyArchive } from "./prospectLifecycle.js";
-import { segmentIntroEvidenceError } from "../src/lib/outreachSegmentation.js";
+import { segmentIntroEvidenceError, hasWebsiteProof } from "../src/lib/outreachSegmentation.js";
 import { prepareExperimentCopy } from "../src/lib/outreachExperiments.js";
 
 type Db = Pick<SupabaseClient, "from">;
@@ -729,7 +729,6 @@ export async function sendDirectProspectOutreach(
   const bulkIntro = input.templateId === "bulk-introduction";
   // Only authenticated, manually selected introduction and staged follow-up sends.
   const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["introduction", "general-introduction"].includes(String(input.templateId || "")));
-  if (input.channel === "email" && !input.replyToMessageId && !followUpStage && !input.experimentId && (!prospect.website_verified_at || !prospect.website_evidence_source_url || !prospect.website_verified_by || String(prospect.website_finding || "").trim().length < 15 || !input.bodyText.includes(String(prospect.website_finding).trim()))) throw new Error("OUTREACH_VERIFIED_FINDING_REQUIRED");
   if (input.templateId === "day3_audit" && (!reviewUrl || String(input.observation || "").trim().length < 15 || !input.bodyText.includes(String(input.observation).trim()))) throw new Error("OUTREACH_AUDIT_FINDING_REQUIRED");
   if (!input.replyToMessageId && !input.experimentId && input.templateId !== "general-introduction" && input.templateId !== "introduction" && !bulkIntro && !followUpStage && String(input.observation || "").trim().length < 10 && !reviewUrl) {
     throw new Error("OUTREACH_OBSERVATION_REQUIRED");
@@ -910,6 +909,7 @@ export async function sendDirectProspectOutreach(
       followUp,
     };
   }
+  if (input.channel === "email" && !input.replyToMessageId && !followUpStage && !input.experimentId && (!hasWebsiteProof(prospect, new Date(now)) || !input.bodyText.includes(String(prospect.website_finding).trim()))) throw new Error("OUTREACH_VERIFIED_FINDING_REQUIRED");
   if (!prior && !input.replyToMessageId && input.channel === "email" && !followUpStage) {
     const earliest = new Date(new Date(now).getTime() - 72 * 3_600_000).toISOString();
     const { data: recent } = checked(await db.from("sales_messages").select("id")
