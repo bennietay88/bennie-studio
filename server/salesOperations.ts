@@ -86,7 +86,7 @@ export function renderProspectFollowUpStage(
   overrides: ProspectEmailOverrides = {},
 ) {
   const { company, firstName, websiteStatus } = prospectEmailIdentity(contact);
-  const specificObservation = getOutreachObservation(contact.notes).replace(/\s+/g, " ").trim().slice(0, 240);
+  const specificObservation = hasWebsiteProof(contact) ? String(contact.website_finding || "").trim() : "";
   let id: ProspectEmailTemplateKey;
   if (stage === 1) id = asset?.kind === "design" ? "day3_design" : asset?.kind === "audit" && specificObservation ? "day3_audit"
     : websiteStatus === "unknown" ? "day3_neutral" : websiteStatus ? "day3_portfolio_existing" : "day3_portfolio_no_site";
@@ -100,7 +100,7 @@ export function renderProspectFollowUpStage(
 
 export function renderProspectInitialEmail(contact: Row, overrides: ProspectEmailOverrides = {}) {
   const { company, firstName, websiteStatus } = prospectEmailIdentity(contact);
-  const observation = websiteStatus === "unknown" ? "" : String(contact.website_finding || "").trim();
+  const observation = hasWebsiteProof(contact) ? String(contact.website_finding || "").trim() : "";
   return renderProspectEmailTemplate("intro", {
     first_name: firstName, business_name: company,
     portfolio_url: PORTFOLIO_URL,
