@@ -2,7 +2,8 @@ import React from "react";
 import { CalendarClock, CheckCircle2, Copy, ExternalLink, Mail, MessageSquare, Search, Send, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
-import { getOutreachObservation } from "../../lib/salesAutomation";
+import { salesEmailPermissionBlockReason, describeSalesEmailPermissionBlockReason } from "../../lib/salesAutomation";
+import { hasWebsiteProof } from "../../lib/outreachSegmentation";
 import { EMAIL_TEMPLATES, EmailTemplateHub, buildEmailTemplateDraft, recommendedTemplateId, hasUnresolvedEmailPlaceholders } from "./EmailTemplateHub";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -26,8 +27,8 @@ export function OutreachLab() {
   const [selectedId, setSelectedId] = React.useState("");
   const [page, setPage] = React.useState(0);
   const [total, setTotal] = React.useState(0);
-  const [dueTotal, setDueTotal] = React.useState(0);
-  const [engagedTotal, setEngagedTotal] = React.useState(0);
+  const [dueTotal, setDueTotal] = React.useState<number | null>(null);
+  const [engagedTotal, setEngagedTotal] = React.useState<number | null>(null);
   const PAGE_SIZE = 50;
   const [channel, setChannel] = React.useState<"email" | "whatsapp">("email");
   const [draft, setDraft] = React.useState("");
@@ -48,7 +49,7 @@ export function OutreachLab() {
     let listQuery = supabase.from("prospects").select("*", { count: "exact" }).is("outreach_exhausted_at", null)
       .order("next_follow_up_at", { ascending: true, nullsFirst: false })
       .order("created_at", { ascending: false });
-    if (view === "due") listQuery = listQuery.lte("next_follow_up_at", now).not("outreach_status", "in", '("won","lost")');
+    if (view === "due") listQuery = listQuery.lte("next_follow_up_at", now).in("outreach_status", ["contacted", "queued"]).eq("marketing_consent", true);
     if (view === "engaged") listQuery = listQuery.in("outreach_status", ["replied", "call_booked"]);
     const term = search.trim().replace(/[,%()\\]/g, " ").replace(/\s+/g, " ");
     if (term) {
@@ -58,7 +59,7 @@ export function OutreachLab() {
     const from = page * PAGE_SIZE;
     const [prospectResult, dueResult, engagedResult] = await Promise.all([
       listQuery.range(from, from + PAGE_SIZE - 1),
-      supabase.from("prospects").select("id", { count: "exact", head: true }).is("outreach_exhausted_at", null).lte("next_follow_up_at", now).not("outreach_status", "in", '("won","lost")'),
+      supabase.from("prospects").select("id", { count: "exact", head: true }).is("outreach_exhausted_at", null).lte("next_follow_up_at", now).in("outreach_status", ["contacted", "queued"]).eq("marketing_consent", true),
       supabase.from("prospects").select("id", { count: "exact", head: true }).is("outreach_exhausted_at", null).in("outreach_status", ["replied", "call_booked"]),
     ]);
     if (prospectResult.error) {
@@ -70,8 +71,8 @@ export function OutreachLab() {
     }
     setProspects(prospectResult.data || []);
     setTotal(prospectResult.count || 0);
-    setDueTotal(dueResult.error ? 0 : dueResult.count || 0);
-    setEngagedTotal(engagedResult.error ? 0 : engagedResult.count || 0);
+    setDueTotal(dueResult.error ? null : dueResult.count || 0);
+    setEngagedTotal(engagedResult.error ? null : engagedResult.count || 0);
     const emails = [...new Set((prospectResult.data || []).map((row) => String(row.contact_email || "").toLowerCase().trim()).filter(Boolean))];
     const suppressedResult = emails.length
       ? await supabase.from("sales_suppressions").select("email").in("email", emails)
@@ -86,12 +87,14 @@ export function OutreachLab() {
 
   const selected = prospects.find((prospect) => prospect.id === selectedId);
   const selectedSuppressed = suppressionUnavailable || Boolean(selected?.contact_email && suppressedEmails.has(String(selected.contact_email).toLowerCase().trim()));
+  const permissionReason = selected && channel === "email" ? salesEmailPermissionBlockReason(selected) : null;
+  const researchRequired = selected && !hasWebsiteProof(selected);
   const filtered = prospects;
   const due = dueTotal;
 
   React.useEffect(() => {
     if (!selected) return;
-    setFinding(getOutreachObservation(selected.notes));
+    setFinding(hasWebsiteProof(selected) ? String(selected.website_finding || "") : "");
     confirmationId.current = crypto.randomUUID();
   }, [selectedId]);
 
@@ -147,6 +150,8 @@ export function OutreachLab() {
     if (hasUnresolvedEmailPlaceholders(draft)) return toast.error("Complete every [bracketed detail] before contacting a prospect.");
     if (finding.trim().length < 10) return toast.error("Add one specific, verified website observation before opening outreach.");
     if (channel === "email") {
+      if (permissionReason) return toast.error(describeSalesEmailPermissionBlockReason(permissionReason));
+      if (researchRequired) return toast.error("Record a verified website finding before sending.");
       const [subjectLine, ...bodyLines] = draft.split("\n");
       const subject = subjectLine.replace(/^Subject:\s*/i, "");
       if (!subject.trim()) return toast.error("A subject is required.");
@@ -185,8 +190,8 @@ export function OutreachLab() {
           <p className="mt-2 max-w-2xl text-sm font-semibold leading-6 text-slate-500">Prepare a specific message from an observable website finding, open it in your chosen channel, then record the follow-up. Email sends only when you click Send email. WhatsApp requires manual confirmation.</p>
         </div>
         <div className="flex gap-3">
-          <Badge variant="outline" className="rounded-xl px-4 py-2 text-sm"><CalendarClock className="mr-2 h-4 w-4 text-rose-500" /> {due} due</Badge>
-          <Badge variant="outline" className="rounded-xl px-4 py-2 text-sm"><CheckCircle2 className="mr-2 h-4 w-4 text-emerald-500" /> {engagedTotal} engaged</Badge>
+          <Badge variant="outline" className="rounded-xl px-4 py-2 text-sm"><CalendarClock className="mr-2 h-4 w-4 text-rose-500" /> {due ?? "Unavailable"} permission-flagged due</Badge>
+          <Badge variant="outline" className="rounded-xl px-4 py-2 text-sm"><CheckCircle2 className="mr-2 h-4 w-4 text-emerald-500" /> {engagedTotal ?? "Unavailable"} replied / booked</Badge>
         </div>
       </div>
 
@@ -224,7 +229,7 @@ export function OutreachLab() {
             ) : (
               <div className="space-y-5">
                 {selectedSuppressed && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">{suppressionUnavailable ? "Suppression status cannot be verified. Sending is blocked until data is available." : "This address is suppressed. Further sales outreach is blocked."}</p>}
-                {channel === "email" && <p className="text-sm text-slate-600">Recipient eligibility is checked against existing CRM records before dispatch.</p>}
+                {channel === "email" && <p className="text-sm text-slate-600">{permissionReason ? describeSalesEmailPermissionBlockReason(permissionReason) : researchRequired ? "Research required: save a current verified finding in Outreach Intelligence." : "Recipient eligibility will be rechecked at dispatch."}</p>}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div><label className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">Channel</label><Select value={channel} onValueChange={(value) => setChannel(value as "email" | "whatsapp")}><SelectTrigger className="mt-2 rounded-xl"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="email">Email</SelectItem><SelectItem value="whatsapp">WhatsApp</SelectItem></SelectContent></Select></div>
                   <div><label className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">Pipeline status</label><Select value={selected.outreach_status || "not_started"} onValueChange={(value) => void updateProspect(selected.id, { outreach_status: value }).catch((error) => toast.error(error.message))}><SelectTrigger className="mt-2 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{OUTREACH_STATUSES.map((status) => <SelectItem key={status} value={status}>{status.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select></div>
@@ -234,7 +239,7 @@ export function OutreachLab() {
                 <div className="space-y-2"><label htmlFor="outreach-draft" className="text-xs font-bold uppercase tracking-wider text-slate-500">Editable {channel === "email" ? "email" : "WhatsApp"} draft</label><Textarea id="outreach-draft" value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-[300px] rounded-2xl bg-slate-50 p-5 font-medium leading-7" aria-label="Outreach draft" />{hasUnresolvedEmailPlaceholders(draft) && <p className="text-xs font-semibold text-amber-700">Replace every [bracketed detail] with verified facts before sending.</p>}</div>
                 <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
                   <Button type="button" variant="outline" onClick={() => void copyDraft().catch((error) => toast.error(error.message))} className="min-h-11 rounded-xl"><Copy className="mr-2 h-4 w-4" /> Copy</Button>
-                  <Button type="button" disabled={working || selectedSuppressed} onClick={() => void openContact().catch((error) => toast.error(error.message))} className="min-h-11 rounded-xl bg-slate-950 px-6 text-white hover:bg-indigo-600">{channel === "email" ? <Mail className="mr-2 h-4 w-4" /> : <MessageSquare className="mr-2 h-4 w-4" />} {channel === "email" ? "Send email" : "Open WhatsApp"} <Send className="ml-2 h-4 w-4" /></Button>
+                  <Button type="button" disabled={working || selectedSuppressed || (channel === "email" && Boolean(permissionReason || researchRequired))} onClick={() => void openContact().catch((error) => toast.error(error.message))} className="min-h-11 rounded-xl bg-slate-950 px-6 text-white hover:bg-indigo-600">{channel === "email" ? <Mail className="mr-2 h-4 w-4" /> : <MessageSquare className="mr-2 h-4 w-4" />} {channel === "email" ? "Send email" : "Open WhatsApp"} <Send className="ml-2 h-4 w-4" /></Button>
                   {channel === "whatsapp" && <Button type="button" variant="outline" disabled={working || selectedSuppressed || finding.trim().length < 10 || hasUnresolvedEmailPlaceholders(draft)} onClick={() => void markContacted()} className="min-h-11 rounded-xl">I sent it — log follow-up</Button>}
                 </div>
               </div>
