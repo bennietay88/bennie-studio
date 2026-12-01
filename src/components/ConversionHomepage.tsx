@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Check, Globe2, MonitorSmartphone, ShieldCheck, Sparkles } from "lucide-react";
 import { trackPublicEvent } from "../lib/publicTracking";
-import { STUDIO_SHOWCASES } from "./StudioCaseStudyDetail";
+import { STUDIO_SHOWCASES } from "../lib/studioShowcaseDefaults";
 import { StudioProcessTimeline } from "./StudioFieldNotes";
 import { StudioComparisonDemo } from "./InteractiveSiteSections";
 import { StudioSignatureStage, StudioSelectedWork } from "./StudioCreativeShowcase";

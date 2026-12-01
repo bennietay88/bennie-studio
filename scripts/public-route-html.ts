@@ -7,6 +7,23 @@ function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
+
+// Build-time first-paint HTML for known public documents. No CMS requests,
+// client storage or private data enter the static content.
+export function withPublicFirstPaint(html: string, pathname: string) {
+  if (pathname === "/" || html.includes('id="bt-public-start"')) return html;
+  const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s*\|\s*Bennie Studio\s*$/i, "") || "Bennie Studio";
+  const description = html.match(/<meta\s+name="description"\s+content="([^"]*)"/i)?.[1] || "Explore managed website design and ongoing care.";
+  const path = escapeHtml(pathname);
+  const shell = '<div id="bt-public-start" data-bt-path="' + path + '" hidden>' +
+    '<header class="bt-start-nav"><a class="bt-start-brand" href="/"><b>B</b> Bennie Studio</a><nav aria-label="Main navigation"><a href="/services">Services</a><a href="/case-studies">Website Examples</a><a href="/pricing">Pricing</a></nav><a class="bt-start-cta" href="/generate-preview">Free website preview</a></header>' +
+    '<main class="bt-start-hero bt-start-interior"><div><p class="bt-start-kicker">BENNIE STUDIO</p><h1>' + title + '</h1><p>' + description + '</p><div class="bt-start-actions"><a class="bt-start-cta" href="/generate-preview">Get a free website preview ↗</a><a href="/pricing">Explore pricing ↗</a></div></div></main></div>' +
+    '<script src="/public-start.js"></script>';
+  if (!/<div\s+id="root"\s*><\/div>/.test(html)) throw new Error("Missing public route root: " + pathname);
+  return html.replace("</head>", '<link rel="stylesheet" href="/public-start.css" /></head>')
+    .replace(/<div\s+id="root"\s*><\/div>/, shell + '<div id="root"></div>');
+}
+
 export function publicRouteHtml(): Plugin {
   return {
     name: "public-route-html",
@@ -37,7 +54,12 @@ export function publicRouteHtml(): Plugin {
             .replace(/(<meta property="og:title" content=")[^"]*"/, (_, prefix) => prefix + title + '"')
             .replaceAll("https://app.bennietay.com/resources", url)
             .replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript><main><h1>${title}</h1><p>${description}</p></main></noscript>`);
-          this.emitFile({ type: "asset", fileName: page.path.slice(1) + "/index.html", source: html });
+          this.emitFile({ type: "asset", fileName: page.path.slice(1) + "/index.html", source: withPublicFirstPaint(html, page.path) });
+        }
+        for (const [filename, asset] of Object.entries(bundle)) {
+          if (asset.type !== "asset" || !filename.endsWith("/index.html")) continue;
+          const pathname = "/" + filename.slice(0, -"/index.html".length);
+          asset.source = withPublicFirstPaint(String(asset.source), pathname);
         }
       },
     },

@@ -15,7 +15,7 @@ export function registerPlatformSiteCmsRoutes(app: import("express").Express, { 
     const { data, error } = await supabaseAdmin.from("settings").select("content").eq("id", "platform_site_cms").maybeSingle();
     if (error) return res.status(500).json({ error: "Public site content is unavailable" });
     // Shared cache only for the anonymous, published content response.
-    res.setHeader("Cache-Control", "public, max-age=30, s-maxage=30, stale-while-revalidate=60");
+    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
     res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
     return res.json({ content: data?.content?.published || null });
   });

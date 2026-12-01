@@ -3,9 +3,11 @@
 (function () {
   var host = location.hostname.toLowerCase();
   var platform = host === "app.bennietay.com" || host === "localhost" || host === "127.0.0.1" || host.endsWith(".vercel.app");
-  if (!platform || location.pathname !== "/") return;
+  if (!platform) return;
   var shell = document.getElementById("bt-public-start");
   if (!shell) return;
+  var actualPath = location.pathname.replace(/\/+$/, "") || "/";
+  if (actualPath !== (shell.getAttribute("data-bt-path") || "/")) return;
   // Preserve previously selected maintenance mode on a returning session.
   try {
     var settings = JSON.parse(sessionStorage.getItem("bts_platform_settings") || "null");
