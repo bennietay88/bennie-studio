@@ -38,3 +38,14 @@ test("public prefetch never includes private routes",()=>{
  assert.equal(publicRouteKind("/pricing"),"marketing");
  assert.equal(needsPortfolioContent(publicRouteKind("/case-studies/showcase/auto-detailing")),true);
 });
+
+test("public content distinguishes pending, unavailable and authoritative empty results",async()=>{
+ let fail=true;
+ const resource=createPublicContentResource<string|null>("default",async()=>{if(fail)throw new Error("offline");return null;});
+ assert.equal(resource.getStatus(),"pending");
+ assert.equal(await resource.ensure(),"default");
+ assert.equal(resource.getStatus(),"unavailable");
+ fail=false;
+ assert.equal(await resource.ensure(true),null);
+ assert.equal(resource.getStatus(),"ready");
+});

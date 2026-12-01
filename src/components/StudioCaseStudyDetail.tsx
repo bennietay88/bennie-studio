@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { TemplatePreviewThumbnail } from "./TemplatePreviewThumbnail";
 import { trackPublicEvent } from "../lib/publicTracking";
 import { PublicSiteHeader, PublicSiteFooter } from "./PublicSiteChrome";
-import { useStudioPortfolioCatalog } from "../lib/studioShowcaseCms";
+import { useStudioPortfolioCatalog, useStudioPortfolioStatus } from "../lib/studioShowcaseCms";
 import { PortfolioShowcaseVisual } from "./PortfolioShowcaseVisual";
 import { portfolioDemoSlug } from "../lib/studioInteractiveDemos";
 
@@ -19,7 +19,9 @@ export function StudioShowcaseVisual({study,compact=false}:{study:StudioShowcase
 export default function StudioCaseStudyDetail() {
   const { slug } = useParams();
   const catalog = useStudioPortfolioCatalog();
+  const contentStatus = useStudioPortfolioStatus();
   const study = catalog.find((item) => item.slug === slug && item.published);
+  if (!study && contentStatus !== "ready") return <div className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><main className="brand-shell py-24" aria-live="polite"><h1 className="c27-section-title">{contentStatus === "pending" ? "Design study" : "Design study temporarily unavailable."}</h1><p className="mt-4 text-slate-600">{contentStatus === "pending" ? "Retrieving the published design details…" : "The catalogue could not be reached. Please retry."}</p>{contentStatus === "unavailable" && <button type="button" onClick={()=>window.location.reload()} className="c27-button mt-6">Retry</button>}<Link to="/case-studies" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
   if (!study) return <div className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><main className="brand-shell py-24"><h1 className="c27-section-title">Design study not found.</h1><p className="mt-4 text-slate-600">This design may be unpublished or no longer available.</p><Link to="/case-studies" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
   const activeDemoSlug = portfolioDemoSlug(study.slug,study.livePreviewSlug);
   const previewPath = activeDemoSlug ? "/case-studies/showcase/" + activeDemoSlug + "/preview" : "";

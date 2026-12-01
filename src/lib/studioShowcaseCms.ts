@@ -54,3 +54,8 @@ export function useStudioShowcaseCatalog<T extends { slug: string; colour?: stri
 
 /** Portfolio catalog shares the existing read-only studio showcase endpoint. */
 export function useStudioPortfolioCatalog(): PortfolioItem[] {return useShowcaseSnapshot().items;}
+
+/** Distinguish a pending/failed catalogue read from an actual missing study. */
+export function useStudioPortfolioStatus(){
+  return useSyncExternalStore(showcaseResource.subscribe,showcaseResource.getStatus,showcaseResource.getStatus);
+}
