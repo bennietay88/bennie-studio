@@ -99,14 +99,12 @@ export function renderProspectFollowUpStage(
 }
 
 export function renderProspectInitialEmail(contact: Row, overrides: ProspectEmailOverrides = {}) {
-  const { company, firstName } = prospectEmailIdentity(contact);
-  const observation = getOutreachObservation(contact.notes).replace(/\s+/g, " ").trim().slice(0, 240);
+  const { company, firstName, websiteStatus } = prospectEmailIdentity(contact);
+  const observation = websiteStatus === "unknown" ? "" : String(contact.website_finding || "").trim();
   return renderProspectEmailTemplate("intro", {
     first_name: firstName, business_name: company,
     portfolio_url: PORTFOLIO_URL,
-    specific_observation: observation
-      ? `I looked at your website and noticed: ${observation}`
-      : "I help service businesses make their websites clearer and easier for customers to enquire through.",
+    specific_observation: observation || "I help businesses plan a clear website and enquiry journey.",
   }, overrides);
 }
 
@@ -534,6 +532,9 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
       .eq("provider_message_id", referenceId).eq("direction", "outbound").maybeSingle());
     if (data && normalizeSalesEmail(data.recipient) === sender) { prior = data; break; }
   }
+  // Hostinger receives RFC Message-ID values while Resend may expose a different API ID.
+  // A unique exact sender + original subject match with an explicit reply reference is
+  // a candidate for operator review, not automatic thread attribution.
   const key = `${String(event.provider || "resend")}:inbound:${event.data.email_id}`;
   const { data: existing } = checked(await db.from("sales_messages").select("id,classification,body_text")
     .eq("idempotency_key", key).maybeSingle());
@@ -543,9 +544,9 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     try { text = (await getBody()).slice(0, 50_000); }
     catch { text = "[Reply received but body retrieval failed. Review this message in the provider inbox before responding.]"; }
   }
-  const replyText = text.split(/\n(?:On .+wrote:|[- ]*Original Message[- ]*|>)/i)[0].trim();
+  const replyText = text.split(/\n(?:On [\s\S]{0,500}?wrote:|[- ]*Original Message[- ]*|>)/i)[0].trim();
   const classification = missingBody || !existing?.classification || existing.classification === "unknown"
-    ? classifyReply(`${event.data.subject || ""}\n${replyText}`) : existing.classification;
+    ? (/^\[(?:Hostinger email received|Reply received but body retrieval failed)/i.test(replyText) ? classifyReply(String(event.data.subject || "")) : classifyReply(`${event.data.subject || ""}\n${replyText}`)) : existing.classification;
   const automatic = ["automatic_reply", "delivery_notification"].includes(classification);
   const attribution = prior ? (references.includes(String(prior.provider_message_id)) ? "provider_thread_reference" : "unmatched") : "unmatched";
   checked(await db.from("sales_messages").upsert({
@@ -565,10 +566,16 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
   // A clear opt-out is actionable even without thread correlation. Never wait
   // for an operator to identify which campaign the sender originally received.
   if (classification === "unsubscribe" || classification === "not_interested") {
-    await suppressSalesRecipient(db, sender, classification === "unsubscribe" ? "opt_out" : "not_interested", "reply_classification", now);
+    await suppressSalesRecipient(db, sender, classification === "unsubscribe" ? "opt_out" : "manual", "reply_classification", now);
   }
 
   if (!prior) {
+    const originalSubject = String(event.data.subject || "").replace(/^\s*re:\s*/i, "").trim();
+    const candidateIds: string[] = [];
+    if (references.length && /^\s*re:/i.test(String(event.data.subject || "")) && originalSubject) {
+      const { data: candidates } = checked(await db.from("sales_messages").select("id,subject,recipient").eq("direction", "outbound").eq("channel", "email").ilike("recipient", exactEmailPattern(sender)).eq("subject", originalSubject).not("sent_at", "is", null).limit(5));
+      candidateIds.push(...(candidates || []).map((row: Row) => String(row.id)));
+    }
     const { data: senderMessages } = checked(await db.from("sales_messages").select("enrollment_id")
       .ilike("recipient", exactEmailPattern(sender)).not("enrollment_id", "is", null));
     for (const id of new Set((senderMessages || []).map((row) => row.enrollment_id))) {
@@ -581,7 +588,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     checked(await db.from("sales_tasks").upsert({
       id: salesRecordId(`reply-reconcile:${event.data.email_id}`),
       title: "Reconcile unmatched inbound email", task_type: "reply_reconciliation", priority: "high", due_at: now,
-      metadata: { messageId: event.data.email_id, sender, classification, provider: event.provider || "resend" },
+      metadata: { messageId: event.data.email_id, sender, classification, provider: event.provider || "resend", candidateMessageIds: candidateIds },
     }, { onConflict: "id", ignoreDuplicates: true }));
     return { matched: false, classification };
   }
@@ -601,7 +608,9 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
       .eq("prospect_id", prior.prospect_id).contains("provider_payload", { directProspectFollowUp: true }).in("status", PENDING));
     checked(await db.from("sales_tasks").update({ status: "dismissed", updated_at: now })
       .eq("prospect_id", prior.prospect_id).eq("status", "open").eq("task_type", "follow_up"));
-    if (!automatic) {
+    if (classification === "unsubscribe" || classification === "not_interested") {
+      checked(await db.from("prospects").update({ outreach_status: "lost", next_follow_up_at: null, outreach_exhausted_at: now, updated_at: now }).eq("id", prior.prospect_id).in("outreach_status", ["not_started", "queued", "contacted", "replied"]));
+    } else if (!automatic) {
       const { data: prospect } = checked(await db.from("prospects").select("id,outreach_exhausted_at").eq("id", prior.prospect_id).maybeSingle());
       checked(await db.from("prospects").update({ outreach_status: "replied", updated_at: now,
         ...(prospect?.outreach_exhausted_at ? { status: "qualified", outreach_exhausted_at: null } : {}) })
@@ -934,12 +943,12 @@ export async function sendDirectProspectOutreach(
       actorId: input.actorId,
       // Server verification is separate from the original recipient consent record.
       manualProspectEmail,
-      recipientPermissionVerified: input.channel === "email" && !replyToMessageId && (!manualProspectEmail || Boolean(externalEvidence)) && (externalEvidence
+      recipientPermissionVerified: input.channel === "email" && !replyToMessageId && (externalEvidence
         ? !salesEmailPermissionBlockReason({ ...prospect, ...externalEvidence }, new Date(now))
         : !salesEmailPermissionBlockReason(prospect, new Date(now))),
       ...(externalEvidence ? { permissionSource: "external_record", permissionRecipient: externalEvidence.consent_email, permissionConsentTimestamp: externalEvidence.consent_timestamp,
         permissionEvidenceHash: createHash("sha256").update(JSON.stringify(externalEvidence)).digest("hex") } : {}),
-      permissionVerifiedAt: input.channel === "email" && !replyToMessageId && (!manualProspectEmail || externalEvidence) ? now : null,
+      permissionVerifiedAt: input.channel === "email" && !replyToMessageId ? now : null,
       observation: input.observation || null,
       templateId: input.templateId || null,
       experimentId: experimentIdentity?.id || null,
