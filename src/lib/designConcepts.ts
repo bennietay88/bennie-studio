@@ -67,15 +67,18 @@ export const DESIGN_DEMO_BRIEFS: DemoBrief[] = [
 export function createDemoConcept(brief: DemoBrief, index: number): Website {
   const pack = brief.packs[index];
   if (!pack) throw new Error("Unknown demo concept");
+  const images: Record<string,string> = {renovation:"/template-assets/flagship-renovation.jpg",dental:"/template-assets/flagship-clinic.jpg",accounting:"/template-assets/flagship-professional.jpg",wellness:"/template-assets/flagship-beauty.jpg",education:"/template-assets/flagship-education.jpg"};
+  const photo = images[brief.id];
   const input: BlueprintBusinessInput = {
     businessName: brief.label + " design study", nicheId: brief.template, nicheName: brief.label,
     plan:"business", maxPages: 3, mainService:brief.service, services:[brief.service],
     location:"Service area to be confirmed", targetCustomer:"customers", ctaPreference:brief.goal,
-    generationMode:"brand_led", assetReadiness:"pending", compositionSeed:index,
+    generationMode:"brand_led", assetReadiness:photo?"professional":"pending", compositionSeed:index,
+    heroImageUrl:photo,
   };
   const website: Website = {
     id:"preview", businessId:"preview", status:"draft", updatedAt:0,
-    theme:{...getBlueprintTheme(brief.template,"brand_led",{assetReadiness:"pending"}),previewPurpose:"generated_preview"},
+    theme:{...getBlueprintTheme(brief.template,"brand_led",{assetReadiness:photo?"professional":"pending"}),previewPurpose:"generated_preview"},
     seo:getBlueprintSeo(input), pages:buildPagesFromBlueprint(input)
   };
   return composeDesignConcept(website,pack);
