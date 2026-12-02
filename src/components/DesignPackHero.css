@@ -79,3 +79,22 @@
  .bt-website-renderer .bt-pack-minimal .bt-pack-visual,.bt-website-renderer .bt-pack-product .bt-pack-visual { aspect-ratio:16/9; }
 }
 @media(prefers-reduced-motion:reduce){.bt-website-renderer .bt-pack-hero *{scroll-behavior:auto;animation:none;transition:none;}}
+
+/* The legacy renderer has global !important font rules. Override those only
+   inside the versioned hero, including narrow iframe/container viewports. */
+.bt-website-renderer .bt-pack-hero .bt-pack-copy h1 {
+ font-size:clamp(2rem,4.1cqw,4.3rem)!important;
+ line-height:1.12!important;letter-spacing:-.035em!important;
+ color:inherit!important;text-transform:none!important;
+ border:0!important;padding:0!important;text-shadow:none!important;
+}
+.bt-website-renderer .bt-pack-hero .bt-pack-kicker,
+.bt-website-renderer .bt-pack-hero .bt-pack-intro {color:inherit!important;}
+.bt-website-renderer .bt-pack-hero .bt-pack-action {letter-spacing:normal!important; text-transform:none!important;}
+.bt-website-renderer[data-design-pack-version="1.1.0"] nav [data-pack-nav-cta] {
+ background:var(--primary)!important;color:var(--primary-foreground)!important;border-color:var(--primary)!important;
+}
+.bt-website-renderer[data-design-pack-version="1.1.0"] nav .bt-pack-brand-name {color:#0f172a!important;overflow-wrap:anywhere;white-space:normal;}
+@container customer-site (max-width:760px) {
+ .bt-website-renderer .bt-pack-hero .bt-pack-copy h1 {font-size:clamp(1.85rem,7.6cqw,2.65rem)!important;line-height:1.14!important;}
+}
