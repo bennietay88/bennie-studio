@@ -68,18 +68,7 @@ export async function applyStripeCreditTopup(
   const result = Array.isArray(data) ? data[0] : data;
   if (!result || result.success !== true) throw new Error("CREDIT_TOPUP_GRANT_FAILED");
 
-  let billingHistoryError: string | null = null;
-  if (result.duplicate !== true) {
-    const { error: historyError } = await db.from("billing_history").insert({
-      business_id: businessId,
-      amount: (session.amount_total || 0) / 100,
-      currency: session.currency || "usd",
-      description: `Credit Top-up: ${credits} Credits`,
-      status: "paid",
-      stripe_invoice_id: sessionId,
-    });
-    billingHistoryError = historyError?.message || null;
-  }
-
-  return { granted: result.duplicate !== true, duplicate: result.duplicate === true, credits, result, billingHistoryError };
+  // The checkout handler owns the canonical finance receipt. The credit RPC
+  // owns the source-linked entitlement ledger; no nonexistent history table.
+  return { granted: result.duplicate !== true, duplicate: result.duplicate === true, credits, result };
 }

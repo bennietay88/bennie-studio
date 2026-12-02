@@ -29,6 +29,8 @@ import { registerPublicUnsubscribeRoutes } from "../server/publicUnsubscribeRout
 import { registerPublicWebsiteAuditRoutes } from "../server/publicWebsiteAuditRoutes.js";
 import { registerGooglePlacesRoutes } from "../server/googlePlacesRoutes.js";
 import { applyStripeCreditTopup } from "../server/stripeCreditTopups.js";
+import { createFinanceTransactionWriter } from "../server/financeTransactionWriter.js";
+import { registerAdminCatalogueReadRoutes, registerAdminCataloguePricingRoutes } from "../server/adminCommercialCatalogueRoutes.js";
 import { defaultApiCachePolicy } from "../server/apiCachePolicy.js";
 import { registerWebsitePortfolioRoutes } from "../server/websitePortfolioRoutes.js";
 import { registerPrimaryCustomDomainRoutes } from "../server/primaryCustomDomainRoutes.js";
@@ -1133,40 +1135,7 @@ async function startServer() {
     safeErrorMessage,
   });
 
-  const insertFinanceTransaction = async (payload: Record<string, any>) => {
-    const { data: settings } = await supabaseAdmin.from("finance_settings").select("base_currency").eq("id", "platform").maybeSingle();
-    const currency = String(payload.currency || "USD").toUpperCase();
-    const baseCurrency = String(settings?.base_currency || "MYR").toUpperCase();
-    const sameCurrency = currency === baseCurrency;
-    const suppliedBaseAmount = payload.base_currency_amount == null ? null : Number(payload.base_currency_amount);
-    const baseAmount = sameCurrency ? Number(payload.amount) : (Number.isFinite(suppliedBaseAmount) ? suppliedBaseAmount : null);
-    const sourceType = String(payload.source_type || "");
-    const sourceId = String(payload.source_id || "");
-    if (sourceType && sourceId) {
-      const { data: existing, error: lookupError } = await supabaseAdmin
-        .from("finance_transactions")
-        .select("id")
-        .eq("source_type", sourceType)
-        .eq("source_id", sourceId)
-        .limit(1)
-        .maybeSingle();
-      if (lookupError) {
-        console.warn("Finance transaction duplicate check skipped:", lookupError.message);
-        return;
-      }
-      if (existing) return;
-    }
-    const { error } = await supabaseAdmin.from("finance_transactions").insert({
-      ...payload,
-      currency,
-      base_currency: baseAmount == null ? null : baseCurrency,
-      base_currency_amount: baseAmount,
-      reconciliation_status: baseAmount == null ? "REVIEW_REQUIRED" : (payload.reconciliation_status || "UNRECONCILED"),
-      review_status: baseAmount == null ? "REVIEW_REQUIRED" : (payload.review_status || "NOT_REVIEWED"),
-      document_status: payload.document_status || "MISSING",
-    });
-    if (error) console.warn("Finance transaction skipped:", error.message);
-  };
+  const insertFinanceTransaction = createFinanceTransactionWriter(supabaseAdmin);
 
   // Reconciles cancellation requests that were made during the minimum term.
   // This is deliberately idempotent: every run re-reads Stripe before writing
@@ -1336,6 +1305,7 @@ async function startServer() {
           const publicPreviewId = session.metadata?.previewId;
 
           if ((publicOrder || proposalId) && !collectedCheckout(session)) break;
+          if ((type === "credits" || type === "one_time_package") && session.payment_status !== "paid") break;
           if (publicOrder) {
             const paidAt = new Date().toISOString();
             if (publicPreviewId && session.payment_status === "paid") {
@@ -1484,7 +1454,7 @@ async function startServer() {
               payment_processor: "stripe",
               net_amount: stripePaymentFacts.netAmount ?? Number(session.amount_total || 0) / 100,
               status: "posted",
-              category: type === "one_time_package" ? "Website services" : type === "funnel_sale" ? "Funnel revenue" : "Subscription revenue",
+              category: type === "credits" ? "AI credit top-ups" : type === "one_time_package" ? "Website services" : type === "funnel_sale" ? "Funnel revenue" : "Subscription revenue",
               metadata: { stripeSessionId: session.id, checkoutType: type || "subscription" },
             });
 
@@ -1595,14 +1565,7 @@ async function startServer() {
                   stripe_customer_id: typeof session.customer === "string" ? session.customer : null,
                   stripe_subscription_id: null,
                 }).eq("id", businessId);
-                await supabaseAdmin.from("billing_history").insert({
-                  business_id: businessId,
-                  amount: (session.amount_total || 0) / 100,
-                  currency: session.currency || "myr",
-                  description: `${paidProduct?.slug || "Website"} one-time package`,
-                  status: "paid",
-                  stripe_invoice_id: session.id,
-                });
+                // The source-linked finance transaction above is the canonical receipt.
               } else if (type === "credits") {
                 const topup = await applyStripeCreditTopup(
                   supabaseAdmin,
@@ -1612,7 +1575,6 @@ async function startServer() {
                 );
                 if (topup.granted) {
                   console.log(`Successfully added ${topup.credits} credits to business ${businessId}`);
-                  if (topup.billingHistoryError) console.warn("Credit top-up ledger is authoritative; billing history insert failed:", topup.billingHistoryError);
                 }
               } else {
                 // Existing Subscription logic
@@ -1982,7 +1944,20 @@ async function startServer() {
           break;
         case "checkout.session.async_payment_succeeded": {
           const session = event.data.object as Stripe.Checkout.Session;
-          if (session.metadata?.type === "credits") {
+          if (session.metadata?.type === "credits" && session.payment_status === "paid") {
+            const businessId = String(session.metadata.businessId || "");
+            if (!UUID_SCHEMA.safeParse(businessId).success) throw Error("CREDIT_TOPUP_BUSINESS_INVALID");
+            await insertFinanceTransaction({
+              business_id: businessId, source_type: "STRIPE_PAYMENT", source_id: session.id,
+              source_event_id: event.id, transaction_type: "income",
+              stripe_customer_id: typeof session.customer === "string" ? session.customer : null,
+              stripe_payment_intent_id: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id || null,
+              transaction_date: new Date((session.created || event.created) * 1000).toISOString(),
+              posted_date: new Date().toISOString(), description: "Stripe checkout credits",
+              currency: session.currency || "USD", amount: Number(session.amount_total || 0) / 100,
+              payment_method: "stripe_checkout", payment_processor: "stripe", status: "posted",
+              category: "AI credit top-ups", metadata: { stripeSessionId: session.id, checkoutType: "credits" },
+            });
             const topup = await applyStripeCreditTopup(
               supabaseAdmin,
               session,
@@ -1991,7 +1966,6 @@ async function startServer() {
             );
             if (topup.granted) {
               console.log(`Successfully added ${topup.credits} credits to business ${session.metadata.businessId}`);
-              if (topup.billingHistoryError) console.warn("Credit top-up ledger is authoritative; billing history insert failed:", topup.billingHistoryError);
             }
           }
           break;
@@ -2262,7 +2236,8 @@ async function startServer() {
       }).then(({ error }) => {
         if (error) console.warn("Stripe webhook completion log skipped:", error.message);
       });
-      await supabaseAdmin.from("stripe_webhook_events").update({ status: "completed", completed_at: new Date().toISOString(), processing_started_at: null, error_message: null, failed_at: null }).eq("stripe_event_id", event.id).eq("status", "processing");
+      const { error: completionError } = await supabaseAdmin.from("stripe_webhook_events").update({ status: "completed", completed_at: new Date().toISOString(), processing_started_at: null, error_message: null, failed_at: null }).eq("stripe_event_id", event.id).eq("status", "processing");
+      if (completionError) throw completionError;
 
       res.json({ received: true });
       } catch (processingError: any) {
@@ -5531,50 +5506,7 @@ async function startServer() {
     getStripe, publicAppUrl, rateLimit,
   });
 
-  app.get("/api/admin/commercial-catalogue", authenticate, superAdminOnly, async (_req: any, res: any) => {
-    const [products, prices, promotions, legacyPlans] = await Promise.all([
-      supabaseAdmin.from("commercial_products").select("*").order("sort_order", { ascending: true }),
-      supabaseAdmin.from("commercial_market_prices").select("*").order("market", { ascending: true }),
-      supabaseAdmin.from("commercial_promotions").select("*").order("created_at", { ascending: false }),
-      supabaseAdmin.from("plans").select("id,name,slug,is_active,sales_motion,price_usd,setup_fee,commitment_months").order("sort_order", { ascending: true }),
-    ]);
-    if (products.error || prices.error || legacyPlans.error) return res.status(500).json({ error: "Commercial catalogue unavailable" });
-    return res.json({ products: products.data || [], prices: prices.data || [], promotions: promotions.data || [], legacyPlans: legacyPlans.data || [] });
-  });
-
-  // Keep product availability controllable from Super Admin without editing
-  // the production database or changing historical customer entitlements.
-  app.patch("/api/admin/commercial-catalogue/products/:id", authenticate, superAdminOnly, async (req: any, res: any) => {
-    const id = String(req.params.id || "");
-    if (!UUID_SCHEMA.safeParse(id).success) return res.status(400).json({ error: "Invalid product record" });
-    const body = validateBody(z.object({ active: z.boolean() }), req, res);
-    if (!body) return;
-    const { data: existing, error: lookupError } = await supabaseAdmin.from("commercial_products")
-      .select("id,slug,active").eq("id", id).maybeSingle();
-    if (lookupError) return res.status(503).json({ error: "Product availability cannot be verified" });
-    if (!existing || !["personal-profile", "managed-website", "website-growth", "growth-partner"].includes(existing.slug)) {
-      return res.status(404).json({ error: "Managed website product not found" });
-    }
-    const { data, error } = await supabaseAdmin.from("commercial_products")
-      .update({ active: body.active }).eq("id", id).select("id,slug,active").single();
-    if (error || !data) return res.status(503).json({ error: "Product availability could not be updated" });
-    if (existing.active !== body.active) {
-      const { error: auditError } = await supabaseAdmin.from("admin_action_audit_logs").insert({
-        actor_user_id: req.user.id,
-        actor_email: req.user.email || null,
-        action_type: body.active ? "commercial_product.sales_resumed" : "commercial_product.sales_paused",
-        target_type: "commercial_product",
-        target_id: id,
-        target_label: data.slug,
-        metadata: { previousActive: existing.active, active: body.active },
-      });
-      if (auditError) {
-        captureServerError(auditError, { phase: "commercial_product_availability_audit" });
-        return res.status(503).json({ error: "Product updated but the audit log could not be saved. Refresh before changing it again." });
-      }
-    }
-    return res.json({ product: data });
-  });
+  registerAdminCatalogueReadRoutes({app,authenticate,superAdminOnly,supabaseAdmin,UUID_SCHEMA,validateBody,z,captureServerError});
 
   app.get("/api/admin/launch-flags", authenticate, superAdminOnly, async (_req: any, res: any) => {
     const flags = await refreshLaunchFlags(true);
@@ -5620,74 +5552,7 @@ async function startServer() {
   // Keep renewal projections and negotiated commitment overrides together in the commercial admin boundary.
   registerAdminContractRoutes({ app, authenticate, superAdminOnly, supabaseAdmin, UUID_SCHEMA, z, validateBody, getMinimumTermMonths });
 
-  app.patch("/api/admin/commercial-catalogue/prices/:id", authenticate, superAdminOnly, async (req: any, res: any) => {
-    const id = String(req.params.id || "");
-    if (!UUID_SCHEMA.safeParse(id).success) return res.status(400).json({ error: "Invalid price record" });
-    const body = validateBody(z.object({
-      monthlyPrice: z.number().finite().min(0).nullable().optional(),
-      setupFee: z.number().finite().min(0).optional(),
-      annualPrice: z.number().finite().min(0).nullable().optional(),
-      stripeMonthlyPriceId: z.string().regex(/^price_[A-Za-z0-9_]+$/).nullable().optional(),
-      stripeAnnualPriceId: z.string().regex(/^price_[A-Za-z0-9_]+$/).nullable().optional(),
-      stripeSetupPriceId: z.string().regex(/^price_[A-Za-z0-9_]+$/).nullable().optional(),
-      recurringMonthlyPrice: z.number().finite().min(0).nullable().optional(),
-      recurringSetupFee: z.number().finite().min(0).nullable().optional(),
-      recurringAnnualPrice: z.number().finite().min(0).nullable().optional(),
-      minimumTermMonths: z.number().int().min(0).max(120).optional(),
-      recurringStripeMonthlyPriceId: z.string().regex(/^price_[A-Za-z0-9_]+$/).nullable().optional(),
-      recurringStripeAnnualPriceId: z.string().regex(/^price_[A-Za-z0-9_]+$/).nullable().optional(),
-      recurringStripeSetupPriceId: z.string().regex(/^price_[A-Za-z0-9_]+$/).nullable().optional(),
-      recurringConfigStatus: z.enum(["draft", "preview", "live", "disabled"]).optional(),
-      active: z.boolean().optional(),
-    }), req, res);
-    if (!body) return;
-    const patch: Record<string, unknown> = {};
-    if (body.monthlyPrice !== undefined) patch.monthly_price = body.monthlyPrice;
-    if (body.setupFee !== undefined) patch.setup_fee = body.setupFee;
-    if (body.annualPrice !== undefined) patch.annual_price = body.annualPrice;
-    if (body.stripeMonthlyPriceId !== undefined) patch.stripe_monthly_price_id = body.stripeMonthlyPriceId;
-    if (body.stripeAnnualPriceId !== undefined) patch.stripe_annual_price_id = body.stripeAnnualPriceId;
-    if (body.stripeSetupPriceId !== undefined) patch.stripe_setup_price_id = body.stripeSetupPriceId;
-    if (body.recurringMonthlyPrice !== undefined) patch.recurring_monthly_price = body.recurringMonthlyPrice;
-    if (body.recurringSetupFee !== undefined) patch.recurring_setup_fee = body.recurringSetupFee;
-    if (body.recurringAnnualPrice !== undefined) patch.recurring_annual_price = body.recurringAnnualPrice;
-    if (body.minimumTermMonths !== undefined) patch.minimum_term_months = body.minimumTermMonths;
-    if (body.recurringStripeMonthlyPriceId !== undefined) patch.recurring_stripe_monthly_price_id = body.recurringStripeMonthlyPriceId;
-    if (body.recurringStripeAnnualPriceId !== undefined) patch.recurring_stripe_annual_price_id = body.recurringStripeAnnualPriceId;
-    if (body.recurringStripeSetupPriceId !== undefined) patch.recurring_stripe_setup_price_id = body.recurringStripeSetupPriceId;
-    if (body.recurringConfigStatus !== undefined) patch.recurring_config_status = body.recurringConfigStatus;
-    if (body.active !== undefined) patch.active = body.active;
-    patch.updated_at = new Date().toISOString();
-    const { data, error } = await supabaseAdmin.from("commercial_market_prices").update(patch).eq("id", id).select("*").single();
-    if (error) return res.status(400).json({ error: "Price record could not be updated" });
-    return res.json({ price: data });
-  });
-
-  app.post("/api/admin/commercial-catalogue/promotions", authenticate, superAdminOnly, async (req: any, res: any) => {
-    const body = validateBody(z.object({
-      name: z.string().trim().min(2).max(160), code: z.string().trim().max(80).nullable().optional(), market: z.enum(["MY", "SG", "GB", "INTL"]).nullable().optional(), productId: UUID_SCHEMA.nullable().optional(),
-      promotionalMonthlyPrice: z.number().finite().min(0).nullable().optional(), promotionalSetupFee: z.number().finite().min(0).nullable().optional(), startsAt: z.string().datetime().nullable().optional(), endsAt: z.string().datetime().nullable().optional(), usageLimit: z.number().int().positive().nullable().optional(), commitmentMonths: z.number().int().positive().nullable().optional(), stripeMonthlyPriceId: z.string().regex(/^price_[A-Za-z0-9_]+$/).nullable().optional(), stripeSetupPriceId: z.string().regex(/^price_[A-Za-z0-9_]+$/).nullable().optional(), active: z.boolean().optional().default(false),
-    }), req, res);
-    if (!body) return;
-    const { data, error } = await supabaseAdmin.from("commercial_promotions").insert({ code: body.code || null, name: body.name, market: body.market || null, product_id: body.productId || null, promotional_monthly_price: body.promotionalMonthlyPrice ?? null, promotional_setup_fee: body.promotionalSetupFee ?? null, starts_at: body.startsAt || null, ends_at: body.endsAt || null, usage_limit: body.usageLimit ?? null, commitment_months: body.commitmentMonths ?? null, stripe_monthly_price_id: body.stripeMonthlyPriceId || null, stripe_setup_price_id: body.stripeSetupPriceId || null, active: body.active }).select("*").single();
-    if (error) return res.status(400).json({ error: "Promotion could not be created" });
-    return res.status(201).json({ promotion: data });
-  });
-
-  app.patch("/api/admin/commercial-catalogue/promotions/:id", authenticate, superAdminOnly, async (req: any, res: any) => {
-    const id = String(req.params.id || "");
-    if (!UUID_SCHEMA.safeParse(id).success) return res.status(400).json({ error: "Invalid promotion" });
-    const body = validateBody(z.object({ active: z.boolean().optional(), usageLimit: z.number().int().positive().nullable().optional(), endsAt: z.string().datetime().nullable().optional() }), req, res);
-    if (!body) return;
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (body.active !== undefined) patch.active = body.active;
-    if (body.usageLimit !== undefined) patch.usage_limit = body.usageLimit;
-    if (body.endsAt !== undefined) patch.ends_at = body.endsAt;
-    const { data, error } = await supabaseAdmin.from("commercial_promotions").update(patch).eq("id", id).select("*").single();
-    if (error) return res.status(400).json({ error: "Promotion could not be updated" });
-    return res.json({ promotion: data });
-  });
-
+  registerAdminCataloguePricingRoutes({app,authenticate,superAdminOnly,supabaseAdmin,UUID_SCHEMA,validateBody,z,captureServerError});
 
   registerStudioShowcaseRoutes(app, { supabaseAdmin, authenticate, superAdminOnly, rateLimit, validateBody });
 

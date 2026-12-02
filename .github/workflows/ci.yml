@@ -99,7 +99,7 @@ jobs:
           env VITE_SUPABASE_URL=https://e2e.supabase.co VITE_SUPABASE_ANON_KEY=e2e-anon-key npm run build 2>&1 | tee /tmp/bennie-ci-build.log
       - name: Refresh architecture inventory on full verification
         if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
-        run: npm run audit:architecture:graph > /tmp/bennie-architecture-graph.json
+        run: npm run --silent audit:architecture:graph > /tmp/bennie-architecture-graph.json
       - name: Record architecture inventory
         if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
         uses: actions/upload-artifact@v4

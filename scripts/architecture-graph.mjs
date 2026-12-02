@@ -64,9 +64,11 @@ for(const file of textFiles){
   if(content.includes(name)){const refs=textualPackageReferences.get(name)||new Set();refs.add(relative(file));textualPackageReferences.set(name,refs);}
  }
 }
-const dependencyCandidates=dependencyNames.filter(name=>!packages.has(name)&&!textualPackageReferences.has(name));
+const typeDeclarationPackages=dependencyNames.filter(name=>name.startsWith("@types/"));
+const dependencyCandidates=dependencyNames.filter(name=>!name.startsWith("@types/")&&!packages.has(name)&&!textualPackageReferences.has(name));
 const reachable=new Set();
 function visitRuntime(key){if(reachable.has(key)||!runtimeEdges.has(key))return;reachable.add(key);for(const child of runtimeEdges.get(key))visitRuntime(child);}
 for(const root of ["src/main.tsx","api/index.ts","vite.config.ts"])visitRuntime(root);
-const runtimeUnreachableCandidates=[...nodes.keys()].filter(key=>/^(src|server)\//.test(key)&&!reachable.has(key));
-console.log(JSON.stringify({files:nodes.size,runtimeReachable:reachable.size,runtimeUnreachableCandidates,cycles,zeroIncomingCandidates:[...incoming].filter(([k,n])=>n===0&&/^(src|server)\//.test(k)).map(([k])=>k),dependencyCandidates,dependencyReferenceCandidates:dependencyNames.filter(name=>!packages.has(name)&&textualPackageReferences.has(name)).map(name=>({package:name,references:[...textualPackageReferences.get(name)]})),unresolved,dynamicImports:[...new Set(dynamic)],nonCodeReferences,warning:'Candidates require review: generated routes, dynamic registries, assets, npm script semantics, type-only dependencies and external consumers may not be represented by this graph.'},null,2));
+const typeOnlyCandidates=[...nodes.keys()].filter(key=>/^(src|server)\//.test(key)&&!reachable.has(key)&&(/\.d\.ts$/.test(key)||ts.createSourceFile(key,fs.readFileSync(nodes.get(key),"utf8"),ts.ScriptTarget.Latest,true).statements.every(n=>ts.isInterfaceDeclaration(n)||ts.isTypeAliasDeclaration(n)||(ts.isImportDeclaration(n)&&n.importClause?.isTypeOnly)||(ts.isExportDeclaration(n)&&n.isTypeOnly))));
+const runtimeUnreachableCandidates=[...nodes.keys()].filter(key=>/^(src|server)\//.test(key)&&!reachable.has(key)&&!typeOnlyCandidates.includes(key));
+console.log(JSON.stringify({files:nodes.size,runtimeReachable:reachable.size,runtimeUnreachableCandidates,typeOnlyCandidates,typeDeclarationPackages,cycles,zeroIncomingCandidates:[...incoming].filter(([k,n])=>n===0&&/^(src|server)\//.test(k)).map(([k])=>k),dependencyCandidates,dependencyReferenceCandidates:dependencyNames.filter(name=>!packages.has(name)&&textualPackageReferences.has(name)).map(name=>({package:name,references:[...textualPackageReferences.get(name)]})),unresolved,dynamicImports:[...new Set(dynamic)],nonCodeReferences,warning:'Candidates require review: generated routes, dynamic registries, assets, npm script semantics, type-only dependencies and external consumers may not be represented by this graph.'},null,2));
