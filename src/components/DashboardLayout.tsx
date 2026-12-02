@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useAuth } from "../contexts/AuthContext";
 import "../styles/workspaceUi.css";
 import { Sidebar } from "./Sidebar";
 import { Breadcrumbs } from "./Breadcrumbs";
@@ -34,8 +34,7 @@ import { cn } from "../lib/utils";
 import { useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { TrialReminder } from "./TrialReminder";
-import { Business } from "../types";
-import { NotificationCenter } from "./NotificationCenter";
+import { DeferredDashboardNotifications } from "./DeferredDashboardNotifications";
 import { Helmet } from "react-helmet-async";
 import { getEcosystemLink } from "../constants/businessEcosystem";
 
@@ -53,9 +52,11 @@ export function DashboardLayout({
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [business, setBusiness] = useState<Business | null>(null);
+  const { profile, business: authBusiness } = useAuth();
+  const business = authBusiness?.id && authBusiness.id === profile?.businessId
+    ? { subscriptionStatus: authBusiness.subscription_status, trialEndsAt: new Date(authBusiness.trial_ends_at).getTime() }
+    : null;
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     let timeoutId: number;
@@ -102,46 +103,6 @@ export function DashboardLayout({
       }
     };
     fetchSettings();
-
-    const fetchBusiness = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data: profileData } = await supabase
-        .from("profiles")
-        .select("business_id")
-        .eq("id", user.id)
-        .single();
-
-      if (profileData?.business_id) {
-        const { data: bizData } = await supabase
-          .from("businesses")
-          .select(
-            "id,name,owner_id,plan,status,trial_ends_at,subscription_status,created_at",
-          )
-          .eq("id", profileData.business_id)
-          .single();
-
-        if (bizData) {
-          setBusiness({
-            id: bizData.id,
-            name: bizData.name,
-            ownerId: bizData.owner_id,
-            plan: bizData.plan,
-            status: bizData.status,
-            // AI usage is resolved separately from the current server balance.
-            aiCredits: 0,
-            aiCreditsUsed: 0,
-            trialEndsAt: new Date(bizData.trial_ends_at).getTime(),
-            subscriptionStatus: bizData.subscription_status,
-            createdAt: new Date(bizData.created_at).getTime(),
-          } as Business);
-        }
-      }
-    };
-    fetchBusiness();
 
     const channel = supabase
       .channel("platform_settings_layout")
@@ -396,7 +357,7 @@ export function DashboardLayout({
                 <HelpCircle className="h-5 w-5" />
               </Button>
 
-              <NotificationCenter />
+              <DeferredDashboardNotifications />
 
               <div className="hidden sm:block h-8 w-px bg-slate-200 dark:bg-slate-800 mx-1" />
 
@@ -429,15 +390,9 @@ export function DashboardLayout({
           <main id="workspace-main" tabIndex={-1} className={cn("bt-workspace-main flex-1 overflow-x-hidden overflow-y-auto p-3 pb-24 transition-colors duration-300 sm:p-6 lg:p-8 sm:pb-10", isAdminRole && "bg-slate-50/70 dark:bg-slate-950/40")}>
             <div className={cn("mx-auto w-full min-w-0 max-w-[1600px]", isAdminRole ? "lg:w-[96%]" : "lg:w-[90%]")}>
               <Breadcrumbs />
-              <motion.div
-                key={location.pathname}
-                initial={prefersReducedMotion ? false : { opacity: 0.96 }}
-                animate={{ opacity: 1 }}
-                transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.12, ease: "easeOut" }}
-                className="min-w-0"
-              >
+              <div key={isAdminRole ? location.pathname : undefined} className="min-w-0">
                 {children}
-              </motion.div>
+              </div>
             </div>
           </main>
         </div>

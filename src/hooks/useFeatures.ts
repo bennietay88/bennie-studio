@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createScopedInFlight } from "../lib/scopedInFlight";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
 import { Business } from "../types";
@@ -81,31 +82,19 @@ const planTableRowsToSettings = (rows: any[]) =>
       })),
   );
 
-export function useFeatures() {
-  const { profile, business: authBusiness } = useAuth();
-  const internalOwner=hasInternalOwnerAccess(profile,authBusiness);
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [planSettings, setPlanSettings] = useState<any[]>(normalizePlans(PLANS));
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function fetchData() {
-      if (!profile?.businessId) {
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const { data: bData } = await supabase
-          .from("businesses")
-          .select(
-            "id,name,owner_id,plan,status,industry,business_nature,location,subdomain,custom_domain,trial_ends_at,stripe_customer_id,stripe_subscription_id,subscription_status,dashboard_visible_features,dashboard_hidden_features,dashboard_admin_only_features,dashboard_visibility_profile,dashboard_visibility_notes,custom_enabled_features,sales_funnels_access_mode,created_at",
-          )
-          .eq("id", profile.businessId)
-          .single();
-
-        if (bData) {
-          setBusiness({
+const loadFeatureData = createScopedInFlight(async (_scope: string, businessId: string) => {
+  const [businessRes, planTableRes] = await Promise.all([
+    supabase.from("businesses").select("id,name,owner_id,plan,status,industry,business_nature,location,subdomain,custom_domain,trial_ends_at,stripe_customer_id,stripe_subscription_id,subscription_status,dashboard_visible_features,dashboard_hidden_features,dashboard_admin_only_features,dashboard_visibility_profile,dashboard_visibility_notes,custom_enabled_features,sales_funnels_access_mode,created_at").eq("id", businessId).single(),
+    supabase
+            .from("plans")
+            .select(
+              "id,slug,name,description,price_usd,stripe_price_id,stripe_product_id,features,enabled_features,monthly_credit_limit,project_limit,location_page_limit,monthly_update_allowance,monthly_update_limit,commitment_months,setup_fee,market_prices,market_price_ids,upgrade_prompt,is_popular,is_active,sort_order",
+            )
+            .eq("is_active", true)
+            .order("sort_order", { ascending: true }),
+  ]);
+  const bData = businessRes.data;
+  const business: Business | null = bData ? {
             id: bData.id,
             name: bData.name,
             ownerId: bData.owner_id,
@@ -141,42 +130,36 @@ export function useFeatures() {
               : [],
             salesFunnelsAccessMode: bData.sales_funnels_access_mode || "managed",
             createdAt: new Date(bData.created_at).getTime(),
-          });
-        }
+          } : null;
+  let planSettings = normalizePlans(PLANS);
+  if (!planTableRes.error && Array.isArray(planTableRes.data) && planTableRes.data.length > 0) {
+    planSettings = ensurePersonalProfilePlan(planTableRowsToSettings(planTableRes.data));
+  } else {
+    const fallback = await supabase.from("settings").select("content").eq("id", "plans").maybeSingle();
+    if (fallback.data?.content?.pricing) planSettings = normalizePlans(fallback.data.content.pricing);
+  }
+  return { business, planSettings };
+});
 
-        // The plans table is the same source edited by Super Admin. The legacy
-        // settings record is kept as a fallback for older deployments.
-        const [planTableRes, plansFallbackRes] = await Promise.all([
-          supabase
-            .from("plans")
-            .select(
-              "id,slug,name,description,price_usd,stripe_price_id,stripe_product_id,features,enabled_features,monthly_credit_limit,project_limit,location_page_limit,monthly_update_allowance,monthly_update_limit,commitment_months,setup_fee,market_prices,market_price_ids,upgrade_prompt,is_popular,is_active,sort_order",
-            )
-            .eq("is_active", true)
-            .order("sort_order", { ascending: true }),
-          supabase
-            .from("settings")
-            .select("content")
-            .eq("id", "plans")
-            .maybeSingle(),
-        ]);
+export function useFeatures() {
+  const { profile, business: authBusiness } = useAuth();
+  const internalOwner=hasInternalOwnerAccess(profile,authBusiness);
+  const scope = profile?.uid && profile?.businessId ? JSON.stringify([profile.uid, profile.businessId]) : null;
+  const [snapshot, setSnapshot] = useState<{scope: string; business: Business | null; planSettings: any[]} | null>(null);
+  const current = snapshot?.scope === scope ? snapshot : null;
+  const business = current?.business ?? null;
+  const planSettings = current?.planSettings ?? normalizePlans(PLANS);
+  const loading = Boolean(scope && !current);
 
-        if (!planTableRes.error && Array.isArray(planTableRes.data) && planTableRes.data.length > 0) {
-          setPlanSettings(ensurePersonalProfilePlan(planTableRowsToSettings(planTableRes.data)));
-        } else if (plansFallbackRes.data?.content?.pricing) {
-          setPlanSettings(normalizePlans(plansFallbackRes.data.content.pricing));
-        } else {
-          setPlanSettings(normalizePlans(PLANS));
-        }
-      } catch (error) {
-        console.error("Error fetching feature data:", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchData();
-  }, [profile?.businessId]);
+  useEffect(() => {
+    if (!scope || !profile?.businessId) return;
+    let active = true;
+    loadFeatureData(scope, profile.businessId).then(
+      data => { if (active) setSnapshot({ scope, ...data }); },
+      () => { if (active) setSnapshot({ scope, business: null, planSettings: normalizePlans(PLANS) }); },
+    );
+    return () => { active = false; };
+  }, [scope, profile?.businessId]);
 
   const isFeatureEnabled = (featureId: FeatureId): boolean => {
     if (profile?.role === "super_admin"||internalOwner) return true;

@@ -328,3 +328,27 @@ test("workspace mobile sidebar is hidden until opened and closes with Escape",as
  await expect(trigger).toHaveAttribute("aria-expanded","false");
  await expect(page.locator("#workspace-sidebar")).toBeHidden();
 });
+
+test("customer can navigate within the persistent dashboard shell", async ({page}) => {
+  await signInAs(page,testPersonas.businessAdmin);
+  const main = page.locator("#workspace-main");
+  await expect(main.getByRole("heading",{name:"Manage your website without the clutter."})).toBeVisible();
+  // Shell identity is expected to remain stable across client-side navigation.
+  await main.evaluate(node => node.setAttribute("data-fixture-shell","persistent"));
+  const menu = page.getByRole("button",{name:"Open sidebar navigation"});
+  if (await menu.isVisible()) await menu.click();
+  const link=page.locator("#workspace-sidebar").getByRole("link",{name:"Support",exact:true});
+  // The Service group can initially be collapsed.
+  if (!(await link.isVisible())) {
+    const service=page.locator("#workspace-sidebar").getByRole("button",{name:"Service",exact:true});
+    if(await service.isVisible()) await service.click();
+  }
+  // Use the actual overview action (also works on narrow screens).
+  if(await menu.isVisible() && await menu.getAttribute("aria-expanded")==="true") await page.keyboard.press("Escape");
+  const started=Date.now();
+  await main.getByRole("button",{name:/Support/}).first().click();
+  await expect(page).toHaveURL(/\/dashboard\/support\/?$/);
+  await expect(main).toHaveAttribute("data-fixture-shell","persistent");
+  await expect(main.getByRole("heading",{level:1}).first()).toBeVisible();
+  console.log("DASHBOARD_NAV_FIXTURE "+JSON.stringify({project:test.info().project.name,durationMs:Date.now()-started}));
+});
