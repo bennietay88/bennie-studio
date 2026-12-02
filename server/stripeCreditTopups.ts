@@ -52,11 +52,11 @@ export async function applyStripeCreditTopup(
   // binds the selected amount and owner; older ambiguous sessions need review.
   if (!bundle) throw new Error("CREDIT_TOPUP_PRICE_UNCONFIGURED");
   const credits = Number(bundle.amount);
-  if (session.metadata?.creditPriceId && (session.metadata.creditPriceId !== priceId || Number(session.metadata.credits) !== credits)) {
-    throw new Error("CREDIT_TOPUP_SNAPSHOT_MISMATCH");
-  }
   if (!Number.isSafeInteger(credits) || credits < 1 || credits > MAX_TOPUP_CREDITS) {
     throw new Error("CREDIT_TOPUP_AMOUNT_INVALID");
+  }
+  if (session.metadata?.creditPriceId && (session.metadata.creditPriceId !== priceId || Number(session.metadata.credits) !== credits)) {
+    throw new Error("CREDIT_TOPUP_SNAPSHOT_MISMATCH");
   }
 
   const paymentIntentId = typeof session.payment_intent === "string"
