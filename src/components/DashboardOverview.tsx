@@ -1,4 +1,5 @@
 import { MonthlyCheckin } from "./CustomerOutcomes";
+import { createDashboardRefresh } from "../lib/dashboardRefresh";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
@@ -228,17 +229,6 @@ export default function DashboardOverview() {
   };
 
   React.useEffect(() => {
-    const checkApiHealth = async () => {
-      try {
-        const response = await fetch("/api/health-check");
-        const data = await response.json();
-        console.log("API Health Check:", data);
-      } catch (err) {
-        console.error("API Health Check failed:", err);
-      }
-    };
-    checkApiHealth();
-
     const checkMobile = () => setIsMobile(window.innerWidth < 640);
     checkMobile();
     window.addEventListener("resize", checkMobile);
@@ -251,6 +241,10 @@ export default function DashboardOverview() {
       return;
     }
 
+    let active = true;
+    const controller = new AbortController();
+    const businessId = profile.businessId;
+    const userId = profile.uid;
     const fetchData = async (isInitial = false) => {
       try {
         if (!profile?.businessId) {
@@ -269,10 +263,13 @@ export default function DashboardOverview() {
 
         if (isInitial) setLoading(true);
         const { data: { session } } = await supabase.auth.getSession();
-        
+        if (!active || !session || session.user.id !== userId) return;
+
         const response = await fetch(
-          `/api/dashboard/summary/${profile.businessId}`,
+          `/api/dashboard/summary/${businessId}`,
           {
+            signal: controller.signal,
+            cache: "no-store",
             headers: {
               Authorization: `Bearer ${session?.access_token}`,
               "Accept": "application/json",
@@ -296,6 +293,7 @@ export default function DashboardOverview() {
         }
 
         const data = await response.json();
+        if (!active) return;
 
         setStats(data.stats);
         setRecentLeads(data.recentLeads);
@@ -304,36 +302,30 @@ export default function DashboardOverview() {
         setAnalyticsData(data.analytics || []);
         setConversionInsights(data.conversionInsights || null);
         setMeasuredResults(data.measuredResults || null);
-	        const { data: websiteData } = await supabase
-	          .from("websites")
-	          .select("id,status,pages,seo,updated_at")
-	          .eq("business_id", profile.businessId)
-            .order("updated_at", { ascending: false })
-            .limit(1)
-	          .maybeSingle();
-	        setWebsite(websiteData || null);
-          const [{ data: projectData }, { data: approvalData }, { data: updateData }, { data: ticketData }] = await Promise.all([
-            supabase.from("projects").select("*").eq("business_id", profile.businessId).order("updated_at", { ascending: false }).limit(5),
-            supabase.from("customer_approvals").select("*").eq("business_id", profile.businessId).order("requested_at", { ascending: false }).limit(5),
-            supabase.from("monthly_update_requests").select("*").eq("business_id", profile.businessId).order("created_at", { ascending: false }).limit(10),
-            supabase.from("support_tickets").select("*").eq("user_id", profile.uid).order("created_at", { ascending: false }).limit(5),
-          ]);
-          setProjects(projectData || []);
-          setApprovals(approvalData || []);
-          setUpdateRequests(updateData || []);
-          setSupportTickets(ticketData || []);
-          await loadPublishedMonthlyReports();
-        const { count: reviewsTotal } = await supabase
-          .from("reviews")
-          .select("id", { count: "exact", head: true })
-          .eq("business_id", profile.businessId);
+        const [
+          { data: websiteData },
+          { data: projectData },
+          { data: approvalData },
+          { data: updateData },
+          { data: ticketData },
+          { count: reviewsTotal },
+          { data: growthActions, error: growthActionsError },
+        ] = await Promise.all([
+          supabase.from("websites").select("id,status,pages,seo,updated_at").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(1).abortSignal(controller.signal).maybeSingle(),
+          supabase.from("projects").select("*").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(5).abortSignal(controller.signal),
+          supabase.from("customer_approvals").select("*").eq("business_id", businessId).order("requested_at", { ascending: false }).limit(5).abortSignal(controller.signal),
+          supabase.from("monthly_update_requests").select("*").eq("business_id", businessId).order("created_at", { ascending: false }).limit(10).abortSignal(controller.signal),
+          supabase.from("support_tickets").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(5).abortSignal(controller.signal),
+          supabase.from("reviews").select("id", { count: "exact", head: true }).eq("business_id", businessId).abortSignal(controller.signal),
+          supabase.from("managed_growth_actions").select("*").eq("business_id", businessId).order("created_at", { ascending: false }).limit(12).abortSignal(controller.signal),
+        ]);
+        if (!active) return;
+        setWebsite(websiteData || null);
+        setProjects(projectData || []);
+        setApprovals(approvalData || []);
+        setUpdateRequests(updateData || []);
+        setSupportTickets(ticketData || []);
         setReviewCount(reviewsTotal || 0);
-        const { data: growthActions, error: growthActionsError } = await supabase
-          .from("managed_growth_actions")
-          .select("*")
-          .eq("business_id", profile.businessId)
-          .order("created_at", { ascending: false })
-          .limit(12);
         if (growthActionsError) {
           const isMissingGrowthTable =
             growthActionsError.message.includes("managed_growth_actions") ||
@@ -354,13 +346,14 @@ export default function DashboardOverview() {
           setSavedGrowthActions(growthActions || []);
         }
       } catch (err) {
-        console.error("Error fetching dashboard data:", err);
+        if (active) console.error("Error fetching dashboard data:", err);
       } finally {
-        if (isInitial) setLoading(false);
+        if (active && isInitial) setLoading(false);
       }
     };
 
-    fetchData(true);
+    const refresh = createDashboardRefresh(fetchData);
+    refresh.start();
 
     const leadsChannel = supabase
       .channel(`dashboard-leads-${Math.random()}`)
@@ -372,7 +365,7 @@ export default function DashboardOverview() {
           table: "leads",
           filter: `business_id=eq.${profile.businessId}`,
         },
-        () => fetchData(false),
+        refresh.request,
       )
       .subscribe();
     const websitesChannel = supabase
@@ -385,7 +378,7 @@ export default function DashboardOverview() {
           table: "websites",
           filter: `business_id=eq.${profile.businessId}`,
         },
-        () => fetchData(false),
+        refresh.request,
       )
       .subscribe();
     const apptsChannel = supabase
@@ -398,7 +391,7 @@ export default function DashboardOverview() {
           table: "appointments",
           filter: `business_id=eq.${profile.businessId}`,
         },
-        () => fetchData(false),
+        refresh.request,
       )
       .subscribe();
     const trackingChannel = supabase
@@ -411,7 +404,7 @@ export default function DashboardOverview() {
           table: "tracking_events",
           filter: `business_id=eq.${profile.businessId}`,
         },
-        () => fetchData(false),
+        refresh.request,
       )
       .subscribe();
     const growthActionsChannel = supabase
@@ -424,18 +417,25 @@ export default function DashboardOverview() {
           table: "managed_growth_actions",
           filter: `business_id=eq.${profile.businessId}`,
         },
-        () => fetchData(false),
+        refresh.request,
       )
       .subscribe();
 
     return () => {
+      active = false;
+      controller.abort();
+      refresh.dispose();
       supabase.removeChannel(leadsChannel);
       supabase.removeChannel(websitesChannel);
       supabase.removeChannel(apptsChannel);
       supabase.removeChannel(trackingChannel);
       supabase.removeChannel(growthActionsChannel);
     };
-  }, [profile?.businessId]);
+  }, [profile?.businessId, profile?.uid]);
+
+  React.useEffect(() => {
+    void loadPublishedMonthlyReports();
+  }, [loadPublishedMonthlyReports]);
 
   const statCards = [
     {
