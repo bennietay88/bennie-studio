@@ -910,7 +910,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   const [generated, setGenerated] = React.useState(savedPreviewIsCurrent && Boolean(savedPreviewIntent.generatedWebsite));
   const [quickConcept, setQuickConcept] = React.useState(false);
   const [quickDesigns,setQuickDesigns] = React.useState<Website[]>([]);
-  const [advancedPreviewOptions,setAdvancedPreviewOptions]=React.useState(salesMode);
+  const [advancedPreviewOptions,setAdvancedPreviewOptions]=React.useState(salesMode || Boolean(getDesignPackId(initialParams.get("designPack"))));
   const [generatedWebsite, setGeneratedWebsite] = React.useState<Website | null>(
     savedPreviewIsCurrent ? savedPreviewIntent.generatedWebsite || null : null,
   );
