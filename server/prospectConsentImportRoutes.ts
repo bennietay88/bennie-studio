@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salesEmailPermissionBlockReason } from "../src/lib/salesAutomation.js";
 
 type Dependencies = {
   app: any;
@@ -58,7 +59,7 @@ export function registerProspectConsentImportRoutes({
           try {
             const { data: matches, error: lookupError } = await supabaseAdmin
               .from("prospects")
-              .select("id,contact_email,name,marketing_consent,consent_timestamp,status,outreach_status")
+              .select("id,contact_email,name,marketing_consent,consent_timestamp,consent_email,consent_source,consent_text,contact_jurisdiction,contact_recipient_type,contact_lawful_basis,raw_fields,status,outreach_status")
               .ilike("contact_email", exactEmailPattern(evidence.consent_email))
               .limit(2);
             if (lookupError) throw lookupError;
@@ -77,9 +78,17 @@ export function registerProspectConsentImportRoutes({
               results.push({ row, status: "suppressed_or_closed" });
               continue;
             }
-            if (prospect.consent_timestamp && Date.parse(prospect.consent_timestamp) >= Date.parse(evidence.consent_timestamp)) {
-              results.push({ row, status: "existing_or_newer_evidence" });
-              continue;
+            if (prospect.consent_timestamp) {
+              const storedTime = Date.parse(prospect.consent_timestamp);
+              const incomingTime = Date.parse(evidence.consent_timestamp);
+              // Never overwrite a known withdrawal or a newer record. A genuine
+              // record at the original timestamp may repair an incomplete
+              // already-opted-in row (missing address, source or review fields).
+              if (!Number.isFinite(storedTime) || storedTime > incomingTime ||
+                  (storedTime === incomingTime && (prospect.marketing_consent !== true || !salesEmailPermissionBlockReason(prospect)))) {
+                results.push({ row, status: "existing_or_newer_evidence" });
+                continue;
+              }
             }
             if (body.dryRun) {
               results.push({ row, status: "ready" });
@@ -113,6 +122,9 @@ export function registerProspectConsentImportRoutes({
             update = prospect.consent_timestamp
               ? update.eq("consent_timestamp", prospect.consent_timestamp)
               : update.is("consent_timestamp", null);
+            update = prospect.marketing_consent == null
+              ? update.is("marketing_consent", null)
+              : update.eq("marketing_consent", prospect.marketing_consent);
             const { data: saved, error: writeError } = await update.select("id").maybeSingle();
             if (writeError) throw writeError;
             results.push({ row, status: saved ? "imported" : "changed_since_lookup" });
