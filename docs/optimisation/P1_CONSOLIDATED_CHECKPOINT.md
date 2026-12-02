@@ -7,3 +7,11 @@ Base: fb70ca72241dee402da3846b04d76b696cb5568c. No production migration or manua
 - Targeted regressions: cache concurrency, scope/version isolation and recovery; pricing deduplication, timeout and failure; reporting parity and 25,000-row/90-day synthetic fixture.
 - Production database catalog: estimated page_views 21,555, tracking_events 2,535, async_jobs 1,299, businesses 20, profiles 3, leads 4. Existing page_views created_at index; tenant-first tracking indexes. No speculative index creation for current small tables.
 - Outstanding: full API decomposition, actual cold/warm browser performance (homepage 150 KB target remains open), SQL aggregation at scale, customer AI queue migration with idempotent debit/refund semantics, isolated multi-tenant concurrency and Stripe lifecycle, historical CLI parity and measured infrastructure savings. No claim of P1 closure or real-world performance gains until measured.
+
+## Opt-in local benchmark (no GitHub Actions or Vercel required)
+Start the same isolated E2E_TEST=true prebuilt fixture server used by playwright.config.ts on http://127.0.0.1:4173. Do not start this against live credentials. Run:
+```sh
+node scripts/p1-local-load.mjs
+node scripts/p1-browser-benchmark.mjs
+```
+Both tools reject non-loopback URLs and require the explicit test-fixture health marker. Load is bounded to 60 GET requests and six concurrent requests. Browser measurement reports observed FCP, LCP, CLS and navigation time for desktop/mobile first navigation and warm reload; it does not estimate INP or field performance. These opt-in scripts do not add recurring CI work. Measure before/after on the same machine and fixture; real isolated staging load, customer auth, production browser timings and actual savings still require separate acceptance.
