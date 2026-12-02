@@ -6,6 +6,7 @@ The design lab uses the actual shared renderer. Thirty illustrative drafts are g
 - npm run test:design
 - node --import tsx --test tests/design-concepts.test.ts
 - npm run test:design:matrix (30 designs × desktop and mobile Chromium; screenshots attached to Playwright HTML report)
+- CI automatically enables the 60-render matrix for changes to the renderer, composition engine, design packs or lab. The browser shards retain their screenshot reports as artifacts for manual review.
 - Inspect the screenshots manually before claiming premium visual quality. Structural fingerprints are section/variant signatures, not visual perceptual similarity or conversion measurements.
 - Preview /design-lab, compare concepts, and open the individual live studies. The selector in /generate-preview supports all twelve packs. New business quick concepts are local, unsaved drafts; full preview generation persists the selected direction through the existing authenticated/validated flow. Prospect outreach passes a recommended direction and never sends automatically.
 
