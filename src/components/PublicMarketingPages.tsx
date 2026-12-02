@@ -1123,7 +1123,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     setDesignSaveError("");
     try {
       const saved=await persist(candidate);
-      if (!saved.shareUrl) throw new Error("This direction could not be saved. Your previous saved preview is unchanged.");
+      if (!saved.shareUrl) throw new Error("This direction could not be saved. The save was not confirmed. Return to the current design or retry.");
       if (persistDesignRef.current!==persist) return;
       const intent=JSON.parse(sessionStorage.getItem("bt_preview_intent")||"{}");
       const quality=evaluateGeneratedDesign(candidate);
@@ -1137,6 +1137,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
 
   const generatePreview = async (event: React.FormEvent) => {
     event.preventDefault();
+    if(savingDesign||generating)return;
     trackPublicEvent({eventType:"preview_started",label:"Website preview form",target:"/generate-preview",metadata:{mode:previewMode,industry:selectedBusinessType||"unspecified"}});
     setError("");
     setQuickConcept(false);
@@ -2187,7 +2188,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                 {error ? <div role="alert" className="mt-5 border border-rose-300/40 bg-rose-400/10 p-4 text-sm font-semibold text-rose-100">{error}</div> : null}
 
                 <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center">
-                  <Button type="submit" disabled={generating} className="min-h-14 rounded-xl bg-[#6758ff] px-7 text-base font-bold text-white shadow-[0_18px_35px_-22px_rgba(103,88,255,.85)] hover:bg-[#7a6cff]">
+                  <Button type="submit" disabled={generating||savingDesign} className="min-h-14 rounded-xl bg-[#6758ff] px-7 text-base font-bold text-white shadow-[0_18px_35px_-22px_rgba(103,88,255,.85)] hover:bg-[#7a6cff]">
                     {generating ? "Building your website preview..." : previewMode === "website" ? "Build preview from my URL" : "Build preview from business details"} <ArrowRight className="ml-2 h-4 w-4" />
                   </Button>
                   <p className="max-w-md text-xs leading-5 text-slate-400">Free to explore—no card required. We use this email to connect your preview request; marketing updates are optional below. See our privacy policy.</p>
@@ -2401,7 +2402,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
               </div>
             </div>
 
-            {!quickConcept && personalizedDesigns.length>1 && <div className="mt-6 border border-white/20 p-4" aria-label="Compare personalized website concepts"><p className="mb-3 text-sm text-slate-200">Compare eligible directions. Your shared link and order continue to use the saved design until you explicitly save another.</p><div className="flex flex-wrap gap-2">{personalizedDesigns.map((concept,i)=><button key={i} type="button" disabled={savingDesign||generating} aria-pressed={(comparedDesign||generatedWebsite)===concept} onClick={()=>{setComparedDesign(concept===generatedWebsite?null:concept);setDesignSaveError("");}} className={"border px-4 py-3 text-sm "+((comparedDesign||generatedWebsite)===concept?"bg-white text-slate-900":"border-white/30 text-white")}>{concept.theme.designPackId?DESIGN_PACKS[concept.theme.designPackId].label:"Source-led direction"} · {i+1}{concept===generatedWebsite?" (saved)":""}</button>)}</div>{comparedDesign&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button type="button" disabled={savingDesign||generating} onClick={saveComparedDesign}>{savingDesign?"Saving…":"Save this direction"}</Button><button type="button" disabled={savingDesign} onClick={()=>setComparedDesign(null)} className="text-sm underline">Return to saved design</button><span className="text-xs text-slate-300">Unsaved comparison</span></div>}{designSaveError&&<p role="alert" className="mt-2 text-sm text-red-200">{designSaveError}</p>}</div>}
+            {!quickConcept && personalizedDesigns.length>1 && <div className="mt-6 border border-white/20 p-4" aria-label="Compare personalized website concepts"><p className="mb-3 text-sm text-slate-200">Compare eligible directions. Your shared link and order continue to use the saved design until you explicitly save another.</p><div className="flex flex-wrap gap-2">{personalizedDesigns.map((concept,i)=><button key={i} type="button" disabled={savingDesign||generating} aria-pressed={(comparedDesign||generatedWebsite)===concept} onClick={()=>{setComparedDesign(concept===generatedWebsite?null:concept);setDesignSaveError("");}} className={"border px-4 py-3 text-sm "+((comparedDesign||generatedWebsite)===concept?"bg-white text-slate-900":"border-white/30 text-white")}>{concept.theme.designPackId?DESIGN_PACKS[concept.theme.designPackId].label:"Source-led direction"} · {i+1}{concept===generatedWebsite?(shareablePreviewUrl?" (saved)":" (current)"):""}</button>)}</div>{comparedDesign&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button type="button" disabled={savingDesign||generating} onClick={saveComparedDesign}>{savingDesign?"Saving…":"Save this direction"}</Button><button type="button" disabled={savingDesign} onClick={()=>setComparedDesign(null)} className="text-sm underline">Return to current design</button><span className="text-xs text-slate-300">Unsaved comparison</span></div>}{designSaveError&&<p role="alert" className="mt-2 text-sm text-red-200">{designSaveError}</p>}</div>}
             {quickConcept && quickDesigns.length>1 && <div className="mt-6 flex flex-wrap gap-2" aria-label="Compare website concepts">{quickDesigns.map((concept,i)=><button type="button" key={i} aria-pressed={generatedWebsite.theme.designPackId===concept.theme.designPackId} onClick={()=>setGeneratedWebsite(concept)} className={"border px-4 py-3 text-sm "+(generatedWebsite.theme.designPackId===concept.theme.designPackId?"bg-white text-slate-900":"border-white/30 text-white")}>{DESIGN_PACKS[concept.theme.designPackId!].label}</button>)}</div>}
             <div className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#f6f7fb] shadow-[0_30px_90px_-45px_rgba(0,0,0,.85)]">
               <div className="flex flex-col gap-3 border-b border-[#dfe2ea] bg-white px-4 py-3 text-[#141821] sm:flex-row sm:items-center sm:justify-between">
@@ -2484,7 +2485,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                     <Button onClick={() => action("preview_consultation_clicked", "Preview website review", "/book-demo")} className="min-h-12 bg-white px-5 font-semibold text-slate-950 hover:bg-indigo-100">
                       Request a website review <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
-                    <Button variant="outline" onClick={() => action(quickConcept ? "quick_concept_pricing_clicked" : "click_launch_after_preview",quickConcept ? "Compare verified plans" : "Continue with website",quickConcept ? "/pricing" : "/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">
+                    <Button variant="outline" disabled={savingDesign||Boolean(comparedDesign)} onClick={() => action(quickConcept ? "quick_concept_pricing_clicked" : "click_launch_after_preview",quickConcept ? "Compare verified plans" : "Continue with website",quickConcept ? "/pricing" : "/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">
                       {quickConcept ? "Explore plans & pricing" : "Review plan & payment"}
                     </Button>
                   </div>
