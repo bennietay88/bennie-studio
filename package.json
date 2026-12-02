@@ -11,7 +11,7 @@
     "dev": "tsx api/index.ts",
     "build": "vite build && node scripts/audit-bundle-budget.mjs && esbuild api/index.ts --bundle --platform=node --format=cjs --packages=external --minify --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",
-    "production-build": "tsc --noEmit && vite build && node scripts/audit-bundle-budget.mjs && esbuild api/index.ts --bundle --platform=node --format=cjs --packages=external --minify --sourcemap --outfile=dist/server.cjs && node --import tsx --test tests/*.test.ts && env -u npm_config_cache_dir npm audit --audit-level=high",
+    "production-build": "tsc --noEmit && vite build && node scripts/audit-bundle-budget.mjs && esbuild api/index.ts --bundle --platform=node --format=cjs --packages=external --minify --sourcemap --outfile=dist/server.cjs && npm run test:release && env -u npm_config_cache_dir npm audit --audit-level=high",
     "preview": "vite preview",
     "smoke": "node scripts/smoke.mjs",
     "smoke:public": "node scripts/smoke.mjs",
@@ -51,7 +51,8 @@
     "test:design-trends": "node --test tests/design-trend-review.test.mjs",
     "audit:architecture": "node scripts/architecture-baseline.mjs",
     "audit:architecture:graph": "node scripts/architecture-graph.mjs",
-    "audit:bundle": "node scripts/audit-bundle-budget.mjs"
+    "audit:bundle": "node scripts/audit-bundle-budget.mjs",
+    "test:release": "node --import tsx --test tests/*.test.ts tests/*.test.mjs scripts/ci-scope.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",

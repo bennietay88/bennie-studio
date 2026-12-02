@@ -79,13 +79,7 @@ jobs:
         if: steps.scope.outputs.code_changed == 'true'
         run: |
           set -o pipefail
-          node --import tsx --test tests/*.test.ts 2>&1 | tee /tmp/bennie-ci-tests.log
-      - name: Validate CI scope selection
-        if: steps.scope.outputs.code_changed == 'true'
-        run: node --test scripts/ci-scope.test.mjs
-      - name: Validate design research intake parser
-        if: steps.scope.outputs.code_changed == 'true'
-        run: npm run test:design-trends
+          npm run test:release 2>&1 | tee /tmp/bennie-ci-tests.log
       - name: Dependency vulnerability audit
         if: steps.scope.outputs.code_changed == 'true'
         run: |
