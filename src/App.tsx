@@ -177,7 +177,7 @@ function PublicAnalytics({ settings }: { settings: any }) {
     setConsent(readSalesAnalyticsConsent());
   }, [pathname]);
 
-  const privateRoute = PRIVATE_ROUTE_PREFIXES.some(
+  const privateRoute = /^\/case-studies\/showcase\/[^/]+\/preview(?:\/|$)/.test(pathname) || PRIVATE_ROUTE_PREFIXES.some(
     (prefix) =>
       pathname === prefix ||
       pathname.startsWith(prefix.endsWith("/") ? prefix : prefix + "/"),
@@ -393,7 +393,8 @@ function RouteRobotsMeta() {
   const privateRoute =
     /^\/(admin|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile)(\/|$)/.test(pathname) ||
     /^\/(manage-call|proposal|preview\/(?:template|prospect)|w)(\/|$)/.test(pathname) ||
-    /^\/affiliate\/(login|signup)(\/|$)/.test(pathname);
+    /^\/affiliate\/(login|signup)(\/|$)/.test(pathname) ||
+    /^\/case-studies\/showcase\/[^/]+\/preview(?:\/|$)/.test(pathname);
   const host = window.location.hostname.toLowerCase();
   const isVercelPreview = host.endsWith(".vercel.app");
   const robots = privateRoute

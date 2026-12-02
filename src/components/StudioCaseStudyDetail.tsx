@@ -3,7 +3,7 @@ import { demoDesign } from "../lib/demoDesignProfiles";
 import "../styles/demoDesigns.css";
 import { Link, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Monitor, Smartphone } from "lucide-react";
 import { TemplatePreviewThumbnail } from "./TemplatePreviewThumbnail";
 import { trackPublicEvent } from "../lib/publicTracking";
 import { PublicSiteHeader, PublicSiteFooter } from "./PublicSiteChrome";
@@ -15,6 +15,22 @@ import { type StudioShowcase } from "../lib/studioShowcaseDefaults";
 export { STUDIO_SHOWCASES, type StudioShowcase } from "../lib/studioShowcaseDefaults";
 export function StudioShowcaseVisual({study,compact=false}:{study:StudioShowcase,compact?:boolean}){
  return <div className="c27-visual" style={{background:study.colour}}><div className="c27-rendered"><TemplatePreviewThumbnail templateId={study.id} templateName={study.title} className={compact?"h-[218px]":"h-[340px] sm:h-[440px]"}/></div></div>
+}
+function LiveStudyPreview({path,title}:{path:string;title:string}) {
+  const [device,setDevice]=React.useState<"desktop"|"mobile">("desktop");
+  return <section aria-label={title+" live website"} data-testid="study-live-preview" className="overflow-hidden rounded-xl border border-slate-300 bg-[#e9eef3]">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300 bg-white px-4 py-3">
+      <div className="flex flex-wrap gap-2" aria-label="Preview viewport">
+        <button type="button" aria-pressed={device==="desktop"} onClick={()=>setDevice("desktop")} className={"inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-semibold "+(device==="desktop"?"bg-[#17334b] !text-white":"bg-white !text-slate-800")}><Monitor size={16} aria-hidden="true"/>Desktop</button>
+        <button type="button" aria-pressed={device==="mobile"} onClick={()=>setDevice("mobile")} className={"inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-semibold "+(device==="mobile"?"bg-[#17334b] !text-white":"bg-white !text-slate-800")}><Smartphone size={16} aria-hidden="true"/>Mobile</button>
+      </div>
+      <Link to={path} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold !text-[#1741ed]" target="_blank" rel="noopener noreferrer">Open full website <ArrowUpRight size={16} aria-hidden="true"/></Link>
+    </div>
+    <div className="p-2 sm:p-4">
+      <iframe data-testid="study-live-frame" title={title+" — interactive website demo"} src={path} className="mx-auto block h-[680px] w-full rounded-md border border-slate-300 bg-white sm:h-[760px]" style={{maxWidth:device==="mobile"?390:"100%"}} loading="lazy" referrerPolicy="strict-origin-when-cross-origin"/>
+    </div>
+    <p className="px-4 pb-4 text-xs leading-5 !text-slate-600">Live illustrative website. Navigate pages and try the demo interactions. No actual customer bookings or transactions.</p>
+  </section>;
 }
 export default function StudioCaseStudyDetail() {
   const { slug } = useParams();
@@ -37,10 +53,11 @@ export default function StudioCaseStudyDetail() {
       <section className="c27-editorial sfn-study-intro">
         <div className="brand-shell py-12 sm:py-20">
           <Link to="/case-studies" className="c27-quiet"><ArrowLeft size={16}/> All design studies</Link>
-          <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-5">
+          <div className="mt-10 max-w-4xl">
+            <div>
               <p className="sfn-study-kicker">{study.category} / {study.style} / STUDIO CONCEPT</p>
-              <h1 className="c27-major mt-5">{study.headline || study.title}</h1>
+              <h1 data-testid="study-title" className="c27-major mt-5 !text-[#172033]">{study.title}</h1>
+              {study.headline&&study.headline!==study.title&&<p className="mt-4 text-xl font-semibold leading-snug !text-slate-700 sm:text-2xl">{study.headline}</p>}
               <p className="mt-6 text-base leading-8 text-[#525b66]">{study.challenge}</p>
               <p className="mt-3 text-sm font-medium text-[#566273]">Illustrative design concept, not a claimed client commission or business result.</p>
               <div className="mt-8 flex flex-wrap gap-4">
@@ -48,24 +65,16 @@ export default function StudioCaseStudyDetail() {
                 <Link to={"/generate-preview?industry=" + encodeURIComponent(study.industry)} className={previewPath ? "c27-quiet" : "c27-button"}>Get a preview for my business <ArrowRight size={16}/></Link>
               </div>
             </div>
-            <div className="min-w-0 lg:col-span-7">
-              <div className="sfn-study-art"><div className="sfn-study-art-title"><span>BENNIE / VISUAL STUDIES</span><span>{study.category.toUpperCase()}</span></div><div className="sfn-study-art-window"><PortfolioShowcaseVisual item={study} priority/></div><div className="sfn-study-art-bottom"><span>INDUSTRY-LED CREATIVE DIRECTION</span><span>01 / CONCEPT</span></div></div>
-            </div>
           </div>
         </div>
       </section>
-      {(study.desktopImage || study.mobileImage) && <section className="border-y border-slate-200 bg-white">
-        <div className="brand-shell py-16 sm:py-20">
-          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#1741ed]">Visual walkthrough</p>
-          <h2 className="c27-section-title mt-4">See the design across devices.</h2>
-          <div className="mt-9 grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,.35fr)]">
-            {study.desktopImage && <div data-testid="study-desktop-screenshot" className="min-w-0"><div className="mb-3 flex items-center justify-between"><h3 className="text-lg font-bold">Desktop</h3><a href={study.desktopImage} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-indigo-700 underline">View full image</a></div>
-              <div className="max-h-[720px] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50"><img src={study.desktopImage} alt={study.imageAlt || study.title + " desktop website screenshot"} loading="lazy" decoding="async" className="block h-auto w-full"/></div></div>}
-            {study.mobileImage && <div data-testid="study-mobile-screenshot" className="min-w-0"><div className="mb-3 flex items-center justify-between"><h3 className="text-lg font-bold">Mobile</h3><a href={study.mobileImage} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-indigo-700 underline">View full image</a></div>
-              <div className="mx-auto max-h-[720px] max-w-[390px] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50"><img src={study.mobileImage} alt={study.title + " mobile website screenshot"} loading="lazy" decoding="async" className="block h-auto w-full"/></div></div>}
-          </div>
+      <section className="border-y border-slate-200 bg-white">
+        <div className="brand-shell py-10 sm:py-16">
+          <p className="text-xs font-bold uppercase tracking-[.18em] !text-[#1741ed]">Website experience</p>
+          <h2 className="c27-section-title mt-3">{previewPath?"Try the live website.":"Website design preview."}</h2>
+          <div className="mt-6">{previewPath?<LiveStudyPreview key={previewPath} title={study.title} path={previewPath}/>:<><PortfolioShowcaseVisual item={study} priority/><p className="mt-3 text-sm text-slate-600">A live demo has not been published for this design study.</p></>}</div>
         </div>
-      </section>}
+      </section>
       <section className="brand-shell py-20 sfn-study-decisions">
         <div className="grid gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4"><h2 className="c27-section-title">A website built around the customer's next decision.</h2></div>

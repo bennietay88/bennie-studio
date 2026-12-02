@@ -501,9 +501,12 @@ export function resolvePortfolioCatalog(saved: unknown): PortfolioItem[] {
     )
   ).map(item => {
     const bundled = DEFAULT_PORTFOLIO_ITEMS.find(entry => entry.slug === item.slug);
-    if (!bundled) return item;
+    const title = item.title.trim() || bundled?.title || item.slug.split("-").map(part=>part.charAt(0).toUpperCase()+part.slice(1)).join(" ");
+    if (!bundled) return { ...item,title };
     return {
       ...item,
+      title,
+      livePreviewSlug: item.livePreviewSlug || bundled.livePreviewSlug,
       coverImage: item.coverImage || item.desktopImage || bundled.coverImage,
       desktopImage: item.desktopImage || bundled.desktopImage,
       mobileImage: item.mobileImage || bundled.mobileImage,

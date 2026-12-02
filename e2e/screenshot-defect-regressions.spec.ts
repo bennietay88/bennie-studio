@@ -23,6 +23,11 @@ test("all 18 portfolio cards load unique captured website images", async ({page}
   await page.goto("/case-studies", {waitUntil:"domcontentloaded"});
   const cards=page.getByTestId("portfolio-card");
   await expect(cards).toHaveCount(18);
+  const titles=cards.getByTestId("portfolio-card-title");
+  await expect(titles).toHaveCount(18);
+  for(const title of await titles.all()){await expect(title).toBeVisible();expect((await title.textContent())?.trim()).toBeTruthy();}
+  await expect(cards.getByRole("link",{name:"Live demo"})).toHaveCount(18);
+  await expect(page.locator("iframe")).toHaveCount(0);
   const images=cards.getByTestId("portfolio-screenshot");
   await expect(images).toHaveCount(18);
   for (const image of await images.all()) {
@@ -35,20 +40,38 @@ test("all 18 portfolio cards load unique captured website images", async ({page}
   await expect(page.locator(".portfolio-concept-preview")).toHaveCount(0);
 });
 
-test("case study walkthrough loads desktop and mobile captures", async ({page}) => {
+test("case study titles and real website walkthroughs work across both viewports", async ({page}) => {
   await page.route("**/api/public/studio-showcases", route => route.fulfill({json:{showcases:{}}}));
-  for (const slug of ["dental-clinic","accounting-firm","event-planning"]) {
+  for (const [slug,title] of [["dental-clinic","Dental clinic"],["accounting-firm","Accounting firm"],["event-planning","Event planning studio"]]) {
+    const root="/case-studies/showcase/"+slug+"/preview";
     await page.goto("/case-studies/showcase/"+slug,{waitUntil:"domcontentloaded"});
-    for (const kind of ["desktop","mobile"]) {
-      const section=page.getByTestId("study-"+kind+"-screenshot");
-      const image=section.locator("img");
-      await image.scrollIntoViewIfNeeded();
-      await expect.poll(()=>image.evaluate((node:HTMLImageElement)=>node.complete&&node.naturalWidth>0)).toBe(true);
-      await expect(section.getByRole("link",{name:"View full image"})).toHaveAttribute("href",new RegExp(slug+"-"+kind+"\\.jpg$"));
-    }
+    await expect(page.getByTestId("study-title")).toHaveText(title);
+    const section=page.getByTestId("study-live-preview");
+    await section.scrollIntoViewIfNeeded();
+    const iframe=section.getByTestId("study-live-frame");
+    await expect(iframe).toHaveAttribute("src",root);
+    await expect(section.getByRole("link",{name:"Open full website"})).toHaveAttribute("href",root);
+    const frame=page.frameLocator('[data-testid="study-live-frame"]');
+    await expect(frame.locator("main h1")).toBeVisible();
+    await section.getByRole("button",{name:"Mobile",exact:true}).click();
+    await expect(iframe).toHaveCSS("max-width","390px");
+    if(await frame.getByRole("button",{name:"Open demo navigation"}).isVisible()) await frame.getByRole("button",{name:"Open demo navigation"}).click();
+    await frame.locator('nav:visible a[href$="/services"]').first().click();
+    await expect(frame.locator("main h1")).toBeVisible();
+    await section.getByRole("button",{name:"Desktop",exact:true}).click();
+    await expect(iframe).toHaveCSS("max-width","100%");
   }
 });
-
+test("portfolio opens a full live website and sample enquiry remains local",async({page})=>{
+  await page.route("**/api/public/studio-showcases",route=>route.fulfill({json:{showcases:{}}}));
+  await page.goto("/case-studies",{waitUntil:"domcontentloaded"});
+  await page.getByTestId("portfolio-card").filter({hasText:"Dental clinic"}).getByRole("link",{name:"Live demo"}).click();
+  await expect(page).toHaveURL(/dental-clinic\/preview$/);
+  await page.goto("/case-studies/showcase/dental-clinic/preview/contact");
+  await page.getByLabel("A few words about your project (optional)").fill("Example only");
+  await page.getByRole("button",{name:"Preview enquiry summary"}).click();
+  await expect(page.getByRole("status")).toContainText("nothing has been submitted");
+});
 test("unverified prices do not masquerade as monthly quote amounts", async ({page}) => {
   await page.goto("/pricing", {waitUntil:"domcontentloaded"});
   await expect(page.locator(".s28-price-card")).toHaveCount(4);

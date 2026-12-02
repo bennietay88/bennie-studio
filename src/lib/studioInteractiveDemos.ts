@@ -1,3 +1,4 @@
+import { STUDIO_SHOWCASES } from "./studioShowcaseDefaults";
 /** Independent, illustrative website demo content. No client results or live business claims. */
 export type InteractiveDemoStyle = "clinical" | "editorial" | "utility" | "industrial" | "nature" | "corporate" | "architecture" | "automotive" | "fitness" | "photography" | "playful" | "celebration";
 export type InteractiveDemoSpec = {
@@ -132,4 +133,5 @@ export const EXPANDED_DEMO_SLUGS = Object.keys(INTERACTIVE_DEMOS);
 export const hasExpandedDemo = (slug: string | undefined | null): boolean =>
   Boolean(slug && Object.prototype.hasOwnProperty.call(INTERACTIVE_DEMOS, slug));
 export const portfolioDemoSlug = (slug: string, legacySlug: string): string =>
-  hasExpandedDemo(slug) ? slug : legacySlug;
+  hasExpandedDemo(slug) || STUDIO_SHOWCASES.some(study=>study.slug===slug) ? slug
+    : typeof legacySlug==="string" && (hasExpandedDemo(legacySlug) || STUDIO_SHOWCASES.some(study=>study.slug===legacySlug)) ? legacySlug : "";

@@ -72,18 +72,24 @@ export function PortfolioShowcaseVisual({ item, compact = false, priority = fals
 }
 
 export function PortfolioShowcaseCard({ item }: { item: PortfolioItem }) {
-  return <article className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#dce2e8] bg-white shadow-[0_12px_28px_-25px_rgba(20,24,33,.25)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_45px_-25px_rgba(20,24,33,.32)]" data-testid="portfolio-card">
-    <Link to={`/case-studies/showcase/${item.slug}`} aria-label={`View ${item.title} design study`}>
+  const detailPath="/case-studies/showcase/"+item.slug;
+  const demoSlug=portfolioDemoSlug(item.slug,item.livePreviewSlug);
+  const livePath=demoSlug?"/case-studies/showcase/"+demoSlug+"/preview":"";
+  return <article className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#dce2e8] bg-white shadow-[0_12px_28px_-25px_rgba(20,24,33,.25)]" data-testid="portfolio-card">
+    <header className="px-5 pb-4 pt-5 bg-white text-slate-900">
+      <p className="text-xs font-semibold tracking-wide !text-[#526073]">{item.category} · {item.style}</p>
+      <h3 data-testid="portfolio-card-title" className="mt-2 !text-xl !font-bold !leading-tight !text-[#141821]"><Link to={detailPath} aria-label={`View ${item.title} design study`} className="!text-[#141821] hover:underline">{item.title}</Link></h3>
+    </header>
+    <Link to={livePath||detailPath} className="relative block" aria-label={livePath?`Open ${item.title} live website`:`Preview ${item.title} design`}>
       <PortfolioShowcaseVisual item={item} compact />
+      {livePath&&<span className="absolute bottom-3 right-3 inline-flex items-center gap-2 rounded-md bg-white px-3 py-2 text-xs font-bold !text-slate-900 shadow-md">Open live website <ArrowUpRight size={16} aria-hidden="true"/></span>}
     </Link>
     <div className="flex flex-1 flex-col px-5 pb-5 pt-4">
-      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-[#526073]"><span>{item.category}</span><span aria-hidden="true">·</span><span>{item.style}</span></div>
-      <h3 className="mt-3 text-xl font-bold leading-tight tracking-tight text-[#141821]">{item.title}</h3>
-      <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600">{item.headline}</p>
-      <p className="mt-3 text-xs text-slate-500">Illustrative design concept · {item.goal}</p>
-      <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2 pt-5 text-sm font-semibold">
-        <Link to={`/case-studies/showcase/${item.slug}`} className="text-[#1741ed] hover:underline">Explore design study →</Link>
-        {portfolioDemoSlug(item.slug,item.livePreviewSlug) && <Link to={`/case-studies/showcase/${portfolioDemoSlug(item.slug,item.livePreviewSlug)}/preview`} className="text-slate-700 hover:underline">Live demo ↗</Link>}
+      <p className="text-sm leading-6 !text-slate-600">{item.headline}</p>
+      <p className="mt-3 text-xs !text-slate-500">Illustrative design concept · {item.goal}</p>
+      <div className="mt-auto flex flex-wrap items-center gap-3 pt-5 text-sm font-semibold">
+        {livePath&&<Link to={livePath} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#17334b] px-4 py-2 !text-white hover:bg-[#244967]">Live demo <ArrowUpRight size={16} aria-hidden="true"/></Link>}
+        <Link to={detailPath} className="inline-flex min-h-11 items-center !text-[#1741ed] hover:underline">Case study details →</Link>
       </div>
     </div>
   </article>;
