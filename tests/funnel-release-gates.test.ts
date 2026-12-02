@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const sales = readFileSync("server/salesAutomationRoutes.ts", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
+const funnelRoutes = readFileSync("server/publicFunnelRoutes.ts", "utf8");
+const webhook = readFileSync("server/stripeWebhookRoutes.ts", "utf8");
 const hooks = readFileSync("src/hooks/useFunnelTier.ts", "utf8");
 const workspace = readFileSync("src/components/funnels/FunnelWorkspace.tsx", "utf8");
 const app = readFileSync("src/components/PrivateDashboardRoutes.tsx", "utf8");
@@ -14,12 +17,12 @@ const migration = readFileSync("supabase/migrations/20261112200000_unified_funne
 test("new funnel billing is dark-launched and does not require new tables in legacy production", () => {
   assert.match(api, /UNIFIED_FUNNEL_TIERS_ENABLED = process\.env\.UNIFIED_FUNNEL_TIERS_ENABLED === "true"/);
   assert.match(api, /if \(UNIFIED_FUNNEL_TIERS_ENABLED\) registerUnifiedFunnelTierRoutes/);
-  assert.match(api, /UNIFIED_FUNNEL_TIERS_ENABLED \? unifiedFunnelMayServe\(supabaseAdmin, funnel\)/);
-  assert.match(api, /Promise\.resolve\(true\); \/\/ preserve existing published advanced funnel traffic/);
-  assert.match(api, /UNIFIED_FUNNEL_TIERS_ENABLED\s*\?\s*await processFunnelTriggerQueue/);
-  assert.match(api, /UNIFIED_FUNNEL_TIERS_ENABLED \? await getUnifiedFunnelAccess/);
-  assert.match(api, /if \(UNIFIED_FUNNEL_TIERS_ENABLED\) await cancelUnifiedFunnelWithParent/);
-  assert.match(api, /await runFunnelAutomations\(\{/);
+  assert.match(funnelRoutes, /UNIFIED_FUNNEL_TIERS_ENABLED \? unifiedFunnelMayServe\(supabaseAdmin, funnel\)/);
+  assert.match(funnelRoutes, /Promise\.resolve\(true\); \/\/ preserve existing published advanced funnel traffic/);
+  assert.match(sales, /UNIFIED_FUNNEL_TIERS_ENABLED\s*\?\s*await processFunnelTriggerQueue/);
+  assert.match(funnelRoutes, /UNIFIED_FUNNEL_TIERS_ENABLED \? await getUnifiedFunnelAccess/);
+  assert.match(webhook, /if \(UNIFIED_FUNNEL_TIERS_ENABLED\) await cancelUnifiedFunnelWithParent/);
+  assert.match(funnelRoutes, /await runFunnelAutomations\(\{/);
   assert.match(automation, /process\.env\.UNIFIED_FUNNEL_TIERS_ENABLED === "true"/);
 });
 

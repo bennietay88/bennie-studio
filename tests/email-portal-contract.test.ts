@@ -8,6 +8,8 @@ const resendValidationFix = readFileSync(new URL("../supabase/migrations/2026111
 const multiResendMigration = readFileSync(new URL("../supabase/migrations/20261115062335_resend_multi_account_routing.sql", import.meta.url), "utf8");
 const roleFix = readFileSync(new URL("../supabase/migrations/20261113022143_hostinger_vault_service_role_claim_fix_20261113.sql", import.meta.url), "utf8");
 const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
+const auditWorker = readFileSync(new URL("../server/auditJobService.ts", import.meta.url), "utf8");
+const salesRoutes = readFileSync(new URL("../server/salesAutomationRoutes.ts", import.meta.url), "utf8");
 const emailProviderRoutes = readFileSync(new URL("../server/emailProviderRoutes.ts", import.meta.url), "utf8");
 const emailTestRoutes = readFileSync(new URL("../server/emailTestRoutes.ts", import.meta.url), "utf8");
 const portal = readFileSync(new URL("../src/components/SuperAdmin/EmailProviderSettings.tsx", import.meta.url), "utf8");
@@ -73,7 +75,7 @@ test("Resend portal configuration is server-only and covers all server-side send
   assert.match(emailProviderRoutes, /app\.delete\("\/api\/admin\/email-providers\/resend\/accounts\/\:accountId", authenticate/);
   assert.match(emailProviderRoutes, /clearResendConfigCache\(\)/);
   assert.match(api, /getResendProvider\("sales"\)/);
-  assert.match(api, /getResendProvider\("transactional"\)/);
+  assert.match(auditWorker, /getResendProvider\("transactional"\)/);
   assert.doesNotMatch(api, /getResend\(\)/);
   assert.match(portal, /Add Resend account/);
   assert.match(portal, /All outbound email/);
@@ -94,13 +96,13 @@ test("Resend key validation hotfix avoids PostgreSQL excessive regex repetition 
 });
 
 test("Hostinger manual sends use server-verified recipient permission instead of a duplicate confirmation", () => {
-  const direct = api.slice(api.indexOf("const sendDirectSalesEmail = async"), api.indexOf("const fetchAuditResource", api.indexOf("const sendDirectSalesEmail = async")));
+  const direct = api.slice(api.indexOf("const sendDirectSalesEmail = async"), api.indexOf("createWebsiteAuditService(supabaseAdmin)", api.indexOf("const sendDirectSalesEmail = async")));
   assert.match(direct, /message\.provider_payload\?\.directSend !== true/);
   assert.match(direct, /message\.provider_payload\?\.manualProspectEmail !== true && message\.provider_payload\?\.recipientPermissionVerified !== true/);
   assert.match(direct, /CONTACT_PERMISSION_NOT_VERIFIED/);
   assert.doesNotMatch(direct, /consent_timestamp|consent_source|marketing_consent/);
-  assert.match(api, /recipientPermissionConfirmed: z\.boolean\(\)\.optional\(\)/);
-  assert.match(api, /canManageSalesOperations\(profile\)/);
+  assert.match(salesRoutes, /recipientPermissionConfirmed: z\.boolean\(\)\.optional\(\)/);
+  assert.match(salesRoutes, /canManageSalesOperations\(profile\)/);
   assert.match(direct, /await isSalesSuppressed\(supabaseAdmin, target\)/);
   assert.match(direct, /sendHostingerMail\(/);
 });

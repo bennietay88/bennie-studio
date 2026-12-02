@@ -16,7 +16,7 @@ test("crawlable pricing copy matches the verified USD-only checkout", () => {
 });
 
 test("commercial product availability remains an explicitly authorized Super Admin operation", () => {
-  const api = read("api/index.ts");
+  const api = read("server/adminCommercialCatalogueRoutes.ts");
   assert.match(api, /app\.patch\("\/api\/admin\/commercial-catalogue\/products\/:id", authenticate, superAdminOnly/);
   assert.match(api, /z\.object\(\{ active: z\.boolean\(\) \}\)/);
   assert.match(api, /\["personal-profile", "managed-website", "website-growth", "growth-partner"\]\.includes\(existing\.slug\)/);

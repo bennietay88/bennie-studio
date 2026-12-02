@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+const worker = readFileSync("server/auditJobService.ts", "utf8");
+const audit = readFileSync("server/websiteAuditService.ts", "utf8");
 const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
 const jobQueue = readFileSync(new URL("../server/jobQueue.ts", import.meta.url), "utf8");
 
@@ -34,13 +36,13 @@ test("lease tokens guard claims and completion against old executions", () => {
   assert.match(jobQueue, /JOB_LEASE_LOST/);
   assert.match(jobQueue, /\.eq\("locked_by", workerId\)/);
   assert.match(jobQueue, /\.eq\("locked_by", job\.locked_by\)/);
-  assert.match(api, /crypto\.randomUUID\(\)/);
-  assert.match(api, /completeAsyncJob\(supabaseAdmin, job\.id, result, job\.locked_by\)/);
+  assert.match(worker, /crypto\.randomUUID\(\)/);
+  assert.match(worker, /completeAsyncJob\(supabaseAdmin, job\.id, result, job\.locked_by\)/);
 });
 
 test("website audit fetch has a bounded overall redirect budget", () => {
-  assert.match(api, /const totalBudgetMs = Math\.max\(1_000, Math\.min\(16_000, requestedBudgetMs\)\)/);
-  assert.match(api, /Math\.min\(5_000, remainingMs\)/);
+  assert.match(audit, /const totalBudgetMs = Math\.max\(1_000, Math\.min\(16_000, requestedBudgetMs\)\)/);
+  assert.match(audit, /Math\.min\(5_000, remainingMs\)/);
 });
 
 test("production public asynchronous audit is dispatched outside the HTTP request", () => {

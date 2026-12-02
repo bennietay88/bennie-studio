@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync("supabase/migrations/20260922100000_finance_v2_safe_aggregation.sql", "utf8");
-const api = readFileSync("api/index.ts", "utf8");
+const api = readFileSync("server/stripeWebhookRoutes.ts", "utf8");
 const financeRoutes = readFileSync("server/financeRoutes.ts", "utf8");
 const dashboard = readFileSync("src/components/SuperAdmin/FinanceDashboard.tsx", "utf8");
 

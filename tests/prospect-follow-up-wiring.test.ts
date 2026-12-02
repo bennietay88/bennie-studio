@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 const front = readFileSync(new URL("../src/components/SuperAdmin/ProspectExplorer.tsx", import.meta.url), "utf8");
-const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
+const salesRoutes = readFileSync(new URL("../server/salesAutomationRoutes.ts", import.meta.url), "utf8");
 const salesInbox = readFileSync(new URL("../server/salesInboxRoutes.ts", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/salesOperations.ts", import.meta.url), "utf8");
 
@@ -22,7 +22,7 @@ test("backend verifies stage history and does not restart the 3/2/3 sequence", (
   assert.match(server, /if \(followUpStage \|\| input.channel !== "email"/);
   assert.match(server, /followUpStage === 1 \? 2 : followUpStage === 2 \? 3 : 3/);
   assert.match(server, /Superseded by manually sent follow-up/);
-  assert.match(api, /templateId: z.string\(\).trim\(\).max\(80\).regex\(\/\^\[a-z\]\[a-z0-9_-\]\*\$\/i\)/);
+  assert.match(salesRoutes, /templateId: z.string\(\).trim\(\).max\(80\).regex\(\/\^\[a-z\]\[a-z0-9_-\]\*\$\/i\)/);
   assert.match(salesInbox, /provider_message_id,provider_payload/);
 });
 

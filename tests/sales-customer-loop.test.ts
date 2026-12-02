@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const salesRoutes = readFileSync("server/salesAutomationRoutes.ts", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
+const checkout = readFileSync("server/publicCheckoutRoutes.ts", "utf8");
 const customerApprovalRoutes = readFileSync("server/customerApprovalRoutes.ts", "utf8");
 const launchReadinessRoutes = readFileSync("server/launchReadinessRoutes.ts", "utf8");
 const customerCheckoutRoutes = readFileSync("server/customerCheckoutRoutes.ts", "utf8");
@@ -38,7 +40,7 @@ test("prospect engagement API exposes messages and tasks", () => {
 test("direct outreach can reply to a stored inbound message", () => {
   assert.match(sales, /replyToMessageId\?: string \| null/);
   assert.match(sales, /reply_to_message_id: replyToMessageId/);
-  assert.match(api, /replyToMessageId: UUID_SCHEMA\.optional\(\)\.nullable\(\)/);
+  assert.match(salesRoutes, /replyToMessageId: UUID_SCHEMA\.optional\(\)\.nullable\(\)/);
   assert.match(prospects, /Personal reply sent from Prospect Explorer/);
 });
 
@@ -90,10 +92,10 @@ test("launch readiness combines delivery, approval, domain and live health check
 
 
 test("daily automation also performs lightweight published-site health monitoring", () => {
-  assert.match(api, /BennieStudio-HealthMonitor\/1\.0/);
-  assert.match(api, /website_health_checks/);
-  assert.match(api, /source: "daily_cron"/);
-  assert.match(api, /websiteHealthChecks:/);
+  assert.match(salesRoutes, /BennieStudio-HealthMonitor\/1\.0/);
+  assert.match(salesRoutes, /website_health_checks/);
+  assert.match(salesRoutes, /source: "daily_cron"/);
+  assert.match(salesRoutes, /websiteHealthChecks:/);
 });
 
 
@@ -136,8 +138,8 @@ test("launch readiness covers the full commercial launch checklist", () => {
 
 
 test("admin-configured commitment is authoritative across catalogue, terms and checkout", () => {
-  assert.match(api, /getMinimumTermMonths\(\{ minimumTermMonths: price\.minimum_term_months/);
-  assert.doesNotMatch(api, /\[3, 6, 9, 12\]/);
+  assert.match(checkout, /getMinimumTermMonths\(\{ minimumTermMonths: price\.minimum_term_months/);
+  assert.doesNotMatch(checkout, /\[3, 6, 9, 12\]/);
   assert.match(prospects, /Defaults from Products & Pricing/);
   assert.match(customerCheckoutRoutes, /currentPrice\.minimum_term_months/);
   assert.match(commercialCatalogue, /source of truth used by public pricing, checkout, new proposals and the live Terms page/);

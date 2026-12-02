@@ -4530,6 +4530,38 @@ export function WebsiteEditor({
     );
   }
 
+  const handleManualFrameworkCreation = async () => {
+    if (!businessId) {
+      toast.error("No active business focus detected.");
+      return;
+    }
+    setLoading(true);
+    try {
+       const niches = Object.values(NICHE_TEMPLATES);
+       const niche = niches[0] as any;
+       const { error } = await supabase.from("websites").insert([{
+          business_id: businessId,
+          pages: niche.pages.map((p: any) => ({ ...p, id: generateId(), sections: (p.sections || []).map((s: any) => ({ ...s, id: generateId(), isVisible: true })) })),
+          theme: niche.theme,
+          seo: niche.seo || {
+            title: (business?.name || "My Business") + " | " + (niche.name || "Website"),
+            description: niche.description || "A professional website for my business.",
+            keywords: []
+          },
+          status: "draft",
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+       }]);
+       if (error) throw error;
+       toast.success("Manual framework initialized.");
+       fetchData();
+    } catch (err: any) {
+       toast.error("Initialization failed: " + err.message);
+    } finally {
+       setLoading(false);
+    }
+  };
+
   if (!website && !isTemplateMode && !loading && !showGenerator) {
     const isSuperAdminWithoutBusiness =
       profile?.role === "super_admin" && !businessId;
@@ -4581,37 +4613,7 @@ export function WebsiteEditor({
                variant="outline" 
                size="sm"
                className="h-10 px-6 rounded-xl border-dashed border-2 border-slate-100 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:bg-slate-50"
-               onClick={async () => {
-                 if (!businessId) {
-                   toast.error("No active business focus detected.");
-                   return;
-                 }
-                 setLoading(true);
-                 try {
-                    const niches = Object.values(NICHE_TEMPLATES);
-                    const niche = niches[0] as any;
-                    const { error } = await supabase.from("websites").insert([{
-                       business_id: businessId,
-                       pages: niche.pages.map((p: any) => ({ ...p, id: generateId(), sections: (p.sections || []).map((s: any) => ({ ...s, id: generateId(), isVisible: true })) })),
-                       theme: niche.theme,
-                       seo: niche.seo || {
-                         title: (business?.name || "My Business") + " | " + (niche.name || "Website"),
-                         description: niche.description || "A professional website for my business.",
-                         keywords: []
-                       },
-                       status: "draft",
-                       created_at: new Date().toISOString(),
-                       updated_at: new Date().toISOString()
-                    }]);
-                    if (error) throw error;
-                    toast.success("Manual framework initialized.");
-                    fetchData();
-                 } catch (err: any) {
-                    toast.error("Initialization failed: " + err.message);
-                 } finally {
-                    setLoading(false);
-                 }
-               }}
+               onClick={handleManualFrameworkCreation}
              >
                 Force Framework Creation
              </Button>
@@ -4626,37 +4628,7 @@ export function WebsiteEditor({
                variant="outline" 
                size="sm"
                className="h-10 px-6 rounded-xl border-dashed border-2 border-slate-100 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:bg-slate-50"
-               onClick={async () => {
-                 if (!businessId) {
-                   toast.error("No active business focus detected.");
-                   return;
-                 }
-                 setLoading(true);
-                 try {
-                    const niches = Object.values(NICHE_TEMPLATES);
-                    const niche = niches[0] as any;
-                    const { error } = await supabase.from("websites").insert([{
-                       business_id: businessId,
-                       pages: niche.pages.map((p: any) => ({ ...p, id: generateId(), sections: (p.sections || []).map((s: any) => ({ ...s, id: generateId(), isVisible: true })) })),
-                       theme: niche.theme,
-                       seo: niche.seo || {
-                         title: (business?.name || "My Business") + " | " + (niche.name || "Website"),
-                         description: niche.description || "A professional website for my business.",
-                         keywords: []
-                       },
-                       status: "draft",
-                       created_at: new Date().toISOString(),
-                       updated_at: new Date().toISOString()
-                    }]);
-                    if (error) throw error;
-                    toast.success("Manual framework initialized.");
-                    fetchData();
-                 } catch (err: any) {
-                    toast.error("Initialization failed: " + err.message);
-                 } finally {
-                    setLoading(false);
-                 }
-               }}
+               onClick={handleManualFrameworkCreation}
              >
                 Force Framework Creation
              </Button>

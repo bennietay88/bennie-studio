@@ -54,7 +54,7 @@ test("top-up validates trusted identifiers and a single line item before grant",
   assert.equal(calls.length, 0);
 });
 
-test("grant RPC is scoped to event and checkout session and history writes only after a new grant", async () => {
+test("grant RPC is scoped to event and checkout session without a redundant history write", async () => {
   const { db, calls } = mockDb();
   const result = await applyStripeCreditTopup(db, session, eventId, async (id) => {
     assert.equal(id, session.id);
@@ -71,10 +71,10 @@ test("grant RPC is scoped to event and checkout session and history writes only 
     p_metadata: { priceId: "price_credits_25", amountTotal: 4900, currency: "usd" },
   });
   assert.equal(result.granted, true);
-  assert.equal(calls.filter((call) => call.method === "insert" && call.table === "billing_history").length, 1);
+  assert.equal(calls.filter((call) => call.method === "insert" && call.table === "billing_history").length, 0);
 });
 
-test("duplicate delivery does not write a second billing row", async () => {
+test("duplicate delivery does not write a legacy billing row", async () => {
   const { db, calls } = mockDb({ result: { success: true, duplicate: true, credits_added: 0 } });
   const result = await applyStripeCreditTopup(db, session, eventId, async () => ({ data: [{ price: { id: "price_credits_25" } }] }));
   assert.equal(result.granted, false);
@@ -101,7 +101,7 @@ test("migration grants exactly once atomically and only to service_role", async 
 });
 
 test("both paid Checkout completion paths call the shared idempotent top-up handler", async () => {
-  const api = await readFile(new URL("../api/index.ts", import.meta.url), "utf8");
+  const api = await readFile(new URL("../server/stripeWebhookRoutes.ts", import.meta.url), "utf8");
   assert.match(api, /case "checkout\.session\.completed"[\s\S]*applyStripeCreditTopup\(/);
   assert.match(api, /case "checkout\.session\.async_payment_succeeded"[\s\S]*applyStripeCreditTopup\(/);
 });

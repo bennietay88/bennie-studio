@@ -1,3 +1,4 @@
+import { loadSupportMessages, sortSupportTickets, type SupportMessage as Message } from "../lib/supportTicketUtils";
 import React, { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
@@ -55,13 +56,7 @@ interface Ticket {
   template?: { name: string; category: string };
 }
 
-interface Message {
-  id: string;
-  ticket_id: string;
-  sender_id: string;
-  content: string;
-  created_at: string;
-}
+
 
 export function AdminSupport() {
   const { user } = useAuth();
@@ -140,20 +135,7 @@ export function AdminSupport() {
     }
   };
 
-  const fetchMessages = async (ticketId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from("support_messages")
-        .select("*")
-        .eq("ticket_id", ticketId)
-        .order("created_at", { ascending: true });
-
-      if (error) throw error;
-      setMessages(data || []);
-    } catch (error) {
-      console.error("Error fetching messages:", error);
-    }
-  };
+  const fetchMessages = (ticketId: string) => loadSupportMessages(supabase, ticketId, setMessages);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -263,21 +245,7 @@ export function AdminSupport() {
         t.user_email?.toLowerCase().includes(searchQuery.toLowerCase()),
     );
 
-    // Sort
-    result.sort((a, b) => {
-      if (sortBy === "date") {
-        const dateA = new Date(a.created_at).getTime();
-        const dateB = new Date(b.created_at).getTime();
-        return sortOrder === "desc" ? dateB - dateA : dateA - dateB;
-      } else {
-        const priorityMap = { low: 1, medium: 2, high: 3 };
-        const prioA = priorityMap[a.priority] || 0;
-        const prioB = priorityMap[b.priority] || 0;
-        return sortOrder === "desc" ? prioB - prioA : prioA - prioB;
-      }
-    });
-
-    return result;
+    return sortSupportTickets(result, sortBy, sortOrder);
   }, [tickets, searchQuery, sortBy, sortOrder]);
 
   if (loading) {
