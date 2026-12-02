@@ -30,8 +30,11 @@ BEGIN
  EXCEPTION WHEN raise_exception THEN
   IF SQLERRM<>'AI_REQUEST_SETTLEMENT_PENDING' THEN RAISE; END IF;
  END;
- PERFORM public.settle_customer_ai_request((j->>'id')::uuid,lease,false,NULL,'test');
- IF public.prepare_customer_ai_account_deletion(u)->>'success'<>'true' OR EXISTS(SELECT 1 FROM public.customer_ai_requests WHERE user_id=u) THEN RAISE EXCEPTION 'request cleanup'; END IF;
+ r:=public.settle_customer_ai_request((j->>'id')::uuid,lease,false,NULL,'test');
+ IF r->>'status'<>'failed' THEN RAISE EXCEPTION 'settlement before deletion failed: %',r; END IF;
+ r:=public.prepare_customer_ai_account_deletion(u);
+ IF r->>'success'<>'true' THEN RAISE EXCEPTION 'deletion preparation failed: %',r; END IF;
+ IF EXISTS(SELECT 1 FROM public.customer_ai_requests WHERE user_id=u) THEN RAISE EXCEPTION 'request cleanup left rows'; END IF;
  IF public.enqueue_customer_ai_request(u,gen_random_uuid(),b,'copy','{}',h)->>'error'<>'AI_ACCOUNT_CLOSING' THEN RAISE EXCEPTION 'post-closure admission'; END IF;
  DELETE FROM public.profiles WHERE id=u;
  IF EXISTS(SELECT 1 FROM public.customer_ai_account_closures WHERE user_id=u) THEN RAISE EXCEPTION 'closure marker leaked'; END IF;
