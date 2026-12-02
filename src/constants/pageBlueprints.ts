@@ -236,7 +236,9 @@ const generatedServiceTitle = (value: string) =>
 const buildGeneratedHeroHeadline = (service: string, target: string, businessName: string) => {
   const serviceLead = cleanGeneratedText(service).replace(/[,.!?;:]+$/g, "");
   const targetLead = cleanGeneratedText(target).replace(/[,.!?;:]+$/g, "");
-  const combined = generatedHeadline(`${serviceLead.charAt(0).toUpperCase() + serviceLead.slice(1)} for ${targetLead}`);
+  const specificAudience = targetLead && !/^(?:(?:your|our|local|potential|prospective|new)\s+)?(?:customers?|clients?|people|businesses?|audience|visitors?)$/i.test(targetLead);
+  const title = serviceLead.charAt(0).toUpperCase() + serviceLead.slice(1);
+  const combined = specificAudience ? `${title} for ${targetLead}` : title;
   const combinedWords = combined.split(/\s+/).filter(Boolean).length;
 
   if (
@@ -247,7 +249,7 @@ const buildGeneratedHeroHeadline = (service: string, target: string, businessNam
   }
 
   const serviceOnly = clampGeneratedText(
-    serviceLead.charAt(0).toUpperCase() + serviceLead.slice(1),
+    title,
     WEBSITE_GENERATION_RULES.heroMaxWords,
     WEBSITE_GENERATION_RULES.heroMaxChars,
   );
@@ -864,7 +866,7 @@ const buildSectionContent = (
             || input.description
             || (input.sourceDriven
               ? `Explore ${generatedServiceTitle(service)} from ${businessName} in ${location}, with a clearer path to the information and next step customers need.`
-              : `${tone} ${generatedServiceTitle(service)} in ${location}, designed to help ${target} take the next step with confidence.`)
+              : `Explore ${generatedServiceTitle(service).toLowerCase()}${/to be confirmed|your area|service area/i.test(location) ? "" : ` in ${location}`}. Contact ${businessName} to discuss your needs.`)
           : input.sourceDriven
             ? ""
             : input.description
