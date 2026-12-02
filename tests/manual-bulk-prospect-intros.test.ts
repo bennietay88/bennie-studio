@@ -90,7 +90,8 @@ test("manual preview does not assert jurisdiction proof from missing fields", ()
 
 test("bulk preview retains drafts with missing CRM permission and requires evidence before dispatch", () => {
   const ui = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
-  assert.doesNotMatch(ui, /permissionReview.length|Permission review · Not sent|permission review · not sent/i);
+  assert.match(ui, /permissionReview.length/);
+  assert.match(ui, /awaiting recipient evidence/);
   assert.match(ui, /const ready = prepared\.filter\(\(row\) => !row\.permissionReason \|\| Boolean\(externalRecords\[/);
   assert.match(ui, /CONTACT_PERMISSION_NOT_VERIFIED/);
   assert.match(ui, /permissionReason: block \? describeSalesEmailPermissionBlockReason\(block\)/);
