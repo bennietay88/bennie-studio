@@ -41,11 +41,13 @@ test("bundle graph follows static imports once and includes the dashboard first-
 test("bundle audit uses gzip budgets for the initial entry and dashboard first view", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "bennie-bundle-budget-"));
   try {
-    const files = ["main.js", "react.js", "ui.js", "head.js", "layout.js", "overview.js", "chart.js"];
+    const files = ["main.js", "react.js", "ui.js", "head.js", "layout.js", "overview.js", "chart.js", "homepage.js", "private-shell.js"];
     for (const file of files) await writeFile(path.join(directory, file), "x".repeat(100));
     const manifest = {
-      main: { name: "main", file: "main.js", imports: ["react", "ui", "head"], dynamicImports: ["layout", "overview"] },
+      main: { name: "main", file: "main.js", imports: ["react", "ui", "head"], dynamicImports: ["src/components/DashboardLayout.tsx", "src/components/DashboardOverview.tsx", "src/components/BrandLedLandingPage.tsx", "src/components/PrivateDashboardRoutes.tsx"] },
       react: { file: "react.js" }, ui: { file: "ui.js" }, head: { file: "head.js" },
+      "src/components/BrandLedLandingPage.tsx": { file: "homepage.js", imports: ["main"] },
+      "src/components/PrivateDashboardRoutes.tsx": { file: "private-shell.js", imports: ["main"] },
       "src/components/DashboardLayout.tsx": { file: "layout.js", imports: ["main"] },
       "src/components/DashboardOverview.tsx": { file: "overview.js", imports: ["main"] },
       "src/components/DashboardOverviewAreaChart.tsx": { file: "chart.js", imports: ["main"] },
@@ -54,6 +56,13 @@ test("bundle audit uses gzip budgets for the initial entry and dashboard first v
     assert.equal(result.initial.gzipBytes > 0, true);
     assert.equal(result.dashboard.gzipBytes > result.initial.gzipBytes, true);
     assert.equal(result.dashboard.files.includes("chart.js"), true, "the dashboard audit includes the visible chart root");
+    assert.equal(result.homepage.files.includes("homepage.js"), true);
+    assert.equal(result.homepage.files.includes("private-shell.js"), false);
+    assert.equal(result.dashboard.files.includes("private-shell.js"), true);
+    assert.equal(result.initial.files.includes("homepage.js"), false);
+    assert.equal(result.homepage.targetBytes, 150_000);
+    assert.equal(result.initial.budgetBytes, 200_000);
+    assert.equal(result.dashboard.budgetBytes, 350_000);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
