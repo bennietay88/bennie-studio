@@ -150,7 +150,9 @@ export const inferBlueprintNiche = (value?: string) => {
   if (/clinic|dental|dentist|doctor|medical|health|wellness|spa|physio|therapy/.test(raw)) return "clinic";
   if (/contractor|renovation|repair|cleaning|pest|builder|construction|home service|local service|handyman|plumb|electric|roof|hvac|air[ -]?con|air condition|locksmith|landscap|garden|moving|removal|appliance|garage|painting|flooring|waterproof|carpentr/.test(raw)) return "contractor";
   if (/web agency|website agency|marketing agency|digital agency|web design|website design|web development|lead generation|seo agency|managed website/.test(raw)) return "agency";
-  if (/coach|consult|consultant|advisor|professional|speaker|trainer|corporate|saas|software/.test(raw)) return "consultant";
+  if (/tuition|childcare|preschool|school|education|learning cent(re|er)/.test(raw)) return "education";
+  if (/saas|software|it support|it services|technology company/.test(raw)) return "technology";
+  if (/coach|consult|consultant|advisor|professional|speaker|trainer|corporate/.test(raw)) return "consultant";
   if (/real estate|property|realtor|agent|listing/.test(raw)) return "real_estate";
   if (/law|legal|attorney|solicitor/.test(raw)) return "law";
   if (/boutique|retail|shop|fashion|jewelry|commerce/.test(raw)) return "boutique";
@@ -338,6 +340,16 @@ const expandBlueprintPages = (
 };
 
 const BLUEPRINTS: Record<string, Record<BlueprintPlanId, { pages: BlueprintPageSeed[] }>> = {
+  education: {
+    starter: {pages:[page("Home","","Introduce the programmes and invite an admissions enquiry.",["hero","services","about","faq","contact_form","final_cta"],"Request Consultation")]},
+    business: {pages:[page("Home","","Introduce the centre and its approach to learning.",["hero","services","about","faq","final_cta"],"Request Consultation"),page("Programmes","programmes","Present actual learning programmes and suitable students.",["hero","services","faq","final_cta"],"Request Consultation"),page("Admissions","contact","Invite parents to ask about enrolment and visits.",["hero","contact_form","faq","final_cta"],"Request Consultation")]},
+    growth: {pages:[page("Home","","Introduce the centre and its approach to learning.",["hero","services","about","faq","final_cta"],"Request Consultation"),page("Programmes","programmes","Present actual learning programmes.",["hero","services","faq","final_cta"],"Request Consultation"),page("About","about","Introduce the centre using approved information.",["hero","about","team","final_cta"],"Request Consultation"),page("Parent questions","faq","Answer practical questions about enrolment.",["hero","faq","final_cta"],"Request Consultation"),page("Admissions","contact","Invite enquiries about enrolment and visits.",["hero","contact_form","faq","final_cta"],"Request Consultation")]},
+  },
+  technology: {
+    starter: {pages:[page("Home","","Explain the product or IT service and invite a demo enquiry.",["hero","services","benefits","faq","contact_form","final_cta"],"Book Call")]},
+    business: {pages:[page("Home","","Explain the offer and route interested businesses to a demo.",["hero","services","benefits","faq","final_cta"],"Book Call"),page("Solutions","solutions","Explain actual capabilities and use cases.",["hero","services","benefits","faq","final_cta"],"Book Call"),page("Request a demo","book-call","Collect business requirements for a conversation.",["hero","contact_form","faq","final_cta"],"Book Call")]},
+    growth: {pages:[page("Home","","Explain the offer and route interested businesses to a demo.",["hero","services","benefits","faq","final_cta"],"Book Call"),page("Solutions","solutions","Explain actual capabilities and use cases.",["hero","services","benefits","faq","final_cta"],"Book Call"),page("About","about","Introduce the company using supplied business facts.",["hero","about","team","final_cta"],"Book Call"),page("FAQ","faq","Answer scope and integration questions.",["hero","faq","final_cta"],"Book Call"),page("Request a demo","book-call","Collect business requirements for a conversation.",["hero","contact_form","faq","final_cta"],"Book Call")]},
+  },
   restaurant: {
     starter: {
       pages: [
@@ -548,6 +560,8 @@ const BLUEPRINTS: Record<string, Record<BlueprintPlanId, { pages: BlueprintPageS
 };
 
 const PREMIUM_HOME_COMPOSITIONS: Record<string, SectionBlockType[]> = {
+  education:["hero","services","brand_story","team","testimonials","faq","final_cta"],
+  technology:["hero","highlights","services","benefits","process","trust","faq","final_cta"],
   restaurant: ["hero", "highlights", "services", "brand_story", "portfolio", "testimonials", "faq", "final_cta"],
   clinic: ["hero", "highlights", "services", "brand_story", "trust", "testimonials", "faq", "booking_cta", "final_cta"],
   contractor: ["hero", "trust", "services", "brand_story", "portfolio", "process", "testimonials", "faq", "final_cta"],
@@ -560,6 +574,8 @@ const PREMIUM_HOME_COMPOSITIONS: Record<string, SectionBlockType[]> = {
 };
 
 const BRAND_LED_HOME_COMPOSITIONS: Record<string, SectionBlockType[]> = {
+  education:["hero","brand_story","services","team","values","testimonials","faq","final_cta"],
+  technology:["hero","highlights","services","values","process","trust","brand_story","faq","final_cta"],
   restaurant: ["hero", "highlights", "brand_story", "services", "portfolio", "values", "testimonials", "insights", "faq", "final_cta"],
   clinic: ["hero", "highlights", "brand_story", "services", "values", "trust", "team", "insights", "faq", "booking_cta", "final_cta"],
   contractor: ["hero", "highlights", "brand_story", "services", "values", "portfolio", "process", "testimonials", "insights", "faq", "final_cta"],
@@ -1388,7 +1404,7 @@ const resolveSourceDrivenBlockPlan = (
     ];
   }
 
-  if (/^(treatments?|services?|menu|programs?|practice-areas?)$/.test(page.slug)) {
+  if (/^(treatments?|services?|menu|programmes?|programs?|solutions|practice-areas?)$/.test(page.slug)) {
     return ["hero", "services", ...(!richIdentity ? ["highlights" as SectionBlockType] : []), "faq", "final_cta"];
   }
 
