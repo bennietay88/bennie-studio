@@ -85,8 +85,8 @@ export function prepareManualBulkIntro(
   // Draft-only previews are not authorization to dispatch. The send endpoint independently verifies recipient eligibility.
   const permissionReason = options.draftOnly ? null : salesEmailPermissionBlockReason(prospect);
   if (permissionReason) return { ...base, kind: "permission_review", reason: describeSalesEmailPermissionBlockReason(permissionReason) };
-  if (!hasWebsiteProof(prospect)) return skip("Research and save a recent verified website finding first.");
-  const observation = String(prospect.website_finding || "").trim();
+  // A website finding enriches the first email; it is not an eligibility gate.
+  const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding || "").trim() : "";
   const firstName = String(prospect.contact_first_name || prospect.contact_name || "").trim().split(/\s+/)[0] || name + " team";
   const rendered = renderProspectEmailTemplate("intro", {
     first_name: firstName,
@@ -98,6 +98,6 @@ export function prepareManualBulkIntro(
     || /\{\{[^}]+\}\}|\[[^\]\n]{3,}\]/.test(rendered.subject + "\n" + rendered.body_text)) {
     return skip("Email template contains missing information. Fix the saved template before sending.");
   }
-  if (!rendered.body_text.includes(observation)) return skip("Saved introduction must include the verified observation.");
-  return { ...base, kind: "ready", subject: rendered.subject, bodyText: rendered.body_text, observation };
+  return { ...base, kind: "ready", subject: rendered.subject, bodyText: rendered.body_text,
+    observation: observation && rendered.body_text.includes(observation) ? observation : "" };
 }
