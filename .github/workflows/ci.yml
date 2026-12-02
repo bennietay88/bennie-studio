@@ -57,7 +57,7 @@ jobs:
               fi
             fi
           fi
-          if grep -Eq '^(src/(lib/(designConcepts|designPacks|designQa)\.ts|components/(DesignLab|WebsiteRenderer|PublicMarketingPages)\.tsx|constants/(pageBlueprints|designProfiles)\.ts)|e2e/design-lab\.spec\.ts)$' "$paths"; then
+          if grep -Eq '^(src/(lib/(designConcepts|designPacks|designQa)\.ts|components/(DesignLab|WebsiteRenderer|PublicMarketingPages|DesignPackHero)\.tsx|components/DesignPackHero\.css|constants/(pageBlueprints|designProfiles)\.ts)|e2e/design-lab\.spec\.ts)$' "$paths"; then
             echo "design_matrix=1" >> "$GITHUB_OUTPUT"
           else
             echo "design_matrix=0" >> "$GITHUB_OUTPUT"
@@ -159,7 +159,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
-      fail-fast: false
+      fail-fast: ${{ needs.scope.outputs.design_matrix == '1' }}
       matrix:
         shard: ${{ fromJSON(needs.scope.outputs.matrix || '[1]') }}
     steps:
@@ -201,7 +201,9 @@ jobs:
             full) ;;
             *) echo "Invalid test scope: $BROWSER_SCOPE"; exit 1 ;;
           esac
-          npm run e2e -- "${specs[@]}" --project=chromium-desktop --project=mobile-chromium --shard="$SHARD/$SHARDS"
+          limits=()
+          if [[ "$DESIGN_MATRIX" == 1 ]]; then limits+=(--max-failures=1); fi
+          npm run e2e -- "${specs[@]}" "${limits[@]}" --project=chromium-desktop --project=mobile-chromium --shard="$SHARD/$SHARDS"
       - name: Preserve design matrix screenshots
         if: always() && needs.scope.outputs.design_matrix == '1'
         uses: actions/upload-artifact@v4
@@ -213,7 +215,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
       - name: Preserve browser failure diagnostics
-        if: failure()
+        if: failure() && needs.scope.outputs.design_matrix != '1'
         uses: actions/upload-artifact@v4
         with:
           name: browser-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}

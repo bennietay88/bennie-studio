@@ -18,7 +18,7 @@
 .bt-website-renderer .bt-pack-editorial .bt-pack-shell { grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); }
 .bt-website-renderer .bt-pack-editorial .bt-pack-copy { border-top:1px solid var(--pack-ink); padding-top:26px; }
 .bt-website-renderer .bt-pack-editorial .bt-pack-visual { aspect-ratio:4/5; max-height:570px; }
-.bt-website-renderer .bt-pack-organic { background:var(--pack-paper); }
+.bt-website-renderer .bt-pack-organic { background:var(--pack-paper); color:var(--pack-on-paper); }
 .bt-website-renderer .bt-pack-organic .bt-pack-visual { grid-column:1; grid-row:1; aspect-ratio:1; border-radius:48% 48% 12px 12px; }
 .bt-website-renderer .bt-pack-organic .bt-pack-copy { grid-column:2; }
 .bt-website-renderer .bt-pack-cinematic { background:#15181c; color:#fff; }

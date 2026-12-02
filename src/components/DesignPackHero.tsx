@@ -17,7 +17,7 @@ export function DesignPackHero({packId,section,businessName,descriptor,primaryCo
  const {headline,subheadline,ctaText,imageUrl,imageAlt}=section.content||{};
  const colors=resolveAccessibleThemeColors(primaryColor,secondaryColor);
  const image=typeof imageUrl==="string"&&imageUrl.trim();
- const palette={"--pack-primary":colors.primarySurface,"--pack-on-primary":colors.primaryForeground,"--pack-ink":colors.primaryInk,"--pack-paper":secondaryColor,"--pack-display":displayFont||"inherit"} as React.CSSProperties;
+ const palette={"--pack-primary":colors.primarySurface,"--pack-on-primary":colors.primaryForeground,"--pack-ink":colors.primaryInk,"--pack-paper":colors.secondarySurface,"--pack-on-paper":colors.secondaryForeground,"--pack-display":displayFont||"inherit"} as React.CSSProperties;
  const dark=["cinematic","enterprise","bold"].includes(layout);
  return <section id="hero" data-pack-hero={layout} data-pack-image={image?"present":"none"} className={"bt-pack-hero bt-pack-"+layout+(image?" has-photo":" no-photo")} style={palette}>
    <div className="bt-pack-shell">

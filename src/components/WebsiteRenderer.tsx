@@ -1438,6 +1438,12 @@ export function WebsiteRenderer({
     secondaryColor: website?.theme?.secondaryColor || "#10b981",
     fontFamily: website?.theme?.fontFamily || "Inter, sans-serif",
     style: (website?.theme?.style || "modern") as any, // Use any briefly or the full union
+    // Preserve the versioned renderer contract; the normalized theme used
+    // below must not silently discard the selected pack.
+    designPackId: website.theme?.designPackId,
+    designPackVersion: website.theme?.designPackVersion,
+    displayFont: website.theme?.designPackVersion === "1.1.0" ? website.theme.displayFont : undefined,
+    bodyFont: website.theme?.designPackVersion === "1.1.0" ? website.theme.bodyFont : undefined,
     designProfile: website?.theme?.designProfile,
     typographyProfile: website?.theme?.typographyProfile,
     spacingProfile: website?.theme?.spacingProfile,
@@ -1789,6 +1795,7 @@ export function WebsiteRenderer({
         style={{ fontFamily: theme.fontFamily || "Inter, sans-serif", containerType: "inline-size", containerName: "customer-site" }}
         data-design-profile={designProfile.id}
         data-generation-mode={generationMode}
+        data-design-pack-id={theme.designPackId}
         data-design-pack-version={theme.designPackVersion}
         data-source-driven={theme.sourceDriven ? "true" : "false"}
         data-motion-profile={selectedMotionProfile}
@@ -3129,7 +3136,7 @@ export function WebsiteRenderer({
                     </motion.section>
                   );
                 case "hero":
-                  if (!theme.sourceDriven && theme.designPackVersion === "1.1.0" && theme.designPackId && PACK_HERO_COMPOSITIONS[theme.designPackId] && (!activePage?.slug || activePage.slug==="home")) {
+                  if (!website.theme?.sourceDriven && theme.designPackVersion === "1.1.0" && theme.designPackId && PACK_HERO_COMPOSITIONS[theme.designPackId] && (!activePage?.slug || activePage.slug==="home")) {
                     return <DesignPackHero key={section.id} packId={theme.designPackId} section={section} businessName={displayBusinessName} descriptor={displayBusinessDescriptor} primaryColor={theme.primaryColor} secondaryColor={theme.secondaryColor} displayFont={theme.displayFont || designProfile.displayFont} onAction={()=>handleButtonAction(section.content.ctaText||"Contact Us",section.content.buttonAction,{eventType:"hero_cta_clicked",sectionId:section.id})} onImageError={event=>applySectionImageFallback(event,section.content.fallbackImageUrl)}/>;
                   }
                   if (["brand_media", "editorial_split", "full_bleed_editorial", "statement_media", "source_brand_hero", "page_masthead"].includes(section.settings?.variant || "")) {

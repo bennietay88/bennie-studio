@@ -1,4 +1,7 @@
 import { test, expect } from "@playwright/test";
+// Independent visual studies can be distributed across shards; deterministic
+// layout regressions must fail immediately rather than repeat every case.
+test.describe.configure({mode:"parallel",retries:0});
 const industries=["renovation","dental","accounting","restaurant","software","wellness","photography","retail","education","it"];
 const layouts:Record<string,string[]>={renovation:["conversion","cinematic","bold"],dental:["clinical","editorial","minimal"],accounting:["editorial","minimal","enterprise"],restaurant:["hospitality","organic","cinematic"],software:["product","enterprise","minimal"],wellness:["organic","cinematic","clinical"],photography:["portfolio","bold","cinematic"],retail:["collection","cinematic","organic"],education:["organic","bold","editorial"],it:["enterprise","product","conversion"]};
 test("design lab compares actual renderer outputs",async({page})=>{
@@ -24,8 +27,9 @@ for(const industry of industries)for(const index of [0,1,2]){
   await page.evaluate(()=>document.fonts.ready);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
   await expect(renderer).not.toContainText(/Evidence before claims|Customer proof slots stay empty|The website structure is designed to answer/);
+  await expect(renderer).toHaveAttribute("data-design-pack-version","1.1.0",{timeout:3000});
   const hero=renderer.locator("[data-pack-hero]");
-  await expect(hero).toHaveAttribute("data-pack-hero",layouts[industry][index]);
+  await expect(hero).toHaveAttribute("data-pack-hero",layouts[industry][index],{timeout:3000});
   await expect(page.getByRole("dialog",{name:"Cookie preferences",exact:false})).toHaveCount(0);
   const heading=hero.locator("h1");
   await expect(heading).toBeVisible();
