@@ -21,12 +21,14 @@ test("Vercel only builds authorized main and release-candidate branches", () => 
   assert.ok(vercel.routes.some((route: { src?: string }) => route.src === "^/api(?:/(.*))?$"));
 });
 
-test("GitHub CI runs required checks for release, design, and Codex branches", () => {
+test("GitHub CI uses change-aware PR and main verification without duplicate development pushes", () => {
   assert.match(ci, /workflow_dispatch:/);
-  assert.match(ci, /push:[\s\S]*?branches:[\s\S]*?- main[\s\S]*?- 'release-candidate\/\*\*'[\s\S]*?- 'design\/\*\*'[\s\S]*?- 'codex\/\*\*'/);
-  assert.match(ci, /pull_request:/);
+  const triggers = ci.split("\non:\n")[1]?.split("\npermissions:")[0] || "";
+  assert.match(triggers, /^\s{2}pull_request:/m);
+  assert.match(triggers, /push:\s*\n\s+branches:\s*\n\s+- main\s*$/);
+  assert.doesNotMatch(triggers, /release-candidate\/\*\*|design\/\*\*|codex\/\*\*/);
   assert.match(ci, /concurrency:[\s\S]*?cancel-in-progress:\s*true/);
-  assert.match(ci, /jobs:\s*\n\s+verify:/);
+  assert.match(ci, /jobs:\s*\n\s+scope:/);
   assert.match(ci, /outputs:[\s\S]*?code_changed:/);
   assert.match(ci, /node scripts\/ci-scope\.mjs/);
   assert.match(ci, /git diff --no-renames --name-only/);
@@ -35,23 +37,38 @@ test("GitHub CI runs required checks for release, design, and Codex branches", (
     assert.equal(result.status, 0, result.stderr);
     return Object.fromEntries(result.stdout.trim().split("\n").map(line => line.split("=")));
   };
-  assert.equal(classify("README.md\n").code_changed, "false");
-  assert.equal(classify("src/styles/demoDesigns.css\n").browser_scope, "portfolio");
-  for (const paths of ["", "__full_regression__\n", "api/index.ts\n", "src/lib/permissions.ts\n", "src/styles/demoDesigns.css\npackage-lock.json\n"]) {
+  const docs = classify("README.md\n");
+  assert.equal(docs.code_changed, "false");
+  assert.equal(docs.sql_required, "false");
+  const portfolio = classify("src/styles/demoDesigns.css\n");
+  assert.equal(portfolio.browser_scope, "portfolio");
+  assert.equal(portfolio.unit_scope, "visual");
+  assert.equal(portfolio.sql_required, "false");
+  assert.deepEqual(JSON.parse(portfolio.matrix), [1]);
+  for (const paths of ["", "__full_regression__\n", "api/index.ts\n", "src/lib/permissions.ts\n", "src/styles/demoDesigns.css\npackage-lock.json\n", "supabase/migrations/new.sql\n", ".github/workflows/ci.yml\n"]) {
     const scope = classify(paths);
     assert.equal(scope.code_changed, "true");
     assert.equal(scope.browser_scope, "full");
+    assert.equal(scope.unit_scope, "full");
+    assert.equal(scope.sql_required, "true");
     assert.deepEqual(JSON.parse(scope.matrix), [1,2,3,4]);
   }
   const shard = ci.split("\n  browser-e2e-shard:\n")[1]?.split("\n  browser-e2e:\n")[0] || "";
-  assert.match(shard, /needs:\s*verify/);
-  assert.match(shard, /if: needs\.verify\.result == 'success' && needs\.verify\.outputs\.code_changed == 'true'/);
+  assert.match(shard, /needs: \[scope, verify\]/);
+  assert.match(shard, /if: needs\.verify\.result == 'success' && needs\.scope\.outputs\.code_changed == 'true' && needs\.scope\.outputs\.reused != 'true'/);
   assert.match(shard, /--project=chromium-desktop --project=mobile-chromium --shard=/);
   const gate = ci.split("\n  browser-e2e:\n")[1]?.split("\n  multi-site-sql:\n")[0] || "";
-  assert.match(gate, /needs: \[verify, browser-e2e-shard\]/);
+  assert.match(gate, /needs: \[scope, verify, browser-e2e-shard, multi-site-sql\]/);
+  assert.match(gate, /test "\$SCOPE_RESULT" = success/);
   assert.match(gate, /test "\$VERIFY" = success/);
   assert.match(gate, /test "\$BROWSER" = success/);
-  assert.match(ci, /schedule:\s*\n\s*-\s*cron:/);
+  assert.match(gate, /test "\$SQL_RESULT" = success/);
+  assert.match(gate, /test "\$SQL_RESULT" = skipped/);
+  const sql = ci.split("\n  multi-site-sql:\n")[1]?.split("\n  production-access-smoke:\n")[0] || "";
+  assert.match(sql, /if: needs\.scope\.outputs\.sql_required == 'true' && needs\.scope\.outputs\.reused != 'true'/);
+  assert.match(ci, /node scripts\/ci-reuse\.mjs "\$tree" "\$scope" "\$units" "\$sql"/);
+  assert.match(gate, /Record successful PR tree verification/);
+  assert.match(ci, /schedule:\s*\n\s*-\s*cron: '0 18 \* \* 0'/);
 });
 
 test("the separate preview-order QA workflow is manual-only to avoid duplicate pushes", () => {
