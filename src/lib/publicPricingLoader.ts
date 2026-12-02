@@ -1,7 +1,7 @@
 import type { CommercialMarket, CommercialProduct } from "./commercialPricing.js";
 
 type Payload = { products?: Array<Omit<CommercialProduct, "prices"> & { price?: CommercialProduct["prices"][number] | null }> };
-export function createPublicPricingLoader(fetcher: typeof fetch = (...args) => fetch(...args), timeoutMs = 8000) {
+export function createPublicPricingLoader(fetcher: typeof fetch = (input, init) => fetch(input, init), timeoutMs = 8000) {
   const pending = new Map<CommercialMarket, Promise<CommercialProduct[]>>();
   return (market: CommercialMarket): Promise<CommercialProduct[]> => {
     const existing = pending.get(market);

@@ -139,7 +139,7 @@ import { runFinalLaunchCrawler } from "../server/finalLaunchQa.js";
 import { isNewIntroOfferCustomer } from "./introOfferEligibility.js";
 import { resolveStripeCommercialPlan } from "../src/lib/stripeCommercialPlanMapping.js";
 import { shouldRunMonthlyReportSchedule } from "../src/lib/monthlyGrowthReportWorkflow.js";
-import { buildPlatformTrafficReport } from "../server/platformTrafficReport.js";
+import { buildPlatformTrafficReport, normalizeSqlTrafficReport } from "../server/platformTrafficReport.js";
 import { recordPaidServicePeriod } from "../server/paidServicePeriods.js";
 import { checkMonthlyEnquiryRoutes } from "../server/enquiryRouteChecks.js";
 import { generateMonthlyGrowthReportDrafts } from "../server/monthlyGrowthReports.js";
@@ -7442,6 +7442,17 @@ async function startServer() {
         const since = new Date(reportNow);
         since.setDate(since.getDate() - days);
         const sinceIso = since.toISOString();
+
+        // Opt in only after the migration and SQL/legacy parity checks pass.
+        if (process.env.PLATFORM_TRAFFIC_SQL_AGGREGATION === "true") {
+          const { data, error } = await supabaseAdmin.rpc("get_platform_traffic_report", {
+            p_since: sinceIso, p_until: reportNow.toISOString(), p_days: days,
+          });
+          if (!error) return res.json(normalizeSqlTrafficReport(data));
+          // During staggered release, only a missing RPC may use the legacy path.
+          if (!["PGRST202", "42883"].includes(String(error.code))) throw error;
+        }
+
 
         const fetchAllRows = async (buildQuery: (from: number, to: number) => any) => {
           const rows: any[] = [];

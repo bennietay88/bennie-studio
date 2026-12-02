@@ -1,5 +1,34 @@
 import { summarizePlatformTraffic } from "../src/lib/trafficAnalytics.js";
 
+const normalizeSource = (referrer?: string | null) => {
+  if (!referrer) return "Direct / unknown";
+  try {
+    const host = new URL(referrer).hostname.replace(/^www\./, "");
+    return host || "Direct / unknown";
+  } catch {
+    return String(referrer).slice(0, 60) || "Direct / unknown";
+  }
+};
+
+/** Keep JavaScript URL normalization identical on both legacy and SQL paths. */
+export function summarizeTrafficReferrers(rows: Array<{referrer?: string | null; count: number}>) {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const source = normalizeSource(row.referrer);
+    counts.set(source, (counts.get(source) || 0) + Number(row.count));
+  }
+  return [...counts].map(([source,count]) => ({source,count})).sort((a,b)=>b.count-a.count).slice(0,8);
+}
+
+export function normalizeSqlTrafficReport(payload: any) {
+  if (payload?.success !== true || !payload.aggregate || !Array.isArray(payload.topPages) ||
+      !Array.isArray(payload.trend) || !Array.isArray(payload.referrers) || !Array.isArray(payload.recentEvents)) {
+    throw new Error("INVALID_PLATFORM_TRAFFIC_REPORT");
+  }
+  const {referrers,...rest}=payload;
+  return {...rest,sources:summarizeTrafficReferrers(referrers)};
+}
+
 type TrafficRows = { pageViews: any[]; trackingEvents: any[]; profiles: any[]; businesses: any[]; leads: any[] };
 export function buildPlatformTrafficReport({ pageViews, trackingEvents, profiles, businesses, leads }: TrafficRows, days: number, now = new Date()) {
   const clickEventPattern = /(click|cta|whatsapp|call|email|booking|quote|checkout|form_submit|appointment)/i;
@@ -42,25 +71,7 @@ export function buildPlatformTrafficReport({ pageViews, trackingEvents, profiles
     date, views, uniques: visitors.size, clicks, registrations,
   }));
 
-  const normalizeSource = (referrer?: string | null) => {
-    if (!referrer) return "Direct / unknown";
-    try {
-      const host = new URL(referrer).hostname.replace(/^www\./, "");
-      return host || "Direct / unknown";
-    } catch {
-      return String(referrer).slice(0, 60) || "Direct / unknown";
-    }
-  };
-  const sources = Object.entries(
-    actualPageViews.reduce((acc: Record<string, number>, view) => {
-      const source = normalizeSource(view.referrer);
-      acc[source] = (acc[source] || 0) + 1;
-      return acc;
-    }, Object.create(null)),
-  )
-    .map(([source, count]) => ({ source, count }))
-    .sort((a, b) => Number(b.count) - Number(a.count))
-    .slice(0, 8);
+  const sources = summarizeTrafficReferrers(actualPageViews.map(view => ({ referrer: view.referrer, count: 1 })));
 
   const recentEvents = trackingEvents.slice(0, 12).map((event) => ({
     eventType: event.event_type || "event",
