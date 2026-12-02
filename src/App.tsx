@@ -369,6 +369,8 @@ function RouteReady(){
 function PublicRouteFallback(){
   const {pathname}=useLocation();
   if(document.documentElement.hasAttribute("data-bt-public-start")) return null;
+  // Never show the generic preparing-page skeleton on the homepage.
+  if(publicRouteKind(pathname)==="home") return null;
   if(!publicRouteKind(pathname)) return <LoadingFallback/>;
   return <div className="bt-public-route-skeleton" aria-label="Preparing page" role="status">
     <div className="bt-public-route-skeleton-nav"><a href="/">Bennie Studio</a><a href="/pricing">Pricing</a><a href="/generate-preview">Free website preview</a></div>

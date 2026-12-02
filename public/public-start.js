@@ -15,4 +15,15 @@
   } catch (_) {}
   document.documentElement.setAttribute("data-bt-public-start", "");
   shell.hidden = false;
+  // The generated homepage module is requested before React boots, only on the actual homepage.
+  if (actualPath === "/") {
+    var entry = document.currentScript && document.currentScript.getAttribute("data-bt-home-module");
+    if (entry && /^\/assets\/[A-Za-z0-9_.-]+\.js$/.test(entry)) {
+      var preload = document.createElement("link");
+      preload.rel = "modulepreload";
+      preload.href = entry;
+      preload.crossOrigin = "anonymous";
+      document.head.appendChild(preload);
+    }
+  }
 })();

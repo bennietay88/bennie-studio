@@ -14,3 +14,15 @@ test("dashboard never receives the public first-paint shell",async({page})=>{
   await page.goto("/dashboard",{waitUntil:"domcontentloaded"});
   await expect(page.locator("#bt-public-start")).toBeHidden();
 });
+
+test("homepage first paint shows the actual hero example rather than an empty loading panel",async({page})=>{
+  await page.route("**/assets/*.js", route=>route.abort());
+  await page.goto("/",{waitUntil:"domcontentloaded"});
+  const first=page.locator("#bt-public-start[data-bt-home]");
+  await expect(first.getByRole("heading",{name:"Websites that earn trust."})).toBeVisible();
+  await expect(first.getByText("Make the next quote feel easy.",{exact:true})).toBeVisible();
+  await expect(first.locator('img[src="/template-assets/flagship-renovation.jpg"]')).toBeVisible();
+  await expect(first.getByText("No card required",{exact:false})).toBeVisible();
+  await expect(first.locator(".bt-start-art")).toHaveCount(0);
+  await expect(page.getByRole("status",{name:"Preparing page"})).toHaveCount(0);
+});

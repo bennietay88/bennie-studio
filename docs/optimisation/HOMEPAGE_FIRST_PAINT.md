@@ -1,0 +1,5 @@
+# Homepage first-paint continuity
+
+The previous HTML shell used a simplified light gradient and empty artwork, visually distinct from the real homepage. Replace the blank art with the real default renovation design study, preserve headline, actual service assurances and usable links, and align first-paint typography, palette and responsive geometry to the existing homepage. The platform-only startup script prioritizes the emitted homepage module before React route rendering; do not preload it for authenticated or customer-domain routes. The homepage never renders the generic public-route skeleton. Keep static content until React route commit, including slow CMS; retain private and maintenance loading behavior.
+
+This is a static first-paint approximation of the existing hero, not a full SSR/hydration migration. Published CMS variations can still update the hero after the app starts. Browser regression checks cover the static page and a delayed homepage module, without removing existing checks. No outreach changes.

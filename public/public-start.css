@@ -21,3 +21,47 @@
 
 #bt-public-start .bt-start-interior{grid-template-columns:1fr;min-height:clamp(400px,65vh,640px)}
 #bt-public-start .bt-start-interior h1{max-width:900px;font-size:clamp(2.65rem,5vw,5rem)}
+
+/* Homepage first paint is the same editorial content, not a loading page.
+   Keep rules scoped so generated interior route shells are unaffected. */
+#bt-public-start[data-bt-home]{background:#f8fafc;color:#112038;font-family:"Geist Variable",Inter,"Helvetica Neue",Arial,system-ui,sans-serif}
+#bt-public-start[data-bt-home] .bt-start-nav{padding:0 max(24px,calc((100vw - 1280px)/2));gap:12px}
+#bt-public-start[data-bt-home] .bt-start-brand small{display:block;text-transform:uppercase;font-size:10px;letter-spacing:.1em;color:#475569}
+#bt-public-start[data-bt-home] .bt-start-header-actions{display:flex;align-items:center;gap:12px}
+#bt-public-start[data-bt-home] .bt-start-login{white-space:nowrap;color:#475569}
+#bt-public-start[data-bt-home] .bt-start-hero{width:min(calc(100% - 3rem),84rem);margin:auto;grid-template-columns:minmax(0,.97fr) minmax(0,1.03fr);gap:clamp(1.5rem,3.5vw,3.5rem);padding:clamp(1.25rem,3.1svh,3.5rem) 0;min-height:0;background:none}
+#bt-public-start[data-bt-home] .bt-start-kicker{color:#37526e;font-size:12px;letter-spacing:.09em}
+#bt-public-start[data-bt-home] .bt-start-kicker:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#2563eb;margin-right:10px}
+#bt-public-start[data-bt-home] h1{max-width:11.8ch;font-size:clamp(3rem,5vw,6rem);line-height:1.03;letter-spacing:-.06em;margin:1.1rem 0 1.2rem;font-weight:700}
+#bt-public-start[data-bt-home] h1 em{color:#224bbb}
+#bt-public-start[data-bt-home] .bt-start-hero p:not(.bt-start-kicker){color:#384d63;max-width:37rem;font-size:clamp(1.06rem,1.26vw,1.2rem);line-height:1.65}
+#bt-public-start[data-bt-home] .bt-start-actions{margin-top:1.4rem;gap:1.5rem}
+#bt-public-start[data-bt-home] .bt-start-cta{background:#1946c3;border-radius:3px}
+#bt-public-start[data-bt-home] .bt-start-assurances{list-style:none;padding:1.1rem 0 0;border-top:1px solid #cad5e1;margin:1.5rem 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;color:#43556a;font-size:14px;line-height:1.45}
+#bt-public-start .bt-start-study{margin:0;border:1px solid #27415a;border-radius:13px;background:#13263c;overflow:hidden;box-shadow:0 30px 60px -42px #14294488;color:#fff;min-width:0}
+#bt-public-start .bt-study-top{display:flex;justify-content:space-between;gap:8px;padding:.7rem 1rem;background:#10253a;color:#e4eef9;font-size:11px;font-weight:750;letter-spacing:.08em}
+#bt-public-start .bt-study-canvas{display:grid;place-items:center;min-height:clamp(280px,43svh,460px);padding:clamp(.85rem,2svh,2rem) clamp(.85rem,2.1vw,2.25rem);background:linear-gradient(145deg,#1c3955,#31577a)}
+#bt-public-start .bt-study-window{width:100%;max-width:620px;background:#fff;border-radius:4px;padding:6px 6px 0;color:#26362d;box-shadow:0 25px 55px #07172588}
+#bt-public-start .bt-study-browser,#bt-public-start .bt-study-nav,#bt-public-start .bt-study-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:.5rem .6rem;font-size:10px}
+#bt-public-start .bt-study-browser{color:#344b60}
+#bt-public-start .bt-study-nav{background:#f4f0e8;padding:.65rem .9rem}
+#bt-public-start .bt-study-nav strong{font-size:14px}
+#bt-public-start .bt-study-body{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);min-height:clamp(175px,28svh,290px);background:#f4f0e8}
+#bt-public-start .bt-study-body>div{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.5rem;padding:clamp(.75rem,1.6svh,1.45rem)}
+#bt-public-start .bt-study-body small{font-size:10px;letter-spacing:.06em;font-weight:700}
+#bt-public-start .bt-study-body strong{font-size:clamp(1.4rem,min(2.05vw,3.7svh),2.45rem);line-height:1.08;letter-spacing:-.035em}
+#bt-public-start[data-bt-home] .bt-study-body p{font-size:clamp(12px,1vw,15px);line-height:1.45;margin:0;color:#344039}
+#bt-public-start .bt-study-body img{width:100%;height:100%;min-height:0;object-fit:cover;display:block}
+#bt-public-start .bt-study-quote{display:inline-block;background:#37493d;color:white;padding:.5rem .7rem;font-size:12px;font-weight:650}
+#bt-public-start .bt-study-foot{background:#e9e4da;font-size:9px}
+#bt-public-start .bt-start-study figcaption{padding:clamp(.85rem,1.7svh,1.4rem);background:#122a42}
+#bt-public-start .bt-start-study figcaption small{color:#f7b46e;letter-spacing:.1em;font-weight:750;font-size:12px}
+#bt-public-start .bt-start-study figcaption strong{display:block;margin:.35rem 0;font-size:clamp(1.35rem,1.8vw,1.8rem);line-height:1.15}
+#bt-public-start[data-bt-home] .bt-start-study figcaption p{font-size:13px;color:#dae5f0;line-height:1.45;margin:.4rem 0}
+#bt-public-start .bt-start-study figcaption a{font-size:14px;text-decoration:underline;font-weight:700}
+@media(max-width:1279px){#bt-public-start[data-bt-home] nav,#bt-public-start[data-bt-home] .bt-start-login,#bt-public-start[data-bt-home] .bt-start-brand small{display:none}}
+@media(max-width:1060px){#bt-public-start[data-bt-home] .bt-start-hero{grid-template-columns:1fr;gap:1.5rem;padding:clamp(2.7rem,5vw,5rem) 0}#bt-public-start[data-bt-home] h1{font-size:clamp(2.9rem,6.9vw,5rem)}}
+@media(max-width:760px){#bt-public-start[data-bt-home] .bt-start-hero{width:calc(100% - 2rem);padding:2.7rem 0}#bt-public-start[data-bt-home] h1{font-size:clamp(2.8rem,10.1vw,4rem);max-width:13ch}#bt-public-start[data-bt-home] .bt-start-assurances{grid-template-columns:1fr 1fr}#bt-public-start .bt-study-nav span,#bt-public-start .bt-study-foot span{display:none}}
+@media(max-width:520px){#bt-public-start[data-bt-home] .bt-start-actions{display:grid;gap:1.1rem;text-align:center}#bt-public-start[data-bt-home] .bt-start-actions .bt-start-cta{justify-content:center}#bt-public-start[data-bt-home] .bt-start-header-actions .bt-start-cta{font-size:11px;min-height:44px;padding:8px 10px}}
+@media(max-width:420px){#bt-public-start[data-bt-home] .bt-start-assurances{grid-template-columns:1fr}#bt-public-start[data-bt-home] .bt-start-nav{padding:0 12px}}
+@media(min-width:1061px) and (max-height:780px){#bt-public-start[data-bt-home] h1{font-size:clamp(2.85rem,min(4.6vw,9svh),5.5rem)}#bt-public-start .bt-study-canvas{min-height:0}}

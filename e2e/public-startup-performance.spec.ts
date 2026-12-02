@@ -69,3 +69,20 @@ test("warm public navigation records transition to a visible route heading",asyn
  console.log("P1_WARM_NAVIGATION "+JSON.stringify({project:test.info().project.name,durationMs:elapsed}));
  await test.info().attach("warm-navigation",{body:JSON.stringify({durationMs:elapsed}),contentType:"application/json"});
 });
+
+test("slow homepage module retains editorial first paint until actual homepage commits",async({page})=>{
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  await page.route(/\/assets\/BrandLedLandingPage-[^/]+\.js(?:\?.*)?$/,async route=>{await gate;await route.continue();});
+  try{
+    await page.goto("/",{waitUntil:"domcontentloaded"});
+    const shell=page.locator("#bt-public-start[data-bt-home]");
+    await expect(shell).toBeVisible();
+    await expect(shell.getByText("Make the next quote feel easy.",{exact:true})).toBeVisible();
+    await expect(page.locator(".bt-public-route-skeleton")).toHaveCount(0);
+    await expect(page.getByText("Loading…",{exact:true})).toHaveCount(0);
+  }finally{release();}
+  await expect(page.locator("#root #c26-title")).toBeVisible();
+  await expect(page.locator("#bt-public-start")).toHaveCount(0);
+  await expect(page.locator("#root .sfn-signature")).toBeVisible();
+});
