@@ -8,7 +8,7 @@ import { applyDesignDirection, type DesignDirection } from "./designDirector";
  * renderer. Content, verified claims, contact details and publishing remain
  * owned by the website; switching a pack never generates fabricated evidence.
  */
-export type DesignPackId = "conversion_local" | "editorial_authority" | "organic_human";
+export type DesignPackId = "conversion_local" | "editorial_authority" | "organic_human" | "luxury_editorial" | "swiss_minimal" | "enterprise_corporate" | "technology_product" | "bold_creative" | "clinical_authority" | "creative_portfolio" | "hospitality_editorial" | "product_showcase";
 export type DesignPackStatus = "approved" | "candidate" | "retired";
 export type DesignPack = {
   id: DesignPackId;
@@ -62,6 +62,78 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     notes: ["Use genuine customer photography", "Keep booking/enquiry path readable", "Avoid decorative animation"],
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
+  luxury_editorial: {
+    id: "luxury_editorial", version: "1.0.0", status: "approved", label: "Luxury Editorial", description: "Luxury Editorial composition with distinct hero, service and proof treatments.",
+    bestFor: ["Interior design","Luxury property","Boutique"], profile: "editorial_luxury", primaryColor: "#342D25", secondaryColor: "#F6F0E6", fontFamily: DESIGN_PROFILES.editorial_luxury.bodyFont,
+    imageTreatment: "editorial", motion: "refined",
+    sections: {"hero":"full_bleed_editorial","services":"alternating","about":"editorial_story","testimonials":"editorial_quote","cta":"full_bleed","gallery":"masonry","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
+    notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
+    sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  swiss_minimal: {
+    id: "swiss_minimal", version: "1.0.0", status: "approved", label: "Swiss Minimalist", description: "Swiss Minimalist composition with distinct hero, service and proof treatments.",
+    bestFor: ["Consulting","Architecture","Professional services"], profile: "modern_minimal", primaryColor: "#1D272B", secondaryColor: "#F4F5F2", fontFamily: DESIGN_PROFILES.modern_minimal.bodyFont,
+    imageTreatment: "clean", motion: "none",
+    sections: {"hero":"minimal_statement","services":"minimal","about":"split_media_left","testimonials":"featured","cta":"minimal","gallery":"horizontal","features":"capability_matrix","faq":"accordion","proof":"certification_strip"},
+    notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
+    sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  enterprise_corporate: {
+    id: "enterprise_corporate", version: "1.0.0", status: "approved", label: "Enterprise Corporate", description: "Enterprise Corporate composition with distinct hero, service and proof treatments.",
+    bestFor: ["Corporate","B2B","Industrial"], profile: "brand_corporate", primaryColor: "#163052", secondaryColor: "#EAF1F7", fontFamily: DESIGN_PROFILES.brand_corporate.bodyFont,
+    imageTreatment: "editorial", motion: "subtle",
+    sections: {"hero":"brand_media","services":"brand_families","about":"split_media_right","testimonials":"featured","cta":"brand_band","gallery":"case_study","features":"bento","faq":"media_accordion","proof":"trust_strip"},
+    notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
+    sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  technology_product: {
+    id: "technology_product", version: "1.0.0", status: "approved", label: "Technology & SaaS", description: "Technology & SaaS composition with distinct hero, service and proof treatments.",
+    bestFor: ["Software","SaaS","Technology"], profile: "brand_corporate", primaryColor: "#332C75", secondaryColor: "#F0EEFF", fontFamily: DESIGN_PROFILES.brand_corporate.bodyFont,
+    imageTreatment: "clean", motion: "refined",
+    sections: {"hero":"statement_media","services":"image_grid","about":"split_media_left","testimonials":"review_grid","cta":"consultation","gallery":"case_study","features":"media_cards","faq":"editorial","proof":"metrics"},
+    notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
+    sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  bold_creative: {
+    id: "bold_creative", version: "1.0.0", status: "approved", label: "Bold Contemporary", description: "Bold Contemporary composition with distinct hero, service and proof treatments.",
+    bestFor: ["Fitness","Creative agency","Events"], profile: "bold_contemporary", primaryColor: "#292314", secondaryColor: "#F6EAB4", fontFamily: DESIGN_PROFILES.bold_contemporary.bodyFont,
+    imageTreatment: "clean", motion: "refined",
+    sections: {"hero":"full_bleed","services":"alternating","about":"split_media_right","testimonials":"proof_wall","cta":"brand_band","gallery":"horizontal","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
+    notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
+    sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  clinical_authority: {
+    id: "clinical_authority", version: "1.0.0", status: "approved", label: "Clinical Authority", description: "Clinical Authority composition with distinct hero, service and proof treatments.",
+    bestFor: ["Dental","Medical","Healthcare"], profile: "trust_authority", primaryColor: "#20515A", secondaryColor: "#EDF7F6", fontFamily: DESIGN_PROFILES.trust_authority.bodyFont,
+    imageTreatment: "clean", motion: "subtle",
+    sections: {"hero":"editorial_split","services":"image_grid","about":"founder_feature","testimonials":"featured","cta":"consultation","gallery":"case_study","features":"capability_matrix","faq":"accordion","proof":"certification_strip"},
+    notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
+    sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  creative_portfolio: {
+    id: "creative_portfolio", version: "1.0.0", status: "approved", label: "Creative Portfolio", description: "Creative Portfolio composition with distinct hero, service and proof treatments.",
+    bestFor: ["Photography","Design","Personal brand"], profile: "editorial_luxury", primaryColor: "#392D39", secondaryColor: "#F6EDF4", fontFamily: DESIGN_PROFILES.editorial_luxury.bodyFont,
+    imageTreatment: "editorial", motion: "refined",
+    sections: {"hero":"statement_media","services":"editorial_list","about":"editorial_story","testimonials":"editorial_quote","cta":"editorial","gallery":"masonry","features":"bento","faq":"media_accordion","proof":"trust_strip"},
+    notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
+    sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  hospitality_editorial: {
+    id: "hospitality_editorial", version: "1.0.0", status: "approved", label: "Premium Hospitality", description: "Premium Hospitality composition with distinct hero, service and proof treatments.",
+    bestFor: ["Restaurant","Hotel","Catering"], profile: "craft_organic", primaryColor: "#4A392B", secondaryColor: "#F7EDE0", fontFamily: DESIGN_PROFILES.craft_organic.bodyFont,
+    imageTreatment: "organic", motion: "refined",
+    sections: {"hero":"full_bleed_editorial","services":"image_grid","about":"split_media_right","testimonials":"slider","cta":"full_bleed","gallery":"horizontal","features":"media_cards","faq":"editorial","proof":"metrics"},
+    notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
+    sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  product_showcase: {
+    id: "product_showcase", version: "1.0.0", status: "approved", label: "Product Showcase", description: "Product Showcase composition with distinct hero, service and proof treatments.",
+    bestFor: ["Boutique","Retail","Florist"], profile: "modern_minimal", primaryColor: "#3E312C", secondaryColor: "#F7F2EC", fontFamily: DESIGN_PROFILES.modern_minimal.bodyFont,
+    imageTreatment: "clean", motion: "subtle",
+    sections: {"hero":"media_split","services":"alternating","about":"split_media_left","testimonials":"review_grid","cta":"minimal","gallery":"masonry","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
+    notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
+    sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
 };
 export const DESIGN_PACK_LIST = Object.values(DESIGN_PACKS);
 
@@ -110,15 +182,17 @@ export function applyDesignPack(website: Website, packId: DesignPackId): Website
       designPackId: pack.id,
       designPackVersion: pack.version,
       designProfile: pack.profile,
-      typographyProfile: profile.typography,
+      typographyProfile: website.theme.sourceDriven ? website.theme.typographyProfile : profile.typography,
       spacingProfile: profile.spacing,
       layoutDensity: profile.spacing,
       motionProfile: pack.motion,
       imageProfile: pack.imageTreatment,
       style: profile.defaultStyle,
-      primaryColor: pack.primaryColor,
-      secondaryColor: pack.secondaryColor,
-      fontFamily: pack.fontFamily,
+      primaryColor: website.theme.sourceDriven ? website.theme.primaryColor : pack.primaryColor,
+      secondaryColor: website.theme.sourceDriven ? website.theme.secondaryColor : pack.secondaryColor,
+      fontFamily: website.theme.sourceDriven ? website.theme.fontFamily : pack.fontFamily,
+      displayFont: website.theme.sourceDriven ? website.theme.displayFont : profile.displayFont,
+      bodyFont: website.theme.sourceDriven ? website.theme.bodyFont : profile.bodyFont,
     },
   };
 }
