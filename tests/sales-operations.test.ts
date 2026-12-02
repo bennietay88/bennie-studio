@@ -678,7 +678,7 @@ test("manual introductions and due staged follow-ups retain historical eligibili
     return {id:"manual-fixture-"+ ++sends};
   };
   const intro={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:websiteProof.website_finding,requestId:"manual-intro-historical",actorId:"admin",deliver};
-  await assert.rejects(sendDirectProspectOutreach(db as any,{...intro,bodyText:"No verified finding"},NOW),/OUTREACH_VERIFIED_FINDING_REQUIRED/);
+  await assert.rejects(sendDirectProspectOutreach(db as any,{...intro,observation:websiteProof.website_finding,bodyText:"No verified finding"},NOW),/OUTREACH_VERIFIED_FINDING_REQUIRED/);
   assert.equal(sends,0);
   await sendDirectProspectOutreach(db as any,intro,NOW);
   assert.equal(sends,1);
@@ -693,4 +693,17 @@ test("manual introductions and due staged follow-ups retain historical eligibili
   assert.equal(sends,2);
   assert.equal(db.tables.prospects[0].marketing_consent,false);
   assert.equal(db.tables.prospects[0].consent_timestamp,undefined);
+});
+
+
+test("manual bulk introduction dispatch accepts unknown website status with neutral copy", async () => {
+  const db = new MemoryDb({ prospects: [{ id: "p1", name: "Example Clinic", status: "qualified", outreach_status: "not_started", contact_email: "clinic@example.com", marketing_consent: false, website_status: "unknown", notes: "" }] });
+  let sends = 0;
+  const input = { prospectId: "p1", channel: "email" as const, templateId: "bulk-introduction", subject: "Hello", bodyText: "Hi Example Clinic team, Bennie Studio builds and manages websites.", observation: "", requestId: "neutral-bulk-intro", actorId: "admin", deliver: async () => { sends++; return { id: "neutral-provider-id" }; } };
+  await assert.rejects(sendDirectProspectOutreach(db as any, { ...input, observation: "Unverified website finding", bodyText: input.bodyText + " Unverified website finding" }, NOW), /OUTREACH_VERIFIED_FINDING_REQUIRED/);
+  assert.equal(sends, 0);
+  await sendDirectProspectOutreach(db as any, input, NOW);
+  assert.equal(sends, 1);
+  await sendDirectProspectOutreach(db as any, input, NOW);
+  assert.equal(sends, 1);
 });

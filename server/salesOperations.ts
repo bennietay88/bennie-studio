@@ -909,7 +909,18 @@ export async function sendDirectProspectOutreach(
       followUp,
     };
   }
-  if (input.channel === "email" && !input.replyToMessageId && !followUpStage && !input.experimentId && (!hasWebsiteProof(prospect, new Date(now)) || !input.bodyText.includes(String(prospect.website_finding).trim()))) throw new Error("OUTREACH_VERIFIED_FINDING_REQUIRED");
+  // Standard introductions may be neutral. When the caller supplies a website
+  // observation, still require a current, matching, source-backed finding.
+  // Keep the existing research requirement for all other research-led emails.
+  const standardIntro = bulkIntro || ["introduction", "general-introduction"].includes(String(input.templateId || ""));
+  const claimedObservation = String(input.observation || "").trim();
+  if (input.channel === "email" && !input.replyToMessageId && !followUpStage && !input.experimentId) {
+    const verifiedFinding = String(prospect.website_finding || "").trim();
+    if ((!standardIntro || claimedObservation) && (!hasWebsiteProof(prospect, new Date(now))
+      || !input.bodyText.includes(verifiedFinding) || (standardIntro && claimedObservation !== verifiedFinding))) {
+      throw new Error("OUTREACH_VERIFIED_FINDING_REQUIRED");
+    }
+  }
   if (!prior && !input.replyToMessageId && input.channel === "email" && !followUpStage) {
     const earliest = new Date(new Date(now).getTime() - 72 * 3_600_000).toISOString();
     const { data: recent } = checked(await db.from("sales_messages").select("id")
