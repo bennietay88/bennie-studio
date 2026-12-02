@@ -15,7 +15,6 @@ import {
 import { useAuth } from "./contexts/AuthContext";
 import { Globe } from "lucide-react";
 import { Button } from "./components/ui/button";
-import { Toaster } from "./components/ui/sonner";
 import { HelmetProvider, Helmet } from "react-helmet-async";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadingFallback } from "./components/LoadingFallback";
@@ -26,6 +25,7 @@ import { lazy } from "./lib/lazyRoute";
 import { getPublicSiteConfig } from "./lib/publicSiteConfigCache";
 import { publicRouteKind } from "./lib/publicRouteLoading";
 
+const Toaster = lazy(() => import("./components/ui/sonner").then(m => ({default:m.Toaster})));
 const CustomerDashboardRoute = lazy(() => import("./components/PrivateDashboardRoutes").then(m => ({default:m.CustomerDashboardRoute})));
 const AdminDashboardRoute = lazy(() => import("./components/PrivateDashboardRoutes").then(m => ({default:m.AdminDashboardRoute})));
 
@@ -595,7 +595,7 @@ export default function App() {
             `}
             </script>
           </Helmet>
-          <Toaster position="top-right" />
+          <Suspense fallback={null}><Toaster position="top-right" /></Suspense>
           <PublicNavigationPrefetch />
           <Suspense fallback={<PublicRouteFallback />}>
             <PublicRouteTransition>

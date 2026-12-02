@@ -97,6 +97,16 @@ jobs:
         run: |
           set -o pipefail
           env VITE_SUPABASE_URL=https://e2e.supabase.co VITE_SUPABASE_ANON_KEY=e2e-anon-key npm run build 2>&1 | tee /tmp/bennie-ci-build.log
+      - name: Refresh architecture inventory on full verification
+        if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
+        run: npm run audit:architecture:graph > /tmp/bennie-architecture-graph.json
+      - name: Record architecture inventory
+        if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: architecture-inventory
+          path: /tmp/bennie-architecture-graph.json
+          retention-days: 7
       - name: Run selected unit and domain regression suite
         if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
         env:
@@ -278,7 +288,7 @@ jobs:
           PGPASSWORD: isolated_test_only
         run: |
           set -euo pipefail
-          for file in supabase/rollout/tests/multi_site_fixture.sql supabase/rollout/multi_site_lifecycle.sql supabase/rollout/multi_site_admin.sql supabase/rollout/tests/multi_site_assertions.sql supabase/rollout/internal_owner_verification.sql supabase/rollout/tests/internal_owner_assertions.sql supabase/rollout/tests/external_outreach_assertions.sql supabase/rollout/tests/customer_ai_queue_fixture.sql supabase/migrations/20261129153000_idempotent_ai_credit_refunds.sql supabase/migrations/20261202030000_customer_ai_request_queue.sql supabase/rollout/tests/customer_ai_queue_assertions.sql; do
+          for file in supabase/rollout/tests/multi_site_fixture.sql supabase/rollout/multi_site_lifecycle.sql supabase/rollout/multi_site_admin.sql supabase/rollout/tests/multi_site_assertions.sql supabase/rollout/internal_owner_verification.sql supabase/rollout/tests/internal_owner_assertions.sql supabase/rollout/tests/external_outreach_assertions.sql supabase/rollout/tests/customer_ai_queue_fixture.sql supabase/migrations/20261129153000_idempotent_ai_credit_refunds.sql supabase/migrations/20261202030000_customer_ai_request_queue.sql supabase/rollout/tests/customer_ai_queue_assertions.sql supabase/migrations/20261202033000_customer_ai_queue_admission.sql supabase/rollout/tests/customer_ai_queue_admission_assertions.sql; do
             psql -h 127.0.0.1 -U postgres -d multisite_test -v ON_ERROR_STOP=1 -f "$file"
           done
 

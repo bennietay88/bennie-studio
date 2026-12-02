@@ -49,20 +49,22 @@ export function registerCustomerAiUsageRoutes({ app, authenticate, aiAccessGuard
       // Display the same active or trial plan allowance checked by aiAccessGuard.
       const defaultBalance = virtualAiCreditBalance((subscription as any)?.plans?.monthly_credit_limit);
 
-      const { data: daily } = await supabaseAdmin
+      const { data: daily, error: dailyError } = await supabaseAdmin
         .from("ai_daily_usage")
         .select("*")
         .eq("user_id", userId)
         .eq("usage_date", new Date().toISOString().split("T")[0])
         .maybeSingle();
 
-      const { data: logs } = await supabaseAdmin
+      const { data: logs, error: logsError } = await supabaseAdmin
         .from("ai_generation_logs")
         .select("*")
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(10);
 
+      if (dailyError || logsError) return res.status(503).json({ error: "Failed to fetch usage data" });
+      res.setHeader?.("Cache-Control", "private, no-store");
       res.json({
         topupsEnabled: (await refreshLaunchFlags()).ai_credit_topups_enabled,
         balance: balance || defaultBalance,

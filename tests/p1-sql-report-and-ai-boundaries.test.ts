@@ -13,7 +13,8 @@ test("SQL reporting defaults on with rollback and service_role-only access",()=>
  const api=readFileSync("api/index.ts","utf8");
  const sql=readFileSync("supabase/migrations/20261202020000_platform_traffic_report.sql","utf8");
  const route=readFileSync("server/platformTrafficRoutes.ts","utf8");
- assert.match(api,/createPlatformTrafficHandler\(supabaseAdmin, safeErrorMessage\)/);
+ assert.match(api,/registerPlatformMetricsRoutes\(/);
+ assert.match(readFileSync("server/platformMetricsRoutes.ts","utf8"),/createPlatformTrafficHandler\(supabaseAdmin, safeErrorMessage\)/);
  assert.match(route,/return value !== "false"/);
  assert.match(sql,/security invoker set search_path = ''/i);
  assert.match(sql,/revoke all on function[\s\S]*from public,anon,authenticated/i);

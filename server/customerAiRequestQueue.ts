@@ -92,6 +92,10 @@ export function registerCustomerAiQueueRoutes({app,supabaseAdmin:db,authenticate
   if(data.project_id){try{await assertBusinessAccess(req.user.id,data.project_id);}catch(e){handleAccessError(res,e);return null;}}
   return data;
  };
+ app.get("/api/ai/queue-capability",authenticate,aiAccessGuard,limit,(req:any,res:any)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  return res.json({enabled:enabled()&&dispatchConfigured()&&!req.aiInternal});
+ });
  app.post("/api/ai/generate-async",authenticate,aiAccessGuard,limit,async(req:any,res:any)=>{
   res.setHeader("Cache-Control","private, no-store");
   if(!enabled()||!dispatchConfigured())return res.status(503).json({error:"AI_ASYNC_UNAVAILABLE"});
@@ -101,10 +105,14 @@ export function registerCustomerAiQueueRoutes({app,supabaseAdmin:db,authenticate
   try{
    if(body.project_id){try{await assertBusinessAccess(req.user.id,body.project_id);}catch(e){return handleAccessError(res,e);}}
    const hash=aiRequestFingerprint(body);
-   const {error}=await db.from("customer_ai_requests").upsert({
-    user_id:req.user.id,request_id:body.request_id,project_id:body.project_id||null,feature_key:body.feature_key,payload:body,payload_hash:hash,
-   },{onConflict:"user_id,request_id",ignoreDuplicates:true});
+   const {data:admission,error}=await db.rpc("enqueue_customer_ai_request",{
+    p_user_id:req.user.id,p_request_id:body.request_id,p_project_id:body.project_id||null,
+    p_feature_key:body.feature_key,p_payload:body,p_payload_hash:hash,
+   });
    if(error)throw error;
+   if(admission?.error==="AI_QUEUE_CAPACITY")return res.status(429).json({error:"AI queue capacity reached. Finish existing requests before starting another."});
+   if(admission?.error==="AI_REQUEST_IDENTITY_MISMATCH")return res.status(409).json({error:admission.error});
+   if(admission?.success!==true)throw Error("AI_QUEUE_ADMISSION_FAILED");
    const {data:row,error:readError}=await db.from("customer_ai_requests").select(columns).eq("user_id",req.user.id).eq("request_id",body.request_id).single();
    if(readError)throw readError;
    if(row.payload_hash!==hash)return res.status(409).json({error:"AI_REQUEST_IDENTITY_MISMATCH"});

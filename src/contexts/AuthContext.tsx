@@ -8,7 +8,7 @@ import type { User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "../lib/supabaseConfig";
 import { publicRouteKind } from "../lib/publicRouteLoading";
 import { UserProfile, UserRole } from "../types";
-import { toast } from "sonner";
+const notify = async (kind: "success" | "error", message: string) => { try { (await import("sonner")).toast[kind](message); } catch { /* Notification failure must not interrupt authentication. */ } };
 
 interface AuthContextType {
   user: User | null;
@@ -276,7 +276,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!isSupabaseConfigured) {
       const message = "Authentication is currently unavailable. Please try again later.";
       setError(message);
-      toast.error(message);
+      void notify("error", message);
       return;
     }
     try {
@@ -285,11 +285,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) throw error;
-      toast.success("Password reset email sent!");
+      void notify("success", "Password reset email sent!");
     } catch (err: any) {
       console.error("Reset password error:", err);
       setError(err.message);
-      toast.error(err.message);
+      void notify("error", err.message);
     }
   };
 
@@ -302,18 +302,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!isSupabaseConfigured) {
       const message = "Authentication is currently unavailable. Please try again later.";
       setError(message);
-      toast.error(message);
+      void notify("error", message);
       return;
     }
     try {
       const supabase = await loadSupabase();
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
-      toast.success("Password updated successfully!");
+      void notify("success", "Password updated successfully!");
     } catch (err: any) {
       console.error("Update password error:", err);
       setError(err.message);
-      toast.error(err.message);
+      void notify("error", err.message);
     }
   };
 

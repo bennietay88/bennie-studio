@@ -1,6 +1,7 @@
 
 import { supabase } from "./supabase";
 import axios from "axios";
+import { isCustomerAiQueueAvailable, runCustomerAiQueued } from "./customerAiQueueClient";
 import { getCustomerSiteCapabilityPrompt } from "../constants/customerSiteCapabilities";
 
 // TypeScript definitions moved from constants to ensure availability
@@ -86,6 +87,8 @@ export async function askAI(
     isJson?: boolean;
     maxRetries?: number;
     featureKey?: string;
+    signal?: AbortSignal;
+    onQueued?: (jobId: string) => void;
   } = {},
 ) {
   const maxRetries = options.maxRetries ?? 2;
@@ -95,33 +98,45 @@ export async function askAI(
   // Map useCase to feature_key if not provided
   const featureKey = options.featureKey || (useCase === "synthesis" ? "website_draft" : "rewrite_section");
 
+  const payload = {
+    project_id: options.businessId,
+    website_id: options.websiteId,
+    request_id: requestId,
+    feature_key: featureKey,
+    input: {
+      prompt,
+      systemMessage: options.systemMessage,
+      isJson: options.isJson,
+      // @ts-ignore - Extra context for fallback synthesis
+      context: options.context
+    }
+  };
+  const { data: { session: initialSession } } = await supabase.auth.getSession();
+  if (!initialSession) throw new Error("AUTH_REQUIRED");
+  const asyncMode = await isCustomerAiQueueAvailable(initialSession.access_token, options.signal);
+  if (asyncMode) {
+    const queued = await runCustomerAiQueued(payload, async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session || session.user.id !== initialSession.user.id) throw new Error("AUTH_REQUIRED");
+      return session.access_token;
+    }, { signal: options.signal, onQueued: options.onQueued });
+    const output = queued.output;
+    if (options.isJson && typeof output === "string") {
+      try { return JSON.parse(repairJSON(output)); } catch { return JSON.parse(cleanAIResponse(output)); }
+    }
+    return output;
+  }
+
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error("AUTH_REQUIRED");
 
-      const response = await axios.post(
-        "/api/ai/generate",
-        {
-          project_id: options.businessId,
-          website_id: options.websiteId,
-          request_id: requestId,
-          feature_key: featureKey,
-          input: {
-            prompt,
-            systemMessage: options.systemMessage,
-            isJson: options.isJson,
-            // @ts-ignore - Extra context for fallback synthesis
-            context: options.context
-          }
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-          },
-          timeout: 120000 
-        }
-      );
+      const response = await axios.post("/api/ai/generate", payload, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        timeout: 120000,
+        signal: options.signal,
+      });
 
       const result = response.data.output;
       
@@ -135,6 +150,7 @@ export async function askAI(
 
       return result;
     } catch (error: any) {
+      if (options.signal?.aborted) throw error;
       lastError = error;
       const apiError = error.response?.data?.error || error.response?.data?.message || error.message;
       
