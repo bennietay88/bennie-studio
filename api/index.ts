@@ -139,7 +139,7 @@ import { runFinalLaunchCrawler } from "../server/finalLaunchQa.js";
 import { isNewIntroOfferCustomer } from "./introOfferEligibility.js";
 import { resolveStripeCommercialPlan } from "../src/lib/stripeCommercialPlanMapping.js";
 import { shouldRunMonthlyReportSchedule } from "../src/lib/monthlyGrowthReportWorkflow.js";
-import { buildPlatformTrafficReport, normalizeSqlTrafficReport } from "../server/platformTrafficReport.js";
+import { createPlatformTrafficHandler } from "../server/platformTrafficRoutes.js";
 import { recordPaidServicePeriod } from "../server/paidServicePeriods.js";
 import { checkMonthlyEnquiryRoutes } from "../server/enquiryRouteChecks.js";
 import { generateMonthlyGrowthReportDrafts } from "../server/monthlyGrowthReports.js";
@@ -7434,109 +7434,7 @@ async function startServer() {
     "/api/platform/traffic-metrics",
     authenticate,
     superAdminOnly,
-    async (req, res) => {
-      try {
-        const requestedDays = parseInt(req.query.days as string) || 30;
-        const days = Math.min(90, Math.max(1, requestedDays));
-        const reportNow = new Date();
-        const since = new Date(reportNow);
-        since.setDate(since.getDate() - days);
-        const sinceIso = since.toISOString();
-
-        // Opt in only after the migration and SQL/legacy parity checks pass.
-        if (process.env.PLATFORM_TRAFFIC_SQL_AGGREGATION === "true") {
-          const { data, error } = await supabaseAdmin.rpc("get_platform_traffic_report", {
-            p_since: sinceIso, p_until: reportNow.toISOString(), p_days: days,
-          });
-          if (!error) return res.json(normalizeSqlTrafficReport(data));
-          // During staggered release, only a missing RPC may use the legacy path.
-          if (!["PGRST202", "42883"].includes(String(error.code))) throw error;
-        }
-
-
-        const fetchAllRows = async (buildQuery: (from: number, to: number) => any) => {
-          const rows: any[] = [];
-          const pageSize = 1000;
-          for (let from = 0; ; from += pageSize) {
-            const { data, error } = await buildQuery(from, from + pageSize - 1);
-            if (error) throw error;
-            const page = data || [];
-            rows.push(...page);
-            if (page.length < pageSize) break;
-          }
-          return rows;
-        };
-
-        const [
-          pageViewsResult,
-          trackingEventsResult,
-          profilesResult,
-          businessesResult,
-          leadsResult,
-        ] = await Promise.allSettled([
-          fetchAllRows((from, to) => supabaseAdmin
-            .from("page_views")
-            .select("visitor_id, session_id, page_path, referrer, created_at")
-            .gte("created_at", sinceIso)
-            .lte("created_at", reportNow.toISOString())
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false })
-            .range(from, to)),
-          fetchAllRows((from, to) => supabaseAdmin
-            .from("tracking_events")
-            .select("event_type, source_platform, source_page, metadata, created_at")
-            .gte("created_at", sinceIso)
-            .lte("created_at", reportNow.toISOString())
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false })
-            .range(from, to)),
-          fetchAllRows((from, to) => supabaseAdmin
-            .from("profiles")
-            .select("id, created_at")
-            .gte("created_at", sinceIso)
-            .lte("created_at", reportNow.toISOString())
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false })
-            .range(from, to)),
-          fetchAllRows((from, to) => supabaseAdmin
-            .from("businesses")
-            .select("id, created_at")
-            .gte("created_at", sinceIso)
-            .lte("created_at", reportNow.toISOString())
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false })
-            .range(from, to)),
-          fetchAllRows((from, to) => supabaseAdmin
-            .from("leads")
-            .select("id, source, status, visitor_id, created_at")
-            .gte("created_at", sinceIso)
-            .lte("created_at", reportNow.toISOString())
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false })
-            .range(from, to)),
-        ]);
-
-        const unwrapRows = <T = any>(result: PromiseSettledResult<any>): T[] => {
-          if (result.status !== "fulfilled") return [];
-          if (Array.isArray(result.value)) return result.value;
-          if (result.value?.error) {
-            console.warn("Traffic metric source unavailable:", result.value.error.message);
-            return [];
-          }
-          return result.value?.data || [];
-        };
-
-        const pageViews = unwrapRows<any>(pageViewsResult);
-        const trackingEvents = unwrapRows<any>(trackingEventsResult);
-        const profiles = unwrapRows<any>(profilesResult);
-        const businesses = unwrapRows<any>(businessesResult);
-        const leads = unwrapRows<any>(leadsResult);
-        return res.json(buildPlatformTrafficReport({ pageViews, trackingEvents, profiles, businesses, leads }, days, reportNow));
-      } catch (error: any) {
-        console.error("Traffic metrics error:", error);
-        res.status(500).json({ error: safeErrorMessage(error) });
-      }
-    },
+    createPlatformTrafficHandler(supabaseAdmin, safeErrorMessage),
   );
 
   app.get(

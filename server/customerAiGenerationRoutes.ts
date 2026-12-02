@@ -295,6 +295,7 @@ export function registerCustomerAiGenerationRoutes({
           model: selectedModel,
           credits_charged: refunded ? 0 : deductionResult.credits_charged,
           status: "failed",
+          provenance: { request_id, debit_id: deductionResult.debit_id || null, credits_refunded: refunded },
           error_message: String(aiError?.message || "AI provider failure").slice(0, 1000),
         });
         if (shouldFallback) {
@@ -349,7 +350,8 @@ export function registerCustomerAiGenerationRoutes({
             ? ((aiResponse.usage.promptTokens * 0.20) + (aiResponse.usage.completionTokens * 1.20)) / 1_000_000
             : null,
         credits_charged: deductionResult.credits_charged,
-        status: "success"
+        status: "success",
+        provenance: { request_id, debit_id: deductionResult.debit_id || null }
       });
 
       res.json({

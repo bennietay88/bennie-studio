@@ -22,3 +22,11 @@ Both tools reject non-loopback URLs and require the explicit test-fixture health
 - Prepared service-role-only SQL aggregation migration with opt-in application flag PLATFORM_TRAFFIC_SQL_AGGREGATION. Default remains legacy until database migration, SQL/legacy parity, role tests and representative query plans pass. No migration is applied here. Exact tie ordering and SQL JSON metadata conversion should be compared before activation.
 - AI queue activation still requires durable result storage, worker crash/debit/refund reconciliation, scoped job result permissions, cancellation, lease recovery and isolated paid-flow tests. Do not enable the unsupported legacy ai_generation type merely to tick a checklist.
 - Keep PR #57 as the single CI candidate. No manual Vercel deployment, no live payment or production load tests.
+
+## Production follow-through
+- Production 0626a8d, 873/873 release tests passed, no audit vulnerabilities.
+- SQL reporting function installed in production as 20261202023329_platform_traffic_report (repository file 20261202020000_platform_traffic_report.sql; same definition, do not reapply blindly). All 48 read-only window/count checks passed, service-role-only EXECUTE verified. 30-day serialized report 20,338 bytes versus page-view projections alone 938,716 bytes (97.8% less; not measured network billing). No customer rows changed.
+- Next release defaults to SQL, with explicit PLATFORM_TRAFFIC_SQL_AGGREGATION=false rollback and fallback only for missing RPC. Legacy reads now fail closed on source error; no false empty totals.
+- Sampled 5% website-cache outcome-only telemetry, no IDs, hosts or content. Browser metrics and 18-request/6-concurrency fixture load sample integrated in existing full E2E; no separate workflow or deployment.
+- Customer generation logs link request and debit IDs; failure logs also record refund outcome. The paid background queue remains deliberately disabled pending durable result/lease/reconciliation acceptance; no live paid tests.
+- Real production browser INP/LCP, field cache hit rates, CI main-receipt reuse, actual cost savings and historical CLI parity remain unverified. SQL migration ledger mapping noted above; production activation requires this release to pass CI and deploy.
