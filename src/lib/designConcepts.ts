@@ -33,7 +33,7 @@ export function composeDesignConcept(website: Website, packId: DesignPackId, pre
   };
   return {
     ...packed,
-    theme: preserveBrand ? { ...packed.theme, primaryColor: website.theme.primaryColor, secondaryColor: website.theme.secondaryColor } : packed.theme,
+    theme: website.theme.sourceDriven ? { ...website.theme, designPackId:packId, designPackVersion:packed.theme.designPackVersion } : preserveBrand ? { ...packed.theme, primaryColor: website.theme.primaryColor, secondaryColor: website.theme.secondaryColor } : packed.theme,
     // Source-driven layouts have identity/evidence constraints; preserve their sequence.
     pages: packed.pages.map((page, index) => index === 0 && !website.theme.sourceDriven
       ? { ...page, sections: [...page.sections].sort((a,b) => rankSection(a)-rankSection(b)) }
