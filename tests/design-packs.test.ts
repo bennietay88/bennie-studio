@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { parseDesignDirection } from "../src/lib/designDirector.ts";
 import { DESIGN_PACK_LIST, DESIGN_PACKS, applyDesignPack, applyApprovedDesignDirection, assessDesignPackRelease, recommendDesignPack } from "../src/lib/designPacks.ts";
 
-test("three stable approved design packs have valid renderer variants", () => {
-  assert.equal(DESIGN_PACK_LIST.length, 3);
+test("twelve stable approved design packs have valid renderer variants", () => {
+  assert.equal(DESIGN_PACK_LIST.length, 12);
   for (const pack of DESIGN_PACK_LIST) {
     assert.equal(pack.status, "approved");
     assert.deepEqual(assessDesignPackRelease(pack), []);
