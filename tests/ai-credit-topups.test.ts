@@ -11,7 +11,7 @@ const session = {
   payment_intent: "pi_12345678901234567890",
   amount_total: 4900,
   currency: "usd",
-  metadata: { businessId, credits: "25" },
+  metadata: { businessId, credits: "25", creditPriceId: "price_credits_25", creditOwnerId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
 };
 
 function mockDb(options: { result?: any; rpcError?: any; setting?: any; historyError?: any } = {}) {
@@ -50,7 +50,7 @@ test("unpaid sessions wait for the async payment success event without reading o
 test("top-up validates trusted identifiers and a single line item before grant", async () => {
   const { db, calls } = mockDb();
   await assert.rejects(applyStripeCreditTopup(db, { ...session, metadata: { businessId: "bad" } }, eventId, async () => ({ data: [] })), /CREDIT_TOPUP_BUSINESS_INVALID/);
-  await assert.rejects(applyStripeCreditTopup(db, session, eventId, async () => ({ data: [{ price: { id: "price_credits_25" } }], has_more: true })), /CREDIT_TOPUP_LINE_ITEMS_INVALID/);
+  await assert.rejects(applyStripeCreditTopup(db, session, eventId, async () => ({ data: [{ price: { id: "price_credits_25" }, quantity: 1 }], has_more: true })), /CREDIT_TOPUP_LINE_ITEMS_INVALID/);
   assert.equal(calls.length, 0);
 });
 
@@ -58,7 +58,7 @@ test("grant RPC is scoped to event and checkout session without a redundant hist
   const { db, calls } = mockDb();
   const result = await applyStripeCreditTopup(db, session, eventId, async (id) => {
     assert.equal(id, session.id);
-    return { data: [{ price: { id: "price_credits_25" } }], has_more: false };
+    return { data: [{ price: { id: "price_credits_25" }, quantity: 1 }], has_more: false };
   });
   const grant = calls.find((call) => call.method === "rpc");
   assert.equal(grant?.table, "grant_ai_credit_topup");
@@ -68,7 +68,7 @@ test("grant RPC is scoped to event and checkout session without a redundant hist
     p_stripe_event_id: eventId,
     p_checkout_session_id: session.id,
     p_payment_intent_id: session.payment_intent,
-    p_metadata: { priceId: "price_credits_25", amountTotal: 4900, currency: "usd" },
+    p_metadata: { priceId: "price_credits_25", amountTotal: 4900, currency: "usd", ownerId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
   });
   assert.equal(result.granted, true);
   assert.equal(calls.filter((call) => call.method === "insert" && call.table === "billing_history").length, 0);
@@ -76,7 +76,7 @@ test("grant RPC is scoped to event and checkout session without a redundant hist
 
 test("duplicate delivery does not write a legacy billing row", async () => {
   const { db, calls } = mockDb({ result: { success: true, duplicate: true, credits_added: 0 } });
-  const result = await applyStripeCreditTopup(db, session, eventId, async () => ({ data: [{ price: { id: "price_credits_25" } }] }));
+  const result = await applyStripeCreditTopup(db, session, eventId, async () => ({ data: [{ price: { id: "price_credits_25" }, quantity: 1 }] }));
   assert.equal(result.granted, false);
   assert.equal(result.duplicate, true);
   assert.equal(calls.filter((call) => call.method === "insert" && call.table === "billing_history").length, 0);
@@ -84,9 +84,9 @@ test("duplicate delivery does not write a legacy billing row", async () => {
 
 test("invalid amounts and RPC failures fail closed", async () => {
   const invalid = mockDb({ setting: { content: { bundles: [{ priceId: "price_credits_25", amount: 0 }] } } });
-  await assert.rejects(applyStripeCreditTopup(invalid.db, session, eventId, async () => ({ data: [{ price: { id: "price_credits_25" } }] })), /CREDIT_TOPUP_AMOUNT_INVALID/);
+  await assert.rejects(applyStripeCreditTopup(invalid.db, session, eventId, async () => ({ data: [{ price: { id: "price_credits_25" }, quantity: 1 }] })), /CREDIT_TOPUP_AMOUNT_INVALID/);
   const failed = mockDb({ rpcError: new Error("RPC unavailable") });
-  await assert.rejects(applyStripeCreditTopup(failed.db, session, eventId, async () => ({ data: [{ price: { id: "price_credits_25" } }] })), /RPC unavailable/);
+  await assert.rejects(applyStripeCreditTopup(failed.db, session, eventId, async () => ({ data: [{ price: { id: "price_credits_25" }, quantity: 1 }] })), /RPC unavailable/);
 });
 
 test("migration grants exactly once atomically and only to service_role", async () => {

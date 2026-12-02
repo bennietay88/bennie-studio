@@ -4,7 +4,7 @@ BEGIN
  INSERT INTO public.businesses(id,owner_id,plan,status,subscription_status) VALUES(b,u,'starter','active','active');
  INSERT INTO public.profiles(id,business_id,role,status) VALUES(u,b,'business_admin','active');
  INSERT INTO public.user_subscriptions SELECT u,id,'active',now()+interval '1 month' FROM public.plans WHERE slug='starter';
- INSERT INTO public.ai_credit_balances(user_id,monthly_credit_limit,credits_used,credits_remaining,reset_date) VALUES(u,100,98,2,now()+interval '1 month');
+ INSERT INTO public.ai_credit_balances(user_id,monthly_credit_limit,credits_used,credits_remaining,reset_date) VALUES(u,100,98,2,now()+interval '15 days');
  r:=public.grant_ai_credit_topup(b,25,'evt_wallet_test_1','cs_wallet_test_1','pi_wallet_test_1',jsonb_build_object('ownerId',u));
  IF r->>'success'<>'true' OR (SELECT purchased_credits_remaining FROM public.ai_credit_balances WHERE user_id=u)<>25 THEN RAISE EXCEPTION 'purchase grant'; END IF;
  r:=public.grant_ai_credit_topup(b,25,'evt_wallet_test_2','cs_wallet_test_1','pi_wallet_test_1',jsonb_build_object('ownerId',u));

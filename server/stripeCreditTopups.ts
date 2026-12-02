@@ -34,11 +34,12 @@ export async function applyStripeCreditTopup(
   // Delayed payment methods are fulfilled by checkout.session.async_payment_succeeded.
   if (session.payment_status !== "paid") return { granted: false, pendingPayment: true };
 
+  if (!Number.isSafeInteger(session.amount_total) || Number(session.amount_total) <= 0) throw new Error("CREDIT_TOPUP_PAYMENT_INVALID");
   const items = await listLineItems(sessionId);
   if (items.has_more || !Array.isArray(items.data) || items.data.length !== 1) {
     throw new Error("CREDIT_TOPUP_LINE_ITEMS_INVALID");
   }
-  if (items.data[0]?.quantity != null && items.data[0].quantity !== 1) throw new Error("CREDIT_TOPUP_QUANTITY_INVALID");
+  if (items.data[0]?.quantity !== 1) throw new Error("CREDIT_TOPUP_QUANTITY_INVALID");
   const priceId = String(items.data[0]?.price?.id || "");
   if (!priceId) throw new Error("CREDIT_TOPUP_PRICE_INVALID");
 
