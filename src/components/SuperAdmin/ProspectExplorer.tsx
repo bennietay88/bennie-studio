@@ -37,6 +37,7 @@ import { supabase } from "../../lib/supabase";
 import { toast } from "sonner";
 import { format, formatDistanceToNowStrict } from "date-fns";
 import { scoreProspect } from "../../lib/prospectScoring";
+import { recommendDesignPack } from "../../lib/designPacks";
 import { parseProspectCsv } from "../../lib/prospectImport";
 import {
   Dialog,
@@ -739,6 +740,7 @@ export function ProspectExplorer() {
     const hasSite = Boolean(prospect.domain) && prospect.website_status !== "no_website";
     const params = new URLSearchParams({
       sales: "1", prospectId: String(prospect.id),
+      designPack: recommendDesignPack({industry:String(prospect.industry || ""),goal:"enquiries"}).pack.id,
       mode: hasSite ? "website" : "business",
       business: String(prospect.name || ""),
       website: hasSite ? (/^https?:\/\//i.test(prospect.domain) ? prospect.domain : `https://${prospect.domain}`) : "",

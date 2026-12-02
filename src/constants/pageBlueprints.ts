@@ -146,15 +146,17 @@ export const resolveBlueprintPlan = (plan?: string, configuredMaxPages?: number)
 
 export const inferBlueprintNiche = (value?: string) => {
   const raw = (value || "").toLowerCase();
-  if (/restaurant|cafe|bistro|dining|food|menu/.test(raw)) return "restaurant";
+  if (/restaurant|cafe|bistro|dining|food|menu|hotel|hospitality|catering/.test(raw)) return "restaurant";
   if (/clinic|dental|dentist|doctor|medical|health|wellness|spa|physio|therapy/.test(raw)) return "clinic";
   if (/contractor|renovation|repair|cleaning|pest|builder|construction|home service|local service|handyman|plumb|electric|roof|hvac|air[ -]?con|air condition|locksmith|landscap|garden|moving|removal|appliance|garage|painting|flooring|waterproof|carpentr/.test(raw)) return "contractor";
   if (/web agency|website agency|marketing agency|digital agency|web design|website design|web development|lead generation|seo agency|managed website/.test(raw)) return "agency";
-  if (/coach|consult|consultant|advisor|professional|speaker|trainer|corporate|saas|software/.test(raw)) return "consultant";
+  if (/tuition|childcare|preschool|school|education|learning cent(re|er)/.test(raw)) return "education";
+  if (/saas|software|it support|it services|technology company/.test(raw)) return "technology";
+  if (/coach|consult|consultant|advisor|professional|speaker|trainer|corporate/.test(raw)) return "consultant";
   if (/real estate|property|realtor|agent|listing/.test(raw)) return "real_estate";
   if (/law|legal|attorney|solicitor/.test(raw)) return "law";
   if (/boutique|retail|shop|fashion|jewelry|commerce/.test(raw)) return "boutique";
-  if (/portfolio|designer|creative|photography|architect/.test(raw)) return "portfolio";
+  if (/portfolio|designer|creative|photograph|architect/.test(raw)) return "portfolio";
   return "consultant";
 };
 
@@ -234,7 +236,9 @@ const generatedServiceTitle = (value: string) =>
 const buildGeneratedHeroHeadline = (service: string, target: string, businessName: string) => {
   const serviceLead = cleanGeneratedText(service).replace(/[,.!?;:]+$/g, "");
   const targetLead = cleanGeneratedText(target).replace(/[,.!?;:]+$/g, "");
-  const combined = generatedHeadline(`${serviceLead.charAt(0).toUpperCase() + serviceLead.slice(1)} for ${targetLead}`);
+  const specificAudience = targetLead && !/^(?:(?:your|our|local|potential|prospective|new)\s+)?(?:customers?|clients?|people|businesses?|audience|visitors?)$/i.test(targetLead);
+  const title = serviceLead.charAt(0).toUpperCase() + serviceLead.slice(1);
+  const combined = specificAudience ? `${title} for ${targetLead}` : title;
   const combinedWords = combined.split(/\s+/).filter(Boolean).length;
 
   if (
@@ -245,7 +249,7 @@ const buildGeneratedHeroHeadline = (service: string, target: string, businessNam
   }
 
   const serviceOnly = clampGeneratedText(
-    serviceLead.charAt(0).toUpperCase() + serviceLead.slice(1),
+    title,
     WEBSITE_GENERATION_RULES.heroMaxWords,
     WEBSITE_GENERATION_RULES.heroMaxChars,
   );
@@ -338,6 +342,16 @@ const expandBlueprintPages = (
 };
 
 const BLUEPRINTS: Record<string, Record<BlueprintPlanId, { pages: BlueprintPageSeed[] }>> = {
+  education: {
+    starter: {pages:[page("Home","","Introduce the programmes and invite an admissions enquiry.",["hero","services","about","faq","contact_form","final_cta"],"Request Consultation")]},
+    business: {pages:[page("Home","","Introduce the centre and its approach to learning.",["hero","services","about","faq","final_cta"],"Request Consultation"),page("Programmes","programmes","Present actual learning programmes and suitable students.",["hero","services","faq","final_cta"],"Request Consultation"),page("Admissions","contact","Invite parents to ask about enrolment and visits.",["hero","contact_form","faq","final_cta"],"Request Consultation")]},
+    growth: {pages:[page("Home","","Introduce the centre and its approach to learning.",["hero","services","about","faq","final_cta"],"Request Consultation"),page("Programmes","programmes","Present actual learning programmes.",["hero","services","faq","final_cta"],"Request Consultation"),page("About","about","Introduce the centre using approved information.",["hero","about","team","final_cta"],"Request Consultation"),page("Parent questions","faq","Answer practical questions about enrolment.",["hero","faq","final_cta"],"Request Consultation"),page("Admissions","contact","Invite enquiries about enrolment and visits.",["hero","contact_form","faq","final_cta"],"Request Consultation")]},
+  },
+  technology: {
+    starter: {pages:[page("Home","","Explain the product or IT service and invite a demo enquiry.",["hero","services","benefits","faq","contact_form","final_cta"],"Book Call")]},
+    business: {pages:[page("Home","","Explain the offer and route interested businesses to a demo.",["hero","services","benefits","faq","final_cta"],"Book Call"),page("Solutions","solutions","Explain actual capabilities and use cases.",["hero","services","benefits","faq","final_cta"],"Book Call"),page("Request a demo","book-call","Collect business requirements for a conversation.",["hero","contact_form","faq","final_cta"],"Book Call")]},
+    growth: {pages:[page("Home","","Explain the offer and route interested businesses to a demo.",["hero","services","benefits","faq","final_cta"],"Book Call"),page("Solutions","solutions","Explain actual capabilities and use cases.",["hero","services","benefits","faq","final_cta"],"Book Call"),page("About","about","Introduce the company using supplied business facts.",["hero","about","team","final_cta"],"Book Call"),page("FAQ","faq","Answer scope and integration questions.",["hero","faq","final_cta"],"Book Call"),page("Request a demo","book-call","Collect business requirements for a conversation.",["hero","contact_form","faq","final_cta"],"Book Call")]},
+  },
   restaurant: {
     starter: {
       pages: [
@@ -548,6 +562,8 @@ const BLUEPRINTS: Record<string, Record<BlueprintPlanId, { pages: BlueprintPageS
 };
 
 const PREMIUM_HOME_COMPOSITIONS: Record<string, SectionBlockType[]> = {
+  education:["hero","services","brand_story","team","testimonials","faq","final_cta"],
+  technology:["hero","highlights","services","benefits","process","trust","faq","final_cta"],
   restaurant: ["hero", "highlights", "services", "brand_story", "portfolio", "testimonials", "faq", "final_cta"],
   clinic: ["hero", "highlights", "services", "brand_story", "trust", "testimonials", "faq", "booking_cta", "final_cta"],
   contractor: ["hero", "trust", "services", "brand_story", "portfolio", "process", "testimonials", "faq", "final_cta"],
@@ -560,6 +576,8 @@ const PREMIUM_HOME_COMPOSITIONS: Record<string, SectionBlockType[]> = {
 };
 
 const BRAND_LED_HOME_COMPOSITIONS: Record<string, SectionBlockType[]> = {
+  education:["hero","brand_story","services","team","values","testimonials","faq","final_cta"],
+  technology:["hero","highlights","services","values","process","trust","brand_story","faq","final_cta"],
   restaurant: ["hero", "highlights", "brand_story", "services", "portfolio", "values", "testimonials", "insights", "faq", "final_cta"],
   clinic: ["hero", "highlights", "brand_story", "services", "values", "trust", "team", "insights", "faq", "booking_cta", "final_cta"],
   contractor: ["hero", "highlights", "brand_story", "services", "values", "portfolio", "process", "testimonials", "insights", "faq", "final_cta"],
@@ -848,7 +866,7 @@ const buildSectionContent = (
             || input.description
             || (input.sourceDriven
               ? `Explore ${generatedServiceTitle(service)} from ${businessName} in ${location}, with a clearer path to the information and next step customers need.`
-              : `${tone} ${generatedServiceTitle(service)} in ${location}, designed to help ${target} take the next step with confidence.`)
+              : `Explore ${generatedServiceTitle(service).toLowerCase()}${/to be confirmed|your area|service area/i.test(location) ? "" : ` in ${location}`}. Contact ${businessName} to discuss your needs.`)
           : input.sourceDriven
             ? ""
             : input.description
@@ -897,7 +915,7 @@ const buildSectionContent = (
         : undefined,
       description: input.sourceDriven
         ? undefined
-        : `Clear options for ${target} looking for ${service} in ${location}.`,
+        : `Explore ${service} in ${location}. Get in touch to discuss your requirements.`,
       items: getServiceItems(input),
       assetSlots: input.generationMode === "fast" ? undefined : {
         serviceImages: {
@@ -954,7 +972,7 @@ const buildSectionContent = (
       title: `About ${businessName}`,
       text: input.sourceDriven
         ? sourceAboutText || inferredAboutText
-        : `${businessName} helps ${target} in ${location} with ${service}. The approach is clear, practical, and focused on helping every customer understand their options before taking action.\n\nThe website structure is designed to answer common questions and make it easy to enquire without inventing claims the business has not supplied.`,
+        : `${businessName} helps ${target} in ${location} with ${service}. The approach is clear, practical, and focused on helping every customer understand their options before taking action.\n\nContact the team to discuss your requirements, learn more about the service and confirm the details before making a decision.`,
       contentSource: input.sourceDriven && !sourceAboutText ? "inferred" : "source",
       imageUrl: input.storyImageUrl || input.storyFallbackImageUrl || undefined,
       fallbackImageUrl: input.storyFallbackImageUrl || undefined,
@@ -1078,15 +1096,15 @@ const buildSectionContent = (
             : block === "process"
               ? ["Understand your needs", "Recommend the right option", "Confirm the next step", "Follow up clearly"]
               : block === "portfolio"
-                ? ["Selected work", "Customer-supplied project photography", "Verified project details", "Recent highlights"]
+                ? []
                 : block === "highlights"
                   ? [
-                      { title: "Clear proposition", description: `${service} explained around what ${target} need to know.` },
-                      { title: "Evidence before claims", description: input.localProof ? "Business-supplied proof is brought forward in the journey." : "Customer proof slots stay empty until real evidence is supplied." },
-                      { title: "Easy next step", description: `The page keeps ${cta.toLowerCase()} visible without turning every section into a button wall.` },
-                      { title: "Responsive by design", description: "Desktop and mobile use deliberate composition rather than a simple shrink-down." },
+                      { title: "Explore our services", description: `Learn more about ${service} and discuss what you need.` },
+                      { title: "Ask about your requirements", description: `Contact ${businessName} to confirm scope, options and availability.` },
+                      { title: "Plan your next step", description: `Find out how to ${cta.toLowerCase()} and what information to prepare.` },
                     ]
-                  : ["Clear service information", "Trust-focused page flow", "Fast enquiry path", "Mobile-first experience"],
+                  : getServiceItems(input).map(({title,description})=>({title,description})),
+      ...(!sourceDriven && block === "process" ? { interaction: "process_timeline" } : {}),
       assetSlots: block === "portfolio" ? {
         projectImages: {
           source: "customer",
@@ -1095,6 +1113,8 @@ const buildSectionContent = (
         },
       } : undefined,
     };
+    // A portfolio is evidence, not filler. It becomes visible when real items are supplied in the editor.
+    if (block === "portfolio") section.isVisible = false;
   }
 
   if (section.type === "benefits") {
@@ -1103,15 +1123,13 @@ const buildSectionContent = (
       title: `Designed for ${target}`,
       items: block === "values"
         ? [
-            { title: "Clarity first", description: "The offer is easy to understand before visual decoration is added." },
-            { title: "Evidence led", description: "Customer reviews, people, projects, certifications and logos appear only when supplied." },
-            { title: "Useful restraint", description: "Typography, spacing and brand colour carry the design instead of excessive effects." },
-            { title: "Action without pressure", description: `The next step stays visible while the page earns enough trust to support ${cta.toLowerCase()}.` },
+            { title: "Discuss your needs", description: `Tell ${businessName} what you are looking for.` },
+            { title: "Understand the options", description: `Ask about the scope and practical details of ${service}.` },
+            { title: "Confirm the next step", description: `Get in touch to ${cta.toLowerCase()} when you are ready.` },
           ]
         : [
-            { title: "Clear next step", description: `Visitors always know how to ${cta.toLowerCase()}.` },
-            { title: "Less uncertainty", description: "Service details and FAQs help people understand what happens next." },
-            { title: "Local relevance", description: `Content is shaped around ${location} and the customers you want.` },
+            { title: "Service information", description: `Explore ${service} and ask about the options that suit your needs.` },
+            { title: "Practical questions", description: `Contact ${businessName} to confirm requirements and availability.` },
           ],
     };
   }
@@ -1206,6 +1224,7 @@ const buildSectionContent = (
       email: input.contactEmail,
       phone: input.contactPhone,
       whatsapp: input.whatsappNumber,
+      enquiryPrompt: ({education:"Tell us the programme, student age or year level, and preferred start date.",technology:"Describe the service or software you need, your current setup, and the outcome you want.",restaurant:"Share your preferred date, group size and any special requirements.",clinic:"Tell us which service you are enquiring about and how to contact you. Please do not include sensitive medical information.",contractor:"Describe the project, service location and preferred timing.",boutique:"Tell us which product or collection interests you.",portfolio:"Tell us about your project, preferred date and scope."} as Record<string,string>)[inferBlueprintNiche(input.nicheName||"")] || "Tell us what you need and how to contact you.",
     };
   }
 
@@ -1213,10 +1232,11 @@ const buildSectionContent = (
     section.content = {
       ...section.content,
       title: pageBlueprint.ctaType,
-      description: `Choose a time to speak with ${businessName} about ${service}.`,
+      description: `Request a preferred date and time with ${businessName} about ${service}. The business will confirm availability.`,
       buttonText: pageBlueprint.ctaType,
-      calendarTitle: "Available Times",
-      workingHours: "Local business hours",
+      calendarTitle: "Preferred date",
+      workingHours: "",
+      services: (input.services?.filter(Boolean).length ? input.services : [service]),
       location,
     };
     if (input.sourceDriven) section.isVisible = false;
@@ -1388,7 +1408,7 @@ const resolveSourceDrivenBlockPlan = (
     ];
   }
 
-  if (/^(treatments?|services?|menu|programs?|practice-areas?)$/.test(page.slug)) {
+  if (/^(treatments?|services?|menu|programmes?|programs?|solutions|practice-areas?)$/.test(page.slug)) {
     return ["hero", "services", ...(!richIdentity ? ["highlights" as SectionBlockType] : []), "faq", "final_cta"];
   }
 

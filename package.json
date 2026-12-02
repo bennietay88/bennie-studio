@@ -26,6 +26,8 @@
     "test:marketing-pro": "node --import tsx --test tests/marketing-pro-entitlements.test.ts",
     "test:funnels": "node --import tsx --test tests/funnel-engine.test.ts tests/funnel-security.test.ts tests/funnel-tiers.test.ts",
     "test:prospects": "node --import tsx --test tests/prospect-scoring.test.ts tests/prospect-import.test.ts tests/prospect-outreach.test.ts",
+    "test:design:quick": "DESIGN_MATRIX=1 playwright test e2e/design-lab.spec.ts --project=chromium-desktop --project=mobile-chromium --grep 'design lab compares|visual baseline (renovation 0|dental 1|software 0|retail 0)' --retries=0 --max-failures=1",
+    "test:design:matrix": "DESIGN_MATRIX=1 playwright test e2e/design-lab.spec.ts --project=chromium-desktop --project=mobile-chromium",
     "test:design": "node --import tsx --test tests/design-system.test.ts tests/public-preview.test.ts tests/color-contrast.test.ts tests/design-packs.test.ts && node --test tests/design-trend-review.test.mjs",
     "test:permissions": "node --import tsx --test tests/permissions.test.ts",
     "test:operating-system": "node --import tsx --test tests/operating-system.test.ts tests/admin-modules-readiness.test.ts",

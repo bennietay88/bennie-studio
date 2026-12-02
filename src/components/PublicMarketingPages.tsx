@@ -28,6 +28,8 @@ import {
   type BlueprintBusinessInput,
 } from "../constants/pageBlueprints";
 import { evaluateGeneratedDesign } from "../lib/designQa";
+import { DESIGN_PACK_LIST, DESIGN_PACKS, recommendDesignPack } from "../lib/designPacks";
+import { composeDesignConcept, getDesignPackId, designFingerprint, selectDistinctConcepts } from "../lib/designConcepts";
 import type {
   BrandPersonality,
   BusinessMaturity,
@@ -571,7 +573,7 @@ function TemplatesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   );
 }
 
-const PREVIEW_GENERATION_VERSION = 17;
+const PREVIEW_GENERATION_VERSION = 18;
 
 const previewIndustries = [
   {
@@ -907,7 +909,13 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   const [goal, setGoal] = React.useState(previewGoals.includes(initialGoal) ? initialGoal : previewGoals[0]);
   const [generated, setGenerated] = React.useState(savedPreviewIsCurrent && Boolean(savedPreviewIntent.generatedWebsite));
   const [quickConcept, setQuickConcept] = React.useState(false);
-  const [advancedPreviewOptions,setAdvancedPreviewOptions]=React.useState(salesMode);
+  const [quickDesigns,setQuickDesigns] = React.useState<Website[]>([]);
+  const [personalizedDesigns,setPersonalizedDesigns] = React.useState<Website[]>([]);
+  const [comparedDesign,setComparedDesign] = React.useState<Website|null>(null);
+  const [savingDesign,setSavingDesign] = React.useState(false);
+  const [designSaveError,setDesignSaveError] = React.useState("");
+  const persistDesignRef = React.useRef<((website:Website)=>Promise<{shareUrl?:string;businessId?:string;websiteId?:string}>)|null>(null);
+  const [advancedPreviewOptions,setAdvancedPreviewOptions]=React.useState(salesMode || Boolean(getDesignPackId(initialParams.get("designPack"))));
   const [generatedWebsite, setGeneratedWebsite] = React.useState<Website | null>(
     savedPreviewIsCurrent ? savedPreviewIntent.generatedWebsite || null : null,
   );
@@ -941,7 +949,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     }
     return {
       contactName: String(initialBrief.name || savedPreviewIntent.contactName || auditContext.contactName || ""),
-      businessName: String(initialBrief.company || (savedPreviewIsCurrent ? savedPreviewIntent.businessName : "") || auditContext.businessName || ""),
+      businessName: String(initialParams.get("business") || initialBrief.company || (savedPreviewIsCurrent ? savedPreviewIntent.businessName : "") || auditContext.businessName || ""),
+      designPack: getDesignPackId(initialParams.get("designPack")) || (savedPreviewIsCurrent ? getDesignPackId(savedPreviewIntent.designPack) : undefined) || "",
       location: String(initialParams.get("location") || initialParams.get("city") || (savedPreviewIsCurrent ? savedPreviewIntent.location : "") || ""),
       mainService: String((savedPreviewIsCurrent ? savedPreviewIntent.mainService : "") || initialParams.get("service") || ""),
       websiteUrl: String(initialParams.get("website") || (savedPreviewIsCurrent ? savedPreviewIntent.websiteUrl : "") || auditContext.website || ""),
@@ -979,6 +988,9 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     }
     setGenerated(false);
     setQuickConcept(false);
+    setPersonalizedDesigns([]);
+    setComparedDesign(null);
+    persistDesignRef.current=null;
     setGeneratedWebsite(null);
     setShareablePreviewUrl("");
     setPreviewExpanded(false);
@@ -991,6 +1003,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     form.phone,
     form.email,
     form.brandStyle,
+    form.designPack,
     form.brandColorMode,
     form.brandPrimaryColor,
     form.brandAccentColor,
@@ -1085,6 +1098,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       theme: {
         ...getBlueprintTheme(selectedTemplateId, "brand_led", { brandPersonality: "professional", assetReadiness: "pending" }),
         previewPurpose: "generated_preview",
+        ...(form.brandColorMode==="custom" ? {primaryColor:form.brandPrimaryColor,secondaryColor:form.brandAccentColor} : {}),
       },
       pages: buildPagesFromBlueprint(input),
       seo: getBlueprintSeo(input),
@@ -1092,18 +1106,47 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       updatedAt: Date.now(),
     };
     setError("");
+    const preferred = getDesignPackId(form.designPack) || recommendDesignPack({industry:selectedBusinessType.label}).pack.id;
+    const choices = [preferred, ...DESIGN_PACK_LIST.filter(p=>p.id!==preferred && p.bestFor.some(n=>selectedBusinessType.label.toLowerCase().includes(n.toLowerCase()))).map(p=>p.id), "swiss_minimal", "enterprise_corporate", "organic_human"] as const;
+    const concepts = [...new Set(choices)].slice(0,3).map((pack,i)=>composeDesignConcept({...website, id:"preview", businessId:"preview", pages:buildPagesFromBlueprint({...input,compositionSeed:i})}, pack, form.brandColorMode==="custom"));
+    setQuickDesigns(concepts);
     setQuickConcept(true);
-    setGeneratedWebsite(website);
+    setGeneratedWebsite(concepts[0]);
     setGenerated(true);
     setShareablePreviewUrl("");
     window.setTimeout(() => document.getElementById("generated-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
 
+  const saveComparedDesign = async () => {
+    if (!comparedDesign || !persistDesignRef.current || savingDesign || generating) return;
+    const candidate=comparedDesign;
+    const persist=persistDesignRef.current;
+    setSavingDesign(true);
+    setDesignSaveError("");
+    try {
+      const saved=await persist(candidate);
+      if (!saved.shareUrl) throw new Error("This direction could not be saved. The save was not confirmed. Return to the current design or retry.");
+      if (persistDesignRef.current!==persist) return;
+      const intent=JSON.parse(sessionStorage.getItem("bt_preview_intent")||"{}");
+      const quality=evaluateGeneratedDesign(candidate);
+      sessionStorage.setItem("bt_preview_intent",JSON.stringify({...intent,designPack:candidate.theme.designPackId||"",generatedWebsite:candidate,designScore:quality.score,designMetrics:quality.metrics,shareablePreviewUrl:saved.shareUrl,previewBusinessId:saved.businessId||"",previewWebsiteId:saved.websiteId||""}));
+      setGeneratedWebsite(candidate);
+      setShareablePreviewUrl(saved.shareUrl);
+      setComparedDesign(null);
+    } catch (err:any) {setDesignSaveError(err?.message||"Unable to save this direction.");}
+    finally {setSavingDesign(false);}
+  };
+
   const generatePreview = async (event: React.FormEvent) => {
     event.preventDefault();
+    if(savingDesign||generating)return;
     trackPublicEvent({eventType:"preview_started",label:"Website preview form",target:"/generate-preview",metadata:{mode:previewMode,industry:selectedBusinessType||"unspecified"}});
     setError("");
     setQuickConcept(false);
+    setPersonalizedDesigns([]);
+    setComparedDesign(null);
+    setDesignSaveError("");
+    persistDesignRef.current=null;
 
     if (!salesMode && !form.email.trim()) {
       setError("Enter an email so we can connect the preview to your enquiry.");
@@ -1478,7 +1521,10 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         ...(previewMode === "website" && profile.logoUrl ? { logoUrl: profile.logoUrl } : {}),
       };
       const previewSeo = getBlueprintSeo(blueprintInput);
-      const previewCandidates = [0, 1, 2, 3].map((compositionSeed) => {
+      const requestedPack = getDesignPackId(form.designPack);
+      const preferredPack = requestedPack || recommendDesignPack({industry:resolvedBusinessType.label,goal:resolvedGoal}).pack.id;
+      const packChoices = [...new Set([preferredPack,...DESIGN_PACK_LIST.filter(p=>p.id!==preferredPack&&p.bestFor.some(n=>resolvedBusinessType.label.toLowerCase().includes(n.toLowerCase()))).map(p=>p.id),"swiss_minimal","enterprise_corporate","organic_human"] as const)].slice(0,3);
+      const previewCandidates = [0, 1, 2, 3].flatMap((compositionSeed) => {
         const pages = buildPagesFromBlueprint({ ...blueprintInput, compositionSeed });
         if (profile.heroImage) {
           const home = pages.find((page) => page.slug === "" || page.slug === "home") || pages[0];
@@ -1491,7 +1537,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
             };
           }
         }
-        const website: Website = {
+        const candidate: Website = {
           id: "preview",
           businessId: "preview",
           theme: previewTheme,
@@ -1500,6 +1546,9 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
           status: "draft",
           updatedAt: Date.now(),
         };
+        const choices=previewMode==="website" ? [requestedPack] : [requestedPack,...packChoices];
+        return [...new Set(choices)].map(pack=>{
+        const website = pack ? composeDesignConcept(candidate, pack, customBrandColours) : candidate;
         const quality = evaluateGeneratedDesign(website);
         const sourceDirectionBonus = previewMode === "website"
           ? (
@@ -1517,7 +1566,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
           quality.metrics.redesignAdvantage * 0.25 +
           sourceDirectionBonus -
           quality.metrics.aiTemplateRisk * 0.45;
-        return { website, quality, rank, compositionSeed, sourceDirectionBonus };
+        return { website, quality, rank:rank+(requestedPack&&pack===requestedPack?100:0), compositionSeed, sourceDirectionBonus };
+        });
       });
       const selectedPreview = previewCandidates.sort((a, b) => b.rank - a.rank)[0];
       if (previewMode === "website") {
@@ -1585,6 +1635,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       setIndustryId(resolvedIndustryId);
       setBusinessTypeId(resolvedBusinessType.id);
 
+      const eligibleConcepts=selectDistinctConcepts(previewCandidates,c=>c===selectedPreview||!c.quality.checks.some(check=>check.severity==="high"&&!check.pass),3);
+      const persistCandidate=async (website:Website):Promise<{shareUrl?:string;businessId?:string;websiteId?:string}>=>{
       let persistedPreview: { shareUrl?: string; businessId?: string; websiteId?: string } = {};
       try {
         const salesProofSignals = [
@@ -1612,7 +1664,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                 opportunitySummary: previewMode === "website"
                   ? "Your business is stronger than the current website communicates. This direction makes the services, proof and next action easier for a prospective customer to understand."
                   : "This direction turns the business brief into a clearer service story, trust path and next action for prospective customers.",
-                proposedStructure: selectedPreview.website.pages.map((page) => page.title).slice(0, 5),
+                proposedStructure: website.pages.map((page) => page.title).slice(0, 5),
                 proofSignals: salesProofSignals,
                 primaryConversionPath: profile.primaryCta || resolvedCta,
                 recommendedProduct: {
@@ -1624,9 +1676,9 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
               },
             } : { email: effectiveLeadEmail }),
             website: {
-              theme: selectedPreview.website.theme,
-              pages: selectedPreview.website.pages,
-              seo: selectedPreview.website.seo,
+              theme: website.theme,
+              pages: website.pages,
+              seo: website.seo,
             },
           }),
         });
@@ -1637,12 +1689,18 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
             businessId: persistPayload.businessId,
             websiteId: persistPayload.websiteId,
           };
-          setShareablePreviewUrl(String(persistPayload.shareUrl || ""));
+
         }
       } catch {
         // The in-browser preview remains usable if share-link persistence is unavailable.
       }
 
+      return persistedPreview;
+      };
+      const persistedPreview=await persistCandidate(selectedPreview.website);
+      setShareablePreviewUrl(String(persistedPreview.shareUrl||""));
+      persistDesignRef.current=persistCandidate;
+      setPersonalizedDesigns(eligibleConcepts.map(c=>c.website));
       sessionStorage.setItem("bt_preview_intent", JSON.stringify({
         ...resolvedForm,
         previewMode,
@@ -1926,6 +1984,13 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
 
               <button type="button" aria-expanded={advancedPreviewOptions} onClick={()=>setAdvancedPreviewOptions(v=>!v)} className="w-full rounded-lg border bg-white p-4 text-left text-sm font-semibold text-[#374151]">{advancedPreviewOptions?"Hide optional design settings":"Personalise colours and design (optional)"}</button>
               <section className={advancedPreviewOptions?"bt-premium-card p-5 sm:p-7":"hidden"}>
+                <div className="mb-6 border-b border-[#dfe2ea] pb-6">
+                  <label htmlFor="preview-design-pack" className="block text-sm font-semibold text-[#141821]">Design direction</label>
+                  <select id="preview-design-pack" value={form.designPack} onChange={e=>setForm({...form,designPack:getDesignPackId(e.target.value)||""})} className="mt-2 min-h-11 w-full border border-[#dfe2ea] bg-white px-3 text-sm text-[#141821]">
+                    <option value="">Automatic — match the business</option>{DESIGN_PACK_LIST.map(pack=><option key={pack.id} value={pack.id}>{pack.label}</option>)}
+                  </select>
+                  <p className="mt-2 text-xs text-[#5f6673]">Your selected direction changes layout, typography and section rhythm. Existing-site previews retain source branding and evidence. <Link to="/design-lab" target="_blank" rel="noopener noreferrer" className="underline">Compare live design studies</Link>.</p>
+                </div>
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                   <div className="max-w-xl">
                     <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#5746e8]">Brand colours</p>
@@ -2125,7 +2190,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                 {error ? <div role="alert" className="mt-5 border border-rose-300/40 bg-rose-400/10 p-4 text-sm font-semibold text-rose-100">{error}</div> : null}
 
                 <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center">
-                  <Button type="submit" disabled={generating} className="min-h-14 rounded-xl bg-[#6758ff] px-7 text-base font-bold text-white shadow-[0_18px_35px_-22px_rgba(103,88,255,.85)] hover:bg-[#7a6cff]">
+                  <Button type="submit" disabled={generating||savingDesign} className="min-h-14 rounded-xl bg-[#6758ff] px-7 text-base font-bold text-white shadow-[0_18px_35px_-22px_rgba(103,88,255,.85)] hover:bg-[#7a6cff]">
                     {generating ? "Building your website preview..." : previewMode === "website" ? "Build preview from my URL" : "Build preview from business details"} <ArrowRight className="ml-2 h-4 w-4" />
                   </Button>
                   <p className="max-w-md text-xs leading-5 text-slate-400">Free to explore—no card required. We use this email to connect your preview request; marketing updates are optional below. See our privacy policy.</p>
@@ -2317,7 +2382,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                     }}
                     className="min-h-12 bg-white px-5 font-semibold text-[#141821] hover:bg-[#eceafe]"
                   >
-                    {salesMode ? "Open prospect preview" : "Open full preview"} <ExternalLink className="ml-2 h-4 w-4" />
+                    {comparedDesign ? "Open saved preview" : salesMode ? "Open prospect preview" : "Open full preview"} <ExternalLink className="ml-2 h-4 w-4" />
                   </Button>
                 ) : null}
                 {previewMode === "website" && form.websiteUrl ? (
@@ -2339,6 +2404,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
               </div>
             </div>
 
+            {!quickConcept && personalizedDesigns.length>1 && <div className="mt-6 border border-white/20 p-4" aria-label="Compare personalized website concepts"><p className="mb-3 text-sm text-slate-200">Compare eligible directions. Your shared link and order continue to use the saved design until you explicitly save another.</p><div className="flex flex-wrap gap-2">{personalizedDesigns.map((concept,i)=><button key={i} type="button" disabled={savingDesign||generating} aria-pressed={(comparedDesign||generatedWebsite)===concept} onClick={()=>{setComparedDesign(concept===generatedWebsite?null:concept);setDesignSaveError("");}} className={"border px-4 py-3 text-sm "+((comparedDesign||generatedWebsite)===concept?"bg-white text-slate-900":"border-white/30 text-white")}>{concept.theme.designPackId?DESIGN_PACKS[concept.theme.designPackId].label:"Source-led direction"} · {i+1}{concept===generatedWebsite?(shareablePreviewUrl?" (saved)":" (current)"):""}</button>)}</div>{comparedDesign&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button type="button" disabled={savingDesign||generating} onClick={saveComparedDesign}>{savingDesign?"Saving…":"Save this direction"}</Button><button type="button" disabled={savingDesign} onClick={()=>setComparedDesign(null)} className="text-sm underline">Return to current design</button><span className="text-xs text-slate-300">Unsaved comparison</span></div>}{designSaveError&&<p role="alert" className="mt-2 text-sm text-red-200">{designSaveError}</p>}</div>}
+            {quickConcept && quickDesigns.length>1 && <div className="mt-6 flex flex-wrap gap-2" aria-label="Compare website concepts">{quickDesigns.map((concept,i)=><button type="button" key={i} aria-pressed={generatedWebsite.theme.designPackId===concept.theme.designPackId} onClick={()=>setGeneratedWebsite(concept)} className={"border px-4 py-3 text-sm "+(generatedWebsite.theme.designPackId===concept.theme.designPackId?"bg-white text-slate-900":"border-white/30 text-white")}>{DESIGN_PACKS[concept.theme.designPackId!].label}</button>)}</div>}
             <div className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#f6f7fb] shadow-[0_30px_90px_-45px_rgba(0,0,0,.85)]">
               <div className="flex flex-col gap-3 border-b border-[#dfe2ea] bg-white px-4 py-3 text-[#141821] sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
@@ -2377,7 +2444,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
               <div className="bg-[#edf0f5] p-2 sm:p-4">
                 <div className={(previewDevice==="mobile" ? "max-w-[430px] " : previewDevice==="tablet" ? "max-w-[820px] " : "max-w-full ") + (previewExpanded ? "max-h-[92vh] " : "max-h-[980px] ") + "bt-static-preview mx-auto overflow-y-auto bg-white shadow-[0_20px_55px_-35px_rgba(15,23,42,.5)] transition-all"}>
                   <React.Suspense fallback={<div className="grid min-h-[40rem] place-items-center text-[#526071]">Preparing website…</div>}>
-                    <PublicWebsiteRenderer initialData={generatedWebsite} />
+                    <PublicWebsiteRenderer key={((comparedDesign||generatedWebsite).theme.designPackId || "auto")+":"+designFingerprint(comparedDesign||generatedWebsite)} initialData={comparedDesign||generatedWebsite} enableRealtime={false} />
                   </React.Suspense>
                 </div>
               </div>
@@ -2420,7 +2487,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                     <Button onClick={() => action("preview_consultation_clicked", "Preview website review", "/book-demo")} className="min-h-12 bg-white px-5 font-semibold text-slate-950 hover:bg-indigo-100">
                       Request a website review <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
-                    <Button variant="outline" onClick={() => action(quickConcept ? "quick_concept_pricing_clicked" : "click_launch_after_preview",quickConcept ? "Compare verified plans" : "Continue with website",quickConcept ? "/pricing" : "/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">
+                    <Button variant="outline" disabled={savingDesign||Boolean(comparedDesign)} onClick={() => action(quickConcept ? "quick_concept_pricing_clicked" : "click_launch_after_preview",quickConcept ? "Compare verified plans" : "Continue with website",quickConcept ? "/pricing" : "/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">
                       {quickConcept ? "Explore plans & pricing" : "Review plan & payment"}
                     </Button>
                   </div>

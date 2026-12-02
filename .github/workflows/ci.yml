@@ -29,6 +29,7 @@ jobs:
       sql_required: ${{ steps.scope.outputs.sql_required }}
       shards: ${{ steps.scope.outputs.shards }}
       matrix: ${{ steps.scope.outputs.matrix }}
+      design_matrix: ${{ steps.scope.outputs.design_matrix }}
       tree: ${{ steps.scope.outputs.tree }}
       reused: ${{ steps.scope.outputs.reused }}
     steps:
@@ -55,6 +56,11 @@ jobs:
                 printf '%s\n' '__full_regression__' > "$paths"
               fi
             fi
+          fi
+          if grep -Eq '^(src/(lib/(designConcepts|designPacks|designQa)\.ts|components/(DesignLab|WebsiteRenderer|PublicMarketingPages|DesignPackHero)\.tsx|components/DesignPackHero\.css|constants/(pageBlueprints|designProfiles)\.ts)|e2e/design-lab\.spec\.ts)$' "$paths"; then
+            echo "design_matrix=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "design_matrix=0" >> "$GITHUB_OUTPUT"
           fi
           node scripts/ci-scope.mjs < "$paths" > /tmp/bennie-ci-scope.txt
           cat /tmp/bennie-ci-scope.txt | tee -a "$GITHUB_OUTPUT"
@@ -153,7 +159,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
-      fail-fast: false
+      fail-fast: ${{ needs.scope.outputs.design_matrix == '1' }}
       matrix:
         shard: ${{ fromJSON(needs.scope.outputs.matrix || '[1]') }}
     steps:
@@ -180,6 +186,7 @@ jobs:
         shell: bash
         env:
           E2E_PREBUILT: '1'
+          DESIGN_MATRIX: ${{ needs.scope.outputs.design_matrix }}
           BROWSER_SCOPE: ${{ needs.scope.outputs.browser_scope }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.scope.outputs.shards }}
@@ -194,9 +201,21 @@ jobs:
             full) ;;
             *) echo "Invalid test scope: $BROWSER_SCOPE"; exit 1 ;;
           esac
-          npm run e2e -- "${specs[@]}" --project=chromium-desktop --project=mobile-chromium --shard="$SHARD/$SHARDS"
+          limits=()
+          if [[ "$DESIGN_MATRIX" == 1 ]]; then limits+=(--max-failures=1); fi
+          npm run e2e -- "${specs[@]}" "${limits[@]}" --project=chromium-desktop --project=mobile-chromium --shard="$SHARD/$SHARDS"
+      - name: Preserve design matrix screenshots
+        if: always() && needs.scope.outputs.design_matrix == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-matrix-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Preserve browser failure diagnostics
-        if: failure()
+        if: failure() && needs.scope.outputs.design_matrix != '1'
         uses: actions/upload-artifact@v4
         with:
           name: browser-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
