@@ -131,7 +131,7 @@ export function CustomerDashboardRoute(){
                                 profile?.role === "affiliate" ? (
                                   <AffiliateDashboard />
                                 ) : (
-                                  <DashboardOverview />
+                                  <DashboardOverview key={`${profile?.uid ?? ""}:${profile?.businessId ?? ""}`} />
                                 )
                               }
                             />
@@ -322,7 +322,7 @@ export function CustomerDashboardRoute(){
                               path="analytics"
                               element={
                                 <FeatureGate featureId="analytics">
-                                  <DashboardOverview />
+                                  <DashboardOverview key={`${profile?.uid ?? ""}:${profile?.businessId ?? ""}`} />
                                 </FeatureGate>
                               }
                             />
