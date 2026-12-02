@@ -10,6 +10,8 @@ test("design lab compares actual renderer outputs",async({page})=>{
  await expect(page.frameLocator("iframe").locator(".bt-website-renderer")).toBeVisible();
  await page.getByRole("button",{name:"Mobile",exact:true}).click();
  await expect(page.locator("iframe")).toHaveCSS("max-width","390px");
+ await expect(page.frameLocator("iframe").getByRole("button",{name:"Open Menu"})).toBeVisible();
+ await expect(page.getByRole("dialog",{name:"Cookie preferences",exact:false})).toHaveCount(0);
  await expect(page.getByRole("link",{name:"Use this direction"})).toHaveAttribute("href",/designPack=editorial_authority/);
 });
 for(const industry of industries)for(const index of [0,1,2]){
