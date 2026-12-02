@@ -124,6 +124,7 @@ const PRIVATE_ROUTE_PREFIXES = [
   "/manage-call",
   "/preview/template",
   "/preview/prospect",
+  "/design-lab/preview",
   "/p/",
   "/w/",
   "/affiliate",
@@ -135,6 +136,7 @@ function RouteEnhancers() {
     "/admin", "/dashboard", "/login", "/signup", "/forgot-password",
     "/reset-password", "/checkout", "/affiliate",
   ];
+  if (pathname.startsWith("/design-lab/preview/")) return null;
   const isCustomerDomain = isCustomerDomainHost();
   const isWebsiteRenderer = ["/w/", "/preview/template/", "/preview/prospect/", "/p/"]
     .some((prefix) => pathname.startsWith(prefix));
