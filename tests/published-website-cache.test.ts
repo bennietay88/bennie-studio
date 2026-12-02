@@ -101,3 +101,12 @@ test("a rejected miss releases the in-flight entry for a retry", async () => {
   await assert.rejects(loadPublishedWebsiteContent(cache, site, async () => { throw Error("db unavailable"); }), /db unavailable/);
   assert.deepEqual(await loadPublishedWebsiteContent(cache, site, async () => site), site);
 });
+
+test("cache telemetry is outcome-only and cannot interfere with content delivery",async()=>{
+ const {cache}=memoryCache();const outcomes:string[]=[];
+ const body={...site,pages:["published"]};
+ await loadPublishedWebsiteContent(cache,site,async()=>body,"public",outcome=>outcomes.push(outcome));
+ await loadPublishedWebsiteContent(cache,site,async()=>null,"public",outcome=>outcomes.push(outcome));
+ assert.deepEqual(outcomes,["miss","hit"]);
+ assert.deepEqual(await loadPublishedWebsiteContent(cache,site,async()=>null,"public",()=>{throw Error("metrics unavailable");}),body);
+});

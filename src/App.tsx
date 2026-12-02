@@ -25,7 +25,6 @@ import { classifyTenantHost } from "./lib/tenantDomains";
 import { lazy } from "./lib/lazyRoute";
 import { getPublicSiteConfig } from "./lib/publicSiteConfigCache";
 import { publicRouteKind } from "./lib/publicRouteLoading";
-import { normalizeWebsiteForPreview } from "./lib/websiteButtons";
 
 const CustomerDashboardRoute = lazy(() => import("./components/PrivateDashboardRoutes").then(m => ({default:m.CustomerDashboardRoute})));
 const AdminDashboardRoute = lazy(() => import("./components/PrivateDashboardRoutes").then(m => ({default:m.AdminDashboardRoute})));
@@ -416,6 +415,8 @@ function CustomDomainWebsiteRoute() {
         if (!response.ok) throw new Error(payload.error || "Domain is not connected.");
         if (!payload.businessId || !payload.websiteId || !payload.website) throw new Error("Domain has no assigned published website.");
         if (payload.website.id !== payload.websiteId || payload.website.business_id !== payload.businessId) throw new Error("Domain website scope did not match.");
+        const { normalizeWebsiteForPreview } = await import("./lib/websiteButtons");
+        if (cancelled) return;
         const mappedWebsite = normalizeWebsiteForPreview({
           id: payload.website.id,
           businessId: payload.businessId,

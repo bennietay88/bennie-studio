@@ -33,17 +33,7 @@ export function registerCustomerAiGenerationRoutes({
   handleAccessError,
   getFallbackSynthesis,
 }: Dependencies) {
-  app.post(
-    "/api/ai/generate",
-    authenticate,
-    aiAccessGuard,
-    rateLimit({
-      windowMs: 60 * 1000,
-      max: 30,
-      keyPrefix: "ai-generate",
-      key: (req) => req.user?.id || getClientIp(req),
-    }),
-    async (req: any, res: any) => {
+  const generate = async (req: any, res: any) => {
     const aiGenerateBody = validateBody(
       z.object({
         project_id: uuidSchema.optional().nullable(),
@@ -172,7 +162,10 @@ export function registerCustomerAiGenerationRoutes({
       if (req.aiInternal) {
         deductionResult = { success: true, credits_charged: 0, internal: true };
       }
-      const { data: rpcResult, error: deductionError } = req.aiInternal ? { data: null, error: null } : await supabaseAdmin.rpc("validate_and_deduct_credits", {
+      const { data: rpcResult, error: deductionError } = req.aiInternal ? { data: null, error: null }
+        : req.aiJobLease ? await supabaseAdmin.rpc("debit_customer_ai_request", {
+          p_id: req.aiJobLease.id, p_lease: req.aiJobLease.token,
+        }) : await supabaseAdmin.rpc("validate_and_deduct_credits", {
         p_user_id: userId,
         p_feature_key: feature_key,
         p_is_chatgpt: isChatGPTRequired,
@@ -284,6 +277,7 @@ export function registerCustomerAiGenerationRoutes({
         // Preserve time for the debit-linked refund before the 60-second serverless limit.
         // Do not silently retry a paid generation with an ambiguous provider outcome.
         aiResponse = await callOpenAI(apiKey, aiRequest, selectedModel, { timeout: 35_000, maxRetries: 0 });
+        if (!aiResponse.text?.trim()) throw new Error("AI_EMPTY_OUTPUT");
       } catch (aiError: any) {
         const refunded = await refundDeduction();
         await supabaseAdmin.from("ai_generation_logs").insert({
@@ -295,6 +289,7 @@ export function registerCustomerAiGenerationRoutes({
           model: selectedModel,
           credits_charged: refunded ? 0 : deductionResult.credits_charged,
           status: "failed",
+          provenance: { request_id, debit_id: deductionResult.debit_id || null, credits_refunded: refunded },
           error_message: String(aiError?.message || "AI provider failure").slice(0, 1000),
         });
         if (shouldFallback) {
@@ -316,6 +311,24 @@ export function registerCustomerAiGenerationRoutes({
             ? "AI generation failed. Credits were refunded."
             : "AI generation failed and the automatic refund needs attention.",
         });
+      }
+
+      const result = {
+        success: true,
+        provider: selectedProvider,
+        model: selectedModel,
+        feature_key,
+        credits_charged: deductionResult.credits_charged,
+        credits_remaining: deductionResult.credits_remaining,
+        output: aiResponse.text
+      };
+      if (req.aiJobLease) {
+        const { data: settlement, error: settlementError } = await supabaseAdmin.rpc("settle_customer_ai_request", {
+          p_id: req.aiJobLease.id, p_lease: req.aiJobLease.token, p_success: true, p_result: result, p_error: null,
+        });
+        if (settlementError || settlement?.status !== "completed") {
+          return res.status(503).json({ error: "AI result persistence requires reconciliation." });
+        }
       }
 
       if (project_id) {
@@ -349,18 +362,12 @@ export function registerCustomerAiGenerationRoutes({
             ? ((aiResponse.usage.promptTokens * 0.20) + (aiResponse.usage.completionTokens * 1.20)) / 1_000_000
             : null,
         credits_charged: deductionResult.credits_charged,
-        status: "success"
+        status: "success",
+        provenance: { request_id, debit_id: deductionResult.debit_id || null }
       });
 
-      res.json({
-        success: true,
-        provider: selectedProvider,
-        model: selectedModel,
-        feature_key,
-        credits_charged: deductionResult.credits_charged,
-        credits_remaining: deductionResult.credits_remaining,
-        output: aiResponse.text
-      });
+      res.json(result);
+
 
     } catch (err: any) {
       console.error("AI generate route error:", err);
@@ -368,5 +375,18 @@ export function registerCustomerAiGenerationRoutes({
         error: "Internal server error during AI generation"
       });
     }
-  });
+  };
+  app.post(
+    "/api/ai/generate",
+    authenticate,
+    aiAccessGuard,
+    rateLimit({
+      windowMs: 60 * 1000,
+      max: 30,
+      keyPrefix: "ai-generate",
+      key: (req) => req.user?.id || getClientIp(req),
+    }),
+    generate,
+  );
+  return generate;
 }
