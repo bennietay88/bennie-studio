@@ -1,4 +1,5 @@
 import { generateId } from "./utils";
+import { hasPlatformTrackingConsent } from "./trackingConsent";
 
 type PublicEventInput = {
   eventType: string;
@@ -25,6 +26,7 @@ const getOrCreateStorageValue = (
 
 export function trackPublicEvent(input: PublicEventInput) {
   if (typeof window === "undefined") return;
+  if (!hasPlatformTrackingConsent("analytics")) return;
 
   const payload = {
     eventType: input.eventType,

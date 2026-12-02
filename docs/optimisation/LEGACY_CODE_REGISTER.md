@@ -1,5 +1,8 @@
 # Legacy code register
 
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
+
 | Candidate | Evidence | Decision |
 | --- | --- | --- |
 | `src/components/funnels/SimpleFunnelAddonPortal.tsx` | No imports/callers; `tests/simple-funnel-addon.test.ts` explicitly asserts the retired duplicate portal is absent from `App.tsx` and routes users through `FunnelPlansPortal`. | Removed; regression assertion now checks file absence. |

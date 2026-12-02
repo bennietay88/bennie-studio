@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
+const api = readFileSync(new URL("../server/asyncJobRoutes.ts", import.meta.url), "utf8");
 
 test("SEO audit recovery reconciles stale job leases with the tenant-scoped audit run", () => {
   const start = api.indexOf('app.get("/api/cron/website-audits"');
-  const end = api.indexOf("registerPublicWebsiteAuditRoutes({", start);
+  const end = api.indexOf("\n  });\n}", start);
   assert.ok(start > 0 && end > start);
   const cron = api.slice(start, end);
 
@@ -20,7 +20,7 @@ test("SEO audit recovery reconciles stale job leases with the tenant-scoped audi
 
 test("SEO retry dispatch sweeps due queued jobs and reports unavailable dispatch", () => {
   const start = api.indexOf('app.get("/api/cron/website-audits"');
-  const end = api.indexOf("registerPublicWebsiteAuditRoutes({", start);
+  const end = api.indexOf("\n  });\n}", start);
   const cron = api.slice(start, end);
   assert.match(cron, /\.eq\("job_type", "seo_audit"\)\.eq\("status", "queued"\)/);
   assert.match(cron, /\.lte\("run_after", now\).*\.limit\(12\)/s);

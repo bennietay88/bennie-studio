@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { supabase } from "@/src/lib/supabase";
@@ -29,7 +29,6 @@ import {
   Building2,
   Globe,
   MapPin,
-  Briefcase,
   Clock,
   AlertCircle,
   Lock,
@@ -37,7 +36,6 @@ import {
   Link2,
   Settings,
   Copy,
-  MessageSquare,
   Bot,
   Key,
   Plus,
@@ -57,9 +55,7 @@ import {
 } from "./ui/select";
 import {
   Shield,
-  CheckCircle2,
   Globe2,
-  ExternalLink,
   Cpu,
   Zap,
   BrainCircuit,

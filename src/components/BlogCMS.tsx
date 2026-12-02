@@ -31,7 +31,6 @@ import {
   Loader2,
   X,
   Image as ImageIcon,
-  Upload,
 } from "lucide-react";
 import { BlogPost } from "../types";
 import { formatDate, generateId } from "@/src/lib/utils";

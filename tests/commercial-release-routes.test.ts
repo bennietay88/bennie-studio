@@ -60,8 +60,10 @@ async function invoke(handler: (...args: any[]) => unknown, req: any = {}) {
 
 test("commercial readiness and pilot controls are registered behind active super-admin auth", () => {
   const api = readFileSync("api/index.ts", "utf8");
+  const proposals = readFileSync("server/proposalRoutes.ts", "utf8");
   assert.match(api, /registerCommercialReleaseRoutes\(/);
-  assert.match(api, /getPilotRelease\(supabaseAdmin,proposal\.config\.pilotId,previewClaimSecret\(\)\)/);
+  assert.match(api, /registerProposalRoutes\(/);
+  assert.match(proposals, /getPilotRelease\(supabaseAdmin, proposal\.config\.pilotId, previewClaimSecret\(\)\)/);
   const { routes } = setup();
   const readiness = routes.get("GET /api/admin/commercial-readiness")!;
   const pilotRead = routes.get("GET /api/admin/commercial-pilot-controls")!;

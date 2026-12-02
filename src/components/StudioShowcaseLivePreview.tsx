@@ -5,7 +5,7 @@ import "../styles/demoDesigns.css";
 import React from "react";
 import { Link, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { ArrowRight, CalendarDays, Check, Clock3, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, MapPin, ShieldCheck } from "lucide-react";
 import { STUDIO_SHOWCASES } from "./StudioCaseStudyDetail";
 import { PublicSiteFooter, PublicSiteHeader } from "./PublicSiteChrome";
 import { useStudioShowcaseCms, mergeCmsValue } from "../lib/studioShowcaseCms";

@@ -3,6 +3,12 @@ import { supabase } from "./supabase";
 import axios from "axios";
 import { isCustomerAiQueueAvailable, runCustomerAiQueued } from "./customerAiQueueClient";
 import { getCustomerSiteCapabilityPrompt } from "../constants/customerSiteCapabilities";
+import {
+  buildGeoContentPrompt,
+  buildPageContentPrompt,
+  buildSectionContentPrompt,
+  resolveAiGenerationScope,
+} from "./aiGenerationPrompts";
 
 // TypeScript definitions moved from constants to ensure availability
 export type AIUseCase = "copy" | "synthesis" | "seo" | "chat" | "ad_copy" | "rewrite_section" | "blog" | "image" | "marketing";
@@ -194,7 +200,7 @@ export async function generateWebsiteContent(
   businessNature: string = "",
   businessId?: string,
   selectedSections: string[] = [],
-  strategy: any = {},
+  _strategy: any = {},
   websiteId?: string,
 ) {
   const systemMessage = `You are an elite web architect and copywriter.
@@ -302,7 +308,14 @@ export async function generatePageContent(
   businessId?: string,
   websiteId?: string,
 ) {
-  const prompt = `Generate page content for "${pageTitle}" for ${businessName}. Industry: ${industry}, Tone: ${tone}`;
+  const prompt = buildPageContentPrompt({
+    pageTitle,
+    businessName,
+    industry,
+    location,
+    tone,
+    businessNature,
+  });
   return await askAI("synthesis", prompt, {
     businessId,
     websiteId,
@@ -322,7 +335,15 @@ export async function generateSectionContent(
   customPrompt?: string,
   websiteId?: string,
 ) {
-  const prompt = `Generate a ${type} section for ${businessName}. ${customPrompt || ""}`;
+  const prompt = buildSectionContentPrompt({
+    sectionType: type,
+    businessName,
+    industry,
+    location,
+    tone,
+    businessNature,
+    customPrompt,
+  });
   return await askAI("rewrite_section", prompt, {
     businessId,
     websiteId,
@@ -338,7 +359,12 @@ export async function generateGeoContent(
   businessId?: string,
   websiteId?: string,
 ) {
-  const prompt = `Generate SEO/GEO metadata for ${businessName}.`;
+  const prompt = buildGeoContentPrompt({
+    businessName,
+    industry,
+    location,
+    businessNature,
+  });
   return await askAI("seo", prompt, {
     businessId,
     websiteId,
@@ -354,8 +380,7 @@ export async function generateMarketingContent(
   type: string,
   context: any,
 ) {
-  const businessId = context?.businessId || context?.id;
-  const websiteId = context?.websiteId;
+  const { businessId, websiteId } = resolveAiGenerationScope(context);
   if (type === "seo_audit") {
     const prompt = `Review the supplied website SEO context as a practical website growth consultant.
 
@@ -387,13 +412,14 @@ Rules:
 Website context: ${JSON.stringify(context)}`;
     return await askAI("seo", prompt, {
       businessId,
+      websiteId,
       featureKey: "rewrite_section",
       isJson: true,
       systemMessage: "You are a website growth consultant backed by software. Provide findings and actions, never arbitrary scores.",
     });
   }
   const prompt = `Task: ${type}. Context: ${JSON.stringify(context)}`;
-  return await askAI("copy", prompt, { businessId });
+  return await askAI("copy", prompt, { businessId, websiteId });
 }
 
 /**

@@ -1,11 +1,18 @@
 # Tenancy and security audit
 
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
+
 Existing shared access/auth modules and targeted tests are present, but the requested platform-wide proof is outstanding. Audit must cover API reads/writes, RPC, storage, jobs, cache keys, analytics, editors, publication, admin paths and RLS. Distinguish user, business, project and website IDs; frontend-supplied identifiers are selectors, never authorization.
 
 Current evidence: `tests/architecture-v2.test.ts` has focused middleware/site-scope checks. `tests/multi-site-isolation.test.ts` verifies that a business administrator's tenant comes from the active server profile even when given a foreign site ID, while staff scope resolves to the selected site's persisted owner. Website route selection binds the query to that business ID. `tests/dashboard-summary-routes.test.ts` exercises the customer dashboard summary handler: a foreign business ID is denied after the profile lookup and before any tenant data query, and an authorized request verifies that all customer data tables are filtered by the profile business ID. `tests/website-resource-integration.test.ts` verifies website revision GET and POST are limited to business-admin ownership or platform staff with the `delivery` permission. `tests/business-access.test.ts` verifies platform staff without an explicit permission are denied and product checkout requires tenant membership or delivery-scoped staff access. `tests/async-job-authorization.test.ts` covers job owner, same-business, cross-business, staff permission and admin access; missing profiles deny, and the route marks every result private/no-store before reads. This remains targeted evidence, not complete cross-tenant coverage across the application. No production application rows or live credentials were accessed; the appointment catalog query was limited to columns, grants, RLS policies and table flags.
 The Express composition root now applies a `private, no-store` default to `/api` responses. Public endpoints with intentionally cacheable content set their explicit public policy in their handler; contract tests verify the middleware's default/override behavior and that it is registered before route execution.
 
 Status: IN PROGRESS. Add isolated negative ownership tests and review service-role boundaries before marking verified.
+
+## Site asset Storage policy validation (2026-12-02)
+
+`supabase/migrations/20261201224629_secure_tenant_website_asset_uploads.sql` installs restrictive policies for anon/authenticated on `storage.objects`, denying direct access to `website-assets/sites/` while retaining legacy paths and service-role operations. The isolated fixture at `supabase/rollout/tests/website_asset_upload_policy_fixture.sql` creates a broad legacy policy first; the assertions verify site-path insert/read/update/delete denial and legacy/server path behavior. The fixture, migration and assertions passed on a disposable local PostgreSQL 17 database. CI now runs the same sequence in its own PostgreSQL database. This is synthetic schema evidence and does not replace full Supabase schema or production-ledger validation.
 
 ## Active profile authorization (2026-11-29)
 

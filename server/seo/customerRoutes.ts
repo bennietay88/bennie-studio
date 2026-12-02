@@ -6,7 +6,6 @@ type Dependencies = {
   authenticate: any;
   rateLimit: (options: { windowMs: number; max: number; keyPrefix: string; key?: (req: any) => string }) => any;
   UUID_SCHEMA: z.ZodTypeAny;
-  validateBody: any;
   supabaseAdmin: any;
   assertBusinessRoleAccess: (userId: string, businessId: string, options: any) => Promise<any>;
   handleAccessError: (res: any, error: unknown) => any;
@@ -24,7 +23,6 @@ export function registerSeoCustomerRoutes({
   authenticate,
   rateLimit,
   UUID_SCHEMA,
-  validateBody,
   supabaseAdmin,
   assertBusinessRoleAccess,
   handleAccessError,
@@ -193,48 +191,56 @@ export function registerSeoCustomerRoutes({
     try {
       const { data: opportunity, error } = await supabaseAdmin
         .from("seo_opportunities")
-        .select("*")
+        .select("id,business_id")
         .eq("id", req.params.opportunityId)
         .single();
       if (error || !opportunity) return res.status(404).json({ error: "SEO opportunity not found" });
       await assertBusinessRoleAccess(req.user.id, opportunity.business_id, { customerRoles: ["business_admin", "staff"], platformPermissions: ["delivery"] });
+      const { data: authorizedOpportunity, error: authorizedOpportunityError } = await supabaseAdmin
+        .from("seo_opportunities")
+        .select("*")
+        .eq("id", opportunity.id)
+        .eq("business_id", opportunity.business_id)
+        .single();
+      if (authorizedOpportunityError || !authorizedOpportunity) return res.status(404).json({ error: "SEO opportunity not found" });
       const { data: existingTask } = await supabaseAdmin.from("seo_tasks")
         .select("*")
-        .eq("opportunity_id", opportunity.id)
+        .eq("opportunity_id", authorizedOpportunity.id)
+        .eq("business_id", authorizedOpportunity.business_id)
         .not("status", "in", "(completed,cancelled)")
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (existingTask) return res.json({ task: existingTask, existing: true });
 
-      const { data: project } = await supabaseAdmin.from("seo_projects").select("approval_level").eq("id", opportunity.project_id).single();
+      const { data: project } = await supabaseAdmin.from("seo_projects").select("approval_level").eq("id", authorizedOpportunity.project_id).eq("business_id", authorizedOpportunity.business_id).single();
       const { data: task, error: taskError } = await supabaseAdmin.from("seo_tasks").insert({
-        business_id: opportunity.business_id,
-        project_id: opportunity.project_id,
-        opportunity_id: opportunity.id,
-        issue_id: opportunity.source_issue_id,
-        module_key: opportunity.module_key,
+        business_id: authorizedOpportunity.business_id,
+        project_id: authorizedOpportunity.project_id,
+        opportunity_id: authorizedOpportunity.id,
+        issue_id: authorizedOpportunity.source_issue_id,
+        module_key: authorizedOpportunity.module_key,
         task_type: "recommended_improvement",
-        priority: opportunity.priority,
-        title: opportunity.title,
-        description: opportunity.why_it_matters,
-        recommended_action: opportunity.recommended_action,
-        fulfillment_type: opportunity.automation_available ? "hybrid" : "human",
+        priority: authorizedOpportunity.priority,
+        title: authorizedOpportunity.title,
+        description: authorizedOpportunity.why_it_matters,
+        recommended_action: authorizedOpportunity.recommended_action,
+        fulfillment_type: authorizedOpportunity.automation_available ? "hybrid" : "human",
         status: "planned",
         approval_state: project?.approval_level === "automatic" ? "not_required" : "pending",
         created_by: req.user.id,
       }).select("*").single();
       if (taskError) throw taskError;
-      await supabaseAdmin.from("seo_opportunities").update({ status: "planned" }).eq("id", opportunity.id);
+      await supabaseAdmin.from("seo_opportunities").update({ status: "planned" }).eq("id", authorizedOpportunity.id).eq("business_id", authorizedOpportunity.business_id);
       await supabaseAdmin.from("seo_activity_logs").insert({
-        business_id: opportunity.business_id,
-        project_id: opportunity.project_id,
+        business_id: authorizedOpportunity.business_id,
+        project_id: authorizedOpportunity.project_id,
         user_id: req.user.id,
         event_type: "seo_improvement_requested",
         object_type: "seo_task",
         object_id: task.id,
-        description: `Improvement requested: ${opportunity.title}`,
-        metadata: { opportunityId: opportunity.id, moduleKey: opportunity.module_key },
+        description: `Improvement requested: ${authorizedOpportunity.title}`,
+        metadata: { opportunityId: authorizedOpportunity.id, moduleKey: authorizedOpportunity.module_key },
       });
       return res.status(201).json({ task });
     } catch (error: any) {

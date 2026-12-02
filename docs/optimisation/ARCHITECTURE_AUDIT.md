@@ -1,8 +1,15 @@
 # Architecture audit
 
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
+
 ## Scope and evidence
 
 Repository: `bennietay88/bennie-studio`, branch `optimisation/architecture-v2`, fetched head `af42849` (2026-11-29). Audits run locally in an isolated worktree based on that head. The takeover baseline reported 15,365 lines in `api/index.ts`, 43 server modules, 300 frontend TypeScript files, 138 Supabase files and 118 tests. At the 2026-11-30 checkpoint, `api/index.ts` is 8,690 lines, `server/` has 114 TypeScript files, `src/` has 305 TS/TSX files, Supabase has 144 files, and `tests/` has 193 files. The architecture graph covers 655 files with zero cycles and zero unresolved local imports. Latest asset audit: 25,583,393 B with zero exact duplicates and no assets above 500 KB. See [BATCH_01_INVENTORY.md](BATCH_01_INVENTORY.md).
+
+## Current production-source checkpoint (2026-12-02)
+
+The latest production baseline is `main` at `91d445dc12e3916085eec4043e03118f8dc90b04`, independently checked against Vercel production. Its API entry point is 3,662 lines. The current uncommitted checkout is 3,166 lines and adds six route modules for profile provisioning, async jobs, cancellation processing, proposals, admin operations and public funnel checkout; the new funnel checkout extraction preserves its registration position and has focused authorization tests. The current release suite passes 957/957, lint and production build pass under the available Node 24.8.0 runtime, and the bundle budgets pass. A no-unused TypeScript pass now reports 70 non-import candidates after 207 unused import diagnostics were addressed. This is not production deployment evidence: the deployed build still uses `91d445d`, Node 26 verification and the full database migration/schema reconciliation remain open. Refer to [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for current deployment, live-flow, and migration findings; the detailed sections below are historical measurements from the earlier architecture checkout.
 
 ## Findings
 

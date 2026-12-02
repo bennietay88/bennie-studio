@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import {
   Plus,
@@ -12,13 +12,8 @@ import {
   Edit2,
   Trash2,
   Loader2,
-  Star,
-  Globe,
   MoreVertical,
-  ExternalLink,
-  ChevronRight,
   Eye,
-  ImageIcon,
   Settings as SettingsIcon,
   Copy,
   UserPlus,
@@ -27,8 +22,6 @@ import {
 import {
   Card,
   CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   CardFooter,
 } from "../ui/card";
@@ -57,13 +50,12 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { toast } from "sonner";
-import { motion } from "motion/react";
+import "motion/react";
 import { WebsiteRenderer } from "../WebsiteRenderer";
 import { generateId } from "../../lib/utils";
 import { TemplatePreviewThumbnail } from "../TemplatePreviewThumbnail";
 import {
   CONVERSION_GOALS,
-  PLAN_PAGE_STRUCTURES,
   WAAS_TEMPLATE_PACKS,
   getTemplateCommercialMetadata,
   getTemplatePlanStructure,

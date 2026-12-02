@@ -4,7 +4,7 @@ import { CustomerAiRequestHistory } from "./CustomerAiRequestHistory";
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
 import {
@@ -37,9 +37,8 @@ import {
   Download,
   Trash2,
   AlertTriangle,
-  X,
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion } from "motion/react";
 import {
   Dialog,
   DialogContent,

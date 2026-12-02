@@ -1,4 +1,4 @@
-import React from "react";
+import "react";
 import { Helmet } from "react-helmet-async";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Check, Globe, MessageSquare, MapPin, PhoneCall, Search, FileText } from "lucide-react";

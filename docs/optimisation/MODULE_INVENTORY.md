@@ -1,13 +1,25 @@
 # Module inventory
 
-| Area | Current location | Evidence / status |
+> The detailed table and route notes below are historical. The current source counts and verified Batch 2 extractions are recorded here; see [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the production/deployment boundary and remaining gates.
+
+## Current isolated source snapshot (2026-12-02)
+
+- Baseline: production `main` at `91d445dc12e3916085eec4043e03118f8dc90b04`; this checkout has uncommitted local changes and is not the deployed source.
+- `api/index.ts`: 3,167 lines, down from 3,662 in production `main`. Five locally added route modules own profile provisioning, async jobs, cancellation processing, proposals and admin operations; together they contain 700 lines. Route registration positions and selected auth/tenant/worker/payment contracts are covered by focused tests.
+- Inventory: 136 TypeScript modules in `server/`, 222 test files, 23 E2E specs and 144 source migrations. Six late-November migrations have read-only production catalog matches or later superseding definitions and must not be replayed; broader source/ledger reconciliation remains open. The local route extraction added no migration files.
+- Verification: `npm run lint`, `npm run build` and the latest full release suite (950/950) pass locally, with build budgets at 108,440 B initial JS gzip and 336,043 B dashboard first-view gzip. These results are not evidence for production deployment `91d445d`.
+
+
+## Historical inventory from the 2026-11-30 checkpoint
+
+| Area | Location at that checkpoint | Evidence / status |
 | --- | --- | --- |
 | API composition and routes | `api/index.ts` | 8,690 lines after extracting internal AI draft, subscription cancellation, customer AI generation/usage, sales inbox, prospect engagement, evidence-based consent import, prospect follow-up/reactivation/bulk lifecycle, manual follow-up, sales task, team and platform-staff permission mutation, Google Places service, monthly growth report, email-provider administration, dashboard summary, platform CMS, studio showcases, public site config, public commercial pricing, public call bookings, public unsubscribe flow, public website-audit status/share reads, customer/admin SEO routes, customer website handover export, admin termination export, offboarding status, managed-service cancellation, account deletion, customer subscription checkout, customer onboarding completion, customer billing portal, tenant-authorized checkout status, customer approvals, launch readiness, website health, AI balance sync, system status, lead webhook, integration API-key management, website revisions, admin revenue health, portfolio/platform lead intake, public preview publishing, affiliate tracking/payout, commercial release controls, Stripe Connect, OTC waiver controls and contract administration; API cache default, export pagination and job-status authorization helpers centralized; extraction incomplete |
 | Shared domain services | `server/` | 114 TypeScript modules; dedicated modules own the route/service domains listed above, including AI access gating, shared AI subscription selection, public unsubscribe, evidence-based consent import, prospect lifecycle, customer onboarding completion, billing portal, launch readiness, website health, website revisions, paginated export reads, validated AI credit-balance sync, affiliate tracking/payout, commercial release controls, integration API-key management, lead webhook, Stripe Connect, OTC waiver controls and contract administration; inspect remaining route ownership and boundaries |
 | Frontend | `src/` | 305 TS/TSX files (portal removed, shared config module added; no net count reduction); customer CRM now paginates its complete lead list |
 | Commercial release routes | `server/commercialReleaseRoutes.ts` | Commercial readiness report and signed pilot-release read/update endpoints. Proposal payment verification remains registered in `api/index.ts`. |
 | Affiliate routes | `server/affiliateRoutes.ts` | Platform/business attribution lookup, rate-limited click tracking, payout requests and unpaid-total read. The public landing page records platform-link clicks; the dashboard paginates referrals and payouts with narrow projections. Stripe verified-commission recording remains in the webhook handler because it depends on the verified checkout session. |
-| Database and policies | `supabase/` | 144 files including migrations; connected schema was reviewed read-only, with no writes; six local migrations remain unapplied; all six passed synthetic PGlite validation; the entitlement trigger still needs server-backed PostgreSQL validation |
+| Database and policies | `supabase/` | 144 files including migrations; six local migrations remain unapplied; all six pass synthetic PGlite and a repeatable native PostgreSQL 17.11 smoke against reduced schemas; full production-schema compatibility and source/ledger reconciliation remain open |
 | Automated checks | `tests/`, `e2e/` | 193 test files and 21 E2E specs; latest full-suite result is tracked in `IMPLEMENTATION_STATUS.md` |
 | Architecture tooling | `scripts/architecture-*.mjs` | Baseline + TS import graph; latest graph: 655 files, zero cycles and zero unresolved local imports; graph improved to resolve CSS imports |
 

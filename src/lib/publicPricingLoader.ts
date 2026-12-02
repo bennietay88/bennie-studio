@@ -6,25 +6,48 @@ export function createPublicPricingLoader(fetcher: typeof fetch = (input, init) 
   return (market: CommercialMarket): Promise<CommercialProduct[]> => {
     const existing = pending.get(market);
     if (existing) return existing;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        reject(new Error("Live pricing is taking too long to load."));
-        controller.abort();
-      }, timeoutMs);
-    });
-    const read = Promise.resolve().then(async () => {
-      const response = await fetcher("/api/public/pricing?market=" + encodeURIComponent(market), { cache: "no-store", signal: controller.signal });
-      if (!response.ok) throw new Error("Live pricing is temporarily unavailable.");
-      const payload = await response.json() as Payload;
-      if (!Array.isArray(payload.products) || payload.products.length === 0) throw new Error("Live pricing is temporarily unavailable.");
-      return payload.products.map(product => ({
-        ...product,
-        prices: product.price?.market === market && product.price.currency === "USD" ? [product.price] : [],
-      })) as CommercialProduct[];
-    });
-    const request = Promise.race([read, timeout]).finally(() => { clearTimeout(timer); pending.delete(market); });
+    const read = async () => {
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout>;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error("Live pricing is taking too long to load."));
+        }, timeoutMs);
+      });
+      const response = Promise.resolve().then(async () => {
+        const result = await fetcher("/api/public/pricing?market=" + encodeURIComponent(market), { cache: "no-store", signal: controller.signal });
+        if (!result.ok) throw new Error("Live pricing is temporarily unavailable.");
+        const payload = await result.json() as Payload;
+        if (!Array.isArray(payload.products) || payload.products.length === 0) throw new Error("Live pricing is temporarily unavailable.");
+        const products = payload.products.map(product => ({
+          ...product,
+          prices: product.price?.market === market && product.price.currency === "USD" ? [product.price] : [],
+        })) as CommercialProduct[];
+        if (products.some(product => product.salesMotion === "self_serve" && product.prices.length === 0)) {
+          throw new Error("Verified live pricing is not available yet.");
+        }
+        return products;
+      });
+      try {
+        return await Promise.race([response, timeout]);
+      } finally {
+        clearTimeout(timer!);
+      }
+    };
+    const request = (async () => {
+      let lastError: unknown;
+      // One bounded retry lets a cold or transient API failure recover before
+      // the public plan cards fall back to the unavailable state.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          return await read();
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      throw lastError instanceof Error ? lastError : new Error("Live pricing is temporarily unavailable.");
+    })().finally(() => { pending.delete(market); });
     pending.set(market, request);
     return request;
   };

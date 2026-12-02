@@ -3,16 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { fetchAllSupabaseRows } from "../lib/paginatedSupabaseRows";
 import {
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
 } from "./ui/card";
 import { Badge } from "./ui/badge";
@@ -28,7 +25,6 @@ import {
   Trash2,
   MessageSquare,
   Search,
-  Filter,
   Plus,
   X,
   Loader2,
@@ -45,7 +41,7 @@ import {
 import { EnquiryOutcome } from "./CustomerOutcomes";
 import { Lead, LeadRemark } from "../types";
 import { format } from "date-fns";
-import { formatDate, generateId, cn } from "@/src/lib/utils";
+import { formatDate, cn } from "@/src/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
 import { Skeleton } from "./ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";

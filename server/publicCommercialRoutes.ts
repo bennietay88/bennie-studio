@@ -14,7 +14,7 @@ export function registerPublicCommercialRoutes({
   app, supabaseAdmin, rateLimit, refreshLaunchFlags, resolveOtcWaiver,
   commercialCurrencyForMarket,
 }: Dependencies) {
-  app.get("/api/public/pricing", rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "public-pricing" }), async (req, res) => {
+  app.get("/api/public/pricing", rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "public-pricing" }), async (_req, res) => {
     // All published offer prices come from the verified international USD catalogue.
     const market = "INTL" as const;
     if (process.env.E2E_TEST === "true") {

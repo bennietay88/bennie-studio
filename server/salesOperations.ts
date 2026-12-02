@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { resolveManualRecipientEvidence, type ManualRecipientEvidence } from "../src/lib/manualRecipientEvidence.js";
 import { z } from "zod";
-import { classifyReply, getOutreachObservation, salesEmailPermissionBlockReason, saveOutreachObservation } from "../src/lib/salesAutomation.js";
+import { classifyReply, salesEmailPermissionBlockReason, saveOutreachObservation } from "../src/lib/salesAutomation.js";
 import { PORTFOLIO_URL, renderProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.js";
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../src/lib/prospectOutreachTemplates.js";
 import { chooseProspectFollowUp, FOLLOW_UP_TEMPLATE_STAGES } from "../src/lib/prospectFollowUpComposer.js";
@@ -99,7 +99,7 @@ export function renderProspectFollowUpStage(
 }
 
 export function renderProspectInitialEmail(contact: Row, overrides: ProspectEmailOverrides = {}) {
-  const { company, firstName, websiteStatus } = prospectEmailIdentity(contact);
+  const { company, firstName } = prospectEmailIdentity(contact);
   const observation = hasWebsiteProof(contact) ? String(contact.website_finding || "").trim() : "";
   return renderProspectEmailTemplate("intro", {
     first_name: firstName, business_name: company,

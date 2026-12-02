@@ -11,7 +11,7 @@ import { useStudioPortfolioCatalog, useStudioPortfolioStatus } from "../lib/stud
 import { PortfolioShowcaseVisual } from "./PortfolioShowcaseVisual";
 import { portfolioDemoSlug } from "../lib/studioInteractiveDemos";
 
-import { STUDIO_SHOWCASES, type StudioShowcase } from "../lib/studioShowcaseDefaults";
+import { type StudioShowcase } from "../lib/studioShowcaseDefaults";
 export { STUDIO_SHOWCASES, type StudioShowcase } from "../lib/studioShowcaseDefaults";
 export function StudioShowcaseVisual({study,compact=false}:{study:StudioShowcase,compact?:boolean}){
  return <div className="c27-visual" style={{background:study.colour}}><div className="c27-rendered"><TemplatePreviewThumbnail templateId={study.id} templateName={study.title} className={compact?"h-[218px]":"h-[340px] sm:h-[440px]"}/></div></div>

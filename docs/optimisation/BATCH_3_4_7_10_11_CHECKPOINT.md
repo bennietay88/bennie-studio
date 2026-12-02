@@ -1,4 +1,7 @@
 # Batches 3, 4, 7, 10 and 11 — consolidated closure checkpoint
+
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
 Base production: 21488bd. All changes here are a release candidate until CI and deployment.
 - Batch 3: runtime reachability inventory distinguishes test/type-only references; refresh on existing full CI and retain report. No speculative module deletion. Historical CLI sources still require original checkout and candidate review.
 - Batch 4: platform AI usage, traffic and MRR registration moved to focused module, preserves auth and ordering. Stripe pages and subscription items are enumerated; no expanded customer data; USD-only MRR, correct interval conversion and explicit error on failed database fallback. More backend domains remain.

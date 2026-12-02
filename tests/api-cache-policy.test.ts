@@ -24,6 +24,7 @@ test("the default API cache policy is installed before preview and route handler
   const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
   const policy = api.indexOf('app.use("/api", defaultApiCachePolicy)');
   const preview = api.indexOf("app.use(async (req, res, next) => {");
-  const firstApiRoute = api.indexOf('app.get("/api/');
-  assert.ok(policy > 0 && preview > policy && firstApiRoute > policy);
+  const routeCall = /\b(?:app\.(?:get|post|put|patch|delete)\(|register[A-Z]\w*Routes\()/g;
+  const firstRoute = routeCall.exec(api)?.index ?? -1;
+  assert.ok(policy > 0 && preview > policy && firstRoute > policy);
 });

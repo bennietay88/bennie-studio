@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -17,17 +17,10 @@ import {
 import {
   Gift,
   Users,
-  CreditCard,
-  DollarSign,
-  TrendingUp,
-  Search,
   Filter,
   CheckCircle2,
-  XCircle,
   Clock,
   Loader2,
-  ChevronRight,
-  MoreVertical,
   Save,
 } from "lucide-react";
 import { toast } from "sonner";

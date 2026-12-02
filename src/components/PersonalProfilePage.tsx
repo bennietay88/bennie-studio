@@ -4,7 +4,7 @@ import { Helmet } from "react-helmet-async";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ClipboardList,
-  Globe2, Layers3, Monitor, MousePointer2, ShieldCheck, Smartphone, Sparkles,
+  Globe2, Layers3, Monitor, MousePointer2, ShieldCheck, Sparkles,
 } from "lucide-react";
 import { PublicSiteHeader, PublicSiteFooter } from "./PublicSiteChrome";
 import { PLAN_DELIVERY_STANDARDS } from "../constants/deliveryStandards";

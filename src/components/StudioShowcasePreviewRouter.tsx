@@ -1,4 +1,4 @@
-import React from "react";
+import "react";
 import { useParams } from "react-router-dom";
 import { hasExpandedDemo } from "../lib/studioInteractiveDemos";
 import StudioExpandedLivePreview from "./StudioExpandedLivePreview";

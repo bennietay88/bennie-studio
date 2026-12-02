@@ -5,7 +5,7 @@ import { buildPagesFromBlueprint, getBlueprintTheme } from "../src/constants/pag
 import { parseDesignDirection } from "../src/lib/designDirector.ts";
 import { assessWebsiteDesign } from "../src/lib/designQa.ts";
 import { SECTION_TEMPLATES } from "../src/constants/sectionTemplates.ts";
-import { APPROVED_VARIANTS } from "../src/constants/designProfiles.ts";
+import "../src/constants/designProfiles.ts";
 import { NICHE_TEMPLATES } from "../src/constants/nicheTemplates.ts";
 import { CUSTOMER_SITE_CAPABILITIES } from "../src/constants/customerSiteCapabilities.ts";
 import { inferButtonAction } from "../src/lib/websiteButtons.ts";

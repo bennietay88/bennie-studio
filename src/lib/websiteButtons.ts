@@ -1,4 +1,4 @@
-import { ButtonActionType, ButtonHealthIssue, Website, WebsiteButton, WebsitePage, WebsiteSection } from "../types";
+import { ButtonHealthIssue, Website, WebsiteButton, WebsitePage, WebsiteSection } from "../types";
 import { SECTION_TEMPLATES } from "../constants/sectionTemplates.js";
 import { generateId } from "./utils.js";
 

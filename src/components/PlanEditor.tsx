@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import { PLANS as STATIC_PLANS, normalizePlans } from "../constants/plans";
 import {
@@ -19,10 +19,7 @@ import {
 import {
   Card,
   CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
-  CardFooter,
 } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";

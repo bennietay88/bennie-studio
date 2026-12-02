@@ -9,10 +9,16 @@ for (const path of ["/","/services","/pricing","/case-studies","/book-demo","/re
     await expect(page.locator("#bt-public-start .bt-start-nav a[href='/generate-preview']")).toBeVisible();
   });
 }
-test("dashboard never receives the public first-paint shell",async({page})=>{
+test("dashboard never receives the public first-paint shell or its hero image",async({page})=>{
   await page.route("**/assets/*.js", route=>route.abort());
+  const studyImageRequests:string[]=[];
+  page.on("request",request=>{
+    if(request.url().endsWith("/template-assets/flagship-renovation.jpg")) studyImageRequests.push(request.url());
+  });
   await page.goto("/dashboard",{waitUntil:"domcontentloaded"});
   await expect(page.locator("#bt-public-start")).toBeHidden();
+  await expect(page.locator('#bt-public-start img[data-bt-home-src]')).not.toHaveAttribute("src",/.+/);
+  expect(studyImageRequests).toHaveLength(0);
 });
 
 test("homepage first paint shows the actual hero example rather than an empty loading panel",async({page})=>{

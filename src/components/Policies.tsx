@@ -4,12 +4,10 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { motion } from "motion/react";
+import "motion/react";
 import {
   Shield,
   Scale,
-  ArrowLeft,
-  Globe,
   Loader2,
   AlertCircle,
 } from "lucide-react";

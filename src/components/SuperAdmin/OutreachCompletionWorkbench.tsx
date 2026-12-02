@@ -1,5 +1,5 @@
 import React from "react";
-import { Activity, BarChart3, CheckCircle2, FileWarning, RefreshCcw } from "lucide-react";
+import { BarChart3, CheckCircle2, FileWarning, RefreshCcw } from "lucide-react";
 import { toast } from "sonner";
 import { ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, BarChart, Bar } from "recharts";
 import { supabase } from "../../lib/supabase";

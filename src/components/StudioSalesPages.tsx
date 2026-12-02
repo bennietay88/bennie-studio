@@ -1,6 +1,6 @@
-import React from "react";
+import "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, Globe2, MonitorSmartphone, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Globe2, MonitorSmartphone, ShieldCheck } from "lucide-react";
 import { STUDIO_SHOWCASES } from "./StudioCaseStudyDetail";
 import { StudioConceptCanvas } from "./StudioCreativeShowcase";
 import { useStudioShowcaseCatalog } from "../lib/studioShowcaseCms";

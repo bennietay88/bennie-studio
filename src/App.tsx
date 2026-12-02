@@ -9,7 +9,6 @@ import {
   Routes,
   Route,
   Navigate,
-  useNavigate,
   useLocation,
 } from "react-router-dom";
 import { useAuth } from "./contexts/AuthContext";
@@ -23,6 +22,14 @@ import { classifyTenantHost } from "./lib/tenantDomains";
 import { lazy } from "./lib/lazyRoute";
 import { getPublicSiteConfig } from "./lib/publicSiteConfigCache";
 import { publicRouteKind } from "./lib/publicRouteLoading";
+import {
+  notifyTrackingConsentChanged,
+  readSalesTrackingConsent,
+  SALES_CONSENT_KEY,
+  SALES_CONSENT_VERSION,
+  type SalesTrackingConsent,
+  setPlatformTrackingContext,
+} from "./lib/trackingConsent";
 
 const loadRouteMotionProvider = () => import("./components/RouteMotionProvider");
 const RouteMotionProvider = lazy(loadRouteMotionProvider);
@@ -94,8 +101,8 @@ const CheckoutStatusPage = lazy(() =>
   import("./components/CheckoutStatusPage").then((m) => ({ default: m.CheckoutStatusPage })),
 );
 
-function TrafficTracker() {
-  useTrafficTracker();
+function TrafficTracker({ settings }: { settings: any }) {
+  useTrafficTracker({ settings, privateRoutePrefixes: PRIVATE_ROUTE_PREFIXES });
   return null;
 }
 
@@ -150,29 +157,10 @@ function RouteEnhancers() {
   );
 }
 
-const SALES_CONSENT_KEY = "bt_sales_cookie_consent";
-const SALES_CONSENT_VERSION = "uk-sales-consent-v1";
-
-type SalesAnalyticsConsent = {
-  necessary: true;
-  functional: false;
-  analytics: boolean;
-  marketing: boolean;
-  timestamp: string;
-  version: string;
-};
+type SalesAnalyticsConsent = SalesTrackingConsent;
 
 function readSalesAnalyticsConsent(): SalesAnalyticsConsent | null {
-  try {
-    const value = JSON.parse(localStorage.getItem(SALES_CONSENT_KEY) || "null");
-    return value?.version === SALES_CONSENT_VERSION &&
-      typeof value?.analytics === "boolean" &&
-      typeof value?.marketing === "boolean"
-      ? value
-      : null;
-  } catch {
-    return null;
-  }
+  return readSalesTrackingConsent();
 }
 
 function PublicAnalytics({ settings }: { settings: any }) {
@@ -193,6 +181,20 @@ function PublicAnalytics({ settings }: { settings: any }) {
   const analyticsAllowed =
     settings?.salesCookieBannerEnabled === false ||
     (consent?.version === SALES_CONSENT_VERSION && consent.analytics === true);
+  const marketingAllowed =
+    settings?.salesCookieBannerEnabled === false ||
+    (consent?.version === SALES_CONSENT_VERSION && consent.marketing === true);
+
+  React.useEffect(() => {
+    setPlatformTrackingContext({
+      cookieBannerEnabled: settings?.salesCookieBannerEnabled !== false,
+      consent,
+    });
+  }, [consent, settings?.salesCookieBannerEnabled]);
+
+  React.useEffect(() => {
+    notifyTrackingConsentChanged();
+  }, [analyticsAllowed, marketingAllowed]);
 
   React.useEffect(() => {
     // The homepage has its own consent-aware Google tag.
@@ -261,6 +263,11 @@ function PublicAnalytics({ settings }: { settings: any }) {
     } catch {
       // Consent remains session-scoped when persistent storage is unavailable.
     }
+    setPlatformTrackingContext({
+      cookieBannerEnabled: settings?.salesCookieBannerEnabled !== false,
+      consent: next,
+    });
+    notifyTrackingConsentChanged();
     setConsent(next);
   };
 
@@ -552,7 +559,7 @@ export default function App() {
         <Router>
           <ScrollToTop />
           <RouteRobotsMeta />
-          <TrafficTracker />
+          <TrafficTracker settings={platformSettings} />
             <PublicAnalytics settings={platformSettings} />
           <Suspense fallback={<LoadingFallback />}>
             <RouteMotionBoundary always>
@@ -577,7 +584,7 @@ export default function App() {
         <Router>
           <ScrollToTop />
           <RouteRobotsMeta />
-          <TrafficTracker />
+          <TrafficTracker settings={platformSettings} />
             <PublicAnalytics settings={platformSettings} />
           <RouteEnhancers />
           <Helmet>

@@ -7,13 +7,11 @@ import React, { useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Globe,
   ArrowRight,
   X,
   Gift,
   TrendingUp,
   Zap,
-  CheckCircle2,
   ShieldCheck,
   Mail,
   Lock,

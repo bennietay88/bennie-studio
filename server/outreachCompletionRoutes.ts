@@ -1,4 +1,4 @@
-import type { Express, Request, Response } from "express";
+import type { Express, Response } from "express";
 import { z } from "zod";
 import { scoreProspect } from "../src/lib/prospectScoring.js";
 import { buildOutreachReport, deterministicVariant, reviewOutreachTasks, type OutreachDataset } from "../src/lib/outreachCompletion.js";
@@ -21,7 +21,6 @@ function checked<T extends {error: unknown}>(result:T):T {
   return result;
 }
 const oneId=z.string().uuid();
-const safeText=z.string().trim().max(1000);
 const scoreControl=z.object({
   dryRun:z.boolean().default(true),
   offset:z.number().int().nonnegative().default(0),

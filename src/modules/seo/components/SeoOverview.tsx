@@ -1,4 +1,4 @@
-import React from "react";
+import "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, Search, Wrench } from "lucide-react";
 import type { SeoWorkspaceData } from "../types";
 import { Badge } from "../../../components/ui/badge";

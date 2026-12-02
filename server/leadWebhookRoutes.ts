@@ -1,4 +1,4 @@
-import { hashIntegrationApiKey, isValidIntegrationApiKey, matchesIntegrationApiKey } from "./integrationApiKey.js";
+import { isValidIntegrationApiKey, matchesIntegrationApiKey } from "./integrationApiKey.js";
 
 type Dependencies = {
   app: any;

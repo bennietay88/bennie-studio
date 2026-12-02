@@ -17,7 +17,6 @@ test("customer SEO routes retain authentication, rate limits and tenant checks",
     authenticate,
     rateLimit,
     UUID_SCHEMA: { safeParse: () => ({ success: false }) } as any,
-    validateBody: () => undefined,
     supabaseAdmin: {},
     assertBusinessRoleAccess: async () => undefined,
     handleAccessError: () => undefined,
@@ -49,4 +48,54 @@ test("customer SEO routes retain authentication, rate limits and tenant checks",
   assert.match(source, /processQueuedJob\(job\.id\)/);
   assert.match(source, /process\.env\.VERCEL === "1" && waitUntil/);
   assert.match(source, /waitUntil\(workerPromise\)/);
+});
+
+test("foreign SEO opportunity content is not loaded before tenant authorization", async () => {
+  const registered: Array<{ method: string; path: string; handlers: any[] }> = [];
+  const reads: string[] = [];
+  const app = Object.fromEntries(["get", "post"].map((method) => [method,
+    (path: string, ...handlers: any[]) => registered.push({ method, path, handlers }),
+  ])) as any;
+  const supabaseAdmin = {
+    from(table: string) {
+      return {
+        select(columns: string) {
+          reads.push(`${table}:${columns}`);
+          return {
+            eq() { return this; },
+            single: async () => ({ data: { id: "opportunity-a", business_id: "business-b" }, error: null }),
+          };
+        },
+      };
+    },
+  };
+  const authenticate = () => undefined;
+  registerSeoCustomerRoutes({
+    app,
+    authenticate,
+    rateLimit: () => () => undefined,
+    UUID_SCHEMA: { safeParse: (value: string) => ({ success: value === "opportunity-a" }) } as any,
+    supabaseAdmin,
+    assertBusinessRoleAccess: async () => { throw new Error("FORBIDDEN_BUSINESS_ACCESS"); },
+    handleAccessError: (res: any, error: Error) => res.status(403).json({ error: error.message }),
+    safeErrorMessage: () => "error",
+    loadSeoWorkspace: async () => ({}),
+    resolveSeoAccess: async () => ({}),
+    createAsyncJob: async () => ({ job: {} }),
+    publishJobToQstash: async () => ({ published: false }),
+    processQueuedJob: async () => ({ processed: false }),
+  });
+
+  const route = registered.find(({ path }) => path === "/api/seo/opportunities/:opportunityId/tasks");
+  assert.ok(route);
+  const res = {
+    statusCode: 200,
+    body: undefined as any,
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: any) { this.body = body; return this; },
+  };
+  await route.handlers.at(-1)({ params: { opportunityId: "opportunity-a" }, user: { id: "tenant-a-user" } }, res);
+
+  assert.equal(res.statusCode, 403);
+  assert.deepEqual(reads, ["seo_opportunities:id,business_id"]);
 });

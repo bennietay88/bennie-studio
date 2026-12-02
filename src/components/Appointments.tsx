@@ -3,16 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { supabase } from "@/src/lib/supabase";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "./ui/card";
+import "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -20,26 +14,21 @@ import { Label } from "./ui/label";
 import {
   Calendar as CalendarIcon,
   Clock,
-  User,
   Mail,
   Search,
-  Filter,
   Plus,
   X,
-  Loader2,
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
   List,
   CheckCircle2,
   XCircle,
-  AlertCircle,
-  MoreVertical,
   Trash2,
   Zap,
 } from "lucide-react";
 import { Appointment } from "../types";
-import { formatDate, cn } from "@/src/lib/utils";
+import { cn } from "@/src/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
 import {
   format,
@@ -51,9 +40,7 @@ import {
   endOfWeek,
   isSameMonth,
   isSameDay,
-  addDays,
   eachDayOfInterval,
-  parseISO,
 } from "date-fns";
 import { toast } from "sonner";
 import { Skeleton } from "./ui/skeleton";

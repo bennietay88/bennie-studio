@@ -19,7 +19,6 @@ import {
   FileText,
   ArrowRight,
   ExternalLink,
-  Plus,
   AlertCircle,
   Lock,
   Check,
@@ -50,7 +49,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { toast } from "sonner";
 import type { MonthlyWebsiteResult, WebsiteImprovement } from "../types";
 import {
-  BUSINESS_OFFER_BUILDER,
   CAMPAIGN_LANDING_PAGE_TEMPLATES,
   CAMPAIGN_CALENDAR,
   COMPETITOR_GAP_SCANNER,
@@ -58,7 +56,6 @@ import {
   DONE_FOR_YOU_REQUEST_PORTAL,
   ENQUIRY_PATH_TRACKER,
   ENQUIRY_LOSS_DETECTOR,
-  AI_RECEPTIONIST_TRIAGE,
   INDUSTRY_PAGE_PACKS,
   LOCAL_SEARCH_CHECKLIST,
   LOCAL_SEO_OPPORTUNITY_MAP,

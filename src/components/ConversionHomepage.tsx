@@ -1,4 +1,4 @@
-import React from "react";
+import "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Check, Globe2, MonitorSmartphone, ShieldCheck, Sparkles } from "lucide-react";
 import { trackPublicEvent } from "../lib/publicTracking";

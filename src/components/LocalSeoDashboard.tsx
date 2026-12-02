@@ -1,9 +1,7 @@
 import React from "react";
 import {
   AlertTriangle,
-  Check,
   FileText,
-  Globe,
   Link as LinkIcon,
   MapPin,
   Plus,

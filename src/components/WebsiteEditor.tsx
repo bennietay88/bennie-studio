@@ -42,18 +42,12 @@ import {
   ArrowRight,
   Paintbrush,
   PanelBottom,
-  Calendar,
   Facebook,
-  Instagram,
-  Twitter,
-  Linkedin,
-  Youtube,
   Shield,
   FileText,
   Lock,
   ChevronUp,
   ChevronDown,
-  Music,
   Search,
   AlertCircle,
   AlertTriangle,
@@ -88,7 +82,7 @@ import {
   SECTION_TEMPLATES,
   createSectionFromTemplate,
 } from "../constants/sectionTemplates";
-import { DEFAULT_POLICIES } from "../constants/defaultPolicies";
+import "../constants/defaultPolicies";
 import { NICHE_TEMPLATES } from "../constants/nicheTemplates";
 import { APPROVED_VARIANTS, DESIGN_PROFILE_OPTIONS, resolveDesignProfile, type DesignProfileId, type MotionProfileId } from "../constants/designProfiles";
 import { SITE_MOTION_PROFILES, resolveSiteMotionProfile } from "../lib/siteMotionProfiles";

@@ -24,7 +24,7 @@ export function registerPlatformMetricsRoutes({app,authenticate,superAdminOnly,s
     "/api/platform/ai-usage",
     authenticate,
     superAdminOnly,
-    async (req, res) => {
+    async (_req, res) => {
       try {
         const { data, error } = await supabaseAdmin
           .from("settings")
@@ -53,7 +53,7 @@ export function registerPlatformMetricsRoutes({app,authenticate,superAdminOnly,s
     "/api/platform/mrr-metrics",
     authenticate,
     superAdminOnly,
-    async (req, res) => {
+    async (_req, res) => {
       try {
         const stripe = await getStripe();
 

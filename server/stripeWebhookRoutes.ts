@@ -112,7 +112,7 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
       }
       if (!claim.claimed) return res.json({ received: true, duplicate: true, reason: claim.reason });
       try {
-      if (!(await handleWebsiteAddonWebhook(supabaseAdmin, getStripe, event)) && !(UNIFIED_FUNNEL_TIERS_ENABLED && await handleUnifiedFunnelTierWebhook(supabaseAdmin, event)) && !(await handleSimpleFunnelAddonWebhook(supabaseAdmin, getStripe, event))) switch (event.type) {
+      if (!(await handleWebsiteAddonWebhook(supabaseAdmin, getStripe, event)) && !(UNIFIED_FUNNEL_TIERS_ENABLED && await handleUnifiedFunnelTierWebhook(supabaseAdmin, event)) && !(await handleSimpleFunnelAddonWebhook(supabaseAdmin, event))) switch (event.type) {
         case "checkout.session.completed": {
           const session = event.data.object as Stripe.Checkout.Session;
           const businessId = session.metadata?.businessId;

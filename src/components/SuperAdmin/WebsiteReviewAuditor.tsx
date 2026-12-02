@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
-import { BrainCircuit, Cpu, Zap, Activity, Shield, AlertTriangle, Loader2, CheckCircle2, ChevronRight, Search, Globe, Target, Download, FileText, X } from "lucide-react";
+import { useState, useEffect } from "react";
+import { BrainCircuit, Cpu, Zap, Activity, Shield, Loader2, Globe, Target, Download, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "../ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../ui/dialog";
+import { Dialog, DialogContent } from "../ui/dialog";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";

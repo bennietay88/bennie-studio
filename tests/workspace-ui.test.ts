@@ -10,6 +10,12 @@ test("workspace styling is scoped away from customer renders",()=>{
  const dashboard=read("src/components/DashboardLayout.tsx");
  assert.ok(dashboard.includes('id="workspace-main"'));
  assert.ok(dashboard.includes('aria-controls="workspace-sidebar"'));
+ assert.ok(!dashboard.includes("googletagmanager.com"));
+ assert.ok(!dashboard.includes("connect.facebook.net"));
+ assert.ok(!dashboard.includes("s.pinimg.com"));
+ assert.ok(!dashboard.includes("pintrk"));
+ assert.ok(!dashboard.includes("trackingScriptsHeader"));
+ assert.ok(!dashboard.includes("trackingScriptsFooter"));
 });
 test("website switcher excludes other tenants and archived websites",()=>{
  const editor=read("src/components/WebsitePortfolioEditor.tsx");

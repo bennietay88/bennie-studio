@@ -5,7 +5,7 @@ import { CheckCircle2, CircleDollarSign, Clock3, Copy, FileText, Loader2, Plus, 
 import { toast } from "sonner";
 import { REVENUE_MARKETS, type RevenueMarket } from "../../constants/revenueOffer";
 import { supabase } from "../../lib/supabase";
-import { formatCommercialMoney, getCommercialPrice, type CommercialMarket } from "../../lib/commercialPricing";
+import { getCommercialPrice, type CommercialMarket } from "../../lib/commercialPricing";
 import { usePublicCommercialPricing } from "../../hooks/usePublicCommercialPricing";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";

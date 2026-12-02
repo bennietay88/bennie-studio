@@ -1,6 +1,13 @@
 # Entitlement matrix
 
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
+
 The repository has existing billing lifecycle and funnel entitlement modules; the current status log records explicit public trial/handover handling and fail-closed funnel downgrade behavior. This is not yet a complete authoritative entitlement engine.
+
+## Current entitlement boundary review (2026-12-02)
+
+The apparent status mismatch is surface-specific in the current source. `hasSubscriptionAccess` gates the signed-in customer workspace on `active` or an unexpired `trialing` subscription. `publicSubscriptionAllowed` governs public website availability: active is always allowed, trials require the caller's `allowTrial` option, payment grace is allowed for `past_due`, `trialing`, and `grace`, and handover grace is allowed only when the caller explicitly passes `allowHandover`. Existing tests assert these branches in `tests/permissions.test.ts` and `tests/architecture-v2.test.ts`; domain-resolution and appointment routes opt into trials but not handover. The source comment calls out intentional differences between legacy API and edge policies, while the commercial handover policy is not yet fully documented or accepted across all routes. Keep the helpers' distinct scopes recorded, capture the product decision for handover grace, and add route-level cancellation and domain-lifecycle cases to the acceptance matrix.
 
 | Dimension | Current evidence | Remaining verification |
 | --- | --- | --- |

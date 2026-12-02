@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const salesRoutes = readFileSync("server/salesAutomationRoutes.ts", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
+const profileProvisioning = readFileSync("server/profileProvisioningRoutes.ts", "utf8");
 const checkout = readFileSync("server/publicCheckoutRoutes.ts", "utf8");
 const customerApprovalRoutes = readFileSync("server/customerApprovalRoutes.ts", "utf8");
 const launchReadinessRoutes = readFileSync("server/launchReadinessRoutes.ts", "utf8");
@@ -50,7 +51,8 @@ test("prospect conversion creates the connected customer handoff", () => {
   assert.match(prospectConversionRoutes, /prospect-business:/);
   assert.match(prospectConversionRoutes, /Awaiting customer onboarding/);
   assert.match(prospectConversionRoutes, /awaiting_onboarding/);
-  assert.match(api, /claimPendingCustomerBusiness/);
+  assert.match(api, /registerProfileProvisioningRoutes\(/);
+  assert.match(profileProvisioning, /claimPendingCustomerBusiness/);
   assert.match(api, /customer-onboarding-/);
   assert.match(api, /Start onboarding/);
   assert.match(prospects, /Convert to Customer/);

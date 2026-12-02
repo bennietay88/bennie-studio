@@ -107,7 +107,6 @@ export function registerAdminRevenueHealthRoutes({
         const leadIds = new Set(leadRows.map((row: any) => row.id));
         const trackedIds = Array.from(new Set((trackedLeads.data || []).map((event: any) => String(event.metadata?.leadId || "")).filter(Boolean)));
         const taskLeadIds = new Set(taskRows.filter((task: any) => task.status === "open" || task.status === "completed").map((task: any) => task.lead_id).filter(Boolean));
-        const now = Date.now();
         const openTasks = taskRows.filter((task: any) => task.status === "open");
         const recentLeads = leadRows.filter((lead: any) => lead.created_at >= since);
         const completedCheckoutWebhooks = (checkouts.data || []).filter((event: any) => event.event_type === "checkout.session.completed" && event.status === "completed").length;

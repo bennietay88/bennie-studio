@@ -5,13 +5,14 @@ import test from "node:test";
 const worker = readFileSync("server/auditJobService.ts", "utf8");
 const audit = readFileSync("server/websiteAuditService.ts", "utf8");
 const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
+const routes = readFileSync(new URL("../server/asyncJobRoutes.ts", import.meta.url), "utf8");
 const jobQueue = readFileSync(new URL("../server/jobQueue.ts", import.meta.url), "utf8");
 
 test("audit cron dispatches bounded independent workers and never runs inline Promise.all", () => {
-  const start = api.indexOf('app.get("/api/cron/website-audits"');
-  const end = api.indexOf("registerPublicWebsiteAuditRoutes({", start);
+  const start = routes.indexOf('app.get("/api/cron/website-audits"');
+  const end = routes.indexOf("\n  });\n}", start);
   assert.ok(start > 0 && end > start);
-  const cron = api.slice(start, end);
+  const cron = routes.slice(start, end);
   assert.match(cron, /\.limit\(4\)/);
   assert.match(cron, /Promise\.allSettled/);
   assert.match(cron, /AbortSignal\.timeout\(40_000\)/);
@@ -21,13 +22,21 @@ test("audit cron dispatches bounded independent workers and never runs inline Pr
 });
 
 test("the cron worker only accepts a website audit with a cron authorization token", () => {
-  const start = api.indexOf('app.post("/api/cron/website-audit-worker"');
-  const end = api.indexOf('app.get("/api/cron/website-audits"', start);
+  const start = routes.indexOf('app.post("/api/cron/website-audit-worker"');
+  const end = routes.indexOf('app.get("/api/cron/website-audits"', start);
   assert.ok(start > 0 && end > start);
-  const worker = api.slice(start, end);
+  const worker = routes.slice(start, end);
   assert.match(worker, /req\.headers\.authorization/);
   assert.match(worker, /candidate\.job_type !== "website_audit"/);
   assert.match(worker, /processQueuedJob\(body\.jobId\)/);
+});
+
+test("API composition registers job routes in their existing SEO and audit order", () => {
+  const processRoutes = api.indexOf("registerAsyncJobProcessRoutes(app");
+  const seoRoutes = api.indexOf("registerSeoCustomerRoutes({", processRoutes);
+  const cronRoutes = api.indexOf("registerAsyncJobCronRoutes(app", seoRoutes);
+  const publicAuditRoutes = api.indexOf("registerPublicWebsiteAuditRoutes({", cronRoutes);
+  assert.ok(processRoutes > 0 && seoRoutes > processRoutes && cronRoutes > seoRoutes && publicAuditRoutes > cronRoutes);
 });
 
 test("lease tokens guard claims and completion against old executions", () => {

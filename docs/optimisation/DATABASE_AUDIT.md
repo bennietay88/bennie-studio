@@ -1,5 +1,12 @@
 # Database audit
 
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
+## Current migration-validation update (2026-12-02)
+
+The six prepared migrations pass synthetic PostgreSQL 17.11 behavior checks on reduced schemas. A separate read-only production catalog review verified the current objects, grants, function bodies, triggers and indexes for all six; details and explicit do-not-replay dispositions are in [PRODUCTION_MIGRATION_RECONCILIATION.md](./PRODUCTION_MIGRATION_RECONCILIATION.md). Later wallet migrations supersede the older top-up/refund RPC definitions. The overall source/ledger map still has 30 source-only and 31 ledger-only normalized names, and the ledger stores no SQL hash. No Supabase schema or migration ledger was changed.
+
+
 The repository contains 138 Supabase-related files at baseline, including historical migrations. Applied migration history must be preserved. Existing documentation includes [production DB access performance audit](../production-db-access-performance-audit-20261113.md); reconcile it with current query code before proposing schema changes.
 
 Already recorded in the handover: independent portfolio business/settings reads were parallelized. Missing indexes, N+1 patterns, query plans, payload bounds, RLS, retention and rollback procedures remain to be audited. Read-only catalog and `EXPLAIN (FORMAT JSON)` queries were run against the connected `website builder` project on 2026-11-29; no application rows were selected and no database changes were made.

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { askAI } from "../lib/gemini";
 import { buildDesignDirectionPrompt, DESIGN_DIRECTOR_SYSTEM_PROMPT, parseDesignDirection, type DesignDirection } from "../lib/designDirector";
 import type { Website } from "../types";

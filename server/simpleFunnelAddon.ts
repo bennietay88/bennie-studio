@@ -100,7 +100,7 @@ export async function cancelSimpleFunnelWithParent(
   }).eq("id", addon.id));
 }
 
-export async function handleSimpleFunnelAddonWebhook(db: Store, getStripe: () => Promise<any>, event: any): Promise<boolean> {
+export async function handleSimpleFunnelAddonWebhook(db: Store, event: any): Promise<boolean> {
   const type = String(event.type || "");
   const obj = event.data?.object || {};
   let addonId = "";

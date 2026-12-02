@@ -11,8 +11,8 @@ import { trackAffiliateClick } from "../lib/publicTracking";
 import { Website, WebsiteSection, BlogPost } from "../types";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Textarea } from "./ui/textarea";
-import { Label } from "./ui/label";
+import "./ui/textarea";
+import "./ui/label";
 import { Badge } from "./ui/badge";
 import {
   CheckCircle2,
@@ -59,6 +59,7 @@ import { BeforeAfterComparison, InteractiveProcessTimeline } from "./Interactive
 import { resolveSiteMotionProfile } from "../lib/siteMotionProfiles";
 import { generateChatResponse } from "../lib/gemini";
 import { cn, formatDate, generateId, formatStatValue } from "../lib/utils";
+import { filterPlaceholderTestimonials } from "../lib/testimonialIntegrity";
 import { formatLocalDateKey } from "../lib/dateOnly";
 import { getAppointmentCalendarCells, isAppointmentDateSelectable } from "../lib/appointmentCalendar";
 import { Helmet, HelmetProvider } from "react-helmet-async";
@@ -423,6 +424,9 @@ export function WebsiteRenderer({
       return null;
     }
   });
+  const canLoadMarketing =
+    !accountThumbnail && !draftPreview && complianceSettings?.marketingScriptsEnabled === true &&
+    (!complianceSettings?.marketingRequiresConsent || !!cookieConsent?.marketing);
   const [showCookiePrefs, setShowCookiePrefs] = useState(false);
   const [formSuccess, setFormSuccess] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
@@ -492,9 +496,9 @@ export function WebsiteRenderer({
   useEffect(() => {
     scrollPreviewToTop("auto");
     if (!isThumbnail && !draftPreview && !isEditingPreview && !website?.theme?.previewPurpose) {
-      trackPinterestPageVisit(window.location.pathname + window.location.search);
+      trackPinterestPageVisit(window.location.pathname, canLoadMarketing);
     }
-  }, [activePageSlug, selectedPost?.id, website?.theme?.previewPurpose,isThumbnail,draftPreview,isEditingPreview]);
+  }, [activePageSlug, selectedPost?.id, website?.theme?.previewPurpose,isThumbnail,draftPreview,isEditingPreview,canLoadMarketing]);
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -571,7 +575,7 @@ export function WebsiteRenderer({
         label,
         page_path: window.location.pathname,
         target: metadata.target || null,
-      });
+      }, canLoadMarketing);
     }
   };
 
@@ -1100,7 +1104,7 @@ export function WebsiteRenderer({
       product_id: product.id,
       product_name: product.name || product.title,
       page_path: window.location.pathname,
-    });
+    }, canLoadMarketing);
     setCheckoutLoading(product.id);
     try {
       const response = await fetch("/api/create-product-checkout", {
@@ -1493,9 +1497,6 @@ export function WebsiteRenderer({
   const canLoadAnalytics =
     !accountThumbnail && !draftPreview && complianceSettings?.analyticsScriptsEnabled === true &&
     (!complianceSettings?.analyticsRequiresConsent || !!cookieConsent?.analytics);
-  const canLoadMarketing =
-    !accountThumbnail && !draftPreview && complianceSettings?.marketingScriptsEnabled === true &&
-    (!complianceSettings?.marketingRequiresConsent || !!cookieConsent?.marketing);
   const generatedPolicies = complianceSettings?.generatedPages || {};
   const legalPolicyLinks = [
     ...((policies || []).map((policy) => ({
@@ -4516,7 +4517,7 @@ export function WebsiteRenderer({
                     />
                   );
                 case "testimonials": {
-                  const testimonialItems = (section.content.items || []).filter((item: any) => item?.text);
+                  const testimonialItems = filterPlaceholderTestimonials(section.content.items || []);
                   if (testimonialItems.length === 0) return null;
 
                   if (section.settings?.variant === "source_testimonials") {

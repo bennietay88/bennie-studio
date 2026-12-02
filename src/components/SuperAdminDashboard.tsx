@@ -9,7 +9,7 @@ import WebsiteAllowanceAdmin from "./WebsiteAllowanceAdmin";
 
 import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { motion } from "motion/react";
+import "motion/react";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { BUSINESS_ADMIN_OVERVIEW_FIELDS } from "../lib/businessAdminOverviewFields";
@@ -19,59 +19,39 @@ import {
   Globe,
   BarChart3,
   Settings,
-  Plus,
   Search,
   MoreVertical,
   ExternalLink,
   Trash2,
   Edit,
   Eye,
-  CheckCircle2,
   AlertCircle,
   Zap,
   Loader2,
-  RefreshCw,
   X,
   Save,
   CreditCard,
   Shield,
   ShieldCheck,
-  FileText,
   Gift,
-  Award,
   CircleDollarSign,
   Briefcase,
   Layout,
   Cpu,
-  BrainCircuit,
-  Microchip,
   XCircle,
-  Megaphone,
-  Palette,
   TrendingUp,
-  Home,
-  Video,
-  History,
-  Rocket,
   Target,
-  Phone,
   MessageSquare,
-  Sparkles,
   Download,
 } from "lucide-react";
 
 import {
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
 } from "./ui/card";
 import { Button, buttonVariants } from "./ui/button";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+import { Tabs, TabsContent } from "./ui/tabs";
 import {
   Table,
   TableBody,
@@ -107,7 +87,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-import { ScrollArea } from "./ui/scroll-area";
+import "./ui/scroll-area";
 import { Separator } from "./ui/separator";
 import { Switch } from "./ui/switch";
 import { Textarea } from "./ui/textarea";

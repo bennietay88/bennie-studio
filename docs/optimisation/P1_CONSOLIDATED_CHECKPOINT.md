@@ -1,5 +1,8 @@
 # P1 consolidated optimization checkpoint
 
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
+
 Base: fb70ca72241dee402da3846b04d76b696cb5568c. No production migration or manual deployment in this checkpoint.
 - Backend/reporting: extract pure platform traffic report builder, replace day-by-day repeated array scans with single-pass buckets, and order paginated reads by timestamp plus ID with an upper time fence. API auth and response contract retained. Pagination remains offset-based; a time fence is not a database snapshot.
 - Public delivery: bounded in-process request coalescing keyed by cache instance, tenant, site, content version and eligibility scope. All live authorization/entitlement checks remain outside the coalescer; Redis TTL and size limit unchanged. No persistent process cache.

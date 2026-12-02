@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { AlertTriangle, Briefcase, CalendarDays, Clock3, Inbox, Loader2, RefreshCw, Users } from "lucide-react";
+import { AlertTriangle, Briefcase, CalendarDays, Clock3, Inbox, Loader2, RefreshCw } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";

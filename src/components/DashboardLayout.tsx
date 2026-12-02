@@ -11,7 +11,6 @@ import { Breadcrumbs } from "./Breadcrumbs";
 import { UserRole } from "../types";
 import {
   Menu,
-  X,
   Sun,
   Moon,
   Settings,
@@ -36,7 +35,6 @@ import { supabase } from "../lib/supabase";
 import { TrialReminder } from "./TrialReminder";
 import { Business } from "../types";
 import { NotificationCenter } from "./NotificationCenter";
-import { Helmet } from "react-helmet-async";
 import { getEcosystemLink } from "../constants/businessEcosystem";
 
 interface DashboardLayoutProps {
@@ -86,7 +84,6 @@ export function DashboardLayout({
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [isSidebarOpen]);
-  const [platformSettings, setPlatformSettings] = useState<any>(null);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
   useEffect(() => {
@@ -97,7 +94,6 @@ export function DashboardLayout({
         .eq("id", "platform")
         .maybeSingle();
       if (data?.content) {
-        setPlatformSettings(data.content);
         setMaintenanceMode(data.content.maintenanceMode);
       }
     };
@@ -220,52 +216,6 @@ export function DashboardLayout({
 
   return (
     <div className="bt-workspace flex h-dvh bg-[#F8FAFC] dark:bg-slate-950 overflow-hidden transition-colors duration-300 flex-col">
-      <Helmet>
-        {/* Platform GA4 */}
-        {platformSettings?.gaMeasurementId && (
-          <script
-            async
-            src={`https://www.googletagmanager.com/gtag/js?id=${platformSettings.gaMeasurementId}`}
-          />
-        )}
-        {platformSettings?.gaMeasurementId && (
-          <script>
-            {`
-              window.dataLayer = window.dataLayer || [];
-              function gtag(){dataLayer.push(arguments);}
-              gtag('js', new Date());
-              gtag('config', '${platformSettings.gaMeasurementId}');
-            `}
-          </script>
-        )}
-
-        {/* Platform Meta Pixel */}
-        {platformSettings?.metaPixelId && (
-          <script>
-            {`
-              !function(f,b,e,v,n,t,s)
-              {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-              n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-              if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-              n.queue=[];t=b.createElement(e);t.async=!0;
-              t.src=v;s=b.getElementsByTagName(e)[0];
-              s.parentNode.insertBefore(t,s)}(window, document,'script',
-              'https://connect.facebook.net/en_US/fbevents.js');
-              fbq('init', '${platformSettings.metaPixelId}');
-              fbq('track', 'PageView');
-            `}
-          </script>
-        )}
-
-        {/* Global Platform Header Scripts */}
-        {platformSettings?.trackingScriptsHeader && (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: platformSettings.trackingScriptsHeader,
-            }}
-          />
-        )}
-      </Helmet>
       <a href="#workspace-main" className="bt-workspace-skip">Skip to workspace content</a>
       {business && <TrialReminder business={business} />}
       <div className="flex flex-1 overflow-hidden">
@@ -459,13 +409,6 @@ export function DashboardLayout({
               </button>
             </div>
           </nav>
-        )}
-        {platformSettings?.trackingScriptsFooter && (
-          <div
-            dangerouslySetInnerHTML={{
-              __html: platformSettings.trackingScriptsFooter,
-            }}
-          />
         )}
       </div>
     </div>

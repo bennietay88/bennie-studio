@@ -1,5 +1,4 @@
 import type { AdminAccountLifecycleDependencies } from "./adminAccountLifecycleTypes.js";
-import { writeAdminUserAudit } from "./adminUserLifecycleAudit.js";
 
 type Dependencies = Pick<AdminAccountLifecycleDependencies, "app" | "authenticate" | "superAdminOnly" | "supabaseAdmin" | "subscriptionAllowsPermanentDeletion" | "safeErrorMessage">;
 

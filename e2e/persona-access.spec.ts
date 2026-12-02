@@ -98,6 +98,9 @@ async function installPersonaMocks(
   await page.route("**/api/public/site-config", (route) =>
     json(route, { platform: { maintenanceMode: false, salesPageTitle: "Bennie Studio" } }),
   );
+  await page.route("**/api/internal-testing/status", (route) =>
+    json(route, { mode: "none" }),
+  );
   await page.route("**/api/platform-events", (route) => json(route, { success: true }));
   await page.route("https://ipapi.co/json/", (route) =>
     json(route, { country_code: "MY", country_name: "Malaysia" }),

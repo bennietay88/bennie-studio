@@ -5,16 +5,11 @@ import {
   ArrowRight,
   BadgeCheck,
   BarChart3,
-  BookOpen,
   Check,
-  ClipboardCheck,
   Code2,
   Compass,
   FileText,
-  Globe2,
   HeartHandshake,
-  Layout,
-  Mail,
   MessageCircle,
   MonitorSmartphone,
   Rocket,
@@ -27,7 +22,7 @@ import {
 } from "lucide-react";
 import { Pricing as CommercialPricing } from "./Pricing";
 import { RESOURCE_ARTICLES } from "../content/resources";
-import { WebsiteConceptVisual } from "./WebsiteConceptVisual";
+import "./WebsiteConceptVisual";
 import { StudioEmailOptIn } from "./StudioEmailOptIn";
 import "../styles/studioEditorialRound4.css";
 import { PortfolioShowcaseCard, PortfolioShowcaseVisual } from "./PortfolioShowcaseVisual";

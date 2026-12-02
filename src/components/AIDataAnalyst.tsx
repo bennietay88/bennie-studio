@@ -2,17 +2,12 @@ import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   BrainCircuit,
-  Sparkles,
   TrendingUp,
-  AlertCircle,
-  CheckCircle2,
   Lightbulb,
   ArrowRight,
   RefreshCw,
   Zap,
   Target,
-  Users,
-  Layout,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";

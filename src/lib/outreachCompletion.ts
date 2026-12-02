@@ -98,7 +98,6 @@ function breakdown(messages: OutreachRow[], key: (message: OutreachRow) => strin
 /** No single inbox or provider event is ever used as proof of a sale. */
 export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilters = {}) {
   const byProspect = new Map(data.prospects.map(p=>[asText(p.id),p]));
-  const byBusiness = new Map(data.businesses.map(b=>[asText(b.id),b]));
   const pMatch=(p:OutreachRow)=>{
     if(filters.country && asText(p.contact_jurisdiction).toUpperCase()!==filters.country.toUpperCase())return false;
     if(filters.industry && !lower(p.industry).includes(filters.industry.toLowerCase()))return false;

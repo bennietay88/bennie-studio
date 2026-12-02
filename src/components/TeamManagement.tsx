@@ -28,7 +28,6 @@ import {
   MoreVertical,
   ShieldAlert,
   ShieldCheck,
-  User,
 } from "lucide-react";
 import {
   Dialog,

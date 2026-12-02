@@ -12,18 +12,12 @@ import {
 } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Label } from "./ui/label";
+import "./ui/label";
 import { Badge } from "./ui/badge";
 import {
   MessageSquare,
   Send,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  ChevronRight,
-  User,
   Search,
-  Filter,
   Loader2,
   ArrowLeft,
   MoreVertical,
@@ -33,7 +27,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/src/lib/utils";
 import { toast } from "sonner";
-import { motion, AnimatePresence } from "motion/react";
+import "motion/react";
 import {
   DropdownMenu,
   DropdownMenuContent,

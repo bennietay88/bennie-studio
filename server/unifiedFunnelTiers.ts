@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   DEFAULT_FUNNEL_TIER_CONFIG, normalizeFunnelTierConfig, resolveFunnelTier,
-  type FunnelTierConfig, type FunnelLimits,
+  type FunnelTierConfig,
 } from "../src/lib/funnelTiers.js";
 
 type Options = {

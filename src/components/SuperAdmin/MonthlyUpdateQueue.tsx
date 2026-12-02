@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, CalendarCheck, CheckCircle2, Clock, Filter, PauseCircle, Search, Wrench } from "lucide-react";
+import { AlertTriangle, CalendarCheck, CheckCircle2, Clock, PauseCircle, Search, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../lib/supabase";

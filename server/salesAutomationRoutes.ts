@@ -1,6 +1,5 @@
 import type { Express, RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Resend } from "resend";
 import { z } from "zod";
 import { normalizeDomainInput } from "../src/lib/tenantDomains.js";
 import { structuredLog } from "../server/observability.js";

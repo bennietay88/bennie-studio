@@ -9,10 +9,8 @@ import { PublicSiteFooter, PublicSiteHeader } from "./PublicSiteChrome";
 import { trackAffiliateClick, trackPublicEvent } from "../lib/publicTracking";
 import {
   COMMERCIAL_FALLBACK_PRODUCTS,
-  formatCommitmentLabel,
   formatCommercialMoney,
   getCommercialPrice,
-  getMinimumTermMonths,
   getStoredMarket,
 } from "../lib/commercialPricing";
 import { usePublicCommercialPricing } from "../hooks/usePublicCommercialPricing";
@@ -22,18 +20,16 @@ import "../styles/homepageSecondPass.css";
 import { usePublishedPlatformCms } from "../lib/platformSiteCms";
 import { PlatformCmsSections } from "./PlatformCmsSections";
 import { getPublicSiteConfig } from "../lib/publicSiteConfigCache";
+import {
+  notifyTrackingConsentChanged,
+  readSalesTrackingConsent,
+  SALES_CONSENT_KEY,
+  SALES_CONSENT_VERSION,
+  type SalesTrackingConsent,
+  setPlatformTrackingContext,
+} from "../lib/trackingConsent";
 
-const CONSENT_KEY = "bt_sales_cookie_consent";
-const CONSENT_VERSION = "uk-sales-consent-v1";
-
-type Consent = {
-  necessary: true;
-  functional: boolean;
-  analytics: boolean;
-  marketing: boolean;
-  timestamp: string;
-  version: string;
-};
+type Consent = SalesTrackingConsent;
 
 const faqs = [
   ["What do I pay to get started?", "The first payment is setup plus the first month of service. The pricing step shows your selected plan, market currency, due-today amount and billing terms before checkout."],
@@ -54,15 +50,7 @@ export default function BrandLedLandingPage() {
   const [platformSettings, setPlatformSettings] = React.useState<any>(null);
   const [verifiedProof, setVerifiedProof] = React.useState<any[]>([]);
   const [manageCookies, setManageCookies] = React.useState(false);
-  const [consent, setConsent] = React.useState<Consent | null>(() => {
-    try {
-      const raw = localStorage.getItem(CONSENT_KEY);
-      const parsed = raw ? JSON.parse(raw) : null;
-      return parsed?.version === CONSENT_VERSION ? parsed : null;
-    } catch {
-      return null;
-    }
-  });
+  const [consent, setConsent] = React.useState<Consent | null>(() => readSalesTrackingConsent());
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -107,11 +95,16 @@ export default function BrandLedLandingPage() {
       analytics,
       marketing,
       timestamp: new Date().toISOString(),
-      version: CONSENT_VERSION,
+      version: SALES_CONSENT_VERSION,
     };
     setConsent(next);
     setManageCookies(false);
-    try { localStorage.setItem(CONSENT_KEY, JSON.stringify(next)); } catch {}
+    try { localStorage.setItem(SALES_CONSENT_KEY, JSON.stringify(next)); } catch {}
+    setPlatformTrackingContext({
+      cookieBannerEnabled: platformSettings?.salesCookieBannerEnabled !== false,
+      consent: next,
+    });
+    notifyTrackingConsentChanged();
   };
 
   const profilePlan = products.find((product) => product.slug === "personal-profile") || COMMERCIAL_FALLBACK_PRODUCTS.find((product) => product.slug === "personal-profile")!;
@@ -139,6 +132,10 @@ export default function BrandLedLandingPage() {
   const analyticsAllowed = platformSettings?.salesCookieBannerEnabled === false || Boolean(consent?.analytics);
   const marketingAllowed = platformSettings?.salesCookieBannerEnabled === false || Boolean(consent?.marketing);
   const showCookieBanner = platformSettings?.salesCookieBannerEnabled !== false && (!consent || manageCookies);
+
+  React.useEffect(() => {
+    notifyTrackingConsentChanged();
+  }, [analyticsAllowed, marketingAllowed]);
 
   return (
     <div className={"brand-public min-h-screen overflow-x-hidden bg-[#f6f7fb] text-[#10131c]" + (showCookieBanner ? " c27-cookie-present" : "")}>

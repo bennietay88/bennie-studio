@@ -1,6 +1,6 @@
 import { expect,test } from "@playwright/test";
 import { DEFAULT_PORTFOLIO_ITEMS } from "../src/lib/portfolioCatalog";
-import { demoDesign, demoNavigation } from "../src/lib/demoDesignProfiles";
+import { demoDesign } from "../src/lib/demoDesignProfiles";
 test("18 industry-specific designs have distinct structures",async({page})=>{
  test.setTimeout(120000);
  await page.route("**/api/public/studio-showcases",route=>route.fulfill({json:{showcases:{}}}));

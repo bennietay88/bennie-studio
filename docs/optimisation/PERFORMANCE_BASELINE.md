@@ -1,5 +1,8 @@
 # Performance baseline
 
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
+
 Measured local repository baseline from `npm run audit:architecture` on 2026-11-29:
 
 - Public assets after duplicate and image consolidation: 25,583,393 bytes; two template concept JPEGs (1,188,015 B total) were re-encoded at their original dimensions and URLs to 864,259 B, saving 323,756 B; five duplicate JPEG URLs and twenty oversized PNG URLs remain compatible through permanent redirects. The five showcase PNGs (9,366,594 B) were replaced by existing optimized JPEG derivatives (1,686,090 B), saving 7,680,504 B. Eleven unreferenced case-study PNGs (19,648,833 B) now redirect to JPEG derivatives (3,517,771 B), saving 16,131,062 B. Four unreferenced studio PNGs (6,986,624 B) now redirect to JPEG derivatives (1,309,284 B), saving 5,677,340 B.

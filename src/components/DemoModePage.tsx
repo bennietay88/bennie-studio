@@ -1,4 +1,4 @@
-import React from "react";
+import "react";
 import { ArrowRight, MonitorPlay, ShieldCheck, Sparkles } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "./ui/button";

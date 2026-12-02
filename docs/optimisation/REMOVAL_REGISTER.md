@@ -1,5 +1,8 @@
 # Removal register
 
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
+
 | Date | Removed | Evidence | Compatibility check |
 | --- | --- | --- | --- |
 | 2026-11-29 | `src/components/funnels/SimpleFunnelAddonPortal.tsx` (263 lines) | No imports; retired duplicate documented by existing funnel add-on regression test. | Absence assertion passes in full repository suite. |
@@ -11,5 +14,7 @@
 
 | 2026-11-29 | Re-encoded `concept-renovation-v2.jpg` and `concept-beauty-v2.jpg` (1,188,015 bytes total) at unchanged dimensions and public paths | Both files were referenced by resource/template content and were retained; local visual inspection confirmed compositions remain intact at JPEG quality 70. | Re-encoded in place to 864,259 bytes, saving 323,756 bytes; regression tests verify JPEG markers, dimensions, size bounds and existing URL references. |
 | 2026-11-29 | Unused `api/index.ts` `useCredits` helper (42 lines) and unused `callDeepSeek` import in `server/customerAiGenerationRoutes.ts` | Repository-wide reference search found no `useCredits` callsites; its direct balance read had a fail-open undefined-column path and duplicated the active atomic `validate_and_deduct_credits` flow. Customer AI route hard-codes OpenAI; its alternate DeepSeek branch was unreachable and was removed with the import. | No route or callsite removed. Node 26 lint and full-suite verification run after removal. |
+| 2026-12-02 | Reclassified `@types/compression` from runtime to development dependency | Type declarations only; package is not imported at runtime. Current graph reports no unused package or unresolved package-import candidates. | Lockfile root maps match `package.json`; package version and application behavior are unchanged. Fresh build verification is pending because the current local shell is Node 24.8.0 while the project requires Node 26.x. |
+| 2026-12-02 | 207 TypeScript-confirmed unused import bindings across 75 files | `tsc --noUnusedLocals --noUnusedParameters` diagnostics identified imports with no value references. Removed only those bindings; when a complete import declaration became unused, retained a side-effect-only import to preserve module evaluation. | Ordinary TypeScript check, production build, and 957/957 release tests pass after cleanup. Seventy non-import diagnostics remain under manual review; the supported Node 26 runtime is not installed locally. |
 
 No migrations, customer data, or historical public asset URLs were removed; removed image URLs are covered by permanent redirects.

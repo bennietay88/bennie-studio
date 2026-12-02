@@ -6,6 +6,7 @@ const migration = readFileSync("supabase/migrations/20260923080000_sales_funnel_
 const sales = readFileSync("server/salesAutomationRoutes.ts", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
 const funnelRoutes = readFileSync("server/publicFunnelRoutes.ts", "utf8");
+const funnelCheckoutRoutes = readFileSync("server/publicFunnelCheckoutRoutes.ts", "utf8");
 const webhook = readFileSync("server/stripeWebhookRoutes.ts", "utf8");
 const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
 
@@ -27,8 +28,8 @@ test("visitor facts remain server-owned while tenant members can read reporting 
 
 test("public funnel data is limited to published funnels and checkout remains Stripe-backed", () => {
   assert.match(funnelRoutes, /\.eq\("status", "published"\)/);
-  assert.match(funnelRoutes, /type: "funnel_sale"/);
-  assert.match(funnelRoutes, /getStripe\(funnel\.business_id\)/);
+  assert.match(funnelCheckoutRoutes, /type: "funnel_sale"/);
+  assert.match(funnelCheckoutRoutes, /getStripe\(funnel\.business_id\)/);
   assert.match(webhook, /purchase_completed/);
   const publicEventRoute = funnelRoutes.slice(funnelRoutes.indexOf('"/api/public/funnels/:funnelId/events"'), funnelRoutes.indexOf('"/api/public/funnels/:funnelId/submit"'));
   assert.match(publicEventRoute, /z\.enum\(\["funnel_view"/);
@@ -37,7 +38,7 @@ test("public funnel data is limited to published funnels and checkout remains St
 });
 
 test("public funnel lead deduplication uses bounded lead projections", () => {
-  const submitRoute = funnelRoutes.slice(funnelRoutes.indexOf('"/api/public/funnels/:funnelId/submit"'), funnelRoutes.indexOf('"/api/public/funnels/:funnelId/checkout"'));
+  const submitRoute = funnelRoutes.slice(funnelRoutes.indexOf('"/api/public/funnels/:funnelId/submit"'), funnelRoutes.indexOf('"/api/funnels/strategy"'));
   assert.match(submitRoute, /from\("leads"\)\.select\("id,name,phone,message,raw_fields,last_touch_source,referrer,campaign"\)/);
   assert.match(submitRoute, /\.select\("id,name,email,automation_score"\)\.single\(\)/);
   assert.doesNotMatch(submitRoute, /from\("leads"\)\.select\("\*"\)/);

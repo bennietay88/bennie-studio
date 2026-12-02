@@ -18,8 +18,6 @@ import {
 import { Button } from "./ui/button";
 import {
   Card,
-  CardTitle,
-  CardDescription,
   CardContent,
   CardFooter,
 } from "./ui/card";

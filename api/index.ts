@@ -1,5 +1,8 @@
 import { createWebsiteAuditService } from "../server/websiteAuditService.js";
 import { createAuditJobService } from "../server/auditJobService.js";
+import { registerAsyncJobCronRoutes, registerAsyncJobProcessRoutes } from "../server/asyncJobRoutes.js";
+import { registerAdminLaunchFlagRoutes, registerDeliveryBusinessMetricsRoute } from "../server/adminOperationsRoutes.js";
+import { registerProfileProvisioningRoutes } from "../server/profileProvisioningRoutes.js";
 import { registerPreviewIntakeRoutes } from "../server/previewIntakeRoutes.js";
 import { registerPublicCheckoutRoutes } from "../server/publicCheckoutRoutes.js";
 import { registerSalesExecutionRoutes, registerSalesAdministrationRoutes } from "../server/salesAutomationRoutes.js";
@@ -13,6 +16,7 @@ import { registerStripeConnectRoutes } from "../server/stripeConnectRoutes.js";
 import { registerOtcWaiverRoutes } from "../server/otcWaiverRoutes.js";
 import { registerAdminContractRoutes } from "../server/adminContractRoutes.js";
 import { proposalExpired, proposalCharge, quoteSignature, approvedPilot, proposalCanShare, proposalPaymentMatches, nextPilotStage } from "../server/commercialProposal.js";
+import { registerProposalRoutes } from "../server/proposalRoutes.js";
 import { registerCustomDomainResolveRoutes } from "../server/customDomainResolveRoutes.js";
 import { choosePrimaryWebsite } from "../src/lib/primaryWebsite.js";
 import { registerWebsiteAddonRoutes } from "../server/websiteAddonRoutes.js";
@@ -113,6 +117,7 @@ import { registerPublicLeadInteractionRoutes } from "../server/publicLeadInterac
 import { registerCustomerAppointmentRoutes } from "../server/customerAppointmentRoutes.js";
 import { registerAdminAccountLifecycleRoutes } from "../server/adminAccountLifecycleRoutes.js";
 import { registerAdminRevenueHealthRoutes } from "../server/adminRevenueHealthRoutes.js";
+import { registerAdminLeadReadRoutes, registerAdminLeadMutationRoutes } from "../server/adminLeadOperationsRoutes.js";
 import { registerAdminTerminationExportRoutes } from "../server/adminTerminationExportRoutes.js";
 import { HANDOVER_GRACE_DAYS, handoverGraceUntil, subscriptionAllowsPermanentDeletion } from "../src/lib/billingLifecycle.js";
 import { registerSimpleFunnelAddonRoutes } from "../server/simpleFunnelAddon.js";
@@ -129,6 +134,7 @@ import { registerMonthlyGrowthReportRoutes } from "../server/monthlyGrowthReport
 import { registerEmailProviderRoutes } from "../server/emailProviderRoutes.js";
 import { registerEmailTestRoutes } from "../server/emailTestRoutes.js";
 import { registerDashboardSummaryRoutes } from "../server/dashboardSummaryRoutes.js";
+import { createPendingCancellationsProcessor, registerPendingCancellationRoutes } from "../server/pendingCancellationRoutes.js";
 import { normalizeAffiliateReferralCode, registerAffiliateRoutes, resolvePlatformAffiliateAttribution as findPlatformAffiliateAttribution } from "../server/affiliateRoutes.js";
 import {
   inspectServerSupabaseEnvironment,
@@ -812,80 +818,9 @@ async function startServer() {
   // Supabase Auth Middleware
   const authenticate = createAuthenticateRequest(supabase);
 
-  const claimPendingCustomerBusiness = async (userId: string, email: string) => {
-    if (!userId || !email) return null;
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const { data: pendingBusiness, error: pendingError } = await supabaseAdmin
-      .from("businesses")
-      .select("id,onboarding_steps")
-      .is("owner_id", null)
-      .eq("status", "pending")
-      .contains("onboarding_steps", { customerContact: { email: normalizedEmail } })
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (pendingError) throw pendingError;
-    if (!pendingBusiness) return null;
-    const { data: claimedBusiness, error: claimError } = await supabaseAdmin
-      .from("businesses")
-      .update({ owner_id: userId, updated_at: new Date().toISOString() })
-      .eq("id", pendingBusiness.id).is("owner_id", null).select("id").maybeSingle();
-    if (claimError) throw claimError;
-    if (!claimedBusiness) return null;
-    const { data: claimedProfile, error: profileError } = await supabaseAdmin
-      .from("profiles")
-      .update({ business_id: pendingBusiness.id, role: "business_admin", status: "active", onboarding_completed: false })
-      .eq("id", userId).is("business_id", null).select("*").single();
-    if (profileError) throw profileError;
-    return { businessId: pendingBusiness.id, profile: claimedProfile };
-  };
-
-  // Profile bootstrap is server-owned. Signup metadata may select only the
-  // explicitly safe public account class (customer or affiliate); it can
-  // never request staff, platform, or administrator privileges.
-  app.post("/api/auth/ensure-profile", authenticate, async (req: any, res: any) => {
-    const userId = String(req.user?.id || "");
-    const email = String(req.user?.email || "").trim().toLowerCase();
-    const signupKind = String(req.user?.user_metadata?.signup_kind || "").trim().toLowerCase();
-    const initialRole = signupKind === "affiliate" ? "affiliate" : "business_admin";
-    if (!userId) return res.status(401).json({ error: "Unauthorized" });
-    try {
-      const { data: existing, error: existingError } = await supabaseAdmin
-        .from("profiles")
-        .select("*")
-        .eq("id", userId)
-        .maybeSingle();
-      if (existingError) throw existingError;
-      if (existing) {
-        if (!existing.business_id && email && !["super_admin", "platform_staff", "affiliate"].includes(String(existing.role || ""))) {
-          const claimed = await claimPendingCustomerBusiness(userId, email);
-          if (claimed?.profile) return res.json({ profile: claimed.profile, created: false, customerBusinessClaimed: true });
-        }
-        return res.json({ profile: existing, created: false });
-      }
-
-      const { data: created, error: createError } = await supabaseAdmin
-        .from("profiles")
-        .insert({ id: userId, email, role: initialRole })
-        .select("*")
-        .single();
-      if (createError) {
-        // A concurrent auth callback may have won the insert race. Re-read
-        // rather than retrying a second write or changing the existing role.
-        const { data: raced } = await supabaseAdmin.from("profiles").select("*").eq("id", userId).maybeSingle();
-        if (raced) return res.json({ profile: raced, created: false });
-        throw createError;
-      }
-      if (email && initialRole === "business_admin") {
-        const claimed = await claimPendingCustomerBusiness(userId, email);
-        if (claimed?.profile) return res.status(201).json({ profile: claimed.profile, created: true, customerBusinessClaimed: true });
-      }
-      return res.status(201).json({ profile: created, created: true });
-    } catch (error) {
-      console.error("Profile provisioning failed", error);
-      return res.status(503).json({ error: "PROFILE_PROVISIONING_FAILED" });
-    }
-  });
+  // Profile provisioning is the first authenticated customer route and keeps
+  // its original position before tenant/business middleware construction.
+  registerProfileProvisioningRoutes(app, { authenticate, supabaseAdmin });
 
   const { getProfileForUser, assertBusinessAccess, assertBusinessRoleAccess, assertBusinessAdminAccess, handleAccessError } = createBusinessAccess(supabaseAdmin);
 
@@ -1116,86 +1051,13 @@ async function startServer() {
 
   const insertFinanceTransaction = createFinanceTransactionWriter(supabaseAdmin);
 
-  // Reconciles cancellation requests that were made during the minimum term.
-  // This is deliberately idempotent: every run re-reads Stripe before writing
-  // the local state and treats an already-scheduled/cancelled subscription as
-  // successfully reconciled.
-  const processPendingCancellations = async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const startedAt = new Date().toISOString();
-    const { data: workerRun } = await supabaseAdmin.from("billing_worker_runs").insert({
-      worker_name: "pending-cancellations", started_at: startedAt, status: "running",
-    }).select("id").single();
-    const { data: pending, error } = await supabaseAdmin
-      .from("user_subscriptions")
-      .select("id,user_id,status,minimum_term_end_date,renewal_state,cancel_at_period_end,stripe_subscription_id")
-      .eq("renewal_state", "cancellation_requested")
-      .lte("minimum_term_end_date", today)
-      .in("status", ["active", "trialing", "past_due"])
-      .not("stripe_subscription_id", "is", null)
-      .limit(200);
-    if (error) {
-      if (workerRun?.id) await supabaseAdmin.from("billing_worker_runs").update({ status: "failed", completed_at: new Date().toISOString(), error_summary: error.message }).eq("id", workerRun.id);
-      throw error;
-    }
-
-    const results: Array<Record<string, unknown>> = [];
-    for (const subscription of pending || []) {
-      try {
-        const stripe = await getStripe();
-        const current = await stripe.subscriptions.retrieve(subscription.stripe_subscription_id);
-        const now = new Date().toISOString();
-        if (current.status === "canceled") {
-          await supabaseAdmin.from("user_subscriptions").update({
-            status: "canceled", renewal_state: "cancelled", cancel_at_period_end: true,
-            cancellation_effective_at: now, last_stripe_sync_at: now,
-          }).eq("id", subscription.id);
-          try {
-            const cancelledProfile = await getProfileForUser(subscription.user_id);
-            if (cancelledProfile?.business_id) {
-              await supabaseAdmin.from("businesses").update({
-                subscription_status: "canceled",
-                status: "inactive",
-                managed_service_cancellation_effective_at: now,
-                handover_grace_until: handoverGraceUntil(now),
-              }).eq("id", cancelledProfile.business_id);
-            }
-          } catch (handoverError: any) {
-            console.warn("Cancellation reconciliation could not update handover grace", {
-              userId: subscription.user_id,
-              error: handoverError?.message || handoverError,
-            });
-          }
-          results.push({ id: subscription.id, state: "cancelled", reconciled: true });
-          continue;
-        }
-        const scheduled = current.cancel_at_period_end
-          ? current
-          : await stripe.subscriptions.update(subscription.stripe_subscription_id, { cancel_at_period_end: true });
-        if (!scheduled.cancel_at_period_end) throw new Error("STRIPE_CANCELLATION_NOT_CONFIRMED");
-        await supabaseAdmin.from("user_subscriptions").update({
-          renewal_state: "cancellation_scheduled", cancel_at_period_end: true,
-          cancellation_scheduled_at: now, last_stripe_sync_at: now,
-        }).eq("id", subscription.id);
-        await insertBillingLifecycleEvent({
-          business_id: null, event_type: "cancellation_scheduled", status: "resolved", source: "system",
-          metadata: { subscriptionId: subscription.id, stripeSubscriptionId: subscription.stripe_subscription_id },
-          resolved_at: now,
-        });
-        results.push({ id: subscription.id, state: "cancellation_scheduled" });
-      } catch (workerError: any) {
-        console.error("Pending cancellation reconciliation failed", { subscriptionId: subscription.id, error: workerError?.message });
-        results.push({ id: subscription.id, state: "failed", error: "RETRYABLE_STRIPE_RECONCILIATION_FAILURE" });
-      }
-    }
-    const failed = results.filter((result) => result.state === "failed").length;
-    if (workerRun?.id) await supabaseAdmin.from("billing_worker_runs").update({
-      status: failed ? "failed" : "completed", completed_at: new Date().toISOString(),
-      scanned_count: pending?.length || 0, processed_count: results.length - failed, failed_count: failed,
-      error_summary: failed ? "One or more subscriptions require retry" : null,
-    }).eq("id", workerRun.id);
-    return { processed: results.length, failed, results, workerRunId: workerRun?.id || null };
-  };
+  const processPendingCancellations = createPendingCancellationsProcessor({
+    supabaseAdmin,
+    getStripe,
+    getProfileForUser,
+    handoverGraceUntil,
+    insertBillingLifecycleEvent,
+  });
 
   // The shared JSON parser explicitly bypasses Stripe webhook bytes.
   registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSettings,getStripe,UUID_SCHEMA,previewClaimSecret,safeErrorMessage,stripeTimestampToIso,billingGraceUntil,resolveBusinessForStripe,syncUserSubscriptionByStripe,insertBillingLifecycleEvent,insertFinanceTransaction,UNIFIED_FUNNEL_TIERS_ENABLED,getPlatformSettings:()=>platformSettings,sendFunnelEmail:input=>sendFunnelEmail(input)});
@@ -1471,56 +1333,9 @@ async function startServer() {
 
   const { processQueuedJob } = createAuditJobService({supabaseAdmin,fetchAuditResource,safeStatus,runWebsiteAudit,getPlatformSettings:()=>platformSettings,publicAppUrl,loadHostingerSettings,getResendProvider,escapeHtml,sendConfiguredEmail,safeErrorMessage});
 
-  app.post(
-    "/api/jobs/process",
-    rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "jobs-process" }),
-    async (req, res) => {
-      const workerSecret = getJobWorkerSecret();
-      const provided = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-      if (!workerSecret || provided !== workerSecret) {
-        return res.status(401).json({ error: "Unauthorized job worker request" });
-      }
-
-      const body = validateBody(z.object({ jobId: UUID_SCHEMA.optional() }), req, res);
-      if (!body) return;
-
-      try {
-        const outcome = await processQueuedJob(body.jobId);
-        return res.json(outcome);
-      } catch (error: any) {
-        console.error("[AsyncJobs] Worker failed:", error);
-        return res.status(500).json({ error: safeErrorMessage(error) });
-      }
-    },
-  );
-
-  app.get("/api/jobs/:jobId", authenticate, async (req: any, res: any) => {
-    res.setHeader("Cache-Control", "private, no-store");
-    if (!UUID_SCHEMA.safeParse(req.params.jobId).success) {
-      return res.status(400).json({ error: "Invalid job ID" });
-    }
-    try {
-      const profile = await getProfileForUser(req.user.id);
-      const access = await getReadableAsyncJob(supabaseAdmin, req.params.jobId, profile, req.user.id);
-      if (access.forbidden) return res.status(403).json({ error: "Forbidden" });
-      const job = access.job;
-      if (!job) return res.status(404).json({ error: "Job not found" });
-
-      return res.json({
-        id: job.id,
-        jobType: job.job_type,
-        status: job.status,
-        attempts: job.attempts,
-        maxAttempts: job.max_attempts,
-        result: job.status === "completed" ? job.result : null,
-        error: job.status === "failed" ? job.last_error : null,
-        createdAt: job.created_at,
-        updatedAt: job.updated_at,
-        completedAt: job.completed_at,
-      });
-    } catch (error: any) {
-      return res.status(500).json({ error: safeErrorMessage(error) });
-    }
+  registerAsyncJobProcessRoutes(app, {
+    supabaseAdmin, authenticate, rateLimit, validateBody, z, uuidSchema: UUID_SCHEMA, safeErrorMessage,
+    getJobWorkerSecret, processQueuedJob, getProfileForUser, getReadableAsyncJob,
   });
 
   registerSeoCustomerRoutes({
@@ -1528,7 +1343,6 @@ async function startServer() {
     authenticate,
     rateLimit,
     UUID_SCHEMA,
-    validateBody,
     supabaseAdmin,
     assertBusinessRoleAccess,
     handleAccessError,
@@ -1554,133 +1368,10 @@ async function startServer() {
     waitUntil,
   });
 
-  // Each audit gets its own invocation and deadline. The cron request only
-  // recovers expired leases and orchestrates a small bounded batch.
-  app.post("/api/cron/website-audit-worker", async (req: any, res: any) => {
-    const secret = process.env.CRON_SECRET;
-    if (!secret || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: "Unauthorized" });
-    const body = validateBody(z.object({ jobId: UUID_SCHEMA }).strict(), req, res);
-    if (!body) return;
-    try {
-      const candidate = await getAsyncJob(supabaseAdmin, body.jobId);
-      if (!candidate || candidate.job_type !== "website_audit") return res.status(404).json({ error: "Audit job not found" });
-      const outcome = await processQueuedJob(body.jobId);
-      res.setHeader("Cache-Control", "no-store");
-      return res.json({ processed: outcome.processed, status: outcome.job?.status || "not_claimed" });
-    } catch (error: any) {
-      captureServerError(error, { phase: "website_audit_worker" });
-      return res.status(503).json({ error: "Audit worker temporarily unavailable" });
-    }
-  });
-
-  // Production recovery: never execute four long-running audits inside the
-  // cron's own 60-second function invocation.
-  app.get("/api/cron/website-audits", async (req: any, res: any) => {
-    const secret = process.env.CRON_SECRET;
-    if (!secret || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: "Unauthorized" });
-    try {
-      const now = new Date().toISOString();
-      let customerAiRecovery: any = { available: false };
-      try { customerAiRecovery = await recoverCustomerAiQueue(supabaseAdmin); }
-      catch (error) { captureServerError(error,{phase:"customer_ai_queue_recovery"}); }
-      const staleBefore = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-      const { data: stale, error: staleError } = await supabaseAdmin.from("async_jobs")
-        .select("id,job_type,business_id,payload,locked_at,attempts,max_attempts")
-        .in("job_type", ["website_audit", "seo_audit"]).eq("status", "processing").lt("locked_at", staleBefore)
-        .order("locked_at", { ascending: true }).limit(12);
-      if (staleError) throw staleError;
-      let recoveredStaleJobs = 0;
-      let exhaustedStaleJobs = 0;
-      for (const staleJob of stale || []) {
-        const exhausted = Number(staleJob.attempts) >= Number(staleJob.max_attempts);
-        const { data, error } = await supabaseAdmin.from("async_jobs").update({
-          status: exhausted ? "failed" : "queued",
-          locked_at: null,
-          locked_by: null,
-          run_after: now,
-          ...(exhausted ? { last_error: "Audit worker expired after its maximum attempts.", completed_at: now } : { completed_at: null }),
-        }).eq("id", staleJob.id).eq("status", "processing")
-          .eq("locked_at", staleJob.locked_at).eq("attempts", staleJob.attempts)
-          .select("id").maybeSingle();
-        if (error) throw error;
-        if (data) {
-          if (exhausted) exhaustedStaleJobs += 1;
-          else recoveredStaleJobs += 1;
-          if (staleJob.job_type === "seo_audit" && staleJob.payload?.auditRunId) {
-            const { error: runSyncError } = await supabaseAdmin.from("seo_audit_runs").update({
-              status: exhausted ? "failed" : "queued",
-              error_message: exhausted ? "Audit worker expired after its maximum attempts." : null,
-              completed_at: exhausted ? now : null,
-            }).eq("id", staleJob.payload.auditRunId).eq("business_id", staleJob.business_id).eq("job_id", staleJob.id);
-            if (runSyncError) captureServerError(runSyncError, { phase: "seo_stale_job_status_sync", jobId: staleJob.id });
-          }
-        }
-      }
-
-      const { data: queued, error: pendingError } = await supabaseAdmin.from("async_jobs")
-        .select("id").eq("job_type", "website_audit").eq("status", "queued")
-        .lte("run_after", now).order("created_at", { ascending: true }).limit(4);
-      if (pendingError) throw pendingError;
-      const { data: queuedSeo, error: queuedSeoError } = await supabaseAdmin.from("async_jobs")
-        .select("id").eq("job_type", "seo_audit").eq("status", "queued")
-        .lte("run_after", now).order("created_at", { ascending: true }).limit(12);
-      if (queuedSeoError) throw queuedSeoError;
-      const seoDispatches = await Promise.allSettled((queuedSeo || []).map((job: any) => publishJobToQstash(job.id)));
-      const dispatchedSeo = seoDispatches.filter((result) => result.status === "fulfilled" && result.value.published).length;
-      const failedSeoDispatches = seoDispatches.length - dispatchedSeo;
-      for (const result of seoDispatches) {
-        if (result.status === "rejected") captureServerError(result.reason, { phase: "seo_queued_job_dispatch" });
-      }
-      // This is a fixed platform domain, never a user-supplied callback URL.
-      // A worker is authenticated and can only claim a website_audit job.
-      const workerPath = "/api/cron/website-audit-worker";
-      const workerUrl = process.env.VERCEL_ENV === "production"
-        ? `https://app.bennietay.com${workerPath}`
-        : process.env.VERCEL_URL
-          ? `https://${process.env.VERCEL_URL}${workerPath}`
-          : `http://127.0.0.1:${PORT}${workerPath}`;
-      const outcomes = await Promise.allSettled((queued || []).map(async (job: any) => {
-        const response = await fetch(workerUrl, {
-          method: "POST",
-          headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
-          body: JSON.stringify({ jobId: job.id }),
-          signal: AbortSignal.timeout(40_000),
-        });
-        if (!response.ok) throw new Error(`AUDIT_WORKER_HTTP_${response.status}`);
-        return await response.json() as { processed: boolean; status: string };
-      }));
-      const completed = outcomes.filter((result) => result.status === "fulfilled" && result.value.status === "completed").length;
-      const failedAttempts = outcomes.filter((result) => result.status === "fulfilled" && result.value.status === "failed").length;
-      const unconfirmed = outcomes.filter((result) => result.status === "rejected").length;
-
-      const { error: serviceReviewError } = await supabaseAdmin.rpc("queue_service_reviews");
-      if (serviceReviewError) captureServerError(serviceReviewError, { phase: "service_review_queue" });
-      let checkedEnquiryRoutes = 0;
-      try {
-        checkedEnquiryRoutes = await checkMonthlyEnquiryRoutes(supabaseAdmin);
-      } catch (error) {
-        captureServerError(error, { phase: "enquiry_route_checks" });
-      }
-      let monthlyReportDrafts: any = { enabled: false };
-      const flags = await refreshLaunchFlags();
-      if (flags.monthly_reporting_workflow) {
-        if (!shouldRunMonthlyReportSchedule()) {
-          monthlyReportDrafts = { enabled: true, skipped: "outside_monthly_window" };
-        } else {
-          try {
-            monthlyReportDrafts = { enabled: true, ...(await generateMonthlyGrowthReportDrafts(supabaseAdmin)) };
-          } catch (reportError: any) {
-            monthlyReportDrafts = { enabled: true, error: "Draft generation failed" };
-            captureServerError(reportError, { phase: "monthly_growth_report_cron" });
-          }
-        }
-      }
-      res.setHeader("Cache-Control", "no-store");
-      return res.json({ customerAiRecovery, recoveredStaleJobs, exhaustedStaleJobs, dispatched: (queued || []).length, dispatchedSeo, failedSeoDispatches, completed, failedAttempts, unconfirmed, monthlyReportDrafts, checkedEnquiryRoutes });
-    } catch (err: any) {
-      captureServerError(err, { phase: "website_audit_cron" });
-      return res.status(503).json({ error: "Website audit recovery temporarily unavailable." });
-    }
+  registerAsyncJobCronRoutes(app, {
+    supabaseAdmin, validateBody, z, uuidSchema: UUID_SCHEMA, processQueuedJob, getAsyncJob,
+    captureServerError, recoverCustomerAiQueue, publishJobToQstash, port: PORT,
+    checkMonthlyEnquiryRoutes, refreshLaunchFlags, shouldRunMonthlyReportSchedule, generateMonthlyGrowthReportDrafts,
   });
 
   registerPublicWebsiteAuditRoutes({
@@ -1948,7 +1639,7 @@ async function startServer() {
 
   // Fallback Synthesis Generator for when AI fails (Permanent Fix)
   function getFallbackSynthesis(context: any) {
-    const { businessName, industry, location, template } = context || {};
+    const { businessName, industry, location } = context || {};
     const bName = businessName || "Your Business";
     const ind = industry || "Excellence";
     const loc = location || "Global";
@@ -2105,365 +1796,32 @@ async function startServer() {
     previewClaimSecret,
   });
 
-  app.get(
-    "/api/admin/leads",
+  registerAdminLeadReadRoutes({ app, authenticate, rateLimit, getClientIp, getProfileForUser, canManageLeadInbox, supabaseAdmin, UUID_SCHEMA, validateBody, handleAccessError });
+
+  registerProposalRoutes({
+    app,
+    supabaseAdmin,
     authenticate,
-    rateLimit({ windowMs: 60 * 1000, max: 120, keyPrefix: "admin-leads", key: (req) => req.user?.id || getClientIp(req) }),
-    async (req: any, res) => {
-      try {
-        const profile = await getProfileForUser(req.user.id);
-        if (!canManageLeadInbox(profile)) {
-          return res.status(403).json({ error: "Forbidden: sales access required" });
-        }
-
-        const { data, error } = await supabaseAdmin
-          .from("leads")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(250);
-
-        if (error) throw error;
-        // A CRM-wide overdue task can target an old lead outside the recent
-        // 250-row inbox window. Include only the explicitly requested UUID.
-        const focusedLeadId = String(req.query.lead || "");
-        if (focusedLeadId && !UUID_SCHEMA.safeParse(focusedLeadId).success) {
-          return res.status(400).json({ error: "Invalid lead ID" });
-        }
-        if (focusedLeadId && !(data || []).some((lead: any) => lead.id === focusedLeadId)) {
-          const { data: focused, error: focusedError } = await supabaseAdmin.from("leads")
-            .select("*").eq("id", focusedLeadId).maybeSingle();
-          if (focusedError) throw focusedError;
-          if (focused) return res.json({ leads: [focused, ...(data || [])] });
-        }
-        return res.json({ leads: data || [] });
-      } catch (error: any) {
-        if (["PROFILE_NOT_FOUND", "ACCOUNT_DISABLED"].includes(error?.message)) {
-          return handleAccessError(res, error);
-        }
-        console.error("Admin lead inbox load failed:", error);
-        return res.status(500).json({ error: "Failed to load enquiries" });
-      }
-    },
-  );
-
-  app.get(
-    "/api/admin/appointments",
-    authenticate,
-    rateLimit({ windowMs: 60 * 1000, max: 120, keyPrefix: "admin-appointments", key: (req) => req.user?.id || getClientIp(req) }),
-    async (req: any, res) => {
-      try {
-        const profile = await getProfileForUser(req.user.id);
-        if (!canManageLeadInbox(profile)) return res.status(403).json({ error: "Forbidden: operations access required" });
-        const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-        const from = String(req.query.from || new Date().toISOString().slice(0, 10));
-        const to = String(req.query.to || from);
-        if (!datePattern.test(from) || !datePattern.test(to)) return res.status(400).json({ error: "Invalid appointment date range" });
-        const { data, error } = await supabaseAdmin.from("appointments").select("id,customer_name,customer_email,service,date,time,status,business_id").gte("date", from).lte("date", to).order("date", { ascending: true }).order("time", { ascending: true }).limit(100);
-        if (error) throw error;
-        return res.json({ appointments: data || [], from, to });
-      } catch (error: any) {
-        if (["PROFILE_NOT_FOUND", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
-        console.error("Admin appointments load failed:", error);
-        return res.status(500).json({ error: "Failed to load appointments" });
-      }
-    },
-  );
-
-  // Explicit owner approval; approval signature binds the exact scoped quote.
-  app.post("/api/admin/proposals/:proposalId/approve-pilot", authenticate, superAdminOnly, async(req:any,res:any)=>{
-    if(!UUID_SCHEMA.safeParse(req.params.proposalId).success||req.body?.confirm!==true)return res.status(400).json({error:"Explicit approval required"});
-    const {data:row,error}=await supabaseAdmin.from("proposals").select("*").eq("id",req.params.proposalId).maybeSingle();
-    if(error||!row||row.status!=="Draft"||!row.config?.pilotId||!proposalCharge(row)||proposalExpired(row)||row.checkout_url)return res.status(409).json({error:"Review a current, unpaid scoped pilot draft first."});
-    const release=await getPilotRelease(supabaseAdmin,row.config.pilotId,previewClaimSecret());
-    if(!release?.enabled)return res.status(409).json({error:"Pilot release is disabled. Approve the service in Commercial execution first."});
-    const config={...row.config,approvalState:"approved",approvedAt:new Date().toISOString(),approvedBy:req.user.id,releaseApprovedAt:release.approvedAt,approvalSignature:quoteSignature(row,previewClaimSecret())};
-    const {data:updated,error:writeError}=await supabaseAdmin.from("proposals").update({config,updated_at:new Date().toISOString()}).eq("id",row.id).eq("updated_at",row.updated_at).select("id").maybeSingle();
-    if(writeError||!updated)return res.status(409).json({error:"Draft changed; refresh and review again."});
-    return res.json({success:true});
-  });
-  app.post("/api/admin/proposals/:proposalId/fulfilment", authenticate, superAdminOnly, async(req:any,res:any)=>{
-    const body=validateBody(z.object({stage:z.enum(["access_confirmed","in_delivery","review","delivered","maintenance","closed"]),evidence:z.string().trim().min(10).max(1500)}).strict(),req,res);if(!body)return;
-    if(!UUID_SCHEMA.safeParse(req.params.proposalId).success)return res.status(400).json({error:"Invalid proposal ID"});
-    try{
-      const {data:row,error}=await supabaseAdmin.from("proposals").select("*").eq("id",req.params.proposalId).maybeSingle();
-      if(error||!row||!approvedPilot(row,previewClaimSecret())||!nextPilotStage(row,body.stage))return res.status(409).json({error:"Invalid pilot fulfilment transition"});
-      const stripe=await getStripe();const session=await stripe.checkout.sessions.retrieve(row.config.payment.stripeSessionId);
-      if(!proposalPaymentMatches(row,session))return res.status(409).json({error:"Payment could not be verified"});
-      if(row.config.pilotId==="website-care"&&body.stage!=="closed"){const subscription=await stripe.subscriptions.retrieve(String(session.subscription));if(subscription.status!=="active")return res.status(409).json({error:"Website Care subscription is not active; reconcile billing first."});}
-      const fulfilment={stage:body.stage,evidence:body.evidence,updatedAt:new Date().toISOString(),updatedBy:req.user.id};
-      const {data:updated,error:writeError}=await supabaseAdmin.from("proposals").update({config:{...row.config,fulfilment},updated_at:fulfilment.updatedAt}).eq("id",row.id).eq("updated_at",row.updated_at).select("id").maybeSingle();
-      if(writeError||!updated)return res.status(409).json({error:"Proposal changed; reload"});
-      await supabaseAdmin.from("proposal_events").insert({proposal_id:row.id,event_type:"pilot_fulfilment",metadata:fulfilment});return res.json({success:true,fulfilment});
-    }catch{return res.status(503).json({error:"Pilot fulfilment could not be verified"});}
-  });
-  app.post("/api/admin/proposals/:proposalId/create-checkout", authenticate, async (req: any, res: any) => {
-    if (!UUID_SCHEMA.safeParse(req.params.proposalId).success) return res.status(400).json({ error: "Invalid proposal ID" });
-    try {
-      const profile = await getProfileForUser(req.user.id);
-      if (!canManageLeadInbox(profile)) return res.status(403).json({ error: "Sales access required" });
-      const { data: proposal, error } = await supabaseAdmin.from("proposals").select("*,leads(email)").eq("id", req.params.proposalId).single();
-      if (error || !proposal) return res.status(404).json({ error: "Proposal not found" });
-      if(proposal.status!=="Accepted"||proposalExpired(proposal)||!proposal.config?.acceptance?.termsAcceptedAt||proposal.config?.payment?.paidAt)return res.status(409).json({error:"Customer acceptance of a current unpaid quote is required."});
-      const email=String(proposal.accepted_email||"").toLowerCase();
-      if(!EMAIL_SCHEMA.safeParse(email).success)return res.status(409).json({error:"Customer acceptance email is missing."});
-      const charge=proposalCharge(proposal);
-      if(proposal.config?.acceptance?.quoteSignature!==quoteSignature(proposal,previewClaimSecret()))return res.status(409).json({error:"Accepted quote has changed or is legacy. Obtain acceptance of a new quote."});
-      if(!charge)return res.status(409).json({error:"Quote terms could not be verified. Issue a new quote."});
-      const pilot=Boolean(proposal.config?.pilotId);
-      if(pilot){const release=await getPilotRelease(supabaseAdmin,proposal.config.pilotId,previewClaimSecret());if(!release?.enabled||release.approvedAt!==proposal.config.releaseApprovedAt||profile.role!=="super_admin"||!approvedPilot(proposal,previewClaimSecret()))return res.status(403).json({error:"Pilot payments are not approved for these release terms."});}
-      let planId="";
-      if(!pilot){
-        const {data:product,error:priceError}=await supabaseAdmin.from("commercial_products").select("slug,entitlement_plan_slug,commercial_market_prices!inner(currency,recurring_monthly_price,recurring_setup_fee,minimum_term_months,recurring_config_status,active)").eq("slug",proposal.config.commercialProductSlug).eq("active",true).eq("commercial_market_prices.market","INTL").eq("commercial_market_prices.active",true).maybeSingle();
-        if(priceError||!product)return res.status(409).json({error:"Current product is unavailable."});
-        const price=Array.isArray(product.commercial_market_prices)?product.commercial_market_prices[0]:product.commercial_market_prices;
-        const waiver=await resolveOtcWaiver(proposal.business_id);
-        if(!price||price.currency!=="USD"||price.recurring_config_status!=="live"||charge.monthlyMinor!==Math.round(Number(price.recurring_monthly_price)*100)||charge.setupMinor!==(waiver?0:Math.round(Number(price.recurring_setup_fee||0)*100))||charge.term!==getMinimumTermMonths({minimumTermMonths:price.minimum_term_months}))return res.status(409).json({error:"Current catalogue terms differ. Issue a new quote and obtain acceptance."});
-        planId=product.entitlement_plan_slug||product.slug;
-        if(proposal.business_id){const {data:business,error:businessError}=await supabaseAdmin.from("businesses").select("stripe_subscription_id,subscription_status").eq("id",proposal.business_id).maybeSingle();if(businessError||!business||business.stripe_subscription_id||business.subscription_status==="active")return res.status(409).json({error:"Existing subscriptions require the account upgrade workflow, not a new proposal subscription."});}
-      }
-      const stripe=await getStripe();
-      const previous=String(proposal.config?.checkoutSessionId||"");
-      if(previous){
-        const existing=await stripe.checkout.sessions.retrieve(previous);
-        if(existing.status==="open"&&existing.url)return res.json({checkoutUrl:existing.url,reused:true});
-        if(existing.status==="complete")return res.status(409).json({error:"Checkout already completed; reconcile payment before proceeding."});
-      }else if(proposal.checkout_url)return res.status(409).json({error:"Legacy payment link requires finance reconciliation before replacement."});
-      const checkoutHour=Math.floor(Date.now()/3600000);
-      const expiresAt=Math.min(Math.floor(Date.parse(String(proposal.expires_at||proposal.valid_until)+"T23:59:59Z")/1000),checkoutHour*3600+23*3600);
-      if(expiresAt<Math.floor(Date.now()/1000)+1800)return res.status(409).json({error:"Quote expires too soon. Issue an updated quote."});
-      const metadata={proposalId:proposal.id,leadId:proposal.lead_id||"",businessId:pilot?"":proposal.business_id||"",planId,productSlug:pilot?"":proposal.config.commercialProductSlug||"",market:"INTL",termMonths:String(charge.term),termsVersion:COMMERCIAL_TERMS_VERSION,type:pilot?"commercial_pilot":"proposal_subscription",pilotId:pilot?String(proposal.config.pilotId):""};
-      const lineItems: any[]=[];
-      if(charge.monthlyMinor)lineItems.push({price_data:{currency:"usd",product_data:{name:proposal.package_name},unit_amount:charge.monthlyMinor,recurring:{interval:"month"}},quantity:1});
-      if(charge.setupMinor)lineItems.push({price_data:{currency:"usd",product_data:{name:proposal.package_name+(charge.monthlyMinor?" setup":"")},unit_amount:charge.setupMinor},quantity:1});
-      const url=publicAppUrl()+"/proposal/"+proposal.proposal_token;
-      const session=await stripe.checkout.sessions.create({mode:charge.monthlyMinor?"subscription":"payment",customer_email:email,line_items:lineItems,expires_at:expiresAt,billing_address_collection:"required",tax_id_collection:{enabled:true},payment_method_types:["card"],success_url:url+"?payment=returned",cancel_url:url,metadata,...(charge.monthlyMinor?{subscription_data:{metadata}}:{})},{idempotencyKey:"commercial-proposal-"+proposal.id+"-"+(previous||"initial")+"-"+checkoutHour});
-      if(!session.url)throw Error("Checkout unavailable");
-      const {error:saveError}=await supabaseAdmin.from("proposals").update({checkout_url:session.url,config:{...proposal.config,checkoutSessionId:session.id,planId},updated_at:new Date().toISOString()}).eq("id",proposal.id);
-      if(saveError)throw saveError;
-      await supabaseAdmin.from("proposal_events").insert({proposal_id:proposal.id,event_type:"checkout_started",metadata:{sessionId:session.id,createdBy:req.user.id}});
-      return res.json({checkoutUrl:session.url});
-    } catch (error: any) {
-      console.error("Proposal checkout creation failed:",error?.message);
-      return res.status(500).json({error:"Secure proposal checkout could not be prepared."});
-    }
+    superAdminOnly,
+    rateLimit,
+    z,
+    validateBody,
+    uuidSchema: UUID_SCHEMA,
+    emailSchema: EMAIL_SCHEMA,
+    getProfileForUser,
+    canManageLeadInbox,
+    getClientIp,
+    publicAppUrl,
+    getStripe,
+    getPilotRelease,
+    previewClaimSecret,
+    getMinimumTermMonths,
+    resolveOtcWaiver,
+    commercialTermsVersion: COMMERCIAL_TERMS_VERSION,
+    policy: { proposalExpired, proposalCharge, quoteSignature, approvedPilot, proposalCanShare, proposalPaymentMatches, nextPilotStage },
   });
 
-  app.get(
-    "/api/public/proposals/:token",
-    rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "public-proposal" }),
-    async (req, res) => {
-      if (!UUID_SCHEMA.safeParse(req.params.token).success) return res.status(400).json({ error: "Invalid proposal link" });
-      try {
-        const { data, error } = await supabaseAdmin
-          .from("proposals")
-          .select("id,lead_id,business_id,title,package_name,value,amount,setup_fee,status,expires_at,valid_until,scope,outcome,config,checkout_url,proposal_token,view_count,first_viewed_at,last_viewed_at,businesses(name),leads(name)")
-          .eq("proposal_token", req.params.token)
-          .maybeSingle();
-        if (error) throw error;
-        res.setHeader("Cache-Control","no-store");
-        if (!data || !proposalCanShare(data,previewClaimSecret())) return res.status(404).json({ error: "Proposal not available. Ask Bennie Studio for a current quote." });
-        const viewedAt = new Date().toISOString();
-        const visitorKey = crypto.createHash("sha256").update(`${req.params.token}:${getClientIp(req)}:${req.get("user-agent") || ""}`).digest("hex").slice(0, 24);
-        const dedupeAfter = new Date(Date.now() - 30 * 60000).toISOString();
-        const { data: recentView } = await supabaseAdmin.from("proposal_events").select("id").eq("proposal_id", data.id).eq("event_type", "viewed").gte("created_at", dedupeAfter).contains("metadata", { visitorKey }).limit(1).maybeSingle();
-        const viewCount = Number(data.view_count || 0) + (recentView ? 0 : 1);
-        if (!recentView) {
-          await supabaseAdmin.from("proposals").update({ first_viewed_at: data.first_viewed_at || viewedAt, last_viewed_at: viewedAt, view_count: viewCount }).eq("id", data.id);
-          await supabaseAdmin.from("proposal_events").insert({ proposal_id: data.id, event_type: "viewed", metadata: { visitorKey } });
-        }
-        const config={market:data.config?.market,currency:data.config?.currency,commitmentMonths:data.config?.commitmentMonths,billing:data.config?.billing,paymentRecorded:Boolean(data.config?.payment?.paidAt&&data.config?.payment?.stripeSessionId),checkoutReady:Boolean(data.status==="Accepted"&&data.checkout_url&&!data.config?.payment?.paidAt)};
-        return res.json({ proposal: { id:data.id,title:data.title,package_name:data.package_name,value:data.value,setup_fee:data.setup_fee,status:data.status,expires_at:data.expires_at,scope:data.scope,outcome:data.outcome,config,businesses:data.businesses,leads:{name:(data.leads as any)?.name},view_count:viewCount,first_viewed_at:data.first_viewed_at||viewedAt,last_viewed_at:viewedAt } });
-      } catch (error) {
-        console.error("Public proposal load failed:", error);
-        return res.status(500).json({ error: "Proposal could not be loaded" });
-      }
-    },
-  );
-
-  app.post(
-    "/api/public/proposals/:token/accept",
-    rateLimit({ windowMs: 60 * 1000, max: 12, keyPrefix: "public-proposal-accept" }),
-    async (req, res) => {
-      if (!UUID_SCHEMA.safeParse(req.params.token).success) return res.status(400).json({ error: "Invalid proposal link" });
-      const body = validateBody(z.object({ email: EMAIL_SCHEMA, termsAccepted: z.literal(true) }), req, res);
-      if (!body) return;
-      try {
-        const { data: proposal, error } = await supabaseAdmin
-          .from("proposals")
-          .select("*,leads(email)")
-          .eq("proposal_token", req.params.token)
-          .maybeSingle();
-        if (error) throw error;
-        if (!proposal || !proposalCanShare(proposal,previewClaimSecret())) return res.status(404).json({ error: "Proposal not available" });
-        if (proposal.expires_at && new Date(`${proposal.expires_at}T23:59:59Z`) < new Date()) return res.status(410).json({ error: "This proposal has expired. Please request an updated version." });
-        const leadEmail = String((proposal as any).leads?.email || proposal.accepted_email || "").toLowerCase();
-        if (leadEmail && leadEmail !== body.email.toLowerCase()) return res.status(403).json({ error: "Use the email address that received this proposal." });
-        if(!leadEmail)return res.status(409).json({error:"This proposal needs a verified recipient email. Ask for a lead-linked quote."});
-        if(proposal.config?.payment?.paidAt)return res.json({success:true,paid:true,checkoutUrl:null});
-        if(proposal.config?.pilotId){const release=await getPilotRelease(supabaseAdmin,proposal.config.pilotId,previewClaimSecret());if(!release?.enabled||release.approvedAt!==proposal.config.releaseApprovedAt)return res.status(409).json({error:"This service quote needs updated commercial approval."});}
-        if(proposal.status==="Accepted"&&proposal.config?.acceptance?.termsAcceptedAt){if(proposal.config.acceptance.quoteSignature!==quoteSignature(proposal,previewClaimSecret()))return res.status(409).json({error:"Quote changed; request a new quote."});return res.json({success:true,checkoutUrl:proposal.checkout_url||null});}
-        const acceptedAt = new Date().toISOString();
-        const acceptance = { termsAcceptedAt: acceptedAt, termsVersion: COMMERCIAL_TERMS_VERSION, quoteSignature:quoteSignature(proposal,previewClaimSecret()) };
-        const { error: updateError } = await supabaseAdmin.from("proposals").update({
-          status: "Accepted",
-          accepted_at: acceptedAt,
-          accepted_email: body.email.toLowerCase(),
-          updated_at: acceptedAt,
-          config: { ...((proposal as any).config || {}), acceptance },
-        }).eq("id", proposal.id);
-        if (updateError) throw updateError;
-        if (proposal.lead_id) await supabaseAdmin.from("leads").update({ status: "proposal", automation_next_action: "Prepare secure checkout for accepted quote; payment pending", next_follow_up_at: acceptedAt }).eq("id", proposal.lead_id);
-        await supabaseAdmin.from("proposal_events").insert({ proposal_id: proposal.id, event_type: "accepted", metadata: { leadId: proposal.lead_id || null, ...acceptance } });
-        await supabaseAdmin.from("tracking_events").insert({ event_type: "proposal_accepted", source_platform: "bennie_studio_public", source_page: "/proposal", metadata: { proposalId: proposal.id, leadId: proposal.lead_id || null } }).then(({ error: trackingError }) => {
-          if (trackingError) console.warn("Proposal acceptance tracking skipped:", trackingError.message);
-        });
-        return res.json({ success: true, checkoutUrl: proposal.checkout_url || null });
-      } catch (error) {
-        console.error("Proposal acceptance failed:", error);
-        return res.status(500).json({ error: "Proposal could not be accepted" });
-      }
-    },
-  );
-
-  app.patch(
-    "/api/admin/leads/:leadId/status",
-    authenticate,
-    rateLimit({ windowMs: 60 * 1000, max: 120, keyPrefix: "admin-lead-status", key: (req) => req.user?.id || getClientIp(req) }),
-    async (req: any, res) => {
-      if (!UUID_SCHEMA.safeParse(req.params.leadId).success) {
-        return res.status(400).json({ error: "Invalid lead ID" });
-      }
-
-      const body = validateBody(
-        z.object({
-          status: z.enum(["new", "contacted", "qualified", "meeting", "proposal", "won", "lost", "closed"]).optional(),
-          nextAction: z.string().trim().max(500).optional().nullable(),
-          nextFollowUpAt: z.string().datetime().optional().nullable(),
-          channel: z.enum(["email", "whatsapp", "phone", "manual"]).optional(),
-          note: z.string().trim().max(1000).optional().nullable(),
-          lossReason: z.string().trim().min(2).max(500).optional(),
-        })
-          .refine((value) => Object.values(value).some((item) => item !== undefined), { message: "At least one lead update is required" })
-          .refine((value) => value.status !== "lost" || Boolean(value.lossReason), { message: "A lost reason is required", path: ["lossReason"] }),
-        req,
-        res,
-      );
-      if (!body) return;
-
-      try {
-        const profile = await getProfileForUser(req.user.id);
-        if (!canManageLeadInbox(profile)) {
-          return res.status(403).json({ error: "Forbidden: sales access required" });
-        }
-
-        const { data: existingLead, error: existingLeadError } = body.channel || body.lossReason
-          ? await supabaseAdmin.from("leads").select("first_response_at,raw_fields").eq("id", req.params.leadId).maybeSingle()
-          : { data: null, error: null };
-        if (existingLeadError) throw existingLeadError;
-        const updatePayload: Record<string, any> = {};
-        if (body.status !== undefined) updatePayload.status = body.status;
-        if (body.nextAction !== undefined) updatePayload.automation_next_action = body.nextAction;
-        if (body.nextFollowUpAt !== undefined) updatePayload.next_follow_up_at = body.nextFollowUpAt;
-        if (body.lossReason) updatePayload.raw_fields = { ...(existingLead?.raw_fields || {}), lossReason: body.lossReason };
-        if (body.channel) {
-          const respondedAt = new Date().toISOString();
-          updatePayload.last_follow_up_at = respondedAt;
-          if (!existingLead?.first_response_at) updatePayload.first_response_at = respondedAt;
-          updatePayload.response_channel = body.channel;
-          updatePayload.response_owner = req.user.id;
-        }
-
-        const { data, error } = await supabaseAdmin
-          .from("leads")
-          .update(updatePayload)
-          .eq("id", req.params.leadId)
-          .select("*")
-          .maybeSingle();
-
-        if (error) throw error;
-        if (!data) return res.status(404).json({ error: "Lead not found" });
-        if (body.channel) {
-          const { error: taskError } = await supabaseAdmin.from("sales_tasks").update({ status: "completed", updated_at: new Date().toISOString() })
-            .eq("lead_id", data.id).eq("task_type", "new_lead_response").eq("status", "open");
-          if (taskError) throw taskError;
-        }
-        const followUpTaskId = salesRecordId(`lead-follow-up:${data.id}`);
-        if (["won", "lost", "closed"].includes(data.status) || body.nextFollowUpAt === null) {
-          const { error: taskError } = await supabaseAdmin.from("sales_tasks").update({ status: "dismissed", updated_at: new Date().toISOString() })
-            .eq("id", followUpTaskId).eq("status", "open");
-          if (taskError) throw taskError;
-        } else if (body.nextFollowUpAt !== undefined && body.nextFollowUpAt) {
-          const { error: taskError } = await supabaseAdmin.from("sales_tasks").upsert({
-            id: followUpTaskId, lead_id: data.id, title: data.automation_next_action || "Follow up with the lead",
-            task_type: "follow_up", priority: "medium", due_at: body.nextFollowUpAt,
-            status: "open", updated_at: new Date().toISOString(), metadata: { actorId: req.user.id },
-          }, { onConflict: "id" });
-          if (taskError) throw taskError;
-        }
-        if (body.channel || body.note) {
-          await supabaseAdmin.from("tracking_events").insert({
-            event_type: body.channel ? "sales_follow_up_logged" : "sales_note_added",
-            source_platform: "bennie_studio_admin",
-            source_page: "/admin/inbound_leads",
-            metadata: {
-              leadId: req.params.leadId,
-              channel: body.channel || "manual",
-              note: body.note || null,
-              nextAction: body.nextAction || null,
-              nextFollowUpAt: body.nextFollowUpAt || null,
-              actorId: req.user.id,
-              lossReason: body.lossReason || null,
-            },
-          }).then(({ error: trackingError }) => {
-            if (trackingError) console.warn("Sales activity tracking skipped:", trackingError.message);
-          });
-        }
-        return res.json({ lead: data });
-      } catch (error: any) {
-        if (["PROFILE_NOT_FOUND", "ACCOUNT_DISABLED"].includes(error?.message)) {
-          return handleAccessError(res, error);
-        }
-        console.error("Admin lead status update failed:", error);
-        return res.status(500).json({ error: "Failed to update lead status" });
-      }
-    },
-  );
-
-  app.delete(
-    "/api/admin/leads/:leadId",
-    authenticate,
-    rateLimit({ windowMs: 60 * 1000, max: 30, keyPrefix: "admin-lead-delete", key: (req) => req.user?.id || getClientIp(req) }),
-    async (req: any, res) => {
-      if (!UUID_SCHEMA.safeParse(req.params.leadId).success) {
-        return res.status(400).json({ error: "Invalid lead ID" });
-      }
-
-      try {
-        const profile = await getProfileForUser(req.user.id);
-        if (!canManageLeadInbox(profile)) {
-          return res.status(403).json({ error: "Forbidden: sales access required" });
-        }
-
-        const { data: existingLead, error: lookupError } = await supabaseAdmin
-          .from("leads")
-          .select("id")
-          .eq("id", req.params.leadId)
-          .maybeSingle();
-        if (lookupError) throw lookupError;
-        if (!existingLead) return res.status(404).json({ error: "Lead not found" });
-
-        const { error } = await supabaseAdmin.from("leads").delete().eq("id", req.params.leadId);
-        if (error) throw error;
-        return res.json({ success: true });
-      } catch (error: any) {
-        if (["PROFILE_NOT_FOUND", "ACCOUNT_DISABLED"].includes(error?.message)) {
-          return handleAccessError(res, error);
-        }
-        console.error("Admin lead deletion failed:", error);
-        return res.status(500).json({ error: "Failed to delete enquiry" });
-      }
-    },
-  );
+  registerAdminLeadMutationRoutes({ app, authenticate, rateLimit, getClientIp, getProfileForUser, canManageLeadInbox, supabaseAdmin, UUID_SCHEMA, validateBody, handleAccessError });
 
   app.post(
     "/api/platform-events",
@@ -2622,7 +1980,7 @@ async function startServer() {
     waitUntil,
   });
 
-  registerSalesInboxRoutes({ app, authenticate, supabaseAdmin, getProfileForUser, canManageSalesOperations, uuidSchema: UUID_SCHEMA, publicAppUrl });
+  registerSalesInboxRoutes({ app, authenticate, supabaseAdmin, getProfileForUser, canManageSalesOperations, uuidSchema: UUID_SCHEMA });
   registerProspectLifecycleRoutes({
     app,
     authenticate,
@@ -2847,28 +2205,7 @@ async function startServer() {
 
   registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,validateBody,getClientIp,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail:input=>sendFunnelEmail(input),UNIFIED_FUNNEL_TIERS_ENABLED});
 
-  const handlePendingCancellations = async (req: express.Request, res: express.Response) => {
-    const cronSecret = process.env.CRON_SECRET;
-    if (!cronSecret || req.headers.authorization !== `Bearer ${cronSecret}`) return res.status(401).json({ error: "Unauthorized" });
-    try {
-      return res.json({ success: true, ...(await processPendingCancellations()) });
-    } catch (error: any) {
-      console.error("Billing cancellation worker failed", { error: error?.message || error });
-      return res.status(500).json({ error: "Billing cancellation worker failed; retry scheduled." });
-    }
-  };
-  app.post("/api/internal/billing/process-cancellations", handlePendingCancellations);
-  // Vercel Cron invokes GET; keep POST for manual/internal runners.
-  app.get("/api/internal/billing/process-cancellations", handlePendingCancellations);
-  app.get("/api/internal/billing/cancellation-status", async (req, res) => {
-    const cronSecret = process.env.CRON_SECRET;
-    if (!cronSecret || req.headers.authorization !== `Bearer ${cronSecret}`) return res.status(401).json({ error: "Unauthorized" });
-    const { data, error } = await supabaseAdmin.from("billing_worker_runs")
-      .select("id,worker_name,started_at,completed_at,status,scanned_count,processed_count,failed_count,error_summary,metadata")
-      .eq("worker_name", "pending-cancellations").order("started_at", { ascending: false }).limit(10);
-    if (error) return res.status(503).json({ error: "Worker status unavailable" });
-    return res.json({ runs: data || [] });
-  });
+  registerPendingCancellationRoutes({ app, supabaseAdmin, processPendingCancellations });
 
 
   // One editable source of truth for previewed and sent prospect outreach copy.
@@ -3029,44 +2366,12 @@ async function startServer() {
 
   registerAdminCatalogueReadRoutes({app,authenticate,superAdminOnly,supabaseAdmin,UUID_SCHEMA,validateBody,z,captureServerError});
 
-  app.get("/api/admin/launch-flags", authenticate, superAdminOnly, async (_req: any, res: any) => {
-    const flags = await refreshLaunchFlags(true);
-    return res.json({ flags });
+  registerAdminLaunchFlagRoutes(app, {
+    authenticate, superAdminOnly, validateBody, z, supabaseAdmin, refreshLaunchFlags,
+    normalizeLaunchFlags,
+    cacheLaunchFlags: (flags, loadedAt) => { launchFlags = flags; launchFlagsLoadedAt = loadedAt; },
   });
-
-  app.patch("/api/admin/launch-flags", authenticate, superAdminOnly, async (req: any, res: any) => {
-    const body = validateBody(z.object({
-      otcMrcCatalogue: z.boolean().optional(),
-      internalAiContentEngine: z.boolean().optional(),
-      analyticsV2: z.boolean().optional(),
-      customerAiControls: z.boolean().optional(),
-      aiCreditTopupsEnabled: z.boolean().optional(),
-      monthlyReportingWorkflow: z.boolean().optional(),
-    }), req, res);
-    if (!body) return;
-    const current = await refreshLaunchFlags(true);
-    const next = normalizeLaunchFlags({
-      otc_mrc_catalogue: body.otcMrcCatalogue ?? current.otc_mrc_catalogue,
-      internal_ai_content_engine: body.internalAiContentEngine ?? current.internal_ai_content_engine,
-      analytics_v2: body.analyticsV2 ?? current.analytics_v2,
-      customer_ai_controls: body.customerAiControls ?? current.customer_ai_controls,
-      ai_credit_topups_enabled: body.aiCreditTopupsEnabled ?? current.ai_credit_topups_enabled,
-      monthly_reporting_workflow: body.monthlyReportingWorkflow ?? current.monthly_reporting_workflow,
-    });
-    const { error } = await supabaseAdmin.from("settings").upsert({ id: "launch_flags", content: next, updated_at: new Date().toISOString() });
-    if (error) return res.status(400).json({ error: "Launch flags could not be saved" });
-    launchFlags = next;
-    launchFlagsLoadedAt = Date.now();
-    return res.json({ flags: next });
-  });
-
-  app.get("/api/admin/delivery-business-metrics", authenticate, superAdminOnly, async (_req, res) => {
-    const [business, pilot] = await Promise.all([
-      supabaseAdmin.rpc("delivery_business_metrics"), supabaseAdmin.rpc("delivery_pilot_metrics"),
-    ]);
-    if (business.error || pilot.error) return res.status(503).json({ error: "Delivery metrics unavailable." });
-    return res.json({ ...business.data, pilot: pilot.data });
-  });
+  registerDeliveryBusinessMetricsRoute(app, { authenticate, superAdminOnly, supabaseAdmin });
 
   registerMonthlyGrowthReportRoutes({ app, authenticate, superAdminOnly, supabaseAdmin, refreshLaunchFlags, validateBody, uuidSchema: UUID_SCHEMA });
 
@@ -3569,7 +2874,7 @@ async function startServer() {
   });
 
   // API 404 Catch-all (to prevent HTML responses for API errors)
-  app.all("/api/*", (req, res, next) => {
+  app.all("/api/*", (req, res) => {
     // If we've reached here, no other /api route matched
     res.status(404).json({
       error: "API endpoint not found",

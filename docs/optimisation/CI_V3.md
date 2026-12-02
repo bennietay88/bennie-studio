@@ -1,4 +1,7 @@
 # CI V3 — change-aware verification
+
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
 - Only PRs, main pushes, manual dispatches and a weekly scheduled full regression trigger CI. WIP branch pushes no longer independently launch CI. The weekly run deliberately checks dependency drift even with no source change.
 - Documentation skips dependency install, application build/test, browser shards and disposable SQL. Known static visual paths use reviewed unit suites, build/bundle budgets and reduced desktop/mobile Chromium E2E (portfolio one runner, marketing two). Known portfolio component changes retain full unit tests. Isolated traffic report changes run reviewed reporting tests plus revenue/access browser smoke. Unknown/shared/API/auth/billing/dependency/migration/CI changes default to full four-shard coverage and SQL.
 - Main pushes can reuse an exact PR verification receipt only after a successful associated PR workflow, matching head, PR number, tested merge tree and adequate scope. Missing/expired evidence or API failure falls back to normal verification. Stable aggregate check requires the selected jobs, including SQL when required. Main smoke is retained, but is not a guarantee of the deployed release SHA.

@@ -1,5 +1,8 @@
 # Architecture V2 final acceptance checkpoint
 
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
+
 Base: 3a7abe7 (PR #61). This candidate addresses the measured dashboard request-amplification issue, not a claim that all acceptance gates are satisfied.
 
 - Remove diagnostic-only health fetch on dashboard mount; parallelize seven independent supplementary reads; cancel outstanding requests on scope disposal.

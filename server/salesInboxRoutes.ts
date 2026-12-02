@@ -9,10 +9,9 @@ type Dependencies = {
   getProfileForUser: (userId: string) => Promise<any>;
   canManageSalesOperations: (profile: any) => boolean;
   uuidSchema: z.ZodTypeAny;
-  publicAppUrl: () => string;
 };
 
-export function registerSalesInboxRoutes({ app, authenticate, supabaseAdmin, getProfileForUser, canManageSalesOperations, uuidSchema, publicAppUrl }: Dependencies) {
+export function registerSalesInboxRoutes({ app, authenticate, supabaseAdmin, getProfileForUser, canManageSalesOperations, uuidSchema }: Dependencies) {
   app.get("/api/admin/sales-inbox", authenticate, async (req: any, res: any) => {
     try {
       const profile = await getProfileForUser(req.user.id);

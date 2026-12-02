@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { BarChart3, Copy, ExternalLink, Filter, Plus, Rocket, Route, Users } from "lucide-react";
+import { Copy, ExternalLink, Filter, Plus, Rocket, Route } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../contexts/AuthContext";
 import { useFunnelTier } from "../../hooks/useFunnelTier";
@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { FUNNEL_TEMPLATES, buildTemplateGraph, slugifyFunnel, type FunnelRecord, type FunnelObjective } from "../../lib/funnelEngine";
+import { FUNNEL_TEMPLATES, buildTemplateGraph, slugifyFunnel, type FunnelRecord } from "../../lib/funnelEngine";
 import { FunnelAiStrategist } from "./FunnelAiStrategist";
 import { toast } from "sonner";
 

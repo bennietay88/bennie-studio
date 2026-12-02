@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import {
   BarChart,
@@ -13,9 +13,6 @@ import {
   PieChart,
   Pie,
   Cell,
-  LineChart,
-  Line,
-  Legend,
 } from "recharts";
 import {
   Card,
@@ -24,7 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "./ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+import "./ui/tabs";
 import { Badge } from "./ui/badge";
 import {
   Zap,
@@ -34,8 +31,6 @@ import {
   Activity,
   Clock,
   BarChart3,
-  PieChart as PieChartIcon,
-  LineChart as LineChartIcon,
 } from "lucide-react";
 import { format } from "date-fns";
 

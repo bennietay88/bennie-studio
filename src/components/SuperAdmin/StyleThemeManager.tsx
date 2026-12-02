@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import {
   Card,
@@ -11,14 +11,13 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-  CardFooter,
 } from "../ui/card";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { Label } from "../ui/label";
 import { toast } from "sonner";
 import { Loader2, Palette, Layout, Save, CheckCircle2 } from "lucide-react";
-import { Separator } from "../ui/separator";
+import "../ui/separator";
 
 const AVAILABLE_STYLES = [
   { id: "modern", name: "Modern (Clean & Professional)" },

@@ -1,10 +1,10 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { motion } from "motion/react";
+import "motion/react";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
+import "./ui/badge";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { toast } from "sonner";

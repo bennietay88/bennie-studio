@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, Eye, Loader2, Plus, Save, Send, Trash2, ChevronUp, ChevronDown, Globe2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../ui/button";

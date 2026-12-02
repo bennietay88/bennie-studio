@@ -3,19 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import {
   Users,
   Search,
-  Filter,
   Loader2,
-  ExternalLink,
   MoreVertical,
   CheckCircle2,
   XCircle,
   Clock,
-  Shield,
   Eye,
   Globe,
 } from "lucide-react";
@@ -24,10 +21,6 @@ import { Badge } from "./ui/badge";
 import { cn } from "../lib/utils";
 import {
   Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardDescription,
 } from "./ui/card";
 import { Input } from "./ui/input";
 import {

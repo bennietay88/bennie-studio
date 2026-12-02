@@ -16,9 +16,7 @@ import {
   Zap,
   Shield,
   Check,
-  ChevronDown,
   ArrowRight,
-  Loader2,
   Rocket,
   Sparkles,
   Scale,
@@ -36,7 +34,7 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
 import { Badge } from "./ui/badge";
 import { generateId } from "../lib/utils";
-import { SECTION_TEMPLATES } from "../constants/sectionTemplates";
+import "../constants/sectionTemplates";
 import { toast } from "sonner";
 import { PACKAGES } from "../constants/packages";
 import { activePlans } from "../constants/plans";
@@ -700,8 +698,8 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                   if (lines.length > 0) {
                       content.items = lines.map((l, i) => ({
                           text: l,
-                          author: "Verified Client",
-                          role: "Business Owner"
+                          author: "",
+                          role: ""
                       }));
                   }
               }

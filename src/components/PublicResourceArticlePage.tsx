@@ -1,4 +1,4 @@
-import React from "react";
+import "react";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft, ArrowRight, CalendarDays, Clock3 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";

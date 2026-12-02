@@ -1079,7 +1079,9 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     };
     const website: Website = {
       id: "illustrative-local-concept",
-      businessId: "illustrative-local-concept",
+      // WebsiteRenderer uses this preview identity to render the selected
+      // business type locally without looking up a customer business record.
+      businessId: "preview",
       theme: {
         ...getBlueprintTheme(selectedTemplateId, "brand_led", { brandPersonality: "professional", assetReadiness: "pending" }),
         previewPurpose: "generated_preview",

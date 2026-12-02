@@ -1,5 +1,7 @@
 # P0 production closure — 2026-12-02
 
+> Historical checkpoint: the deployment SHA and 847-test count below describe an earlier state and are superseded. Current Production is deployment `dpl_8MFeH1UGJRsmH9aXSAxLGrGienj8`, Ready on `main` at `91d445dc12e3916085eec4043e03118f8dc90b04`; Vercel reports its check passed. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for current live checks and unresolved client-readiness gates.
+
 ## Production baseline
 - Vercel team bennie7, project bennietay-studio, live alias app.bennietay.com.
 - Live deployment dpl_AGP4zaAw7WkCZY8c3NSCEj1k21M6 is Git-linked to main at d02ef624655b2f2dfac36545847c03a9362f6982.

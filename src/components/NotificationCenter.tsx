@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   Bell,
   Check,
@@ -15,12 +15,10 @@ import { Notification } from "../types";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from "./ui/dropdown-menu";
 import { Button, buttonVariants } from "./ui/button";
-import { Badge } from "./ui/badge";
+import "./ui/badge";
 import { cn } from "../lib/utils";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "motion/react";

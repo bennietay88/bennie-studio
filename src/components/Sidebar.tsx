@@ -9,7 +9,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/src/lib/utils";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
-import { useFeatures, FeatureId } from "../hooks/useFeatures";
+import { useFeatures } from "../hooks/useFeatures";
 import { UserRole } from "../types";
 import {
   LayoutDashboard,
@@ -24,20 +24,16 @@ import {
   LogOut,
   CreditCard,
   Rocket,
-  X,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
   Calendar as CalendarIcon,
   Lock,
-  ShoppingBag,
   MessageSquare,
-  Star,
   Zap,
   Headphones,
   Sparkles,
   Gift,
-  Plug,
   Briefcase,
   Shield,
   ShieldCheck,

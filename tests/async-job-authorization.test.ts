@@ -18,12 +18,12 @@ test("job results require an owner, a same-tenant profile, or the matching staff
 });
 
 test("job status route sets private no-store caching before validating or reading", () => {
-  const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
-  const start = api.indexOf('app.get("/api/jobs/:jobId"');
-  const end = api.indexOf("registerSeoCustomerRoutes({", start);
+  const routes = readFileSync(new URL("../server/asyncJobRoutes.ts", import.meta.url), "utf8");
+  const start = routes.indexOf('app.get("/api/jobs/:jobId"');
+  const end = routes.indexOf("\n  });", start);
   assert.ok(start > 0 && end > start);
-  const route = api.slice(start, end);
-  assert.ok(route.indexOf('res.setHeader("Cache-Control", "private, no-store")') < route.indexOf("UUID_SCHEMA.safeParse"));
+  const route = routes.slice(start, end);
+  assert.ok(route.indexOf('res.setHeader("Cache-Control", "private, no-store")') < route.indexOf("uuidSchema.safeParse"));
   assert.ok(route.indexOf("getProfileForUser(req.user.id)") < route.indexOf("getReadableAsyncJob("));
   assert.match(route, /getReadableAsyncJob\(supabaseAdmin, req\.params\.jobId, profile, req\.user\.id\)/);
   assert.doesNotMatch(route, /getAsyncJob\(supabaseAdmin, req\.params\.jobId\)/);

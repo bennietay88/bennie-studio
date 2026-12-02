@@ -13,7 +13,6 @@ test("sales inbox and engagement routes authenticate and deny non-sales users be
     getProfileForUser: async () => ({ role: "customer" }),
     canManageSalesOperations: () => false,
     uuidSchema: z.string().uuid(),
-    publicAppUrl: () => "https://example.test",
   });
 
   assert.deepEqual(registered.map(({ path }) => path), [
@@ -42,7 +41,6 @@ test("sales inbox maps disabled profile lookup to 403 before CRM reads", async (
     getProfileForUser: async () => { throw new Error("ACCOUNT_DISABLED"); },
     canManageSalesOperations: () => true,
     uuidSchema: z.string().uuid(),
-    publicAppUrl: () => "https://example.test",
   });
   const response: { status?: number; body?: unknown } = {};
   const res = { status(code: number) { response.status = code; return this; }, json(body: unknown) { response.body = body; return this; } };

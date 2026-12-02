@@ -1,4 +1,7 @@
 # Batch 1 — repository inventory
+
+> Historical evidence: this document is a dated checkpoint from an earlier source state. It has not been re-audited against current production `main` at `91d445d`; metrics and pass claims here are not current. See [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for the verified production baseline and outstanding gates.
+
 Inspected complete, non-truncated Git tree at ed1d80138c0a05e58f7917550ab898e4696eb579: 895 tracked blobs. Public assets 57,721,078 bytes (141 files); src 5,399,618 bytes (322); api 780,586 bytes (2); server 407,436 bytes (43); supabase 664,954 bytes (139); tests 445,637 bytes (118).
 Five byte-identical JPEG pairs are present between public/images/case-studies/photography and public/template-assets (beauty, clinic, professional, renovation, education). Preserve paths until all references, generation scripts and persisted customer URLs are checked. Largest screenshot is 2,057,165 bytes. Asset conversion is a separate verified change.
 Prior migration 20261126134030 records retirement of generated_pages, section_templates, local_seo_locations, app_error_logs and website_error_logs. Do not delete migration history or assume current production migration state.
@@ -13,6 +16,15 @@ Run npm run audit:architecture and npm run audit:architecture:graph in a checkou
 - Current full repository test suite passes (701/701), and production build budgets, TypeScript lint and import graph pass under Node 26. This does not resolve all duplicate-service/code, database-function, dead-route, or persisted-content candidates. Batch 1 remains IN PROGRESS.
 
 - Customer website handover/export now uses a dedicated server route module, maps tenant access errors to correct HTTP statuses, and selects explicit post/product columns and paginates all exported collections beyond the Supabase row cap. Focused handover tests pass; latest full suite is 701/701. Batch 1 remains IN PROGRESS.
+
+## Fresh architecture and unused-symbol review (2026-12-02)
+
+- `npm run audit:architecture` on the current working tree reports 25,594,122 public asset bytes, no exact duplicate asset groups, and no public assets above 500,000 bytes; the largest is 452,655 bytes. It reports 41 runtime and 9 development dependencies, with no duplicate declarations. `api/index.ts` is 3,168 lines; the largest files are `WebsiteEditor.tsx` (11,767), `WebsiteRenderer.tsx` (6,630), and `PublicMarketingPages.tsx` (3,142). This is inventory evidence, not a mandate to split a file by line count.
+- `npm run audit:architecture:graph` covers 730 source files, 458 runtime-reachable files, and reports no exact duplicate function bodies, runtime-unreachable candidates, package candidates, unresolved imports, dynamic imports, or cycles. It flags three type-only candidates and the expected app entry point; all 26 CSS imports are reported as non-code references. The script's own warning applies: it does not establish use through persisted database content, generated routes, external callers, or all dynamic registries.
+- A fresh TypeScript diagnostic pass initially found 277 diagnostics across 88 files. The 207 unused-import diagnostics have been resolved across 75 files; imported modules are retained as side-effect imports when removing their bindings so module evaluation is preserved. The remaining pass reports 70 TS6133 local, parameter, callback and handler declarations across 36 files. These still need behavior and compatibility review before removal.
+- `@types/compression` was moved to development dependencies; the package-lock root now matches `package.json`. The current shell is Node 24.8.0, which does not satisfy the repository's Node 26.x engine declaration, so a Node 26 local build/lint pass is still required after the manifest change.
+- **Batch 1 remains IN PROGRESS:** review the remaining 70 diagnostics, review duplicate service/component and database/runtime references beyond exact-body matching, finish the removal register, and run the release build under the supported Node 26 runtime. Current environment is Node 24.8.0; ordinary TypeScript check and architecture audits pass here.
+- Fresh verification in the current worktree: `npm run lint`, `npm run build`, `git diff --check`, and `npm run test:release` pass; release suite is 957/957. The required Node 26 runtime is not installed in this environment, so Node 26 release verification remains pending.
 
 - Customer offboarding status is now isolated behind tenant authorization and access errors return the intended status before querying billing state. Focused offboarding and handover tests pass 10/10.
 

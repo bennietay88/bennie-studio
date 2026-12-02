@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, Check, ExternalLink, Globe2, MonitorSmartphone, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Globe2, MonitorSmartphone, ShieldCheck } from "lucide-react";
 import type { PlatformCmsPage } from "../lib/platformSiteCms";
 import { useStudioPortfolioCatalog } from "../lib/studioShowcaseCms";
 import { PortfolioShowcaseCard, PortfolioShowcaseVisual } from "./PortfolioShowcaseVisual";

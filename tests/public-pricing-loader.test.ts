@@ -9,14 +9,32 @@ test("concurrent live pricing requests share only an in-flight read, not cached 
   assert.equal(a,b); assert.equal(calls,1); assert.equal(a[0].prices[0].monthlyPrice,99);
   await load("INTL"); assert.equal(calls,2);
 });
-test("pricing rejects unverified currency or market and retries failed requests", async () => {
+test("pricing retries one transient request failure before returning verified rates", async () => {
   let calls = 0;
-  const load = createPublicPricingLoader(async () => { calls++; if(calls===1) throw Error("offline"); return calls===2 ? response("MY","MYR") : response("INTL","MYR"); });
-  await assert.rejects(load("INTL"), /offline/);
-  assert.deepEqual((await load("INTL"))[0].prices,[]);
-  assert.deepEqual((await load("INTL"))[0].prices,[]);
+  const load = createPublicPricingLoader(async () => { calls++; if(calls===1) throw Error("offline"); return response(); });
+  const products = await load("INTL");
+  assert.equal(calls, 2);
+  assert.equal(products[0].prices[0].monthlyPrice, 99);
+});
+test("pricing retries an incomplete self-serve catalog before showing rates unavailable", async () => {
+  let calls = 0;
+  const load = createPublicPricingLoader(async () => {
+    calls++;
+    return calls === 1
+      ? ({ ok: true, json: async () => ({ products: [{ slug: "managed-website", salesMotion: "self_serve", price: null }] }) } as Response)
+      : response();
+  });
+  const products = await load("INTL");
+  assert.equal(calls, 2);
+  assert.equal(products[0].prices[0].monthlyPrice, 99);
+});
+test("pricing rejects unverified currency or market", async () => {
+  const load = createPublicPricingLoader(async () => response("MY", "MYR"));
+  assert.deepEqual((await load("INTL"))[0].prices, []);
 });
 test("pricing requests are bounded even when the fetch adapter ignores abort", async () => {
-  const load = createPublicPricingLoader(async () => new Promise<Response>(() => {}), 10);
+  let calls = 0;
+  const load = createPublicPricingLoader(async () => { calls++; return new Promise<Response>(() => {}); }, 10);
   await assert.rejects(load("INTL"), /too long/);
+  assert.equal(calls, 2);
 });

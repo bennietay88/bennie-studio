@@ -1,4 +1,4 @@
-import React from "react";
+import "react";
 import { Helmet } from "react-helmet-async";
 import { ArrowRight, Home, Search } from "lucide-react";
 import { Link } from "react-router-dom";
