@@ -1088,6 +1088,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       theme: {
         ...getBlueprintTheme(selectedTemplateId, "brand_led", { brandPersonality: "professional", assetReadiness: "pending" }),
         previewPurpose: "generated_preview",
+        ...(form.brandColorMode==="custom" ? {primaryColor:form.brandPrimaryColor,secondaryColor:form.brandAccentColor} : {}),
       },
       pages: buildPagesFromBlueprint(input),
       seo: getBlueprintSeo(input),
@@ -2394,7 +2395,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
               <div className="bg-[#edf0f5] p-2 sm:p-4">
                 <div className={(previewDevice==="mobile" ? "max-w-[430px] " : previewDevice==="tablet" ? "max-w-[820px] " : "max-w-full ") + (previewExpanded ? "max-h-[92vh] " : "max-h-[980px] ") + "bt-static-preview mx-auto overflow-y-auto bg-white shadow-[0_20px_55px_-35px_rgba(15,23,42,.5)] transition-all"}>
                   <React.Suspense fallback={<div className="grid min-h-[40rem] place-items-center text-[#526071]">Preparing website…</div>}>
-                    <PublicWebsiteRenderer key={designFingerprint(generatedWebsite)} initialData={generatedWebsite} enableRealtime={false} />
+                    <PublicWebsiteRenderer key={(generatedWebsite.theme.designPackId || "auto")+":"+designFingerprint(generatedWebsite)} initialData={generatedWebsite} enableRealtime={false} />
                   </React.Suspense>
                 </div>
               </div>
