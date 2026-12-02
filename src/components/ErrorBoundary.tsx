@@ -4,9 +4,7 @@
  */
 
 import React, { Component, ErrorInfo, ReactNode } from "react";
-import { AlertTriangle, RefreshCw, Shield, Home } from "lucide-react";
-import { Button } from "./ui/button";
-import { motion, AnimatePresence } from "motion/react";
+import { AlertTriangle, RefreshCw, Shield } from "lucide-react";
 import { logClientError } from "../lib/clientErrorLog";
 import { captureClientError } from "../lib/observability";
 
@@ -75,14 +73,12 @@ export class ErrorBoundary extends Component<Props, State> {
         <div role="alert" className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-center antialiased">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(79,70,229,0.1),transparent_70%)] pointer-events-none" />
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
+          <div
             className="relative z-10 w-full max-w-lg"
           >
             <div className="mb-8 relative inline-block">
               <div className="h-24 w-24 rounded-[2rem] bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto">
-                <AlertTriangle className="h-10 w-10 text-red-500 animate-pulse" />
+                <AlertTriangle className="h-10 w-10 text-red-500 motion-safe:animate-pulse" />
               </div>
               <div className="absolute -bottom-2 -right-2 h-8 w-8 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-center">
                 <Shield className="h-4 w-4 text-red-400" />
@@ -103,26 +99,25 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Button
+              <button type="button"
                 onClick={() => window.location.reload()}
-                className="h-14 px-8 rounded-2xl bg-white text-slate-950 hover:bg-indigo-600 hover:text-white font-black uppercase tracking-widest text-xs transition-all w-full sm:w-auto"
+                className="inline-flex items-center justify-center border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 h-14 px-8 rounded-2xl bg-white text-slate-950 hover:bg-indigo-600 hover:text-white font-black uppercase tracking-widest text-xs transition-all w-full sm:w-auto"
               >
                 <RefreshCw className="mr-2 h-4 w-4" />
                 Reload page
-              </Button>
-              <Button
-                variant="outline"
+              </button>
+              <button type="button"
                 onClick={() => (window.location.href = "/")}
-                className="h-14 px-8 rounded-2xl border-white/10 text-white hover:bg-white/5 font-black uppercase tracking-widest text-xs w-full sm:w-auto"
+                className="inline-flex items-center justify-center border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 h-14 px-8 rounded-2xl border-white/10 text-white hover:bg-white/5 font-black uppercase tracking-widest text-xs w-full sm:w-auto"
               >
                 Go to homepage
-              </Button>
+              </button>
             </div>
 
             <p className="mt-12 text-[10px] text-slate-500 font-bold uppercase tracking-[0.3em]">
               Bennie Studio Security Protocol v4.0.2
             </p>
-          </motion.div>
+          </div>
         </div>
       );
     }

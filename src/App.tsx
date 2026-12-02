@@ -14,7 +14,6 @@ import {
 } from "react-router-dom";
 import { useAuth } from "./contexts/AuthContext";
 import { Globe } from "lucide-react";
-import { Button } from "./components/ui/button";
 import { HelmetProvider, Helmet } from "react-helmet-async";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadingFallback } from "./components/LoadingFallback";
@@ -25,7 +24,8 @@ import { lazy } from "./lib/lazyRoute";
 import { getPublicSiteConfig } from "./lib/publicSiteConfigCache";
 import { publicRouteKind } from "./lib/publicRouteLoading";
 
-const RouteMotionProvider = lazy(() => import("./components/RouteMotionProvider"));
+const loadRouteMotionProvider = () => import("./components/RouteMotionProvider");
+const RouteMotionProvider = lazy(loadRouteMotionProvider);
 const Toaster = lazy(() => import("./components/ui/sonner").then(m => ({default:m.Toaster})));
 const CustomerDashboardRoute = lazy(() => import("./components/PrivateDashboardRoutes").then(m => ({default:m.CustomerDashboardRoute})));
 const AdminDashboardRoute = lazy(() => import("./components/PrivateDashboardRoutes").then(m => ({default:m.AdminDashboardRoute})));
@@ -328,16 +328,20 @@ function PublicNavigationPrefetch(){
       const link=event.target.closest("a[href]");
       if(!(link instanceof HTMLAnchorElement)||link.origin!==window.location.origin||link.target==="_blank"||link.hasAttribute("download"))return;
       const target=publicRouteKind(link.pathname);
-      if(target)void publicLoaders[target]().catch(()=>{});
+      if(target){void publicLoaders[target]().catch(()=>{});if(target!=="home")void loadRouteMotionProvider().catch(()=>{});}
     };
     const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
     const allowSpeculation=!connection?.saveData&&!/^(slow-2g|2g)$/.test(connection?.effectiveType||"");
+    // One likely next route only, after first paint and only on suitable connections.
+    let idleTimer:ReturnType<typeof setTimeout>|undefined;
     if(allowSpeculation){
+      if(kind==="home")idleTimer=setTimeout(()=>{void loadPublicMarketingPages().catch(()=>{});void loadRouteMotionProvider().catch(()=>{});},1800);
       document.addEventListener("pointerover",prepare);
       document.addEventListener("focusin",prepare);
       document.addEventListener("touchstart",prepare,{passive:true});
     }
     return ()=>{
+      if(idleTimer!==undefined)clearTimeout(idleTimer);
       document.removeEventListener("pointerover",prepare);
       document.removeEventListener("focusin",prepare);
       document.removeEventListener("touchstart",prepare);

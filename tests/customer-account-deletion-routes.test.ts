@@ -6,7 +6,7 @@ import { registerCustomerAccountDeletionRoutes } from "../server/customerAccount
 const businessId = "10000000-0000-4000-8000-000000000001";
 const userId = "20000000-0000-4000-8000-000000000002";
 
-function setup(options: { businessId?: string | null; ownerId?: string | null; subscriptionStatus?: string | null; businessStatus?: string | null; profileDeleteError?: any; businessDeleteError?: any; deleteUserError?: any } = {}) {
+function setup(options: { businessId?: string | null; ownerId?: string | null; subscriptionStatus?: string | null; businessStatus?: string | null; profileDeleteError?: any; businessDeleteError?: any; deleteUserError?: any; preparationPending?: boolean } = {}) {
   let handler: ((req: any, res: any) => Promise<any>) | undefined;
   const operations: Array<{ table: string; operation: string; filters: Array<[string, unknown]> }> = [];
   let profileReads = 0;
@@ -15,6 +15,7 @@ function setup(options: { businessId?: string | null; ownerId?: string | null; s
     assert.equal(path, "/api/account"); handler = routeHandler;
   } };
   const supabaseAdmin = {
+    rpc: async (name:string,args:any) => { assert.equal(name,"prepare_customer_ai_account_deletion"); assert.equal(args.p_user_id,userId); return {data:{success:!options.preparationPending},error:null}; },
     from(table: string) {
       const query: any = { table, operation: "select", filters: [] };
       operations.push(query);
@@ -113,3 +114,5 @@ test("account deletion route is registered from the API composition root", () =>
   const api = readFileSync("api/index.ts", "utf8");
   assert.match(api, /registerCustomerAccountDeletionRoutes\(/);
 });
+
+test("pending AI settlement prevents tenant, profile and auth deletion",async()=>{const state=setup({preparationPending:true});const response=await invoke(state.handler);assert.equal(response.statusCode,409);assert.equal(state.userDeletes,0);assert.equal(state.operations.some(call=>call.operation==="delete"),false);});

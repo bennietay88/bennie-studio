@@ -13,7 +13,7 @@ type CheckoutSession = {
 };
 
 type LineItems = {
-  data?: Array<{ price?: { id?: string | null } | null }>;
+  data?: Array<{ price?: { id?: string | null } | null; quantity?: number | null }>;
   has_more?: boolean;
 };
 
@@ -34,10 +34,12 @@ export async function applyStripeCreditTopup(
   // Delayed payment methods are fulfilled by checkout.session.async_payment_succeeded.
   if (session.payment_status !== "paid") return { granted: false, pendingPayment: true };
 
+  if (!Number.isSafeInteger(session.amount_total) || Number(session.amount_total) <= 0) throw new Error("CREDIT_TOPUP_PAYMENT_INVALID");
   const items = await listLineItems(sessionId);
   if (items.has_more || !Array.isArray(items.data) || items.data.length !== 1) {
     throw new Error("CREDIT_TOPUP_LINE_ITEMS_INVALID");
   }
+  if (items.data[0]?.quantity !== 1) throw new Error("CREDIT_TOPUP_QUANTITY_INVALID");
   const priceId = String(items.data[0]?.price?.id || "");
   if (!priceId) throw new Error("CREDIT_TOPUP_PRICE_INVALID");
 
@@ -46,11 +48,15 @@ export async function applyStripeCreditTopup(
   if (settingsError) throw settingsError;
   const bundles = Array.isArray(settings?.content?.bundles) ? settings.content.bundles : [];
   const bundle = bundles.find((candidate: any) => candidate?.priceId === priceId);
-  const credits = bundle
-    ? Number(bundle.amount)
-    : Number(session.metadata?.credits);
+  // No fallback to an unconfigured Stripe price. The signed checkout snapshot
+  // binds the selected amount and owner; older ambiguous sessions need review.
+  if (!bundle) throw new Error("CREDIT_TOPUP_PRICE_UNCONFIGURED");
+  const credits = Number(bundle.amount);
   if (!Number.isSafeInteger(credits) || credits < 1 || credits > MAX_TOPUP_CREDITS) {
     throw new Error("CREDIT_TOPUP_AMOUNT_INVALID");
+  }
+  if (session.metadata?.creditPriceId && (session.metadata.creditPriceId !== priceId || Number(session.metadata.credits) !== credits)) {
+    throw new Error("CREDIT_TOPUP_SNAPSHOT_MISMATCH");
   }
 
   const paymentIntentId = typeof session.payment_intent === "string"
@@ -62,7 +68,7 @@ export async function applyStripeCreditTopup(
     p_stripe_event_id: stripeEventId,
     p_checkout_session_id: sessionId,
     p_payment_intent_id: paymentIntentId,
-    p_metadata: { priceId, amountTotal: session.amount_total ?? null, currency: session.currency || null },
+    p_metadata: { priceId, amountTotal: session.amount_total ?? null, currency: session.currency || null, ...(session.metadata?.creditOwnerId ? {ownerId:session.metadata.creditOwnerId} : {}) },
   });
   if (error) throw error;
   const result = Array.isArray(data) ? data[0] : data;
