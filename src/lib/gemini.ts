@@ -130,7 +130,7 @@ export async function askAI(
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error("AUTH_REQUIRED");
+      if (!session || session.user.id !== initialSession.user.id) throw new Error("AUTH_REQUIRED");
 
       const response = await axios.post("/api/ai/generate", payload, {
         headers: { Authorization: `Bearer ${session.access_token}` },

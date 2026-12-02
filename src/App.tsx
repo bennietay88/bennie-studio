@@ -25,6 +25,7 @@ import { lazy } from "./lib/lazyRoute";
 import { getPublicSiteConfig } from "./lib/publicSiteConfigCache";
 import { publicRouteKind } from "./lib/publicRouteLoading";
 
+const RouteMotionProvider = lazy(() => import("./components/RouteMotionProvider"));
 const Toaster = lazy(() => import("./components/ui/sonner").then(m => ({default:m.Toaster})));
 const CustomerDashboardRoute = lazy(() => import("./components/PrivateDashboardRoutes").then(m => ({default:m.CustomerDashboardRoute})));
 const AdminDashboardRoute = lazy(() => import("./components/PrivateDashboardRoutes").then(m => ({default:m.AdminDashboardRoute})));
@@ -465,6 +466,12 @@ function CustomDomainWebsiteRoute() {
   return <WebsiteRenderer key={websiteId} initialData={initialWebsite} businessIdOverride={businessId} websiteIdOverride={websiteId} />;
 }
 
+function RouteMotionBoundary({children,always=false}:{children:React.ReactNode;always?:boolean}){
+  const {pathname}=useLocation();
+  if(!always&&(pathname==="/"||pathname===""))return <>{children}</>;
+  return <RouteMotionProvider>{children}</RouteMotionProvider>;
+}
+
 export default function App() {
   const { profile } = useAuth();
   const [platformSettings, setPlatformSettings] = React.useState<any>(() => {
@@ -522,9 +529,9 @@ export default function App() {
             <ScrollToTop />
             <RouteEnhancers />
             <Suspense fallback={<LoadingFallback />}>
-              <Routes>
-                <Route path="*" element={<CustomDomainWebsiteRoute />} />
-              </Routes>
+              <RouteMotionBoundary always>
+                <Routes><Route path="*" element={<CustomDomainWebsiteRoute />} /></Routes>
+              </RouteMotionBoundary>
             </Suspense>
           </Router>
         </ErrorBoundary>
@@ -542,6 +549,7 @@ export default function App() {
           <TrafficTracker />
             <PublicAnalytics settings={platformSettings} />
           <Suspense fallback={<LoadingFallback />}>
+            <RouteMotionBoundary always>
             <RouteReady />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
@@ -550,6 +558,7 @@ export default function App() {
                 element={<ComingSoonPage settings={platformSettings} />}
               />
             </Routes>
+            </RouteMotionBoundary>
           </Suspense>
         </Router>
       </HelmetProvider>
@@ -599,6 +608,7 @@ export default function App() {
           <PublicNavigationPrefetch />
           <Suspense fallback={<PublicRouteFallback />}>
             <PublicRouteTransition>
+              <RouteMotionBoundary>
               <RouteReady />
               <Routes>
               <Route path="/" element={<LandingPage />} />
@@ -688,6 +698,7 @@ export default function App() {
 
               <Route path="*" element={<PublicNotFoundPage />} />
               </Routes>
+              </RouteMotionBoundary>
             </PublicRouteTransition>
           </Suspense>
         </Router>

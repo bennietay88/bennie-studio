@@ -1,3 +1,4 @@
+import { CustomerAiRequestHistory } from "./CustomerAiRequestHistory";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -393,6 +394,8 @@ export function Profile() {
             </Button>
           </CardFooter>
         </Card>
+
+        {user?.id && ["business_admin", "staff", "client"].includes(String(profile?.role)) ? <CustomerAiRequestHistory key={user.id} userId={user.id} /> : null}
 
         <Card className="max-w-2xl mt-8 rounded-[2.5rem] border-slate-200 bg-white overflow-hidden shadow-sm">
           <CardHeader className="p-8">

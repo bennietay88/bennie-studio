@@ -52,3 +52,16 @@ test("local fixture handles bounded concurrent public reads", async ({ request }
  console.log("P1_FIXTURE_LOAD " + JSON.stringify({project:test.info().project.name,...summary}));
  await test.info().attach("fixture-load-metrics",{body:JSON.stringify(summary),contentType:"application/json"});
 });
+
+test("warm public navigation records transition to a visible route heading",async({page})=>{
+ await page.goto("/",{waitUntil:"domcontentloaded"});
+ await expect(page.locator("#root").getByRole("heading",{level:1}).first()).toBeVisible();
+ const pricing=page.getByRole("link",{name:"Pricing",exact:true}).first();
+ const started=Date.now();
+ await pricing.click();
+ await expect(page).toHaveURL(/\/pricing\/?$/);
+ await expect(page.locator("#root").getByRole("heading",{level:1}).first()).toBeVisible();
+ const elapsed=Date.now()-started;
+ console.log("P1_WARM_NAVIGATION "+JSON.stringify({project:test.info().project.name,durationMs:elapsed}));
+ await test.info().attach("warm-navigation",{body:JSON.stringify({durationMs:elapsed}),contentType:"application/json"});
+});

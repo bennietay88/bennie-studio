@@ -120,6 +120,24 @@ export function registerCustomerAiQueueRoutes({app,supabaseAdmin:db,authenticate
    return res.status(202).json(publicStatus(row));
   }catch{ return res.status(503).json({error:"AI_QUEUE_UNAVAILABLE"}); }
  });
+ app.get("/api/ai/requests",authenticate,limit,async(req:any,res:any)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  try{
+   const profile=await getProfileForUser(req.user.id);
+   if(profile?.status!=="active")return res.status(403).json({error:"ACCOUNT_DISABLED"});
+   // Do not retrieve prompt, result, debit or lease data for the history list.
+   const {data,error}=await db.from("customer_ai_requests")
+    .select("id,user_id,request_id,project_id,feature_key,status,last_error,created_at,completed_at")
+    .eq("user_id",req.user.id).order("created_at",{ascending:false}).limit(12);
+   if(error)throw error;
+   const rows=[];
+   for(const row of data||[]){
+    if(row.project_id){try{await assertBusinessAccess(req.user.id,row.project_id);}catch{continue;}}
+    rows.push({...publicStatus(row),result:null,featureKey:row.feature_key});
+   }
+   return res.json({requests:rows});
+  }catch{return res.status(503).json({error:"AI_QUEUE_UNAVAILABLE"});}
+ });
  app.get("/api/ai/requests/:id",authenticate,limit,async(req:any,res:any)=>{
   res.setHeader("Cache-Control","private, no-store");
   try{
