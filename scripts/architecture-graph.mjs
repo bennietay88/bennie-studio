@@ -71,4 +71,24 @@ function visitRuntime(key){if(reachable.has(key)||!runtimeEdges.has(key))return;
 for(const root of ["src/main.tsx","api/index.ts","vite.config.ts"])visitRuntime(root);
 const typeOnlyCandidates=[...nodes.keys()].filter(key=>/^(src|server)\//.test(key)&&!reachable.has(key)&&(/\.d\.ts$/.test(key)||ts.createSourceFile(key,fs.readFileSync(nodes.get(key),"utf8"),ts.ScriptTarget.Latest,true).statements.every(n=>ts.isInterfaceDeclaration(n)||ts.isTypeAliasDeclaration(n)||(ts.isImportDeclaration(n)&&n.importClause?.isTypeOnly)||(ts.isExportDeclaration(n)&&n.isTypeOnly))));
 const runtimeUnreachableCandidates=[...nodes.keys()].filter(key=>/^(src|server)\//.test(key)&&!reachable.has(key)&&!typeOnlyCandidates.includes(key));
-console.log(JSON.stringify({files:nodes.size,runtimeReachable:reachable.size,runtimeUnreachableCandidates,typeOnlyCandidates,typeDeclarationPackages,cycles,zeroIncomingCandidates:[...incoming].filter(([k,n])=>n===0&&/^(src|server)\//.test(k)).map(([k])=>k),dependencyCandidates,dependencyReferenceCandidates:dependencyNames.filter(name=>!packages.has(name)&&textualPackageReferences.has(name)).map(name=>({package:name,references:[...textualPackageReferences.get(name)]})),unresolved,dynamicImports:[...new Set(dynamic)],nonCodeReferences,warning:'Candidates require review: generated routes, dynamic registries, assets, npm script semantics, type-only dependencies and external consumers may not be represented by this graph.'},null,2));
+const bodyGroups=new Map();
+for(const [key,file] of nodes){
+ if(!/^(src|server|api)\//.test(key)||key.endsWith(".d.ts"))continue;
+ const source=ts.createSourceFile(file,fs.readFileSync(file,"utf8"),ts.ScriptTarget.Latest,true);
+ function visitBody(n){
+  if((ts.isFunctionDeclaration(n)||ts.isFunctionExpression(n)||ts.isArrowFunction(n)||ts.isMethodDeclaration(n))&&n.body&&ts.isBlock(n.body)){
+   const scan=ts.createScanner(ts.ScriptTarget.Latest,true,ts.LanguageVariant.Standard,n.body.getText(source));const tokens=[];
+   for(let k=scan.scan();k!==ts.SyntaxKind.EndOfFileToken;k=scan.scan())tokens.push(k+":"+scan.getTokenText());
+   if(tokens.length>=60){
+    const fingerprint=tokens.join("\u0000");
+    const rows=bodyGroups.get(fingerprint)||[];
+    rows.push({file:key,line:source.getLineAndCharacterOfPosition(n.getStart(source)).line+1,tokens:tokens.length});
+    bodyGroups.set(fingerprint,rows);
+   }
+  }
+  ts.forEachChild(n,visitBody);
+ }
+ visitBody(source);
+}
+const exactBodyDuplicates=[...bodyGroups.values()].filter(rows=>rows.length>1).sort((a,b)=>b[0].tokens-a[0].tokens);
+console.log(JSON.stringify({files:nodes.size,exactBodyDuplicates,runtimeReachable:reachable.size,runtimeUnreachableCandidates,typeOnlyCandidates,typeDeclarationPackages,cycles,zeroIncomingCandidates:[...incoming].filter(([k,n])=>n===0&&/^(src|server)\//.test(k)).map(([k])=>k),dependencyCandidates,dependencyReferenceCandidates:dependencyNames.filter(name=>!packages.has(name)&&textualPackageReferences.has(name)).map(name=>({package:name,references:[...textualPackageReferences.get(name)]})),unresolved,dynamicImports:[...new Set(dynamic)],nonCodeReferences,warning:'Candidates require review: generated routes, dynamic registries, assets, npm script semantics, type-only dependencies and external consumers may not be represented by this graph.'},null,2));

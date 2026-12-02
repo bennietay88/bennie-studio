@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const checkout = readFileSync("server/publicCheckoutRoutes.ts", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
 const webhook = readFileSync("server/stripeWebhookRoutes.ts", "utf8");
 const affiliateRoutes = readFileSync("server/affiliateRoutes.ts", "utf8");
@@ -91,13 +92,13 @@ test("public referral attribution reaches the customer business and Stripe metad
   assert.match(previewOrder, /referralCode: intent\.attribution\?\.referralCode/);
   assert.match(api, /resolvePlatformAffiliateAttribution/);
   assert.match(affiliateRoutes, /resolvePlatformAffiliateAttribution/);
-  assert.match(api, /referred_by_affiliate_id: affiliateAttribution\?\.id \|\| null/);
-  assert.match(api, /affiliateId: affiliateAttribution\?\.id \|\| ""/);
+  assert.match(checkout, /referred_by_affiliate_id: affiliateAttribution\?\.id \|\| null/);
+  assert.match(checkout, /affiliateId: affiliateAttribution\?\.id \|\| ""/);
   assert.match(migration, /businesses_referred_by_affiliate_id_fkey/);
 });
 
 test("platform click tracking accepts only active platform affiliate codes", () => {
-  assert.match(api, /resolvePlatformAffiliateAttribution\(referralCode\)/);
+  assert.match(checkout, /resolvePlatformAffiliateAttribution\(referralCode\)/);
   assert.match(affiliateRoutes, /\.is\("business_id", null\)/);
   assert.match(affiliateRoutes, /\.in\("status", \["active", "approved"\]\)/);
   assert.match(affiliateRoutes, /keyPrefix: "affiliate-click"/);

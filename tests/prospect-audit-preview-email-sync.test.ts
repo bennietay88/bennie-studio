@@ -76,11 +76,12 @@ test("audit inline insight selects verified issue with its corresponding fix, no
 });
 
 test("sequence enrollment composes stage-aware verified preview or honest portfolio drafts", () => {
+  const sales = readFileSync("server/salesAutomationRoutes.ts", "utf8");
   const api = readFileSync("api/index.ts", "utf8");
-  assert.match(api, /body_text: followUpDraft\?\.body_text \|\| render\(step\.body_template\),/);
-  assert.match(api, /resolveProspectFollowUpAsset\(entity\)/);
-  assert.match(api, /renderProspectFollowUpStage\(/);
-  assert.doesNotMatch(api, /Your website review: \$\{savedReview\}/);
+  assert.match(sales, /body_text: followUpDraft\?\.body_text \|\| render\(step\.body_template\),/);
+  assert.match(sales, /resolveProspectFollowUpAsset\(entity\)/);
+  assert.match(sales, /renderProspectFollowUpStage\(/);
+  assert.doesNotMatch(sales, /Your website review: \$\{savedReview\}/);
   assert.match(api, /recommendation: body\.recommendation/);
 });
 

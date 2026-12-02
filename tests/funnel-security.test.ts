@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync("supabase/migrations/20260923080000_sales_funnel_engine_v1_v4.sql", "utf8");
+const sales = readFileSync("server/salesAutomationRoutes.ts", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
 const funnelRoutes = readFileSync("server/publicFunnelRoutes.ts", "utf8");
 const webhook = readFileSync("server/stripeWebhookRoutes.ts", "utf8");
@@ -46,5 +47,5 @@ test("funnel delays reuse the existing automation cron instead of adding another
   const salesCrons = vercel.crons.filter((item: any) => item.path === "/api/cron/sales-automation");
   assert.equal(salesCrons.length, 1);
   assert.equal(vercel.crons.some((item: any) => /funnel/i.test(item.path)), false);
-  assert.match(api, /processDueFunnelWorkflowRuns/);
+  assert.match(sales, /processDueFunnelWorkflowRuns/);
 });

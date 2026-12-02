@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const ui = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
+const sales = readFileSync("server/salesAutomationRoutes.ts", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
 const sales = readFileSync("server/salesOperations.ts", "utf8");
 const lifecycleRoutes = readFileSync("server/prospectLifecycleRoutes.ts", "utf8");
@@ -21,10 +22,10 @@ test("email sends in-app while WhatsApp continues through wa.me", () => {
 });
 
 test("direct outreach endpoint sends email through the server and records delivery", () => {
-  assert.match(api, /action: z\.enum\(\["prepare", "contacted", "send"\]\)/);
-  assert.match(api, /sendDirectSalesEmail/);
-  assert.doesNotMatch(api, /sendDirectSalesWhatsApp/);
-  assert.match(api, /Direct WhatsApp is not enabled/);
+  assert.match(sales, /action: z\.enum\(\["prepare", "contacted", "send"\]\)/);
+  assert.match(sales, /sendDirectSalesEmail/);
+  assert.doesNotMatch(sales, /sendDirectSalesWhatsApp/);
+  assert.match(sales, /Direct WhatsApp is not enabled/);
   assert.match(sales, /sendDirectProspectOutreach/);
   assert.match(sales, /status: "sent"/);
 });
@@ -52,7 +53,7 @@ test("prospect composer avoids extra checkboxes while server rules reject missin
   assert.doesNotMatch(ui, /Record verified opt-in/);
   assert.match(ui, /Copy email draft/);
   assert.match(sales, /OUTREACH_OBSERVATION_REQUIRED/);
-  assert.match(api, /OUTREACH_OBSERVATION_REQUIRED/);
+  assert.match(sales, /OUTREACH_OBSERVATION_REQUIRED/);
   assert.match(sales, /CONTACT_SUPPRESSED/);
   assert.match(sales, /CONTACT_SUPPRESSED/);
   assert.doesNotMatch(sales, /hasDocumentedMarketingConsent\(contact\)/);
@@ -60,7 +61,7 @@ test("prospect composer avoids extra checkboxes while server rules reject missin
 
 test("first-touch outreach does not require scored intent evidence on the client or API", () => {
   assert.doesNotMatch(ui, /First-touch qualification/);
-  assert.doesNotMatch(api, /OUTREACH_QUALIFICATION_REQUIRED|qualification: z\.object/);
+  assert.doesNotMatch(sales, /OUTREACH_QUALIFICATION_REQUIRED|qualification: z\.object/);
   assert.doesNotMatch(sales, /OUTREACH_QUALIFICATION_REQUIRED|evaluateOutreachQualification/);
 });
 
@@ -85,5 +86,5 @@ test("bulk outreach drafts remain independently reviewable while dispatch enforc
     }
     assert.match(modal, /No emails submitted/);
   }
-  assert.match(api, /error\?\.code === "P0001" && error\?\.message === "prospect is not eligible for outreach"/);
+  assert.match(sales, /error\?\.code === "P0001" && error\?\.message === "prospect is not eligible for outreach"/);
 });

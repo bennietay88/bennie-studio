@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const sales = readFileSync("server/salesAutomationRoutes.ts", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
 const funnelRoutes = readFileSync("server/publicFunnelRoutes.ts", "utf8");
 const webhook = readFileSync("server/stripeWebhookRoutes.ts", "utf8");
@@ -18,7 +19,7 @@ test("new funnel billing is dark-launched and does not require new tables in leg
   assert.match(api, /if \(UNIFIED_FUNNEL_TIERS_ENABLED\) registerUnifiedFunnelTierRoutes/);
   assert.match(funnelRoutes, /UNIFIED_FUNNEL_TIERS_ENABLED \? unifiedFunnelMayServe\(supabaseAdmin, funnel\)/);
   assert.match(funnelRoutes, /Promise\.resolve\(true\); \/\/ preserve existing published advanced funnel traffic/);
-  assert.match(api, /UNIFIED_FUNNEL_TIERS_ENABLED\s*\?\s*await processFunnelTriggerQueue/);
+  assert.match(sales, /UNIFIED_FUNNEL_TIERS_ENABLED\s*\?\s*await processFunnelTriggerQueue/);
   assert.match(funnelRoutes, /UNIFIED_FUNNEL_TIERS_ENABLED \? await getUnifiedFunnelAccess/);
   assert.match(webhook, /if \(UNIFIED_FUNNEL_TIERS_ENABLED\) await cancelUnifiedFunnelWithParent/);
   assert.match(funnelRoutes, /await runFunnelAutomations\(\{/);

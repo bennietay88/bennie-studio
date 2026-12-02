@@ -1,5 +1,7 @@
 import express, { type Express } from "express";
 import type Stripe from "stripe";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { StripeCommercialPlanCandidate } from "../src/lib/stripeCommercialPlanMapping.js";
 import type { z } from "zod";
 import { collectedCheckout, quoteSignature, approvedPilot, proposalPaymentMatches } from "./commercialProposal.js";
 import { handleWebsiteAddonWebhook, cancelWebsiteAddonsWithParent } from "./websiteAddonRoutes.js";
@@ -16,7 +18,7 @@ import { recordPaidServicePeriod } from "./paidServicePeriods.js";
 
 type WebhookDependencies = {
  app: Express;
- supabaseAdmin: any;
+ supabaseAdmin: SupabaseClient;
  refreshPlatformSettings: () => Promise<any>;
  getPlatformSettings: () => any;
  getStripe: (merchantBusinessId?: string) => Promise<Stripe>;
@@ -32,10 +34,10 @@ type WebhookDependencies = {
  sendFunnelEmail: (input:{to:string;subject:string;html:string}) => Promise<void>;
  UNIFIED_FUNNEL_TIERS_ENABLED: boolean;
 };
-/** Register exactly once, before JSON parsing. Current platform settings are read
+/** Register exactly once, using the dedicated raw-body parser. Current platform settings are read
  * at delivery time, not captured when the application starts. */
 export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSettings,getStripe,UUID_SCHEMA,previewClaimSecret,safeErrorMessage,stripeTimestampToIso,billingGraceUntil,resolveBusinessForStripe,syncUserSubscriptionByStripe,insertBillingLifecycleEvent,insertFinanceTransaction,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED,getPlatformSettings}:WebhookDependencies) {
-  // Stripe Webhook - MUST be before express.json()
+  // Stripe webhook uses raw bytes; the shared JSON parser bypasses this path.
   app.post(
     "/api/webhook",
     express.raw({ type: "application/json" }),
@@ -398,7 +400,7 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
                 const { data: plansData } = await supabaseAdmin
                   .from("plans")
                   .select("*");
-                const plans = plansData || [];
+                const plans: (StripeCommercialPlanCandidate & {monthly_credit_limit?:number|null})[] = plansData || [];
 
                 const lineItems = await stripe.checkout.sessions.listLineItems(
                   session.id,
