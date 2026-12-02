@@ -1,0 +1,9 @@
+# P1 consolidated optimization checkpoint
+
+Base: fb70ca72241dee402da3846b04d76b696cb5568c. No production migration or manual deployment in this checkpoint.
+- Backend/reporting: extract pure platform traffic report builder, replace day-by-day repeated array scans with single-pass buckets, and order paginated reads by timestamp plus ID with an upper time fence. API auth and response contract retained. Pagination remains offset-based; a time fence is not a database snapshot.
+- Public delivery: bounded in-process request coalescing keyed by cache instance, tenant, site, content version and eligibility scope. All live authorization/entitlement checks remain outside the coalescer; Redis TTL and size limit unchanged. No persistent process cache.
+- Frontend: public live USD pricing shares in-flight requests only; no stale prices, no new browser storage, and timeout/error behavior preserved.
+- Targeted regressions: cache concurrency, scope/version isolation and recovery; pricing deduplication, timeout and failure; reporting parity and 25,000-row/90-day synthetic fixture.
+- Production database catalog: estimated page_views 21,555, tracking_events 2,535, async_jobs 1,299, businesses 20, profiles 3, leads 4. Existing page_views created_at index; tenant-first tracking indexes. No speculative index creation for current small tables.
+- Outstanding: full API decomposition, actual cold/warm browser performance (homepage 150 KB target remains open), SQL aggregation at scale, customer AI queue migration with idempotent debit/refund semantics, isolated multi-tenant concurrency and Stripe lifecycle, historical CLI parity and measured infrastructure savings. No claim of P1 closure or real-world performance gains until measured.

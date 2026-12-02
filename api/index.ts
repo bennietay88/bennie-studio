@@ -139,7 +139,7 @@ import { runFinalLaunchCrawler } from "../server/finalLaunchQa.js";
 import { isNewIntroOfferCustomer } from "./introOfferEligibility.js";
 import { resolveStripeCommercialPlan } from "../src/lib/stripeCommercialPlanMapping.js";
 import { shouldRunMonthlyReportSchedule } from "../src/lib/monthlyGrowthReportWorkflow.js";
-import { summarizePlatformTraffic } from "../src/lib/trafficAnalytics.js";
+import { buildPlatformTrafficReport } from "../server/platformTrafficReport.js";
 import { recordPaidServicePeriod } from "../server/paidServicePeriods.js";
 import { checkMonthlyEnquiryRoutes } from "../server/enquiryRouteChecks.js";
 import { generateMonthlyGrowthReportDrafts } from "../server/monthlyGrowthReports.js";
@@ -7438,7 +7438,8 @@ async function startServer() {
       try {
         const requestedDays = parseInt(req.query.days as string) || 30;
         const days = Math.min(90, Math.max(1, requestedDays));
-        const since = new Date();
+        const reportNow = new Date();
+        const since = new Date(reportNow);
         since.setDate(since.getDate() - days);
         const sinceIso = since.toISOString();
 
@@ -7466,31 +7467,41 @@ async function startServer() {
             .from("page_views")
             .select("visitor_id, session_id, page_path, referrer, created_at")
             .gte("created_at", sinceIso)
+            .lte("created_at", reportNow.toISOString())
             .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
             .range(from, to)),
           fetchAllRows((from, to) => supabaseAdmin
             .from("tracking_events")
             .select("event_type, source_platform, source_page, metadata, created_at")
             .gte("created_at", sinceIso)
+            .lte("created_at", reportNow.toISOString())
             .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
             .range(from, to)),
           fetchAllRows((from, to) => supabaseAdmin
             .from("profiles")
             .select("id, created_at")
             .gte("created_at", sinceIso)
+            .lte("created_at", reportNow.toISOString())
             .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
             .range(from, to)),
           fetchAllRows((from, to) => supabaseAdmin
             .from("businesses")
             .select("id, created_at")
             .gte("created_at", sinceIso)
+            .lte("created_at", reportNow.toISOString())
             .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
             .range(from, to)),
           fetchAllRows((from, to) => supabaseAdmin
             .from("leads")
             .select("id, source, status, visitor_id, created_at")
             .gte("created_at", sinceIso)
+            .lte("created_at", reportNow.toISOString())
             .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
             .range(from, to)),
         ]);
 
@@ -7509,71 +7520,7 @@ async function startServer() {
         const profiles = unwrapRows<any>(profilesResult);
         const businesses = unwrapRows<any>(businessesResult);
         const leads = unwrapRows<any>(leadsResult);
-        const clickEventPattern = /(click|cta|whatsapp|call|email|booking|quote|checkout|form_submit|appointment)/i;
-        const clickEvents = trackingEvents.filter((event) =>
-          clickEventPattern.test(String(event.event_type || "")),
-        );
-        const actualPageViews = pageViews.filter((view) => !String(view.page_path || "").includes(":"));
-        const aggregate = summarizePlatformTraffic({ pageViews: actualPageViews, trackingEvents, profiles, businesses, leads });
-
-        const topPages = Object.entries(
-          actualPageViews.reduce((acc: Record<string, number>, view) => {
-            const path = String(view.page_path || "/");
-            acc[path] = (acc[path] || 0) + 1;
-            return acc;
-          }, {}),
-        )
-          .map(([path, count]) => ({ path, count }))
-          .sort((a, b) => Number(b.count) - Number(a.count));
-
-        const utcToday = new Date();
-        const utcMidnight = Date.UTC(utcToday.getUTCFullYear(), utcToday.getUTCMonth(), utcToday.getUTCDate());
-        const dateKeys = Array.from({ length: days }, (_, index) =>
-          new Date(utcMidnight - (days - 1 - index) * 86400000).toISOString().slice(0, 10),
-        );
-        const trend = dateKeys.map((date) => {
-          const views = actualPageViews.filter((view) => String(view.created_at || "").startsWith(date));
-          const dailyVisitors = new Set(views.map((view) => view.visitor_id).filter(Boolean));
-          const clicks = clickEvents.filter((event) => String(event.created_at || "").startsWith(date)).length;
-          const signups = profiles.filter((profile) => String(profile.created_at || "").startsWith(date)).length;
-          return { date, views: views.length, uniques: dailyVisitors.size, clicks, registrations: signups };
-        });
-
-        const normalizeSource = (referrer?: string | null) => {
-          if (!referrer) return "Direct / unknown";
-          try {
-            const host = new URL(referrer).hostname.replace(/^www\./, "");
-            return host || "Direct / unknown";
-          } catch {
-            return String(referrer).slice(0, 60) || "Direct / unknown";
-          }
-        };
-        const sources = Object.entries(
-          actualPageViews.reduce((acc: Record<string, number>, view) => {
-            const source = normalizeSource(view.referrer);
-            acc[source] = (acc[source] || 0) + 1;
-            return acc;
-          }, {}),
-        )
-          .map(([source, count]) => ({ source, count }))
-          .sort((a, b) => Number(b.count) - Number(a.count))
-          .slice(0, 8);
-
-        const recentEvents = trackingEvents.slice(0, 12).map((event) => ({
-          eventType: event.event_type || "event",
-          sourcePage: event.source_page || event.metadata?.pagePath || "/",
-          label: event.metadata?.label || event.metadata?.buttonLabel || event.event_type || "Event",
-          createdAt: event.created_at,
-        }));
-
-        res.json({
-          success: true,
-          aggregate,
-          topPages,
-          trend,
-          sources,
-          recentEvents,
-        });
+        return res.json(buildPlatformTrafficReport({ pageViews, trackingEvents, profiles, businesses, leads }, days, reportNow));
       } catch (error: any) {
         console.error("Traffic metrics error:", error);
         res.status(500).json({ error: safeErrorMessage(error) });

@@ -1,13 +1,10 @@
 import React from "react";
+import { loadPublicCommercialPricing } from "../lib/publicPricingLoader";
 import {
   COMMERCIAL_FALLBACK_PRODUCTS,
   type CommercialMarket,
   type CommercialProduct,
 } from "../lib/commercialPricing";
-
-type PublicPricingPayload = {
-  products?: Array<Omit<CommercialProduct, "prices"> & { price?: CommercialProduct["prices"][number] | null }>;
-};
 
 type PricingState = {
   market: CommercialMarket | null;
@@ -32,59 +29,17 @@ export function usePublicCommercialPricing(_market: CommercialMarket) {
   });
 
   React.useEffect(() => {
-    const controller = new AbortController();
-    let timedOut = false;
+    let active = true;
     setState({ market, products: unpricedProducts(), loading: true, error: null });
-
-    // Bound the wait so a stalled public API never leaves pricing cards in a
-    // permanent loading state. The fallback contains no unverified amounts.
-    const timeoutId = window.setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-      setState({
-        market,
-        products: unpricedProducts(),
-        loading: false,
-        error: "Live pricing is taking too long to load.",
-      });
-    }, 8000);
-
-    fetch(`/api/public/pricing?market=${encodeURIComponent(market)}`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Live pricing is temporarily unavailable.");
-        return response.json() as Promise<PublicPricingPayload>;
-      })
-      .then((payload) => {
-        if (controller.signal.aborted) return;
-        if (!Array.isArray(payload.products) || payload.products.length === 0)
-          throw new Error("Live pricing is temporarily unavailable.");
-        const products = payload.products.map((product) => ({
-          ...product,
-          // Never substitute an unverified or different-market price.
-          prices: product.price?.market === market ? [product.price] : [],
-        })) as CommercialProduct[];
-        setState({ market, products, loading: false, error: null });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setState({
-          market,
-          products: unpricedProducts(),
-          loading: false,
-          error: error instanceof Error ? error.message : "Live pricing is temporarily unavailable.",
-        });
-      })
-      .finally(() => {
-        if (!timedOut) window.clearTimeout(timeoutId);
-      });
-
-    return () => {
-      window.clearTimeout(timeoutId);
-      controller.abort();
-    };
+    // Concurrent subscribers share a bounded request; unmounting one subscriber
+    // must not cancel another subscriber's verified pricing response.
+    loadPublicCommercialPricing(market).then(products => {
+      if (active) setState({ market, products, loading: false, error: null });
+    }).catch((error: unknown) => {
+      if (active) setState({ market, products: unpricedProducts(), loading: false,
+        error: error instanceof Error ? error.message : "Live pricing is temporarily unavailable." });
+    });
+    return () => { active = false; };
   }, [market]);
 
   // Verified USD pricing takes effect during render, *before* the fetch effect runs.
