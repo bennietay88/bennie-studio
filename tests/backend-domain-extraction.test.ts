@@ -27,12 +27,12 @@ test("funnel domain registers the expected six endpoints with rate limits and au
  ]);
  assert.equal(rows[5][2],auth);assert.ok(rows.every(r=>typeof r.at(-1)==="function"));
 });
-test("entry point registers Stripe before JSON middleware and each domain only once",()=>{
+test("entry point excludes webhook bytes from JSON parsing and registers each domain only once",()=>{
  const api=readFileSync("api/index.ts","utf8");
  const webhook=readFileSync("server/stripeWebhookRoutes.ts","utf8");
  assert.equal((api.match(/registerStripeWebhookRoutes\(\{/g)||[]).length,1);
  assert.equal((api.match(/registerPublicFunnelRoutes\(\{/g)||[]).length,1);
- assert.ok(api.indexOf("registerStripeWebhookRoutes({")<api.indexOf("express.json("));
+ assert.match(api,/if \(req\.path === "\/api\/webhook" \|\| req\.path === "\/api\/webhooks\/resend"\) return next\(\);\s*return jsonBodyParser\(req, res, next\);/);
  assert.match(webhook,/express\.raw\(\{ type: "application\/json" \}\)/);
  assert.doesNotMatch(api,/app\.post\(\s*"\/api\/webhook"/);
 });

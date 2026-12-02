@@ -1213,7 +1213,7 @@ async function startServer() {
     return { processed: results.length, failed, results, workerRunId: workerRun?.id || null };
   };
 
-  // Stripe raw-body registration must remain ahead of JSON parsing.
+  // The shared JSON parser explicitly bypasses Stripe webhook bytes.
   registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSettings,getStripe,UUID_SCHEMA,previewClaimSecret,safeErrorMessage,stripeTimestampToIso,billingGraceUntil,resolveBusinessForStripe,syncUserSubscriptionByStripe,insertBillingLifecycleEvent,insertFinanceTransaction,UNIFIED_FUNNEL_TIERS_ENABLED,getPlatformSettings:()=>platformSettings,sendFunnelEmail:input=>sendFunnelEmail(input)});
 
   app.use(async (_req, _res, next) => {
