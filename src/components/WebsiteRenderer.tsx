@@ -1240,9 +1240,9 @@ export function WebsiteRenderer({
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!website || website.id === "preview") {
-      if (website?.id === "preview")
-        toast.info("Booking is simulated in preview mode");
+    if (!website) return;
+    if (website.id === "preview" || website.status !== "published" || website.theme?.previewPurpose || isEditingPreview || draftPreview || isTemplatePreview) {
+      toast.info("Booking is simulated in preview mode");
       return;
     }
     if (
@@ -3952,6 +3952,26 @@ export function WebsiteRenderer({
                       <InteractiveProcessTimeline steps={steps} animate={!prefersReducedMotion && selectedMotionProfile !== "none"}/>
                     </section>;
                   }
+                  if (section.settings?.variant === "media_cards" || section.settings?.variant === "bento") {
+                    const bento=section.settings?.variant==="bento";
+                    const items=(Array.isArray(section.content?.items)?section.content.items:[]).slice(0,6);
+                    if (!items.length) return null;
+                    return <section key={section.id} id={sectionId} className="bg-[#f8f7f4] py-12 sm:py-24" data-feature-layout={bento?"bento":"media_cards"}>
+                      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                        <header className="mb-8 max-w-3xl"><h2 className="text-3xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-5xl" style={{fontFamily:theme.displayFont||designProfile.displayFont}}>{section.content.title}</h2>{section.content.description&&<p className="mt-3 text-sm leading-7 text-slate-600 sm:text-base">{section.content.description}</p>}</header>
+                        <div className={cn("grid gap-3",bento?"sm:grid-cols-2 lg:grid-cols-3":"sm:grid-cols-2 lg:grid-cols-3")}>
+                          {items.map((item:any,i:number)=>{
+                            const title=typeof item==="string"?item:String(item?.title||"");
+                            if(!title.trim())return null;
+                            return <article key={i} className={cn("min-w-0 overflow-hidden border border-slate-200",bento&&i===0&&items.length>2?"bg-slate-900 text-white sm:col-span-2":"bg-white text-slate-900")}>
+                              {typeof item==="object"&&item.imageUrl&&<img src={item.imageUrl} alt={item.imageAlt||title} loading="lazy" decoding="async" referrerPolicy="no-referrer" className={cn("w-full object-cover",bento&&i===0?"aspect-[16/7]":"aspect-[4/3]")}/>}
+                              <div className={cn("p-5 sm:p-7",bento?"min-h-36":"")}><h3 className={cn("break-words font-semibold leading-tight",bento&&i===0?"text-2xl sm:text-3xl":"text-xl")}>{title}</h3>{typeof item==="object"&&item.description&&<p className={cn("mt-3 break-words text-sm leading-6",bento&&i===0&&items.length>2?"text-slate-200":"text-slate-600")}>{item.description}</p>}</div>
+                            </article>;
+                          })}
+                        </div>
+                      </div>
+                    </section>;
+                  }
                   if (section.settings?.variant === "capability_matrix") {
                     return (
                       <motion.section
@@ -3966,7 +3986,7 @@ export function WebsiteRenderer({
                         <div className="mx-auto max-w-7xl px-6">
                           <motion.div variants={fadeInUp} className="grid gap-8 lg:grid-cols-12 lg:items-end">
                             <div className="lg:col-span-7">
-                              <p className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-300">Website system</p>
+                              <p className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-300">{section.content.eyebrow || "Overview"}</p>
                               <h2 className="mt-4 text-4xl font-semibold tracking-[-0.04em] sm:text-6xl" style={{ fontFamily: theme.displayFont || designProfile.displayFont }}>{section.content.title || "Built to work together"}</h2>
                             </div>
                             <p className="max-w-xl text-sm leading-7 text-slate-400 lg:col-span-5 lg:justify-self-end">{section.content.description}</p>
@@ -4115,7 +4135,7 @@ export function WebsiteRenderer({
                                     required
                                     value={leadForm.message}
                                     onChange={(e)=>setLeadForm({...leadForm,message:e.target.value})}
-                                    placeholder="How can we help?"
+                                    placeholder={section.content.enquiryPrompt || "How can we help?"}
                                     className="mt-2 min-h-28 w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm text-slate-950 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
                                   />
                                 </div>
@@ -4979,7 +4999,7 @@ export function WebsiteRenderer({
                         <motion.div variants={fadeInUp} className="space-y-12">
                           <div className="space-y-6">
                             <span className="text-xs font-black uppercase tracking-[0.4em] text-primary">
-                              Strategic Session
+                              Appointment request
                             </span>
                             <h2 className="text-5xl sm:text-7xl font-bold tracking-tight leading-[0.9] dark:text-white">
                               {section.content.title || "Request a consultation."}
@@ -5000,7 +5020,7 @@ export function WebsiteRenderer({
                               </p>
                               <p className="text-slate-900 dark:text-white font-bold">
                                 {section.content.workingHours ||
-                                  "09:00 AM - 06:00 PM"}
+                                  "Please confirm with the business"}
                               </p>
                             </div>
                             <div className="space-y-2">
@@ -5085,7 +5105,7 @@ export function WebsiteRenderer({
                               </div>
                               <div className="space-y-2">
                                 <label className="text-xs font-black uppercase tracking-[0.2em] text-slate-400 px-1">
-                                  Consultation Depth
+                                  Service
                                 </label>
                                 <Select
                                   value={bookingForm.service}
@@ -5097,15 +5117,11 @@ export function WebsiteRenderer({
                                   }
                                 >
                                   <SelectTrigger aria-label="Service tier" className="h-14 rounded-2xl border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                                    <SelectValue placeholder="Select Service Tier" />
+                                    <SelectValue placeholder="Choose a service" />
                                   </SelectTrigger>
                                   <SelectContent>
                                     {(
-                                      section.content.services || [
-                                        "Foundational Audit",
-                                        "Operational Scale",
-                                        "Enterprise Transformation",
-                                      ]
+                                      section.content.services || ["General enquiry"]
                                     ).map((s: string) => (
                                       <SelectItem key={s} value={s}>
                                         {s}
