@@ -88,12 +88,13 @@ test("manual preview does not assert jurisdiction proof from missing fields", ()
   assert.equal(preview.kind, "permission_review");
 });
 
-test("bulk preview consolidates permission-ineligible prospects under skipped without bypassing eligibility", () => {
+test("bulk preview retains drafts with missing CRM permission and requires evidence before dispatch", () => {
   const ui = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
   assert.doesNotMatch(ui, /permissionReview.length|Permission review · Not sent|permission review · not sent/i);
-  assert.match(ui, /preview\.kind === "permission_review"[^\n]*delivery: "skipped"/);
+  assert.match(ui, /const ready = prepared\.filter\(\(row\) => !row\.permissionReason \|\| Boolean\(externalRecords\[/);
   assert.match(ui, /CONTACT_PERMISSION_NOT_VERIFIED/);
-  assert.match(ui, /reason: preview\.reason/);
+  assert.match(ui, /permissionReason: block \? describeSalesEmailPermissionBlockReason\(block\)/);
+  assert.match(ui, /marketing_consent === false && history\.prospect\.consent_timestamp/);
   assert.match(ui, /No delivery attempted/);
   assert.match(ui, /blockedByPermission/);
   assert.match(ui, /"Send " \+ ready.length \+ " introduction"/);
@@ -117,8 +118,8 @@ test("draft-only composition remains read-only and dispatch validates eligibilit
   assert.equal(prepareManualBulkIntro({...prospect, outreach_status:"replied"}, [], {}, { draftOnly: true }).kind, "skip");
   assert.equal(prepareManualBulkIntro(prospect, []).kind, "permission_review");
   const ui = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
-  assert.match(ui, /prepareManualBulkIntro\(history\.prospect, history\.messages, overrides\)/);
-  assert.doesNotMatch(ui, /draftOnly: true/);
+  assert.match(ui, /prepareManualBulkIntro\(history\.prospect, history\.messages, overrides, \{ draftOnly: true \}\)/);
+  assert.match(ui, /emails=\{prepared\.map/);
   assert.match(ui, /drafts prepared/);
   const server = readFileSync("server/salesOperations.ts", "utf8");
   assert.match(server, /salesEmailPermissionBlockReason\(prospect, new Date\(now\)\)/);
