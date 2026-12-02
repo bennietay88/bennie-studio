@@ -116,6 +116,7 @@ export function WorkStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
             <a className="s32-primary" href="#industry-examples">Explore the collection <ArrowRight size={18} aria-hidden="true"/></a>
             <Link className="s32-secondary" to={cmsPage?.primaryCtaHref || previewPath}>{cmsPage?.primaryCtaLabel || "Preview a site for my business"} <ArrowUpRight size={17} aria-hidden="true"/></Link>
           </div>
+          <Link to="/design-lab" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold underline">Compare 30 live design directions <ArrowUpRight size={16} aria-hidden="true"/></Link>
           <p className="s32-editorial-note">These are illustrative studio design studies—not client commissions or verified commercial results.</p>
         </div>
         <div className="s32-featured-work">
