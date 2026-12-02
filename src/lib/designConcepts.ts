@@ -44,6 +44,20 @@ export function designFingerprint(website: Website): string {
   return (website.pages[0]?.sections || []).filter(s => s.isVisible !== false)
     .map(s => s.type + ":" + (s.settings?.variant || "default")).join("|");
 }
+/** Select only materially different, eligible candidates. Never pad with duplicates. */
+export function selectDistinctConcepts<T extends {website:Website;rank:number}>(candidates:T[], eligible:(candidate:T)=>boolean, limit=3):T[] {
+  const result:T[]=[];
+  const seen=new Set<string>();
+  for(const candidate of [...candidates].sort((a,b)=>b.rank-a.rank)){
+    if(!eligible(candidate)) continue;
+    const fingerprint=designFingerprint(candidate.website);
+    if(seen.has(fingerprint)) continue;
+    seen.add(fingerprint);
+    result.push(candidate);
+    if(result.length>=limit)break;
+  }
+  return result;
+}
 export function compareDesigns(websites: Website[]) {
   const fingerprints = websites.map(designFingerprint);
   return { count: websites.length, uniqueCompositions: new Set(fingerprints).size,
