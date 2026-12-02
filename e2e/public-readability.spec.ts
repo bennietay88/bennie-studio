@@ -17,6 +17,7 @@ const samples = [
   { route: "/pricing", selector: ".s28-pricing-hero h1", surface: ".s28-pricing-hero", label: "pricing headline" },
   { route: "/pricing", selector: ".s28-pricing-hero-content > p", surface: ".s28-pricing-hero", label: "pricing description" },
   { route: "/case-studies/showcase/dental-clinic", selector: ".sfn-study-intro .c27-major", surface: ".sfn-study-intro", label: "case-study headline" },
+  { route: "/case-studies/showcase/dental-clinic", selector: "[data-testid=study-subtitle]", surface: ".sfn-study-intro", label: "case-study subtitle" },
   { route: "/case-studies/showcase/dental-clinic", selector: ".sfn-study-intro .c27-quiet", surface: ".sfn-study-intro", label: "case-study back link" },
 ] as const;
 

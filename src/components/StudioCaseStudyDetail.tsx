@@ -56,8 +56,8 @@ export default function StudioCaseStudyDetail() {
           <div className="mt-10 max-w-4xl">
             <div>
               <p className="sfn-study-kicker">{study.category} / {study.style} / STUDIO CONCEPT</p>
-              <h1 data-testid="study-title" className="c27-major mt-5 !text-[#172033]">{study.title}</h1>
-              {study.headline&&study.headline!==study.title&&<p className="mt-4 text-xl font-semibold leading-snug !text-slate-700 sm:text-2xl">{study.headline}</p>}
+              <h1 data-testid="study-title" className="c27-major mt-5">{study.title}</h1>
+              {study.headline&&study.headline!==study.title&&<p data-testid="study-subtitle" className="mt-4 text-xl font-semibold leading-snug sm:text-2xl">{study.headline}</p>}
               <p className="mt-6 text-base leading-8 text-[#525b66]">{study.challenge}</p>
               <p className="mt-3 text-sm font-medium text-[#566273]">Illustrative design concept, not a claimed client commission or business result.</p>
               <div className="mt-8 flex flex-wrap gap-4">
