@@ -81,21 +81,37 @@ export const DESIGN_DEMO_BRIEFS: DemoBrief[] = [
 export function createDemoConcept(brief: DemoBrief, index: number): Website {
   const pack = brief.packs[index];
   if (!pack) throw new Error("Unknown demo concept");
-  const images: Record<string,string> = {renovation:"/template-assets/flagship-renovation.jpg",dental:"/template-assets/flagship-clinic.jpg",accounting:"/template-assets/flagship-professional.jpg",wellness:"/template-assets/flagship-beauty.jpg",education:"/template-assets/flagship-education.jpg"};
+  const images: Record<string,string> = {renovation:"/template-assets/flagship-renovation.jpg",dental:"/template-assets/flagship-clinic.jpg",accounting:"/images/case-studies/photography/accounting-firm.jpg",wellness:"/template-assets/flagship-beauty.jpg",education:"/template-assets/flagship-education.jpg",restaurant:"/images/case-studies/photography/event-planning.jpg",photography:"/images/case-studies/photography/photography-studio.jpg",retail:"/template-assets/design-study-collection.svg",software:"/template-assets/design-study-software.svg",it:"/template-assets/design-study-software.svg"};
+  const copy: Record<string,{name:string;headline:string;intro:string}> = {
+    renovation:{name:"Renovation Studio",headline:"Make more of your home.",intro:"Explore renovation and interior improvement services, from a single room to a larger project. Tell us what you have in mind."},
+    dental:{name:"Family Dental",headline:"Dental care for the whole family.",intro:"Explore family dental services and ask about your next visit. Contact the clinic to discuss treatment options."},
+    accounting:{name:"Accounting & Tax",headline:"Clarity in your business finances.",intro:"Discuss accounting and tax advisory for your business. Start with a conversation about your requirements."},
+    restaurant:{name:"Seasonal Table",headline:"A table for every occasion.",intro:"Explore a seasonal dining concept and enquire about your next visit or private gathering."},
+    software:{name:"Workflow Studio",headline:"Bring your work into focus.",intro:"Explore business workflow software and discuss how it could fit your team's daily processes."},
+    wellness:{name:"Wellness Studio",headline:"A moment to feel restored.",intro:"Discover wellness treatments and contact the studio to discuss your needs and preferred appointment."},
+    photography:{name:"Portrait Studio",headline:"Capture the moments that matter.",intro:"Explore brand and portrait photography. Tell us about the story, setting and images you want to create."},
+    retail:{name:"Everyday Collection",headline:"Objects for everyday living.",intro:"Discover a curated lifestyle collection. Get in touch to ask about products and options."},
+    education:{name:"Learning Studio",headline:"Make space for better learning.",intro:"Explore small-group tuition and ask about programmes, student levels and enrolment."},
+    it:{name:"Managed IT",headline:"Keep your business connected.",intro:"Discuss managed IT support, your existing setup and the practical needs of your team."},
+  };
+  const editorial=copy[brief.id];
   const photo = images[brief.id];
   const input: BlueprintBusinessInput = {
-    businessName: brief.label + " design study", nicheId: brief.template, nicheName: brief.label,
+    businessName: editorial?.name || brief.label, nicheId: brief.template, nicheName: brief.label,
     plan:"business", maxPages: 3, mainService:brief.service, services:[brief.service],
     location:"Service area to be confirmed", targetCustomer:"customers", ctaPreference:brief.goal,
     generationMode:"brand_led", assetReadiness:photo?"professional":"pending", compositionSeed:index,
-    heroImageUrl:photo,
+    heroImageUrl:photo, heroHeadline:editorial?.headline, heroSubheadline:editorial?.intro,
   };
   const website: Website = {
     id:"preview", businessId:"preview", status:"draft", updatedAt:0,
     theme:{...getBlueprintTheme(brief.template,"brand_led",{assetReadiness:photo?"professional":"pending"}),previewPurpose:"generated_preview"},
     seo:getBlueprintSeo(input), pages:buildPagesFromBlueprint(input)
   };
-  return composeDesignConcept(website,pack);
+  const result=composeDesignConcept(website,pack);
+  const hero=result.pages[0]?.sections.find(s=>s.type==="hero");
+  if(hero && photo) hero.content={...hero.content,imageAlt:brief.id==="software"||brief.id==="it"?"Illustrative workflow interface, not a live product":brief.id==="retail"?"Illustrative lifestyle objects":"Illustrative "+brief.label+" setting",assetSlots:{...hero.content.assetSlots,heroImage:{source:"fallback",status:"provided",guidance:"Illustrative studio visual; replace with approved business imagery before launch."}}};
+  return result;
 }
 export function createDemoMatrix() {
   return DESIGN_DEMO_BRIEFS.flatMap(brief => brief.packs.map((pack,index)=>({id:brief.id+"-"+index,brief,pack,index,website:createDemoConcept(brief,index)})));
