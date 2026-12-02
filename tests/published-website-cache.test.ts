@@ -78,3 +78,26 @@ test("cache outages, identity mismatches and oversized snapshots fall back safel
   assert.equal(entries.size, 0);
   assert.equal(reads, 1);
 });
+
+test("concurrent requests coalesce a versioned content miss", async () => {
+  const { cache, calls } = memoryCache();
+  let reads = 0;
+  const body = { ...site, pages: ["published"] };
+  const results = await Promise.all(Array.from({ length: 30 }, () => loadPublishedWebsiteContent(cache, site, async () => { reads++; await Promise.resolve(); return body; }, "host-a")));
+  assert.equal(reads, 1);
+  assert.equal(calls.filter(call => call[0] === "get").length, 1);
+  assert.ok(results.every(result => result === body));
+});
+test("parallel eligibility scopes and versions are not coalesced", async () => {
+  const { cache } = memoryCache();
+  let reads = 0;
+  const load = async (s: typeof site) => { reads++; return s; };
+  const changed = { ...site, updated_at: "2026-12-02T00:00:00Z" };
+  await Promise.all([loadPublishedWebsiteContent(cache, site, () => load(site), "a"), loadPublishedWebsiteContent(cache, site, () => load(site), "b"), loadPublishedWebsiteContent(cache, changed, () => load(changed), "a")]);
+  assert.equal(reads, 3);
+});
+test("a rejected miss releases the in-flight entry for a retry", async () => {
+  const { cache } = memoryCache();
+  await assert.rejects(loadPublishedWebsiteContent(cache, site, async () => { throw Error("db unavailable"); }), /db unavailable/);
+  assert.deepEqual(await loadPublishedWebsiteContent(cache, site, async () => site), site);
+});

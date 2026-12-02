@@ -50,7 +50,7 @@ export function registerCustomDomainResolveRoutes(
           .is("archived_at", null).eq("is_internal_pilot", false).maybeSingle();
         if (error) throw error;
         return data;
-      });
+      }, "business-content");
       if (!website) return res.status(404).json({ error: "Website not available." });
       return res.json({ businessId: business.id, businessName: business.name, websiteId: site.id, website });
     } catch {
@@ -88,7 +88,7 @@ export function registerCustomDomainResolveRoutes(
           const {data:version,error:versionError}=await supabaseAdmin.from("websites").select(req.query.content==="1" ? "id,business_id,updated_at" : "id").eq("id",site.id).eq("business_id",site.business_id).eq("status","published").eq("custom_domain",host).eq("custom_domain_status","connected").eq("ssl_status","issued").eq("custom_domain_suspended",false).eq("custom_domain_permission_confirmed",true).is("archived_at",null).eq("is_internal_pilot",false).maybeSingle();
           if(versionError)throw versionError;if(!version)return res.status(404).json({error:"This website is not available."});
           let content:any=null;
-          if(req.query.content==="1")content=await loadPublishedWebsiteContent(options.cache,version,async()=>{const {data,error}=await supabaseAdmin.from("websites").select(PUBLIC_WEBSITE_FIELDS).eq("id",site.id).eq("business_id",site.business_id).eq("status","published").eq("custom_domain",host).eq("custom_domain_status","connected").eq("ssl_status","issued").eq("custom_domain_suspended",false).eq("custom_domain_permission_confirmed",true).is("archived_at",null).eq("is_internal_pilot",false).maybeSingle();if(error)throw error;return data;});
+          if(req.query.content==="1")content=await loadPublishedWebsiteContent(options.cache,version,async()=>{const {data,error}=await supabaseAdmin.from("websites").select(PUBLIC_WEBSITE_FIELDS).eq("id",site.id).eq("business_id",site.business_id).eq("status","published").eq("custom_domain",host).eq("custom_domain_status","connected").eq("ssl_status","issued").eq("custom_domain_suspended",false).eq("custom_domain_permission_confirmed",true).is("archived_at",null).eq("is_internal_pilot",false).maybeSingle();if(error)throw error;return data;}, "secondary:" + host);
           if(req.query.content==="1"&&!content)return res.status(404).json({error:"This website is not available."});
           return res.json({businessId:owner.id,businessName:owner.name,websiteId:site.id,tenantKind:tenant.kind,status:"connected",...(req.query.content==="1"?{website:content}:{})});
         }
@@ -189,7 +189,7 @@ export function registerCustomDomainResolveRoutes(
             .is("archived_at", null).eq("is_internal_pilot", false).maybeSingle();
           if (error) throw error;
           return data;
-        });
+        }, "primary:" + host);
         if (!content) return publicDomainFailure(404, "WEBSITE_NOT_PUBLISHED", "This domain is not connected to a published website yet.");
         return res.json({ businessId: business.id, businessName: business.name, websiteId: website.id, tenantKind: tenant.kind, status: business.custom_domain_status || "connected", website: content });
       }

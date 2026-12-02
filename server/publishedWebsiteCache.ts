@@ -8,6 +8,9 @@ export interface PublishedWebsiteCache {
   set(key: string, value: string, options: { ex: number }): Promise<unknown>;
 }
 
+const MAX_IN_FLIGHT = 128;
+const inFlight = new WeakMap<PublishedWebsiteCache, Map<string, Promise<PublishedWebsiteVersion | null>>>();
+
 export interface PublishedWebsiteVersion {
   id: string;
   business_id: string;
@@ -42,8 +45,27 @@ export async function loadPublishedWebsiteContent<T extends PublishedWebsiteVers
   cache: PublishedWebsiteCache | null | undefined,
   site: T,
   load: () => Promise<T | null>,
+  scope = "public",
 ): Promise<T | null> {
   const key = cache ? cacheKey(site) : null;
+  if (!cache || !key) return load();
+  let pending = inFlight.get(cache);
+  if (!pending) { pending = new Map(); inFlight.set(cache, pending); }
+  const flightKey = key + ":" + scope;
+  const existing = pending.get(flightKey);
+  if (existing) {
+    const shared = await existing;
+    // A version change must be re-read under this request's eligibility constraints.
+    if (shared && shared.id === site.id && shared.business_id === site.business_id && shared.updated_at === site.updated_at) return shared as T;
+    return load();
+  }
+  if (pending.size >= MAX_IN_FLIGHT) return readThrough(cache, key, site, load);
+  const work = readThrough(cache, key, site, load);
+  pending.set(flightKey, work);
+  try { return await work; } finally { if (pending.get(flightKey) === work) pending.delete(flightKey); }
+}
+
+async function readThrough<T extends PublishedWebsiteVersion>(cache: PublishedWebsiteCache, key: string, site: T, load: () => Promise<T | null>): Promise<T | null> {
   if (key && cache) {
     try {
       const hit = parseCachedContent(await cache.get(key), site);

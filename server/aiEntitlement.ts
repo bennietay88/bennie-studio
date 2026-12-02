@@ -1,4 +1,4 @@
-type PlanProjection = "monthly_credit_limit,chatgpt_enabled" | "*";
+type PlanProjection = "monthly_credit_limit,chatgpt_enabled" | "slug" | "*";
 
 /** Keep API access/display subscription selection aligned with validate_and_deduct_credits. */
 export function queryCurrentAiSubscription(

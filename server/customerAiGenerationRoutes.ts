@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { z } from "zod";
 import { callOpenAI } from "../src/lib/ai-providers.js";
 import { captureServerError } from "./observability.js";
+import { queryCurrentAiSubscription } from "./aiEntitlement.js";
 
 type Dependencies = {
   app: Express;
@@ -66,8 +67,7 @@ export function registerCustomerAiGenerationRoutes({
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
       console.error("[Config Error] SUPABASE_SERVICE_ROLE_KEY is missing");
       return res.status(500).json({ 
-        error: "Server configuration error", 
-        details: "Supabase Service Role Key is missing. Please add SUPABASE_SERVICE_ROLE_KEY to your environment variables." 
+        error: "AI service temporarily unavailable" 
       });
     }
 
@@ -100,12 +100,7 @@ export function registerCustomerAiGenerationRoutes({
         }
       }
 
-      const { data: subscription, error: subError } = await supabaseAdmin
-        .from("user_subscriptions")
-        .select("plans(slug)")
-        .eq("user_id", userId)
-        .eq("status", "active")
-        .maybeSingle();
+      const { data: subscription, error: subError } = await queryCurrentAiSubscription(supabaseAdmin, userId, new Date(), "slug");
 
       if (subError) {
         return res.status(503).json({ error: "Failed to verify subscription status" });
@@ -286,7 +281,9 @@ export function registerCustomerAiGenerationRoutes({
           isJson: input?.isJson ?? true
         };
 
-        aiResponse = await callOpenAI(apiKey, aiRequest, selectedModel);
+        // Preserve time for the debit-linked refund before the 60-second serverless limit.
+        // Do not silently retry a paid generation with an ambiguous provider outcome.
+        aiResponse = await callOpenAI(apiKey, aiRequest, selectedModel, { timeout: 35_000, maxRetries: 0 });
       } catch (aiError: any) {
         const refunded = await refundDeduction();
         await supabaseAdmin.from("ai_generation_logs").insert({
@@ -368,9 +365,7 @@ export function registerCustomerAiGenerationRoutes({
     } catch (err: any) {
       console.error("AI generate route error:", err);
       res.status(500).json({ 
-        error: "Internal server error during AI generation", 
-        details: err.message,
-        stack: process.env.NODE_ENV === "development" ? err.stack : undefined
+        error: "Internal server error during AI generation"
       });
     }
   });

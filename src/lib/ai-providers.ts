@@ -77,9 +77,10 @@ export async function callDeepSeek(
 export async function callOpenAI(
   apiKey: string,
   request: AIRequest,
-  model: string = "gpt-5.6-luna"
+  model: string = "gpt-5.6-luna",
+  options: { timeout?: number; maxRetries?: number } = {},
 ): Promise<AIResponse> {
-  const openai = new OpenAI({ apiKey: apiKey.trim() });
+  const openai = new OpenAI({ apiKey: apiKey.trim(), ...options });
 
   const response = await openai.responses.create({
     model,
