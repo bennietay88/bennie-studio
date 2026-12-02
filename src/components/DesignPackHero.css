@@ -98,3 +98,16 @@
 @container customer-site (max-width:760px) {
  .bt-website-renderer .bt-pack-hero .bt-pack-copy h1 {font-size:clamp(1.85rem,7.6cqw,2.65rem)!important;line-height:1.14!important;}
 }
+
+/* The inline preview can be phone-sized even in a large desktop browser. */
+@container customer-site (max-width:1023px) {
+ .bt-website-renderer[data-design-pack-version="1.1.0"] .bt-pack-nav-desktop {display:none!important}
+ .bt-website-renderer[data-design-pack-version="1.1.0"] .bt-pack-nav-toggle {display:inline-flex!important}
+ .bt-website-renderer[data-design-pack-version="1.1.0"] .bt-pack-nav-mobile {display:block!important}
+ .bt-website-renderer[data-design-pack-version="1.1.0"] .bt-pack-nav .bt-pack-brand-name {font-size:1rem!important}
+}
+@container customer-site (min-width:1024px) {
+ .bt-website-renderer[data-design-pack-version="1.1.0"] .bt-pack-nav-desktop {display:flex!important}
+ .bt-website-renderer[data-design-pack-version="1.1.0"] .bt-pack-nav-toggle,
+ .bt-website-renderer[data-design-pack-version="1.1.0"] .bt-pack-nav-mobile {display:none!important}
+}
