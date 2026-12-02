@@ -86,6 +86,7 @@ import {
 } from "./ui/select";
 import { DESIGN_TOKENS, resolveDesignProfile } from "../constants/designProfiles";
 import { resolveAccessibleThemeColors } from "../lib/colorContrast";
+import { DesignPackHero, PACK_HERO_COMPOSITIONS } from "./DesignPackHero";
 
 
 const applySectionImageFallback = (
@@ -2430,7 +2431,7 @@ export function WebsiteRenderer({
           </footer>
         ) : generationMode === "brand_led" ? (
           <nav role="navigation" aria-label="Main Navigation" className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white/95 backdrop-blur">
-            <div className="mx-auto flex h-20 max-w-[90rem] items-center justify-between px-5 sm:px-8">
+            <div className="mx-auto flex min-h-16 max-w-[90rem] items-center justify-between gap-3 px-4 py-3 sm:min-h-20 sm:px-8">
               <button
                 onClick={() => {
                   trackInteraction("nav_click", "Logo / Home", { target: "home" });
@@ -2438,12 +2439,12 @@ export function WebsiteRenderer({
                   setSelectedPost(null);
                   scrollPreviewToTop();
                 }}
-                className="flex min-w-0 items-center gap-4 text-left"
+                className="flex min-w-0 items-center gap-3 pr-2 text-left"
               >
                 {theme.logoUrl ? (
                   <img src={theme.logoUrl} alt={displayBusinessName} className="max-h-9 max-w-[11rem] object-contain" referrerPolicy="no-referrer" />
                 ) : (
-                  <span className="truncate text-xl font-semibold tracking-[-0.035em] text-slate-950 sm:text-2xl" style={{ fontFamily: theme.displayFont || designProfile.displayFont }}>{displayBusinessName}</span>
+                  <span className="min-w-0 break-words text-base leading-tight font-semibold tracking-[-0.035em] text-slate-950 sm:text-xl lg:text-2xl" style={{ fontFamily: theme.displayFont || designProfile.displayFont }}>{displayBusinessName}</span>
                 )}
                 <span className="hidden border-l border-slate-200 pl-4 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-600 xl:block">{displayBusinessDescriptor}</span>
               </button>
@@ -2455,7 +2456,9 @@ export function WebsiteRenderer({
                   </button>
                 ))}
                 <Button
-                  className="h-11 rounded-none px-6 text-[10px] font-black uppercase tracking-[0.18em]"
+                  data-pack-nav-cta
+                  className="h-11 rounded-none px-6 text-xs font-semibold"
+                  style={{backgroundColor:accessibleTheme.primarySurface,color:accessibleTheme.primaryForeground,borderColor:accessibleTheme.primarySurface}}
                   onClick={() => {
                     const label = theme.sourceDriven
                       ? String(pages[0]?.sections?.find((item) => item.type === "hero")?.content?.ctaText || "Get in touch")
@@ -2484,7 +2487,9 @@ export function WebsiteRenderer({
                       </button>
                     ))}
                     <Button
-                      className="mt-4 h-12 w-full rounded-none text-[10px] font-black uppercase tracking-[0.18em]"
+                      data-pack-nav-cta
+                      className="mt-4 h-12 w-full rounded-none text-xs font-semibold"
+                      style={{backgroundColor:accessibleTheme.primarySurface,color:accessibleTheme.primaryForeground,borderColor:accessibleTheme.primarySurface}}
                       onClick={() => {
                         setIsMobileMenuOpen(false);
                         const label = theme.sourceDriven
@@ -2515,7 +2520,7 @@ export function WebsiteRenderer({
                 : "bg-white/80 backdrop-blur-xl border-b border-slate-100",
           )}
         >
-          <div className="max-w-7xl mx-auto px-6 h-20 sm:h-24 flex items-center justify-between">
+          <div className="max-w-7xl mx-auto px-4 min-h-16 py-3 sm:px-6 sm:min-h-20 flex items-center justify-between gap-3">
             <button
               onClick={() => {
                 trackInteraction("nav_click", "Logo / Home", { target: "home" });
@@ -2525,7 +2530,7 @@ export function WebsiteRenderer({
               }}
               className="group flex min-w-0 items-center gap-3 focus:outline-none"
             >
-              <div className="h-12 w-12 bg-primary rounded-2xl flex items-center justify-center text-white shadow-xl shadow-primary/20 group-hover:scale-110 transition-transform">
+              <div className="h-10 w-10 shrink-0 bg-primary rounded-xl flex items-center justify-center text-white shadow-xl shadow-primary/20 group-hover:scale-110 transition-transform">
                 {theme.logoUrl ? (
                   <img
                     src={theme.logoUrl}
@@ -2537,10 +2542,10 @@ export function WebsiteRenderer({
                   <span className="text-lg font-bold">{displayBusinessName.charAt(0).toUpperCase()}</span>
                 )}
               </div>
-              <div className="flex flex-col">
+              <div className="flex min-w-0 flex-col">
                 <span
                   className={cn(
-                    "max-w-[55vw] truncate text-xl font-bold tracking-tight group-hover:text-primary transition-colors text-slate-900 sm:max-w-none",
+                    "break-words text-base leading-tight font-bold tracking-tight transition-colors text-slate-900 sm:text-xl",
                     (theme.style === "luxury_dark" ||
                       theme.style === "immersive") &&
                       "text-white",
@@ -2548,7 +2553,7 @@ export function WebsiteRenderer({
                 >
                   {displayBusinessName}
                 </span>
-                <span className="text-xs uppercase font-black tracking-[0.2em] text-slate-400">
+                <span className="hidden sm:block text-[10px] uppercase font-semibold tracking-[0.12em] text-slate-500">
                   {displayBusinessDescriptor}
                 </span>
               </div>
@@ -2588,7 +2593,9 @@ export function WebsiteRenderer({
                 </button>
               ))}
               <Button
-                className="btn-primary rounded-xl px-6 h-11 text-sm font-semibold shadow-xl shadow-primary/20"
+                data-pack-nav-cta
+                className="rounded-md px-6 h-11 text-sm font-semibold"
+                style={{backgroundColor:accessibleTheme.primarySurface,color:accessibleTheme.primaryForeground,borderColor:accessibleTheme.primarySurface}}
                 onClick={() => handleButtonAction("Get Started")}
               >
                 Get in touch
@@ -3121,6 +3128,9 @@ export function WebsiteRenderer({
                     </motion.section>
                   );
                 case "hero":
+                  if (!theme.sourceDriven && theme.designPackVersion === "1.1.0" && theme.designPackId && PACK_HERO_COMPOSITIONS[theme.designPackId] && (!activePage?.slug || activePage.slug==="home")) {
+                    return <DesignPackHero key={section.id} packId={theme.designPackId} section={section} businessName={displayBusinessName} descriptor={displayBusinessDescriptor} primaryColor={theme.primaryColor} secondaryColor={theme.secondaryColor} displayFont={theme.displayFont || designProfile.displayFont} onAction={()=>handleButtonAction(section.content.ctaText||"Contact Us",section.content.buttonAction,{eventType:"hero_cta_clicked",sectionId:section.id})} onImageError={event=>applySectionImageFallback(event,section.content.fallbackImageUrl)}/>;
+                  }
                   if (["brand_media", "editorial_split", "full_bleed_editorial", "statement_media", "source_brand_hero", "page_masthead"].includes(section.settings?.variant || "")) {
                     const heroVariant = section.settings?.variant || "editorial_split";
                     const hasHeroImage = Boolean(section.content.imageUrl);
@@ -3193,7 +3203,7 @@ export function WebsiteRenderer({
                               </div>
 
                               <h1
-                                className="mt-6 max-w-[15ch] break-normal hyphens-none text-[clamp(2.75rem,4.4vw,4.75rem)] font-semibold leading-[0.98] tracking-[-0.045em] text-slate-950 [overflow-wrap:normal] [text-wrap:balance]"
+                                className="mt-6 max-w-full break-normal hyphens-none text-[clamp(2rem,4.1cqw,4.2rem)] font-semibold leading-[0.98] tracking-[-0.045em] text-slate-950 [overflow-wrap:normal] [text-wrap:balance]"
                                 style={{ fontFamily: theme.displayFont || designProfile.displayFont }}
                               >
                                 {section.content.headline || displayBusinessName}
@@ -3289,7 +3299,7 @@ export function WebsiteRenderer({
                             </motion.div>
                             <motion.div variants={fadeInUp} className="max-w-[72rem] py-10 sm:py-12">
                               <h1
-                                className="max-w-[13ch] break-words text-[clamp(2.8rem,6.2cqw,6.6rem)] font-semibold leading-[0.94] tracking-[-0.05em] text-slate-950 [text-wrap:balance]"
+                                className="max-w-full break-words text-[clamp(2rem,4.6cqw,4.8rem)] font-semibold leading-[0.94] tracking-[-0.05em] text-slate-950 [text-wrap:balance]"
                                 style={{ fontFamily: theme.displayFont || designProfile.displayFont }}
                               >
                                 {section.content.headline || displayBusinessName}
@@ -3376,7 +3386,7 @@ export function WebsiteRenderer({
                               {displayBusinessDescriptor}
                             </p>
                             <h1
-                              className="max-w-4xl break-words text-[clamp(2.7rem,6cqw,6.4rem)] font-semibold leading-[0.94] tracking-[-0.045em] [text-wrap:balance]"
+                              className="max-w-4xl break-words text-[clamp(2rem,4.3cqw,4.5rem)] font-semibold leading-[0.94] tracking-[-0.045em] [text-wrap:balance]"
                               style={{
                                 fontFamily: theme.displayFont || designProfile.displayFont,
                                 color: brandHero ? accessibleTheme.primaryForeground : undefined,
@@ -3464,7 +3474,7 @@ export function WebsiteRenderer({
                             initial={{ opacity: 0, y: 30 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.8, ease: "easeOut" }}
-                            className="max-w-full break-words text-[clamp(2.35rem,7cqw,5.6rem)] font-bold leading-[1.02] tracking-[-0.02em] [text-wrap:balance]"
+                            className="max-w-full break-words text-[clamp(2rem,4.6cqw,4.6rem)] font-bold leading-[1.02] tracking-[-0.02em] [text-wrap:balance]"
                           >
                             {(
                               section.content.headline ||
