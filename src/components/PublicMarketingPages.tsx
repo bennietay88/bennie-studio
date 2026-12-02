@@ -28,6 +28,8 @@ import {
   type BlueprintBusinessInput,
 } from "../constants/pageBlueprints";
 import { evaluateGeneratedDesign } from "../lib/designQa";
+import { DESIGN_PACK_LIST, DESIGN_PACKS, recommendDesignPack } from "../lib/designPacks";
+import { composeDesignConcept, getDesignPackId, designFingerprint } from "../lib/designConcepts";
 import type {
   BrandPersonality,
   BusinessMaturity,
@@ -571,7 +573,7 @@ function TemplatesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   );
 }
 
-const PREVIEW_GENERATION_VERSION = 17;
+const PREVIEW_GENERATION_VERSION = 18;
 
 const previewIndustries = [
   {
@@ -907,6 +909,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   const [goal, setGoal] = React.useState(previewGoals.includes(initialGoal) ? initialGoal : previewGoals[0]);
   const [generated, setGenerated] = React.useState(savedPreviewIsCurrent && Boolean(savedPreviewIntent.generatedWebsite));
   const [quickConcept, setQuickConcept] = React.useState(false);
+  const [quickDesigns,setQuickDesigns] = React.useState<Website[]>([]);
   const [advancedPreviewOptions,setAdvancedPreviewOptions]=React.useState(salesMode);
   const [generatedWebsite, setGeneratedWebsite] = React.useState<Website | null>(
     savedPreviewIsCurrent ? savedPreviewIntent.generatedWebsite || null : null,
@@ -941,7 +944,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     }
     return {
       contactName: String(initialBrief.name || savedPreviewIntent.contactName || auditContext.contactName || ""),
-      businessName: String(initialBrief.company || (savedPreviewIsCurrent ? savedPreviewIntent.businessName : "") || auditContext.businessName || ""),
+      businessName: String(initialParams.get("business") || initialBrief.company || (savedPreviewIsCurrent ? savedPreviewIntent.businessName : "") || auditContext.businessName || ""),
+      designPack: getDesignPackId(initialParams.get("designPack")) || (savedPreviewIsCurrent ? getDesignPackId(savedPreviewIntent.designPack) : undefined) || "",
       location: String(initialParams.get("location") || initialParams.get("city") || (savedPreviewIsCurrent ? savedPreviewIntent.location : "") || ""),
       mainService: String((savedPreviewIsCurrent ? savedPreviewIntent.mainService : "") || initialParams.get("service") || ""),
       websiteUrl: String(initialParams.get("website") || (savedPreviewIsCurrent ? savedPreviewIntent.websiteUrl : "") || auditContext.website || ""),
@@ -991,6 +995,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     form.phone,
     form.email,
     form.brandStyle,
+    form.designPack,
     form.brandColorMode,
     form.brandPrimaryColor,
     form.brandAccentColor,
@@ -1090,8 +1095,12 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       updatedAt: Date.now(),
     };
     setError("");
+    const preferred = getDesignPackId(form.designPack) || recommendDesignPack({industry:selectedBusinessType.label}).pack.id;
+    const choices = [preferred, ...DESIGN_PACK_LIST.filter(p=>p.id!==preferred && p.bestFor.some(n=>selectedBusinessType.label.toLowerCase().includes(n.toLowerCase()))).map(p=>p.id), "swiss_minimal", "enterprise_corporate", "organic_human"] as const;
+    const concepts = [...new Set(choices)].slice(0,3).map((pack,i)=>composeDesignConcept({...website, id:"preview", businessId:"preview", pages:buildPagesFromBlueprint({...input,compositionSeed:i})}, pack, form.brandColorMode==="custom"));
+    setQuickDesigns(concepts);
     setQuickConcept(true);
-    setGeneratedWebsite(website);
+    setGeneratedWebsite(concepts[0]);
     setGenerated(true);
     setShareablePreviewUrl("");
     window.setTimeout(() => document.getElementById("generated-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
@@ -1489,7 +1498,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
             };
           }
         }
-        const website: Website = {
+        const candidate: Website = {
           id: "preview",
           businessId: "preview",
           theme: previewTheme,
@@ -1498,6 +1507,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
           status: "draft",
           updatedAt: Date.now(),
         };
+        const requestedPack = getDesignPackId(form.designPack);
+        const website = requestedPack ? composeDesignConcept(candidate, requestedPack, customBrandColours) : candidate;
         const quality = evaluateGeneratedDesign(website);
         const sourceDirectionBonus = previewMode === "website"
           ? (
@@ -1924,6 +1935,13 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
 
               <button type="button" aria-expanded={advancedPreviewOptions} onClick={()=>setAdvancedPreviewOptions(v=>!v)} className="w-full rounded-lg border bg-white p-4 text-left text-sm font-semibold text-[#374151]">{advancedPreviewOptions?"Hide optional design settings":"Personalise colours and design (optional)"}</button>
               <section className={advancedPreviewOptions?"bt-premium-card p-5 sm:p-7":"hidden"}>
+                <div className="mb-6 border-b border-[#dfe2ea] pb-6">
+                  <label htmlFor="preview-design-pack" className="block text-sm font-semibold text-[#141821]">Design direction</label>
+                  <select id="preview-design-pack" value={form.designPack} onChange={e=>setForm({...form,designPack:getDesignPackId(e.target.value)||""})} className="mt-2 min-h-11 w-full border border-[#dfe2ea] bg-white px-3 text-sm text-[#141821]">
+                    <option value="">Automatic — match the business</option>{DESIGN_PACK_LIST.map(pack=><option key={pack.id} value={pack.id}>{pack.label}</option>)}
+                  </select>
+                  <p className="mt-2 text-xs text-[#5f6673]">Your selected direction changes layout, typography and section rhythm. Existing-site previews retain source branding and evidence. <Link to="/design-lab" target="_blank" rel="noopener noreferrer" className="underline">Compare live design studies</Link>.</p>
+                </div>
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                   <div className="max-w-xl">
                     <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#5746e8]">Brand colours</p>
@@ -2337,6 +2355,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
               </div>
             </div>
 
+            {quickConcept && quickDesigns.length>1 && <div className="mt-6 flex flex-wrap gap-2" aria-label="Compare website concepts">{quickDesigns.map((concept,i)=><button type="button" key={i} aria-pressed={generatedWebsite.theme.designPackId===concept.theme.designPackId} onClick={()=>setGeneratedWebsite(concept)} className={"border px-4 py-3 text-sm "+(generatedWebsite.theme.designPackId===concept.theme.designPackId?"bg-white text-slate-900":"border-white/30 text-white")}>{DESIGN_PACKS[concept.theme.designPackId!].label}</button>)}</div>}
             <div className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#f6f7fb] shadow-[0_30px_90px_-45px_rgba(0,0,0,.85)]">
               <div className="flex flex-col gap-3 border-b border-[#dfe2ea] bg-white px-4 py-3 text-[#141821] sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
@@ -2375,7 +2394,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
               <div className="bg-[#edf0f5] p-2 sm:p-4">
                 <div className={(previewDevice==="mobile" ? "max-w-[430px] " : previewDevice==="tablet" ? "max-w-[820px] " : "max-w-full ") + (previewExpanded ? "max-h-[92vh] " : "max-h-[980px] ") + "bt-static-preview mx-auto overflow-y-auto bg-white shadow-[0_20px_55px_-35px_rgba(15,23,42,.5)] transition-all"}>
                   <React.Suspense fallback={<div className="grid min-h-[40rem] place-items-center text-[#526071]">Preparing website…</div>}>
-                    <PublicWebsiteRenderer initialData={generatedWebsite} />
+                    <PublicWebsiteRenderer key={designFingerprint(generatedWebsite)} initialData={generatedWebsite} enableRealtime={false} />
                   </React.Suspense>
                 </div>
               </div>
