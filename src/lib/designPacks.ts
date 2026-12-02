@@ -152,6 +152,11 @@ export function recommendDesignPack(input: { industry?: string; goal?: string; p
   pack: DesignPack; rationale: string[];
 } {
   const signal = [input.industry, input.goal, input.personality].filter(Boolean).join(" ").toLowerCase();
+  if (/software|saas|it support|it services|technology/.test(signal)) return {pack: DESIGN_PACKS.technology_product,rationale:["Explain solutions and route customers to a demo."]};
+  if (/restaurant|cafe|hospitality|catering|hotel/.test(signal)) return {pack: DESIGN_PACKS.hospitality_editorial,rationale:["Lead with the experience and a clear reservation or enquiry path."]};
+  if (/photograph|portfolio|creative agency/.test(signal)) return {pack: DESIGN_PACKS.creative_portfolio,rationale:["Show actual work and invite a project enquiry."]};
+  if (/boutique|retail|florist/.test(signal)) return {pack: DESIGN_PACKS.product_showcase,rationale:["Showcase products without inventing commerce availability."]};
+  if (/interior design|luxury|architect/.test(signal)) return {pack: DESIGN_PACKS.luxury_editorial,rationale:["Use deliberate editorial photography and hierarchy."]};
   if (/clinic|medical|healthcare|law|legal|consult|account|corporate|professional|authority|trust/.test(signal)) {
     return { pack: DESIGN_PACKS.editorial_authority, rationale: ["Professional credibility and clarity are primary.", "Editorial proof works better than decorative effects."] };
   }
