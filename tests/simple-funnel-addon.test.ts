@@ -34,7 +34,7 @@ test("billing events are isolated from base website subscriptions", () => {
   assert.equal(isSimpleFunnelSubscriptionEvent("customer.subscription.deleted"), true);
   assert.equal(isSimpleFunnelSubscriptionEvent("invoice.payment_failed"), true);
   assert.equal(isSimpleFunnelSubscriptionEvent("payment_intent.created"), false);
-  const api = readFileSync("api/index.ts", "utf8");
+  const api = readFileSync("server/stripeWebhookRoutes.ts", "utf8");
   const route = readFileSync("server/simpleFunnelAddon.ts", "utf8");
   assert.match(api, /handleSimpleFunnelAddonWebhook\(supabaseAdmin, getStripe, event\)/);
   assert.match(route, /obj\.metadata\?\.type === "simple_funnel_addon"/);

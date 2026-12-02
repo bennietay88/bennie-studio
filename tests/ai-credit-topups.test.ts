@@ -101,7 +101,7 @@ test("migration grants exactly once atomically and only to service_role", async 
 });
 
 test("both paid Checkout completion paths call the shared idempotent top-up handler", async () => {
-  const api = await readFile(new URL("../api/index.ts", import.meta.url), "utf8");
+  const api = await readFile(new URL("../server/stripeWebhookRoutes.ts", import.meta.url), "utf8");
   assert.match(api, /case "checkout\.session\.completed"[\s\S]*applyStripeCreditTopup\(/);
   assert.match(api, /case "checkout\.session\.async_payment_succeeded"[\s\S]*applyStripeCreditTopup\(/);
 });

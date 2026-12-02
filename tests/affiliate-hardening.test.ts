@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const api = readFileSync("api/index.ts", "utf8");
+const webhook = readFileSync("server/stripeWebhookRoutes.ts", "utf8");
 const affiliateRoutes = readFileSync("server/affiliateRoutes.ts", "utf8");
 const adminUserAccessRoutes = readFileSync("server/adminUserAccessRoutes.ts", "utf8");
 const publicLeadCaptureRoutes = readFileSync("server/publicLeadCaptureRoutes.ts", "utf8");
@@ -117,14 +118,14 @@ test("commission recording is atomic and idempotent", () => {
   assert.match(migration, /idempotency_key text/);
   assert.match(migration, /idx_affiliate_referrals_idempotency_key/);
   assert.match(migration, /create or replace function public\.record_affiliate_commission/);
-  assert.match(api, /supabaseAdmin\.rpc\("record_affiliate_commission"/);
-  assert.match(api, /p_idempotency_key: `stripe-checkout:\$\{session\.id\}`/);
-  assert.match(api, /buyerEmail[\s\S]{0,350}affiliateEmail[\s\S]{0,350}isSelfReferral/);
+  assert.match(webhook, /supabaseAdmin\.rpc\("record_affiliate_commission"/);
+  assert.match(webhook, /p_idempotency_key: `stripe-checkout:\$\{session\.id\}`/);
+  assert.match(webhook, /buyerEmail[\s\S]{0,350}affiliateEmail[\s\S]{0,350}isSelfReferral/);
 });
 
 test("closing a CRM lead cannot create affiliate revenue without a verified payment", () => {
   assert.doesNotMatch(leadCrm, /handleAffiliateConversion|affiliate_referrals|saleAmount\s*=\s*100/);
-  assert.match(api, /supabaseAdmin\.rpc\("record_affiliate_commission"/);
+  assert.match(webhook, /supabaseAdmin\.rpc\("record_affiliate_commission"/);
 });
 
 test("payout requests are atomic and affiliates cannot submit arbitrary payout amounts", () => {

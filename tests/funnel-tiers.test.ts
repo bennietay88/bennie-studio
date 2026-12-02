@@ -88,7 +88,7 @@ test("variant analysis only counts observed sessions and respects verified reven
 });
 test("release guards enforce database quota and server-side checkout",()=>{
   const migration=readFileSync("supabase/migrations/20261112200000_unified_funnel_entitlements.sql","utf8");
-  const api=readFileSync("api/index.ts","utf8");
+  const api=readFileSync("server/publicFunnelRoutes.ts","utf8");
   assert.match(migration,/trg_unified_funnel_count/);
   assert.match(migration,/pg_advisory_xact_lock/);
   assert.match(migration,/publish_funnel_safely/);

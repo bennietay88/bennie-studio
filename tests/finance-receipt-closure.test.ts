@@ -25,7 +25,7 @@ test("failed finance lookup or source mismatch cannot silently complete a paymen
  await assert.rejects(createFinanceTransactionWriter(mock({insertError:new Error("WRITE_FAILED")}).db)(payment),/WRITE_FAILED/);
 });
 test("legacy payment paths retain paid gating, canonical receipts and retryable event completion",()=>{
- const api=readFileSync("api/index.ts","utf8");const topup=readFileSync("server/stripeCreditTopups.ts","utf8");
+ const api=readFileSync("server/stripeWebhookRoutes.ts","utf8");const topup=readFileSync("server/stripeCreditTopups.ts","utf8");
  assert.doesNotMatch(api+topup,/\.from\("billing_history"\)/);
  assert.match(api,/type === "credits" \|\| type === "one_time_package"\) && session.payment_status !== "paid"/);
  assert.match(api,/case "checkout.session.async_payment_succeeded"[\s\S]*insertFinanceTransaction\([\s\S]*applyStripeCreditTopup\(/);
