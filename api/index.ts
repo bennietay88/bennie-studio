@@ -2842,7 +2842,7 @@ async function startServer() {
 
   registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,validateBody,getClientIp,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail:input=>sendFunnelEmail(input),UNIFIED_FUNNEL_TIERS_ENABLED});
 
-  app.post("/api/internal/billing/process-cancellations", async (req, res) => {
+  const handlePendingCancellations = async (req: express.Request, res: express.Response) => {
     const cronSecret = process.env.CRON_SECRET;
     if (!cronSecret || req.headers.authorization !== `Bearer ${cronSecret}`) return res.status(401).json({ error: "Unauthorized" });
     try {
@@ -2851,18 +2851,10 @@ async function startServer() {
       console.error("Billing cancellation worker failed", { error: error?.message || error });
       return res.status(500).json({ error: "Billing cancellation worker failed; retry scheduled." });
     }
-  });
-  // Vercel Cron invokes GET; keep the POST variant for manual/internal runners.
-  app.get("/api/internal/billing/process-cancellations", async (req, res) => {
-    const cronSecret = process.env.CRON_SECRET;
-    if (!cronSecret || req.headers.authorization !== `Bearer ${cronSecret}`) return res.status(401).json({ error: "Unauthorized" });
-    try {
-      return res.json({ success: true, ...(await processPendingCancellations()) });
-    } catch (error: any) {
-      console.error("Billing cancellation worker failed", { error: error?.message || error });
-      return res.status(500).json({ error: "Billing cancellation worker failed; retry scheduled." });
-    }
-  });
+  };
+  app.post("/api/internal/billing/process-cancellations", handlePendingCancellations);
+  // Vercel Cron invokes GET; keep POST for manual/internal runners.
+  app.get("/api/internal/billing/process-cancellations", handlePendingCancellations);
   app.get("/api/internal/billing/cancellation-status", async (req, res) => {
     const cronSecret = process.env.CRON_SECRET;
     if (!cronSecret || req.headers.authorization !== `Bearer ${cronSecret}`) return res.status(401).json({ error: "Unauthorized" });
