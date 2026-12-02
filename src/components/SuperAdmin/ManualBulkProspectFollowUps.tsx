@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalOutreachEvidence, type ExternalEvidenceMap } from "./ExternalOutreachEvidence";
+import { salesEmailPermissionBlockReason, describeSalesEmailPermissionBlockReason } from "../../lib/salesAutomation";
 import { AlertTriangle, CheckCircle2, Loader2, Mail, Send, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
@@ -13,6 +14,7 @@ type PreviewRow = ManualBulkFollowUpPreview & {
   requestId: string;
   delivery: "ready" | "skipped" | "sending" | "submitted" | "failed";
   error?: string;
+  permissionReason?: string;
 };
 
 type Props = {
@@ -65,7 +67,9 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
               const payload = await response.json();
               if (!payload.prospect || !Array.isArray(payload.messages)) throw new Error("Current prospect history is incomplete.");
               const preview = prepareManualBulkFollowUp(payload.prospect, payload.messages, overrides, new Date(), { draftOnly: true });
-              return { ...preview, requestId, delivery: preview.kind === "ready" ? "ready" : "skipped" } as PreviewRow;
+              if (payload.prospect.marketing_consent === false && payload.prospect.consent_timestamp) return { ...preview, kind: "skip", requestId, delivery: "skipped", reason: "Recipient permission was withdrawn. No email attempted." } as PreviewRow;
+              const block = salesEmailPermissionBlockReason(payload.prospect);
+              return { ...preview, requestId, delivery: preview.kind === "ready" ? "ready" : "skipped", permissionReason: block ? describeSalesEmailPermissionBlockReason(block) : undefined } as PreviewRow;
             } catch (error: any) {
               return { prospectId: id, name: "Selected prospect", email: "", kind: "skip", reason: error?.message || "Could not verify current prospect history.", requestId, delivery: "skipped" } as PreviewRow;
             }
@@ -95,7 +99,9 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const ready = rows.filter((row) => row.delivery === "ready");
+  const prepared = rows.filter((row) => row.delivery === "ready");
+  const ready = prepared.filter((row) => !row.permissionReason || Boolean(externalRecords[row.email.trim().toLowerCase()]));
+  const permissionReview = prepared.filter((row) => row.permissionReason && !externalRecords[row.email.trim().toLowerCase()]);
   const skipped = rows.filter((row) => row.delivery === "skipped");
   const submitted = rows.filter((row) => row.delivery === "submitted");
   const failed = rows.filter((row) => row.delivery === "failed");
@@ -173,18 +179,19 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
         <DialogHeader className="shrink-0 border-b border-slate-200 px-5 py-5 pr-14 sm:px-7">
           <DialogTitle className="flex items-center gap-2 text-xl font-bold text-slate-950"><Mail className="h-5 w-5 text-indigo-600" /> Send selected follow-ups</DialogTitle>
           <DialogDescription className="leading-6">
-            Review the prepared drafts. Manual outreach does not require a CRM consent record. Before sending, ensure each recipient may be contacted under applicable rules and your provider terms. The server rechecks follow-up timing, suppression and duplicate protection before delivery. Opening this screen never sends emails.
+            Review the prepared drafts. Missing CRM consent does not prevent draft preparation. Before delivery, use saved recipient permission or attach the original independently maintained record. A previous outbound email alone does not establish permission. The server rechecks follow-up timing, suppression and duplicate protection before delivery. Opening this screen never sends emails.
             Prospects without a confirmed earlier email, not yet due, already replied, or closed are skipped.
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7">
           {loading && <div className="flex items-center gap-3 rounded-xl bg-indigo-50 p-4 text-sm font-medium text-indigo-900"><Loader2 className="h-5 w-5 animate-spin" /> Verifying sent history and preparing individual previews…</div>}
           {loadError && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertTriangle className="h-5 w-5 shrink-0" /> {loadError}</div>}
-          {!loading && !finished && !!ready.length && <ExternalOutreachEvidence disabled={sending} emails={ready.map(row => row.email)} onChange={setExternalRecords}/>}
+          {!loading && !finished && !!prepared.length && <ExternalOutreachEvidence disabled={sending} emails={prepared.map(row => row.email)} onChange={setExternalRecords}/>}
           {!!rows.length && (
             <>
               <div className="flex flex-wrap gap-3 text-sm font-medium">
-                <span className="rounded-lg bg-indigo-50 px-3 py-2 text-indigo-800">{ready.length} drafts prepared</span>
+                <span className="rounded-lg bg-indigo-50 px-3 py-2 text-indigo-800">{prepared.length} drafts prepared</span>
+                {!!permissionReview.length && <span className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">{permissionReview.length} awaiting recipient evidence</span>}
                 <span className="rounded-lg bg-slate-100 px-3 py-2 text-slate-700">{skipped.length} skipped</span>
                 {!!submitted.length && <span className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">{submitted.length} submitted</span>}
                 {!!failed.length && <span className="rounded-lg bg-rose-50 px-3 py-2 text-rose-800">{failed.length} failed / needs review</span>}
@@ -198,7 +205,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
                         <p className="break-all text-xs text-slate-500">{row.email || row.prospectId}</p>
                       </div>
                       <span className={"rounded-full px-2.5 py-1 text-xs font-semibold " + (row.delivery === "ready" ? "bg-indigo-100 text-indigo-800" : row.delivery === "submitted" ? "bg-emerald-100 text-emerald-800" : row.delivery === "failed" ? "bg-rose-100 text-rose-800" : "bg-slate-200 text-slate-600")}>
-                        {row.delivery === "ready" ? "Day " + ([3, 5, 8][(row.stage || 1) - 1]) + " · Draft prepared" : row.delivery === "sending" ? "Sending…" : row.delivery === "submitted" ? "Submitted" : row.delivery === "failed" ? "Needs review" : "Skipped"}
+                        {row.delivery === "ready" ? (row.permissionReason && !externalRecords[row.email.trim().toLowerCase()] ? "Draft · Evidence needed" : "Day " + ([3, 5, 8][(row.stage || 1) - 1]) + " · Draft prepared") : row.delivery === "sending" ? "Sending…" : row.delivery === "submitted" ? "Submitted" : row.delivery === "failed" ? "Needs review" : "Skipped"}
                       </span>
                     </div>
                     {row.kind === "ready" ? (
@@ -210,6 +217,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
                         </div>
                       </details>
                     ) : <p className="mt-2 text-xs leading-5 text-slate-600">{row.reason}</p>}
+                    {row.delivery === "ready" && row.permissionReason && !externalRecords[row.email.trim().toLowerCase()] && <p className="mt-2 text-xs text-amber-800">{row.permissionReason} Attach an existing recipient record above to proceed.</p>}
                     {row.error && <p className="mt-2 text-xs font-medium text-rose-800">{row.error} Do not resend until the provider delivery is checked.</p>}
                   </div>
                 ))}

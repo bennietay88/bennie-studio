@@ -88,3 +88,12 @@ test("bulk outreach drafts remain independently reviewable while dispatch enforc
   }
   assert.match(salesRoutes, /error\?\.code === "P0001" && error\?\.message === "prospect is not eligible for outreach"/);
 });
+
+test("follow-up bulk preflight separates prepared drafts from dispatch-ready recipients", () => {
+  const modal = readFileSync("src/components/SuperAdmin/ManualBulkProspectFollowUps.tsx", "utf8");
+  assert.match(modal, /const ready = prepared\.filter\(\(row\) => !row\.permissionReason \|\| Boolean\(externalRecords\[/);
+  assert.match(modal, /awaiting recipient evidence/);
+  assert.match(modal, /marketing_consent === false && payload\.prospect\.consent_timestamp/);
+  assert.match(modal, /emails=\{prepared\.map/);
+  assert.match(modal, /recipientEvidence: externalRecords\[/);
+});
