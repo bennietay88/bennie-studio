@@ -739,6 +739,7 @@ export function ProspectExplorer() {
     const hasSite = Boolean(prospect.domain) && prospect.website_status !== "no_website";
     const params = new URLSearchParams({
       sales: "1", prospectId: String(prospect.id),
+      designPack: "",
       mode: hasSite ? "website" : "business",
       business: String(prospect.name || ""),
       website: hasSite ? (/^https?:\/\//i.test(prospect.domain) ? prospect.domain : `https://${prospect.domain}`) : "",
