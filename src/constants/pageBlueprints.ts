@@ -146,7 +146,7 @@ export const resolveBlueprintPlan = (plan?: string, configuredMaxPages?: number)
 
 export const inferBlueprintNiche = (value?: string) => {
   const raw = (value || "").toLowerCase();
-  if (/restaurant|cafe|bistro|dining|food|menu/.test(raw)) return "restaurant";
+  if (/restaurant|cafe|bistro|dining|food|menu|hotel|hospitality|catering/.test(raw)) return "restaurant";
   if (/clinic|dental|dentist|doctor|medical|health|wellness|spa|physio|therapy/.test(raw)) return "clinic";
   if (/contractor|renovation|repair|cleaning|pest|builder|construction|home service|local service|handyman|plumb|electric|roof|hvac|air[ -]?con|air condition|locksmith|landscap|garden|moving|removal|appliance|garage|painting|flooring|waterproof|carpentr/.test(raw)) return "contractor";
   if (/web agency|website agency|marketing agency|digital agency|web design|website design|web development|lead generation|seo agency|managed website/.test(raw)) return "agency";
@@ -156,7 +156,7 @@ export const inferBlueprintNiche = (value?: string) => {
   if (/real estate|property|realtor|agent|listing/.test(raw)) return "real_estate";
   if (/law|legal|attorney|solicitor/.test(raw)) return "law";
   if (/boutique|retail|shop|fashion|jewelry|commerce/.test(raw)) return "boutique";
-  if (/portfolio|designer|creative|photography|architect/.test(raw)) return "portfolio";
+  if (/portfolio|designer|creative|photograph|architect/.test(raw)) return "portfolio";
   return "consultant";
 };
 
@@ -913,7 +913,7 @@ const buildSectionContent = (
         : undefined,
       description: input.sourceDriven
         ? undefined
-        : `Clear options for ${target} looking for ${service} in ${location}.`,
+        : `Explore ${service} in ${location}. Get in touch to discuss your requirements.`,
       items: getServiceItems(input),
       assetSlots: input.generationMode === "fast" ? undefined : {
         serviceImages: {
@@ -970,7 +970,7 @@ const buildSectionContent = (
       title: `About ${businessName}`,
       text: input.sourceDriven
         ? sourceAboutText || inferredAboutText
-        : `${businessName} helps ${target} in ${location} with ${service}. The approach is clear, practical, and focused on helping every customer understand their options before taking action.\n\nThe website structure is designed to answer common questions and make it easy to enquire without inventing claims the business has not supplied.`,
+        : `${businessName} helps ${target} in ${location} with ${service}. The approach is clear, practical, and focused on helping every customer understand their options before taking action.\n\nContact the team to discuss your requirements, learn more about the service and confirm the details before making a decision.`,
       contentSource: input.sourceDriven && !sourceAboutText ? "inferred" : "source",
       imageUrl: input.storyImageUrl || input.storyFallbackImageUrl || undefined,
       fallbackImageUrl: input.storyFallbackImageUrl || undefined,
@@ -1094,15 +1094,15 @@ const buildSectionContent = (
             : block === "process"
               ? ["Understand your needs", "Recommend the right option", "Confirm the next step", "Follow up clearly"]
               : block === "portfolio"
-                ? ["Selected work", "Customer-supplied project photography", "Verified project details", "Recent highlights"]
+                ? []
                 : block === "highlights"
                   ? [
-                      { title: "Clear proposition", description: `${service} explained around what ${target} need to know.` },
-                      { title: "Evidence before claims", description: input.localProof ? "Business-supplied proof is brought forward in the journey." : "Customer proof slots stay empty until real evidence is supplied." },
-                      { title: "Easy next step", description: `The page keeps ${cta.toLowerCase()} visible without turning every section into a button wall.` },
-                      { title: "Responsive by design", description: "Desktop and mobile use deliberate composition rather than a simple shrink-down." },
+                      { title: "Explore our services", description: `Learn more about ${service} and discuss what you need.` },
+                      { title: "Ask about your requirements", description: `Contact ${businessName} to confirm scope, options and availability.` },
+                      { title: "Plan your next step", description: `Find out how to ${cta.toLowerCase()} and what information to prepare.` },
                     ]
-                  : ["Clear service information", "Trust-focused page flow", "Fast enquiry path", "Mobile-first experience"],
+                  : getServiceItems(input).map(({title,description})=>({title,description})),
+      ...(!sourceDriven && block === "process" ? { interaction: "process_timeline" } : {}),
       assetSlots: block === "portfolio" ? {
         projectImages: {
           source: "customer",
@@ -1111,6 +1111,8 @@ const buildSectionContent = (
         },
       } : undefined,
     };
+    // A portfolio is evidence, not filler. It becomes visible when real items are supplied in the editor.
+    if (block === "portfolio") section.isVisible = false;
   }
 
   if (section.type === "benefits") {
@@ -1119,15 +1121,13 @@ const buildSectionContent = (
       title: `Designed for ${target}`,
       items: block === "values"
         ? [
-            { title: "Clarity first", description: "The offer is easy to understand before visual decoration is added." },
-            { title: "Evidence led", description: "Customer reviews, people, projects, certifications and logos appear only when supplied." },
-            { title: "Useful restraint", description: "Typography, spacing and brand colour carry the design instead of excessive effects." },
-            { title: "Action without pressure", description: `The next step stays visible while the page earns enough trust to support ${cta.toLowerCase()}.` },
+            { title: "Discuss your needs", description: `Tell ${businessName} what you are looking for.` },
+            { title: "Understand the options", description: `Ask about the scope and practical details of ${service}.` },
+            { title: "Confirm the next step", description: `Get in touch to ${cta.toLowerCase()} when you are ready.` },
           ]
         : [
-            { title: "Clear next step", description: `Visitors always know how to ${cta.toLowerCase()}.` },
-            { title: "Less uncertainty", description: "Service details and FAQs help people understand what happens next." },
-            { title: "Local relevance", description: `Content is shaped around ${location} and the customers you want.` },
+            { title: "Service information", description: `Explore ${service} and ask about the options that suit your needs.` },
+            { title: "Practical questions", description: `Contact ${businessName} to confirm requirements and availability.` },
           ],
     };
   }
@@ -1222,6 +1222,7 @@ const buildSectionContent = (
       email: input.contactEmail,
       phone: input.contactPhone,
       whatsapp: input.whatsappNumber,
+      enquiryPrompt: ({education:"Tell us the programme, student age or year level, and preferred start date.",technology:"Describe the service or software you need, your current setup, and the outcome you want.",restaurant:"Share your preferred date, group size and any special requirements.",clinic:"Tell us which service you are enquiring about and how to contact you. Please do not include sensitive medical information.",contractor:"Describe the project, service location and preferred timing.",boutique:"Tell us which product or collection interests you.",portfolio:"Tell us about your project, preferred date and scope."} as Record<string,string>)[inferBlueprintNiche(input.nicheName||"")] || "Tell us what you need and how to contact you.",
     };
   }
 
@@ -1229,10 +1230,11 @@ const buildSectionContent = (
     section.content = {
       ...section.content,
       title: pageBlueprint.ctaType,
-      description: `Choose a time to speak with ${businessName} about ${service}.`,
+      description: `Request a preferred date and time with ${businessName} about ${service}. The business will confirm availability.`,
       buttonText: pageBlueprint.ctaType,
-      calendarTitle: "Available Times",
-      workingHours: "Local business hours",
+      calendarTitle: "Preferred date",
+      workingHours: "",
+      services: (input.services?.filter(Boolean).length ? input.services : [service]),
       location,
     };
     if (input.sourceDriven) section.isVisible = false;
