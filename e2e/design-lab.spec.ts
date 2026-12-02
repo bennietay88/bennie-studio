@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 const industries=["renovation","dental","accounting","restaurant","software","wellness","photography","retail","education","it"];
+const layouts:Record<string,string[]>={renovation:["conversion","cinematic","bold"],dental:["clinical","editorial","minimal"],accounting:["editorial","minimal","enterprise"],restaurant:["hospitality","organic","cinematic"],software:["product","enterprise","minimal"],wellness:["organic","cinematic","clinical"],photography:["portfolio","bold","cinematic"],retail:["collection","cinematic","organic"],education:["organic","bold","editorial"],it:["enterprise","product","conversion"]};
 test("design lab compares actual renderer outputs",async({page})=>{
  await page.goto("/design-lab");
  await expect(page.getByRole("heading",{name:"One business brief. Three design directions."})).toBeVisible();
@@ -21,7 +22,33 @@ for(const industry of industries)for(const index of [0,1,2]){
   await page.evaluate(()=>document.fonts.ready);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
   await expect(renderer).not.toContainText(/Evidence before claims|Customer proof slots stay empty|The website structure is designed to answer/);
-  await expect(renderer.locator("h1").first()).toBeVisible();
+  const hero=renderer.locator("[data-pack-hero]");
+  await expect(hero).toHaveAttribute("data-pack-hero",layouts[industry][index]);
+  await expect(page.getByRole("dialog",{name:"Cookie preferences",exact:false})).toHaveCount(0);
+  const heading=hero.locator("h1");
+  await expect(heading).toBeVisible();
+  await expect(heading).not.toContainText(/for customers$|for clients$|Business Website Ready/i);
+  const dimensions=await heading.evaluate(el=>{const r=el.getBoundingClientRect();const style=getComputedStyle(el);return {font:parseFloat(style.fontSize),left:r.left,right:r.right,scroll:el.scrollWidth,client:el.clientWidth,viewport:document.documentElement.clientWidth};});
+  expect(dimensions.font).toBeLessThanOrEqual(dimensions.viewport<760?43:70);
+  expect(dimensions.left).toBeGreaterThanOrEqual(-1);
+  expect(dimensions.right).toBeLessThanOrEqual(dimensions.viewport+1);
+  expect(dimensions.scroll-dimensions.client).toBeLessThanOrEqual(2);
+  const photo=hero.locator("img");
+  await expect(photo).toBeVisible();
+  await expect.poll(()=>photo.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const brand=renderer.locator("nav .bt-pack-brand-name").first();
+  await expect(brand).toBeVisible();
+  expect(await brand.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
+  const ctas=renderer.locator("[data-pack-cta], [data-pack-nav-cta]");
+  for(const button of await ctas.all()){
+    if(!await button.isVisible())continue;
+    const ratio=await button.evaluate(el=>{
+      const style=getComputedStyle(el);
+      const luminance=(value:string)=>{const values=value.match(/[\d.]+/g)?.slice(0,3).map(Number)||[0,0,0];return values.reduce((sum,n,i)=>{const c=n/255;return sum+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4)},0)};
+      const a=luminance(style.color), b=luminance(style.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  }
   const broken=await renderer.locator("img").evaluateAll(images=>images.filter(node=>{const img=node as HTMLImageElement;return img.complete&&img.naturalWidth===0&&Boolean(img.currentSrc);}).map(node=>(node as HTMLImageElement).currentSrc));
   expect(broken).toEqual([]);
   expect(overflow).toBeLessThanOrEqual(2);
