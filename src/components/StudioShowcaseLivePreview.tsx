@@ -6,9 +6,9 @@ import React from "react";
 import { Link, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowRight, CalendarDays, Check, MapPin, ShieldCheck } from "lucide-react";
-import { STUDIO_SHOWCASES } from "./StudioCaseStudyDetail";
+import { STUDIO_SHOWCASES } from "../lib/studioShowcaseDefaults";
 import { PublicSiteFooter, PublicSiteHeader } from "./PublicSiteChrome";
-import { useStudioShowcaseCms, mergeCmsValue } from "../lib/studioShowcaseCms";
+import { useStudioShowcaseCms, useStudioPortfolioCatalog, mergeCmsValue } from "../lib/studioShowcaseCms";
 
 export type DemoContent = {
   brand: string;
@@ -535,6 +535,11 @@ function LegacyDemoArtwork({ slug, content, theme }: { slug: string; content: De
 export default function StudioShowcaseLivePreview() {
   const { slug, page } = useParams();
   const cms = useStudioShowcaseCms();
+  const catalog=useStudioPortfolioCatalog();
+  const [sampleService,setSampleService]=React.useState(0);
+  const [sampleNote,setSampleNote]=React.useState("");
+  const [sampleSummary,setSampleSummary]=React.useState(false);
+  React.useEffect(()=>{setSampleService(0);setSampleNote("");setSampleSummary(false);},[slug,page]);
   const baseStudy = STUDIO_SHOWCASES.find((item) => item.slug === slug);
   const config = slug ? cms[slug] : undefined;
   const study = baseStudy ? mergeCmsValue(baseStudy, config?.study) : undefined;
@@ -543,8 +548,8 @@ export default function StudioShowcaseLivePreview() {
   const pages = ["home", "services", "about", "contact"] as const;
   const currentPage = pages.includes((page || "home") as typeof pages[number]) ? ((page || "home") as typeof pages[number]) : "home";
 
-  if (!study || !content || !niche) {
-    return <main className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><div className="brand-shell py-24"><h1>Page not found.</h1><Link to="/case-studies">Browse case studies <ArrowRight className="ml-2 inline" size={16}/></Link></div><PublicSiteFooter/></main>;
+  if (!study || !content || !niche || !catalog.some(item=>item.slug===slug&&item.published)) {
+    return <main className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><div className="brand-shell py-24"><h1>Page not found.</h1><Link target="_top" to="/case-studies">Browse case studies <ArrowRight className="ml-2 inline" size={16}/></Link></div><PublicSiteFooter/></main>;
   }
 
   const previewPath = "/case-studies/showcase/" + study.slug + "/preview";
@@ -568,6 +573,7 @@ export default function StudioShowcaseLivePreview() {
       <meta name="robots" content="noindex, follow"/>
     </Helmet>
 
+    <div className="bg-slate-900 px-4 py-2 text-center text-xs !text-white">Interactive design study · Fictional business · Not an active service</div>
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8 lg:px-12">
         <Link to={previewPath} className="max-w-[13rem]"><span className="block text-lg font-bold tracking-tight" style={{color:theme}}>{content.brand}</span><span className="mt-0.5 block text-[11px] text-slate-500">{content.tagline}</span></Link>
@@ -604,11 +610,12 @@ export default function StudioShowcaseLivePreview() {
     </main> : null}
 
     {currentPage === "contact" ? <main>
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1fr_.8fr] lg:items-center lg:px-12"><div><p className="text-xs font-bold uppercase tracking-[.16em]" style={{color:theme}}>Contact</p><h1 className="mt-4 max-w-2xl text-4xl font-semibold tracking-tight text-slate-950 sm:text-6xl">{niche.contact.title}</h1><p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">{niche.contact.copy}</p><Link to={"/generate-preview?industry="+study.industry} className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold text-white" style={{backgroundColor:theme,color:accentInk}}>Get a preview for my business <ArrowRight size={16}/></Link><p className="mt-4 text-sm text-slate-500">Share your goals and the best way to reach you to begin.</p></div><div className="rounded-3xl bg-[#f7f8fa] p-8 sm:p-10"><h2 className="text-xl font-semibold text-slate-900">What happens next?</h2><div className="mt-6 space-y-5">{content.steps.map((step,index)=><div className="flex gap-4" key={step.title}><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{backgroundColor:theme,color:accentInk}}>0{index+1}</span><div><h3 className="font-semibold text-slate-900">{step.title}</h3><p className="mt-1 text-sm leading-6 text-slate-600">{step.copy}</p></div></div>)}</div></div></section>
+      <section className="mx-auto max-w-5xl px-5 pt-10 sm:px-8"><form onSubmit={event=>{event.preventDefault();setSampleSummary(true);}} className="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 sm:p-8" aria-label="Sample enquiry"><h2 className="text-2xl font-bold text-slate-950">Try a sample enquiry</h2><p className="text-sm text-slate-600">Demo only. Nothing is sent or stored. Do not enter personal information.</p><label className="grid gap-2 text-sm font-semibold">Choose a service<select value={sampleService} onChange={event=>{setSampleService(Number(event.target.value));setSampleSummary(false);}} className="min-h-11 rounded border border-slate-300 bg-white p-3">{content.services.map((service,index)=><option key={index} value={index}>{service.name}</option>)}</select></label><label className="grid gap-2 text-sm font-semibold">A few words about your project (optional)<textarea value={sampleNote} onChange={event=>{setSampleNote(event.target.value);setSampleSummary(false);}} maxLength={500} rows={3} className="rounded border border-slate-300 p-3"/></label><button type="submit" className="min-h-11 justify-self-start rounded-md px-5 py-3 font-semibold" style={{background:theme,color:accentInk}}>Preview enquiry summary</button>{sampleSummary&&<div role="status" className="rounded bg-slate-100 p-4 text-sm text-slate-900"><strong>{content.services[sampleService]?.name}</strong><p className="mt-2 whitespace-pre-wrap break-words">{sampleNote||"No additional details provided"}</p><p className="mt-2">Preview only — nothing has been submitted.</p></div>}</form></section>
+      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1fr_.8fr] lg:items-center lg:px-12"><div><p className="text-xs font-bold uppercase tracking-[.16em]" style={{color:theme}}>Contact</p><h1 className="mt-4 max-w-2xl text-4xl font-semibold tracking-tight text-slate-950 sm:text-6xl">{niche.contact.title}</h1><p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">{niche.contact.copy}</p><Link target="_top" to={"/generate-preview?industry="+study.industry} className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold text-white" style={{backgroundColor:theme,color:accentInk}}>Get a preview for my business <ArrowRight size={16}/></Link><p className="mt-4 text-sm text-slate-500">Share your goals and the best way to reach you to begin.</p></div><div className="rounded-3xl bg-[#f7f8fa] p-8 sm:p-10"><h2 className="text-xl font-semibold text-slate-900">What happens next?</h2><div className="mt-6 space-y-5">{content.steps.map((step,index)=><div className="flex gap-4" key={step.title}><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{backgroundColor:theme,color:accentInk}}>0{index+1}</span><div><h3 className="font-semibold text-slate-900">{step.title}</h3><p className="mt-1 text-sm leading-6 text-slate-600">{step.copy}</p></div></div>)}</div></div></section>
       <section className="border-y border-slate-200 bg-[#f7f8fa]"><div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20 lg:px-12"><p className="text-xs font-bold uppercase tracking-[.16em]" style={{color:theme}}>Before you contact us</p><h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">{niche.contact.prepareTitle}</h2><div className="mt-10 grid gap-4 md:grid-cols-3">{niche.contact.prepare.map((item,index)=><article key={item.title} className="rounded-2xl border border-slate-200 bg-white p-6"><span className="text-xs font-bold" style={{color:theme}}>0{index+1}</span><h3 className="mt-5 text-lg font-semibold text-slate-900">{item.title}</h3><p className="mt-3 text-sm leading-7 text-slate-600">{item.copy}</p></article>)}</div></div></section>
       <section className="mx-auto max-w-4xl px-5 py-16 sm:px-8 sm:py-20"><h2 className="text-3xl font-semibold tracking-tight text-slate-950">Questions before you get in touch?</h2><div className="mt-8 divide-y divide-slate-200 border-y border-slate-200">{niche.contact.questions.map((item)=><details key={item.question} className="py-5"><summary className="cursor-pointer list-none font-semibold text-slate-900">{item.question}<span className="float-right text-xl" style={{color:theme}}>+</span></summary><p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">{item.answer}</p></details>)}</div></section>
     </main> : null}
 
-    <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-xs text-slate-500 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12"><span>{content.brand}</span><div className="flex flex-wrap gap-5"><Link to={detailPath} className="font-semibold text-slate-700 hover:text-slate-950">Case study details</Link><Link to="/case-studies" className="font-semibold text-slate-700 hover:text-slate-950">All case studies</Link></div></div></footer>
+    <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-xs text-slate-500 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12"><span>{content.brand}</span><div className="flex flex-wrap gap-5"><Link target="_top" to={detailPath} className="font-semibold text-slate-700 hover:text-slate-950">Case study details</Link><Link target="_top" to="/case-studies" className="font-semibold text-slate-700 hover:text-slate-950">All case studies</Link></div></div></footer>
   </div>;
 }

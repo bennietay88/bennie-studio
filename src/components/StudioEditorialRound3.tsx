@@ -4,11 +4,12 @@ import { ArrowRight, ArrowUpRight, Check, Globe2, MonitorSmartphone, ShieldCheck
 import type { PlatformCmsPage } from "../lib/platformSiteCms";
 import { useStudioPortfolioCatalog } from "../lib/studioShowcaseCms";
 import { PortfolioShowcaseCard, PortfolioShowcaseVisual } from "./PortfolioShowcaseVisual";
+import { portfolioDemoSlug } from "../lib/studioInteractiveDemos";
 import "../styles/studioEditorialRound3.css";
 
 const previewPath = "/generate-preview";
 
-function StudioBrowser({ slug, title, children }: { slug?: string; title: string; children: React.ReactNode }) {
+function StudioBrowser({ slug, liveSlug, title, children }: { slug?: string; liveSlug?: string; title: string; children: React.ReactNode }) {
   const frame = <div className="s32-browser">
     <div className="s32-browser-toolbar">
       <span className="s32-browser-dots" aria-hidden="true"><i/><i/><i/></span>
@@ -17,7 +18,7 @@ function StudioBrowser({ slug, title, children }: { slug?: string; title: string
     </div>
     <div className="s32-browser-visual">{children}</div>
   </div>;
-  return slug ? <Link className="s32-browser-link" to={`/case-studies/showcase/${slug}`} aria-label={`Explore ${title} website design study`}>{frame}</Link> : frame;
+  return slug ? <Link className="s32-browser-link" to={liveSlug?`/case-studies/showcase/${liveSlug}/preview`:`/case-studies/showcase/${slug}`} aria-label={liveSlug?`Open ${title} live website`:`Explore ${title} website design study`}>{frame}</Link> : frame;
 }
 
 const processSteps = [
@@ -121,8 +122,8 @@ export function WorkStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         </div>
         <div className="s32-featured-work">
           {featured ? <>
-            <StudioBrowser slug={featured.slug} title={featured.title}><PortfolioShowcaseVisual item={featured} priority /></StudioBrowser>
-            <div className="s32-featured-caption"><div><span>Featured direction</span><strong>{featured.title}</strong><p>{featured.category} · {featured.style}</p></div><Link to={`/case-studies/showcase/${featured.slug}`} aria-label={`Explore ${featured.title} design study`}><ArrowUpRight size={23} aria-hidden="true"/></Link></div>
+            <StudioBrowser slug={featured.slug} liveSlug={portfolioDemoSlug(featured.slug,featured.livePreviewSlug)} title={featured.title}><PortfolioShowcaseVisual item={featured} priority /></StudioBrowser>
+            <div className="s32-featured-caption"><div><span>Featured direction</span><strong>{featured.title}</strong><p>{featured.category} · {featured.style}</p></div><Link to={`/case-studies/showcase/${featured.slug}`} aria-label={`Explore ${featured.title} design study`} className="text-sm font-semibold">Case study <ArrowUpRight size={18} aria-hidden="true"/></Link></div>
           </> : <div className="s32-featured-empty"><Globe2 size={32} aria-hidden="true"/><p>Website design studies will appear here when published.</p></div>}
         </div>
       </div>
@@ -130,7 +131,7 @@ export function WorkStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
 
     <section id="industry-examples" className="s32-portfolio-section" aria-labelledby="s32-collection-title">
       <div className="brand-shell">
-        <div className="s32-collection-heading"><div><p className="s32-eyebrow">The collection</p><h2 id="s32-collection-title">Explore the work by business or style.</h2></div><p>Open any design study to inspect its layout and conversion choices. Where a live interactive demo exists, you can explore it from the study.</p></div>
+        <div className="s32-collection-heading"><div><p className="s32-eyebrow">The collection</p><h2 id="s32-collection-title">Explore the work by business or style.</h2></div><p>Open a live website to navigate its pages and try its interactions. Read the case study to understand the design decisions.</p></div>
         <div className="s32-portfolio-toolbar" aria-label="Portfolio filters">
           <label>Industry<select aria-label="Filter by industry" value={industry} onChange={e=>setIndustry(e.target.value)}><option value="all">All industries</option>{industries.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
           <label>Visual style<select aria-label="Filter by visual style" value={style} onChange={e=>setStyle(e.target.value)}><option value="all">All styles</option>{styles.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
