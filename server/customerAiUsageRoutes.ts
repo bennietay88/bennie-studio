@@ -66,8 +66,8 @@ export function registerCustomerAiUsageRoutes({ app, authenticate, aiAccessGuard
       if (dailyError || logsError) return res.status(503).json({ error: "Failed to fetch usage data" });
       res.setHeader?.("Cache-Control", "private, no-store");
       res.json({
-        topupsEnabled: (await refreshLaunchFlags()).ai_credit_topups_enabled,
-        balance: balance || defaultBalance,
+        topupsEnabled: (await refreshLaunchFlags()).ai_credit_topups_enabled && process.env.AI_PURCHASED_CREDITS_ENABLED === "true",
+        balance: { ...(balance || defaultBalance), purchased_credits_remaining: Number(balance?.purchased_credits_remaining || 0), available_credits: Number((balance || defaultBalance).credits_remaining || 0) + Number(balance?.purchased_credits_remaining || 0) },
         plan: (subscription as any)?.plans || null,
         dailyUsage: daily || { request_count: 0, credits_used: 0, chatgpt_action_count: 0 },
         recentLogs: logs || []

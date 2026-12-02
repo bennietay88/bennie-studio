@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { queryCurrentAiSubscription } from "./aiEntitlement.js";
 
 export function isCreditCheckout(type: unknown, priceId: unknown): boolean {
   return type === "credits" || (typeof priceId === "string" && priceId.toLowerCase().includes("credits"));
@@ -87,7 +88,7 @@ export function registerCustomerCheckoutRoutes(deps: Dependencies) {
         await assertBusinessAdminAccess(req.user.id, businessId);
         const { data: checkoutBusiness } = await supabaseAdmin
           .from("businesses")
-          .select("id,commercial_term_months,commercial_market,onboarding_steps")
+          .select("id,owner_id,commercial_term_months,commercial_market,onboarding_steps")
           .eq("id", businessId)
           .maybeSingle();
         const businessMarket = checkoutBusiness?.commercial_market
@@ -233,7 +234,28 @@ export function registerCustomerCheckoutRoutes(deps: Dependencies) {
           return res.status(400).json({ error: "Confirm the current scope and Terms of Service before checkout." });
         }
   
+        let creditSnapshot: {creditOwnerId:string;creditPriceId:string;credits:string} | null = null;
+        if (isCreditCheckout(checkoutBody.type, priceId)) {
+          // Separate release gate until purchased-credit policy and sandbox are accepted.
+          if (process.env.AI_PURCHASED_CREDITS_ENABLED !== "true" || !launchFlags.customer_ai_controls) return res.status(403).json({error:"AI_CREDIT_TOPUPS_DISABLED"});
+          if (checkoutBusiness?.owner_id !== req.user.id || couponId || productSlug || planId) return res.status(400).json({error:"AI_CREDIT_CHECKOUT_SCOPE_INVALID"});
+          const [{data:setting,error:settingError},{data:balance,error:balanceError},{data:sub,error:subError}] = await Promise.all([
+            supabaseAdmin.from("settings").select("content").eq("id","credit_bundles").maybeSingle(),
+            supabaseAdmin.from("ai_credit_balances").select("id").eq("user_id",req.user.id).maybeSingle(),
+            queryCurrentAiSubscription(supabaseAdmin,req.user.id),
+          ]);
+          if(settingError||balanceError||subError) throw settingError||balanceError||subError;
+          const bundles=Array.isArray(setting?.content?.bundles)?setting.content.bundles:[];
+          const bundle=bundles.find((row:any)=>row?.priceId===priceId);
+          const credits=Number(bundle?.amount);
+          if(!bundle||!Number.isSafeInteger(credits)||credits<1||credits>1_000_000||!balance||Number(sub?.plans?.monthly_credit_limit||0)<=0) return res.status(400).json({error:"AI_CREDIT_CHECKOUT_UNAVAILABLE"});
+          creditSnapshot={creditOwnerId:req.user.id,creditPriceId:priceId,credits:String(credits)};
+        }
         const stripe = await getStripe();
+        if(creditSnapshot){
+          const livePrice=await stripe.prices.retrieve(priceId);
+          if(!livePrice.active||livePrice.recurring||!Number.isInteger(livePrice.unit_amount)||livePrice.unit_amount<=0) return res.status(400).json({error:"AI_CREDIT_PRICE_INVALID"});
+        }
   
         // Fail closed if the configured catalogue no longer matches the live
         // Stripe objects. This prevents a stale/mis-currency price from being
@@ -296,6 +318,7 @@ export function registerCustomerCheckoutRoutes(deps: Dependencies) {
           cancel_url: `${publicAppUrl()}/checkout/cancel?plan=${encodeURIComponent(resolvedProductSlug || planId || "")}&billing=${billingCycle}`,
           metadata: {
             businessId,
+            ...(creditSnapshot || {}),
             planId: planId || "",
             productSlug: resolvedProductSlug || "",
             billingCycle,
@@ -376,7 +399,7 @@ export function registerCustomerCheckoutRoutes(deps: Dependencies) {
             },
           };
           sessionOptions.metadata.adminGrantedTrialDays = "14";
-        } else if (!business?.stripe_subscription_id && !resolvedProductSlug) {
+        } else if (sessionOptions.mode === "subscription" && !business?.stripe_subscription_id && !resolvedProductSlug) {
           if (trialEnd) {
             sessionOptions.subscription_data = {
               ...(sessionOptions.subscription_data || {}),

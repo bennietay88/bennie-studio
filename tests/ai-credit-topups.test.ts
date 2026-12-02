@@ -105,3 +105,6 @@ test("both paid Checkout completion paths call the shared idempotent top-up hand
   assert.match(api, /case "checkout\.session\.completed"[\s\S]*applyStripeCreditTopup\(/);
   assert.match(api, /case "checkout\.session\.async_payment_succeeded"[\s\S]*applyStripeCreditTopup\(/);
 });
+
+test("unconfigured price cannot grant metadata-specified credits",async()=>{const state=mockDb({setting:{content:{bundles:[]}}});await assert.rejects(applyStripeCreditTopup(state.db,session,eventId,async()=>({data:[{price:{id:"price_unknown"},quantity:1}]})),/CREDIT_TOPUP_PRICE_UNCONFIGURED/);assert.equal(state.calls.some(c=>c.method==="rpc"),false);});
+test("signed credit snapshot must agree with the purchased price",async()=>{const state=mockDb();await assert.rejects(applyStripeCreditTopup(state.db,{...session,metadata:{...session.metadata,creditPriceId:"price_other"}},eventId,async()=>({data:[{price:{id:"price_credits_25"},quantity:1}]})),/CREDIT_TOPUP_SNAPSHOT_MISMATCH/);});

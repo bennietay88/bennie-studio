@@ -57,10 +57,14 @@ test("warm public navigation records transition to a visible route heading",asyn
  await page.goto("/",{waitUntil:"domcontentloaded"});
  await expect(page.locator("#root").getByRole("heading",{level:1}).first()).toBeVisible();
  const pricing=page.getByRole("link",{name:"Pricing",exact:true}).first();
+ await pricing.scrollIntoViewIfNeeded();
+ const previousHeading=await page.locator("#root").getByRole("heading",{level:1}).first().innerText();
  const started=Date.now();
  await pricing.click();
  await expect(page).toHaveURL(/\/pricing\/?$/);
- await expect(page.locator("#root").getByRole("heading",{level:1}).first()).toBeVisible();
+ const nextHeading=page.locator("#root").getByRole("heading",{level:1}).first();
+ await expect(nextHeading).toBeVisible();
+ await expect(nextHeading).not.toHaveText(previousHeading);
  const elapsed=Date.now()-started;
  console.log("P1_WARM_NAVIGATION "+JSON.stringify({project:test.info().project.name,durationMs:elapsed}));
  await test.info().attach("warm-navigation",{body:JSON.stringify({durationMs:elapsed}),contentType:"application/json"});

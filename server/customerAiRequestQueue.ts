@@ -25,7 +25,8 @@ export function captureAiResponse() {
  return {state,res};
 }
 const columns="id,user_id,request_id,project_id,feature_key,payload_hash,status,result,last_error,created_at,completed_at";
-function publicStatus(row:any) {
+export function publicStatus(row:any) {
+ if(row.status==="completed"&&row.completed_at&&Date.parse(row.completed_at)<=Date.now()-86_400_000) return {id:row.id,requestId:row.request_id,status:"expired",result:null,error:"AI_RESULT_EXPIRED",createdAt:row.created_at,completedAt:row.completed_at};
  return {id:row.id,requestId:row.request_id,status:row.status,result:row.status==="completed"?row.result:null,error:["failed","expired","refund_pending"].includes(row.status)?row.last_error:null,createdAt:row.created_at,completedAt:row.completed_at};
 }
 function dispatchConfigured(){return Boolean(process.env.QSTASH_TOKEN&&getJobWorkerSecret()&&getWorkerBaseUrl());}
@@ -110,6 +111,7 @@ export function registerCustomerAiQueueRoutes({app,supabaseAdmin:db,authenticate
     p_feature_key:body.feature_key,p_payload:body,p_payload_hash:hash,
    });
    if(error)throw error;
+   if(admission?.error==="AI_ACCOUNT_CLOSING")return res.status(409).json({error:admission.error});
    if(admission?.error==="AI_QUEUE_CAPACITY")return res.status(429).json({error:"AI queue capacity reached. Finish existing requests before starting another."});
    if(admission?.error==="AI_REQUEST_IDENTITY_MISMATCH")return res.status(409).json({error:admission.error});
    if(admission?.success!==true)throw Error("AI_QUEUE_ADMISSION_FAILED");

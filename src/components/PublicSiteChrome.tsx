@@ -10,7 +10,6 @@ import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { BENNIE_ECOSYSTEM_LINKS } from "../constants/businessEcosystem";
 import { trackPublicEvent } from "../lib/publicTracking";
-import { Button } from "./ui/button";
 import { usePublishedPlatformCms } from "../lib/platformSiteCms";
 
 const publicNavItems = [
@@ -146,9 +145,9 @@ export function PublicSiteHeader() {
         </div>
 
         {!user && location.pathname !== "/generate-preview" ? (primaryExternal ? <a href={primaryHref} target="_blank" rel="noreferrer" className="ml-auto hidden min-h-10 sm:inline-flex items-center justify-center bg-[#1D4ED8] px-3 py-2 text-xs font-semibold text-white xl:hidden" onClick={() => trackPublicEvent({eventType:"sales_cta_clicked",label:`Mobile header ${primaryLabel}`,target:primaryHref})}>{primaryLabel} ↗</a> : <Link to={primaryHref} className="ml-auto hidden min-h-10 sm:inline-flex items-center justify-center bg-[#1D4ED8] px-3 py-2 text-xs font-semibold text-white xl:hidden" onClick={() => trackPublicEvent({eventType:"sales_cta_clicked",label:`Mobile header ${primaryLabel}`,target:primaryHref})}>{primaryLabel} ↗</Link>) : null}
-        <Button ref={mobileTriggerRef} type="button" variant="ghost" size="icon" onClick={() => setMobileOpen(true)} className="shrink-0 xl:hidden" aria-label="Open navigation menu" aria-expanded={mobileOpen} aria-controls="public-mobile-navigation">
+        <button ref={mobileTriggerRef} type="button" onClick={() => setMobileOpen(true)} className="inline-flex size-10 items-center justify-center rounded-xl shrink-0 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 xl:hidden" aria-label="Open navigation menu" aria-expanded={mobileOpen} aria-controls="public-mobile-navigation">
           <Menu className="h-5 w-5" />
-        </Button>
+        </button>
       </nav>
 
       {mobileOpen && typeof document !== "undefined" ? createPortal(
@@ -156,7 +155,7 @@ export function PublicSiteHeader() {
           <div ref={mobileDialogRef} tabIndex={-1} id="public-mobile-navigation" role="dialog" aria-modal="true" aria-label="Navigation menu" className="absolute right-0 top-0 flex h-dvh w-[min(92vw,390px)] flex-col overflow-y-auto overscroll-contain bg-white p-6 shadow-2xl focus:outline-none" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-[#e5e7ef] pb-5">
               <span className="text-lg font-semibold tracking-[-0.03em] text-[#0d1426]">Bennie Studio</span>
-              <Button ref={mobileCloseRef} type="button" variant="ghost" size="icon" onClick={() => setMobileOpen(false)} aria-label="Close navigation menu"><X className="h-5 w-5" /></Button>
+              <button ref={mobileCloseRef} type="button" className="inline-flex size-10 items-center justify-center rounded-xl hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => setMobileOpen(false)} aria-label="Close navigation menu"><X className="h-5 w-5" /></button>
             </div>
             <div className="flex flex-col py-4">
               {navigation.map((item) => {
