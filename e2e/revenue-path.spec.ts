@@ -456,9 +456,14 @@ test("routes homepage plan cards to the intended pricing details", async ({ page
   await page.route("**/api/platform-events", (route) => json(route, { success: true }));
 
   await page.goto("/");
-  await page.locator("article").filter({ has: page.getByRole("heading", { name: "Website Growth", exact: true }) }).getByRole("link", { name: /Review Website Growth plan details/i }).click();
+  const homepageCard = page.locator("#plans article").filter({ has: page.getByRole("heading", { name: "Website Growth", exact: true }) });
+  await expect(homepageCard).toHaveCount(1);
+  await homepageCard.getByRole("link", { name: /Review Website Growth plan details/i }).click();
   await expect(page).toHaveURL(/\/pricing#plan-website-growth$/);
-  await expect(page.getByRole("heading", { name: "Website Growth", exact: true })).toBeVisible();
+  const pricingCard = page.locator('article[data-plan-slug="website-growth"]');
+  await expect(pricingCard).toHaveCount(1);
+  await expect(pricingCard.getByRole("heading", { name: "Website Growth", exact: true })).toBeVisible();
+  await expect(page.locator('#plan-website-growth[data-plan-anchor="website-growth"]')).toHaveCount(1);
 });
 
 test("pricing checkout reaches Stripe before signup for a new customer", async ({ page }) => {

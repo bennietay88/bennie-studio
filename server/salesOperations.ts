@@ -770,7 +770,7 @@ export async function sendDirectProspectOutreach(
     // Preserve known withdrawals and leave automated/campaign eligibility intact.
     if (prospect.marketing_consent === false && prospect.consent_timestamp) throw new Error("CONTACT_SUPPRESSED");
     if (!manualProspectEmail && !externalEvidence && prospect.marketing_consent !== true) throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason: "recipient_consent_missing_or_not_bound_to_address" });
-    const permissionBlockReason = !input.replyToMessageId ? (externalEvidence
+    const permissionBlockReason = !input.replyToMessageId && (!manualProspectEmail || externalEvidence) ? (externalEvidence
       ? salesEmailPermissionBlockReason({ ...prospect, ...externalEvidence }, new Date(now))
       : salesEmailPermissionBlockReason(prospect, new Date(now))) : null;
     if (permissionBlockReason) {
@@ -789,7 +789,7 @@ export async function sendDirectProspectOutreach(
     if (suppression) throw new Error("CONTACT_SUPPRESSED");
   }
 
-  // Every marketing send is consent-gated, including manually initiated outreach.
+  // Explicit manual outreach is distinct from consent-gated automated outreach.
   // A manual follow-up is allowed only after confirmed prior sends and its
   // 3/2/3-day interval; never accept a guessed CRM status as send authority.
   if (followUpStage) {
@@ -963,12 +963,12 @@ export async function sendDirectProspectOutreach(
       actorId: input.actorId,
       // Server verification is separate from the original recipient consent record.
       manualProspectEmail,
-      recipientPermissionVerified: input.channel === "email" && !replyToMessageId && (externalEvidence
+      recipientPermissionVerified: input.channel === "email" && !replyToMessageId && (!manualProspectEmail || Boolean(externalEvidence)) && (externalEvidence
         ? !salesEmailPermissionBlockReason({ ...prospect, ...externalEvidence }, new Date(now))
         : !salesEmailPermissionBlockReason(prospect, new Date(now))),
       ...(externalEvidence ? { permissionSource: "external_record", permissionRecipient: externalEvidence.consent_email, permissionConsentTimestamp: externalEvidence.consent_timestamp,
         permissionEvidenceHash: createHash("sha256").update(JSON.stringify(externalEvidence)).digest("hex") } : {}),
-      permissionVerifiedAt: input.channel === "email" && !replyToMessageId ? now : null,
+      permissionVerifiedAt: input.channel === "email" && !replyToMessageId && (!manualProspectEmail || externalEvidence) ? now : null,
       observation: input.observation || null,
       templateId: input.templateId || null,
       experimentId: experimentIdentity?.id || null,

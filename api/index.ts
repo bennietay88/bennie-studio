@@ -1398,7 +1398,12 @@ async function startServer() {
     const unsubscribeUrl = `${publicAppUrl()}/api/public/unsubscribe/${message.unsubscribe_token}`;
     const html = `<div style="font-family:Arial,sans-serif;line-height:1.65;color:#172033">${escapeHtml(message.body_text).replace(/\n/g, "<br>")}<p style="margin-top:24px;font-size:12px;color:#64748b"><a href="${unsubscribeUrl}">Stop receiving these emails</a></p></div>`;
     // Sales recovery uses Resend for direct and queued delivery; transactional mail is unaffected.
-    if (!message.reply_to_message_id && message.provider_payload?.recipientPermissionVerified !== true) throw new Error("CONTACT_PERMISSION_NOT_VERIFIED");
+    // Preserve the historical authenticated manual-send scope. Do not manufacture
+    // a recipient opt-in or extend this path to queued/automated campaigns.
+    if (!message.reply_to_message_id && (message.provider_payload?.directSend !== true ||
+        (message.provider_payload?.manualProspectEmail !== true && message.provider_payload?.recipientPermissionVerified !== true))) {
+      throw new Error("CONTACT_PERMISSION_NOT_VERIFIED");
+    }
     const selectedProvider = "resend" as "resend" | "hostinger";
     if (selectedProvider === "hostinger") {
       // Only the authenticated server-created manual outreach message or a verified

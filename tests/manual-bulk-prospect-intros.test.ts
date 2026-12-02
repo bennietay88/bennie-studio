@@ -88,14 +88,13 @@ test("manual preview does not assert jurisdiction proof from missing fields", ()
   assert.equal(preview.kind, "permission_review");
 });
 
-test("bulk preview retains drafts with missing CRM permission and requires evidence before dispatch", () => {
+test("manual intro preview distinguishes missing CRM evidence from known withdrawal", () => {
   const ui = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
-  assert.match(ui, /permissionReview.length/);
-  assert.match(ui, /awaiting recipient evidence/);
-  assert.match(ui, /const ready = prepared\.filter\(\(row\) => !row\.permissionReason \|\| Boolean\(externalRecords\[/);
-  assert.match(ui, /CONTACT_PERMISSION_NOT_VERIFIED/);
-  assert.match(ui, /permissionReason: block \? describeSalesEmailPermissionBlockReason\(block\)/);
+  assert.doesNotMatch(ui, /permissionReview.length|awaiting recipient evidence/);
+  assert.match(ui, /const ready = rows.filter/);
   assert.match(ui, /marketing_consent === false && history\.prospect\.consent_timestamp/);
+  assert.match(ui, /recipientEvidence: externalRecords\[/);
+  assert.match(ui, /CONTACT_PERMISSION_NOT_VERIFIED/);
   assert.match(ui, /No delivery attempted/);
   assert.match(ui, /blockedByPermission/);
   assert.match(ui, /"Send " \+ ready.length \+ " introduction"/);
@@ -120,7 +119,7 @@ test("draft-only composition remains read-only and dispatch validates eligibilit
   assert.equal(prepareManualBulkIntro(prospect, []).kind, "permission_review");
   const ui = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
   assert.match(ui, /prepareManualBulkIntro\(history\.prospect, history\.messages, overrides, \{ draftOnly: true \}\)/);
-  assert.match(ui, /emails=\{prepared\.map/);
+  assert.match(ui, /emails=\{ready\.map/);
   assert.match(ui, /drafts prepared/);
   const server = readFileSync("server/salesOperations.ts", "utf8");
   assert.match(server, /salesEmailPermissionBlockReason\(prospect, new Date\(now\)\)/);

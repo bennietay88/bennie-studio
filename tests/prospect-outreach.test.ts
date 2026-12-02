@@ -75,16 +75,18 @@ test("bulk prospect deletion uses caller-authenticated soft delete and reports a
   assert.match(ui, /result\.processedIds/);
 });
 
-test("bulk outreach drafts remain independently reviewable while dispatch enforces recipient eligibility", () => {
+test("manual introductions and follow-ups retain the historical draft flow, withdrawal and suppression checks", () => {
   for (const name of ["ManualBulkProspectFollowUps", "ManualBulkProspectIntros"]) {
     const modal = readFileSync("src/components/SuperAdmin/" + name + ".tsx", "utf8");
     assert.match(modal, /draftOnly: true/);
-    if (name === "ManualBulkProspectIntros") {
-      assert.match(modal, /const ready = prepared\.filter\(\(row\) => !row\.permissionReason \|\| Boolean\(externalRecords\[/);
-      assert.match(modal, /recipientEvidence: externalRecords\[/);
-      assert.match(modal, /CONTACT_PERMISSION_NOT_VERIFIED/);
-    }
+    assert.match(modal, /const ready = rows.filter/);
+    assert.match(modal, /marketing_consent === false/);
+    assert.match(modal, /recipientEvidence: externalRecords\[/);
+    assert.match(modal, /CONTACT_PERMISSION_NOT_VERIFIED/);
     assert.match(modal, /No emails submitted/);
   }
   assert.match(salesRoutes, /error\?\.code === "P0001" && error\?\.message === "prospect is not eligible for outreach"/);
+  assert.match(sales, /!input.replyToMessageId && \(!manualProspectEmail \|\| externalEvidence\)/);
+  assert.match(api, /message.provider_payload\?\.directSend !== true/);
+  assert.match(api, /message.provider_payload\?\.manualProspectEmail !== true && message.provider_payload\?\.recipientPermissionVerified !== true/);
 });
