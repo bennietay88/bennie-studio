@@ -52,6 +52,8 @@ const loadStudioCaseStudyDetail = () => import("./components/StudioCaseStudyDeta
 const StudioCaseStudyDetail = lazy(loadStudioCaseStudyDetail);
 const loadStudioShowcaseLivePreview = () => import("./components/StudioShowcasePreviewRouter");
 const StudioShowcaseLivePreview = lazy(loadStudioShowcaseLivePreview);
+const DesignLab = lazy(() => import("./components/DesignLab"));
+const DesignStudyPreview = lazy(() => import("./components/DesignLab").then(m => ({default:m.DesignStudyPreview})));
 const loadPublicBlogPostPage = () => import("./components/PublicBlogPostPage");
 const PublicBlogPostPage = lazy(loadPublicBlogPostPage);
 const loadPublicResourceArticlePage = () => import("./components/PublicResourceArticlePage");
@@ -636,6 +638,8 @@ export default function App() {
               <Route path="/pricing" element={<PublicMarketingPages />} />
               <Route path="/how-it-works" element={<PublicMarketingPages />} />
               <Route path="/case-studies" element={<PublicPortfolioPage />} />
+              <Route path="/design-lab" element={<DesignLab />} />
+              <Route path="/design-lab/preview/:briefId/:concept" element={<DesignStudyPreview />} />
               <Route path="/case-studies/showcase/:slug" element={<StudioCaseStudyDetail />} />
               <Route path="/case-studies/showcase/:slug/preview" element={<StudioShowcaseLivePreview />} />
               <Route path="/case-studies/showcase/:slug/preview/:page" element={<StudioShowcaseLivePreview />} />
