@@ -126,9 +126,20 @@ test("draft-only composition remains read-only and dispatch validates eligibilit
   assert.match(server, /CONTACT_PERMISSION_NOT_VERIFIED/);
 });
 
-test("unverified and stale findings never become send-ready", () => {
-  for (const prospect of [{...CONTACT, website_verified_at:null}, {...CONTACT, website_verified_at:"2020-01-01T00:00:00Z"}, {...CONTACT,website_evidence_confidence:"low"}]) {
-    assert.equal(prepareManualBulkIntro(prospect, []).kind,"skip");
+test("new prospects receive neutral introduction drafts regardless of website status or missing evidence", () => {
+  for (const website_status of [null, "unknown", "no_website", "weak", "average", "strong"]) {
+    for (const prospect of [{...CONTACT, website_verified_at:null}, {...CONTACT, website_verified_at:"2020-01-01T00:00:00Z"}, {...CONTACT,website_evidence_confidence:"low"}]) {
+      const preview = prepareManualBulkIntro({...prospect, website_status}, [], {}, {draftOnly:true});
+      assert.equal(preview.kind,"ready");
+      assert.equal(preview.observation,"");
+      assert.ok(preview.bodyText?.includes("Bennie Studio"));
+      assert.ok(!preview.bodyText?.includes(CONTACT.website_finding));
+    }
   }
-  assert.equal(prepareManualBulkIntro(CONTACT, [], {intro:{subject:"Hello",body:"Hi there, a generic message."}}).kind,"skip");
+  const verified = prepareManualBulkIntro(CONTACT, []);
+  assert.equal(verified.observation, CONTACT.website_finding);
+  assert.ok(verified.bodyText?.includes(CONTACT.website_finding));
+  const generic = prepareManualBulkIntro(CONTACT, [], {intro:{subject:"Hello",body:"Hi there, a generic message."}});
+  assert.equal(generic.kind,"ready");
+  assert.equal(generic.observation,"");
 });
