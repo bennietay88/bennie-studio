@@ -84,13 +84,13 @@ test("invalid and incomplete templates cannot override safe defaults", () => {
 });
 
 test("admin editor and authenticated endpoints are connected to the real delivery engine", () => {
-  const api = readFileSync("api/index.ts", "utf8");
+  const salesRoutes = readFileSync("server/salesAutomationRoutes.ts", "utf8");
   const sales = readFileSync("server/salesOperations.ts", "utf8");
   const home = readFileSync("src/components/SuperAdmin/SalesHome.tsx", "utf8");
   const prospect = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
-  assert.match(api, /app\.patch\("\/api\/admin\/sales-automation\/templates", authenticate/);
-  assert.match(api, /validateProspectEmailTemplate/);
-  assert.match(api, /renderProspectInitialEmail/);
+  assert.match(salesRoutes, /app\.patch\("\/api\/admin\/sales-automation\/templates", authenticate/);
+  assert.match(salesRoutes, /validateProspectEmailTemplate/);
+  assert.match(salesRoutes, /renderProspectInitialEmail/);
   assert.match(sales, /loadProspectEmailOverrides\(db\)/);
   assert.match(sales, /enrollment\.outreach_sequences\?\.settings\?\.emailTemplateOverrides/);
   assert.match(home, /<ProspectEmailTemplateEditor/);

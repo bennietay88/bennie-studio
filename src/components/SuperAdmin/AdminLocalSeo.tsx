@@ -1,3 +1,4 @@
+import { isAdministrativeBusinessVisible } from "../../lib/administrativeBusinessVisibility";
 import React from "react";
 import { supabase } from "../../lib/supabase";
 import LocalSeoDashboard from "../LocalSeoDashboard";
@@ -44,15 +45,7 @@ export function AdminLocalSeo() {
             .eq("is_active", true),
         ]);
 
-        const nextBusinesses = ((businessRes.data || []) as BusinessOption[]).filter((business) => {
-          const notes = String(business.admin_notes || "");
-          const isPreviewArtifact = /(?:shareable public|private prospect) preview generated/i.test(notes);
-          const isUnactivatedCheckout =
-            business.subscription_status === "incomplete"
-            && !business.owner_id
-            && /created from public pricing checkout/i.test(notes);
-          return !isPreviewArtifact && !isUnactivatedCheckout;
-        });
+        const nextBusinesses = ((businessRes.data || []) as BusinessOption[]).filter(isAdministrativeBusinessVisible);
         setBusinesses(nextBusinesses);
         setSelectedBusinessId((current) =>
           current && nextBusinesses.some((business) => business.id === current)
