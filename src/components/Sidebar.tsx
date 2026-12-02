@@ -1,4 +1,4 @@
-import InternalRoleTester from "./InternalRoleTester";
+import { preloadCustomerRoute } from "../lib/customerRoutePreload";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -50,7 +50,7 @@ import {
   Megaphone,
   Waypoints,
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+const InternalRoleTester = React.lazy(() => import("./InternalRoleTester"));
 
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -76,6 +76,11 @@ export function Sidebar({
   const { isFeatureEnabled, isFeatureVisible } = useFeatures();
   const location = useLocation();
   const navigate = useNavigate();
+  const [roleTesterReady, setRoleTesterReady] = React.useState(false);
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setRoleTesterReady(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [adminModuleVisibility, setAdminModuleVisibility] = React.useState<Record<string, boolean>>(
     DEFAULT_ADMIN_MODULE_VISIBILITY,
   );
@@ -408,14 +413,8 @@ export function Sidebar({
                   </button>
                 )}
 
-                <AnimatePresence initial={false}>
-                  {(isExpanded || isCollapsed) && (
-                    <motion.div
-                      initial={isCollapsed ? false : { height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      className="space-y-1 overflow-hidden"
-                    >
+                {(isExpanded || isCollapsed) && (
+                    <div className="space-y-1 overflow-hidden">
                       {group.items.map((link: any) => {
                         if (!link) return null;
                         if (link.featureId && !isFeatureVisible(link.featureId)) return null;
@@ -430,6 +429,8 @@ export function Sidebar({
                           <NavLink
                             key={link.to}
                             to={isEnabled ? link.to : "/dashboard/billing"}
+                            onPointerEnter={(event) => { if (event.pointerType === "mouse" && isEnabled && role !== "affiliate" && link.to !== location.pathname) preloadCustomerRoute(link.to); }}
+                            onFocus={() => { if (isEnabled && role !== "affiliate" && link.to !== location.pathname) preloadCustomerRoute(link.to); }}
                             onClick={isEnabled ? onClose : (e) => {
                               e.preventDefault();
                               toast("Upgrade Required", {
@@ -463,9 +464,8 @@ export function Sidebar({
                           </NavLink>
                         );
                       })}
-                    </motion.div>
+                    </div>
                   )}
-                </AnimatePresence>
               </div>
             );
           })}
@@ -483,21 +483,17 @@ export function Sidebar({
             {profile?.email?.charAt(0).toUpperCase() || "U"}
           </div>
           {!isCollapsed && (
-            <motion.div
-              initial={{ opacity: 0, width: 0 }}
-              animate={{ opacity: 1, width: "auto" }}
-              className="flex flex-col min-w-0"
-            >
+            <div className="flex flex-col min-w-0">
               <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
                 {profile?.email?.split("@")[0]}
               </span>
               <span className="truncate text-xs text-slate-500 dark:text-slate-400">
                 {(profile?.role || "").replace("_", " ")}
               </span>
-            </motion.div>
+            </div>
           )}
         </div>
-        {!isCollapsed&&<InternalRoleTester/>}
+        {!isCollapsed && roleTesterReady && <React.Suspense fallback={null}><InternalRoleTester /></React.Suspense>}
         {!isCollapsed && (mainWebsiteLink || portfolioLink) && (
           <div className="mb-3 grid grid-cols-2 gap-2">
             {mainWebsiteLink && (

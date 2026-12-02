@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Business } from "../types";
 
 interface TrialReminderProps {
-  business: Business;
+  business: Pick<Business, "subscriptionStatus" | "trialEndsAt">;
 }
 
 export const TrialReminder: React.FC<TrialReminderProps> = ({ business }) => {
