@@ -2431,7 +2431,7 @@ export function WebsiteRenderer({
             </div>
           </footer>
         ) : (generationMode === "brand_led" || theme.designPackVersion === "1.1.0") ? (
-          <nav role="navigation" aria-label="Main Navigation" className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white/95 backdrop-blur">
+          <nav role="navigation" aria-label="Main Navigation" className="bt-pack-nav sticky top-0 z-50 w-full border-b border-slate-200 bg-white/95 backdrop-blur">
             <div className="mx-auto flex min-h-16 max-w-[90rem] items-center justify-between gap-3 px-4 py-3 sm:min-h-20 sm:px-8">
               <button
                 onClick={() => {
@@ -2450,7 +2450,7 @@ export function WebsiteRenderer({
                 <span className="hidden border-l border-slate-200 pl-4 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-600 xl:block">{displayBusinessDescriptor}</span>
               </button>
 
-              <div className="hidden items-center gap-7 lg:flex">
+              <div className="bt-pack-nav-desktop hidden items-center gap-7 lg:flex">
                 {pages.map((page) => (
                   <button key={page.id} data-website-page-nav={page.slug || "home"} onClick={() => { trackInteraction("nav_click", page.title, { target: page.slug || "home" }); setActivePageSlug(page.slug); setSelectedPost(null); scrollPreviewToTop(); }} className={cn("border-b py-2 text-[11px] font-semibold tracking-tight transition-colors", activePageSlug === page.slug ? "border-primary text-slate-950" : "border-transparent text-slate-500 hover:text-slate-950")}>
                     {page.title}
@@ -2473,14 +2473,14 @@ export function WebsiteRenderer({
                 </Button>
               </div>
 
-              <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-none lg:hidden" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-expanded={isMobileMenuOpen} aria-controls="customer-brand-mobile-menu">
+              <Button variant="ghost" size="icon" className="bt-pack-nav-toggle h-11 w-11 shrink-0 rounded-none lg:hidden" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-expanded={isMobileMenuOpen} aria-controls="customer-brand-mobile-menu">
                 <span className="sr-only">{isMobileMenuOpen ? "Close Menu" : "Open Menu"}</span>
                 <div className="space-y-1.5"><span className="block h-px w-6 bg-slate-950" /><span className="block h-px w-6 bg-slate-950" /><span className="block h-px w-4 bg-slate-950" /></div>
               </Button>
             </div>
             <AnimatePresence>
               {isMobileMenuOpen && (
-                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} id="customer-brand-mobile-menu" className="border-t border-slate-200 bg-white lg:hidden">
+                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} id="customer-brand-mobile-menu" className="bt-pack-nav-mobile border-t border-slate-200 bg-white lg:hidden">
                   <div className="mx-auto max-w-[90rem] space-y-1 px-5 py-5">
                     {pages.map((page) => (
                       <button key={page.id} data-website-page-nav={page.slug || "home"} onClick={() => { trackInteraction("nav_click", page.title, { target: page.slug || "home" }); setActivePageSlug(page.slug); setSelectedPost(null); setIsMobileMenuOpen(false); scrollPreviewToTop(); }} className="flex w-full items-center justify-between border-b border-slate-100 py-4 text-left text-base font-semibold text-slate-950">
