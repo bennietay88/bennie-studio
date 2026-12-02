@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDemoMatrix, DESIGN_DEMO_BRIEFS, compareDesigns, composeDesignConcept, getDesignPackId } from "../src/lib/designConcepts.ts";
+import { createDemoMatrix, DESIGN_DEMO_BRIEFS, compareDesigns, composeDesignConcept, getDesignPackId, selectDistinctConcepts } from "../src/lib/designConcepts.ts";
 import { getBlueprint } from "../src/constants/pageBlueprints.ts";
 
 test("30 illustrative drafts use 12 packs with materially distinct structures per brief", () => {
@@ -44,4 +44,26 @@ test("education and technology have distinct real enquiry architectures",()=>{
  assert.ok(tech.pages.some(p=>p.slug==="solutions"));
  assert.ok(education.pages.some(p=>p.sections.includes("contact_form")));
  assert.ok(tech.pages.some(p=>p.sections.includes("contact_form")));
+});
+
+test("personalized alternatives are distinct, ranked and rejected when ineligible",()=>{
+ const sites=createDemoMatrix().slice(0,3).map(x=>x.website);
+ const candidates=[{website:sites[0],rank:10,ok:true},{website:sites[0],rank:20,ok:true},{website:sites[1],rank:30,ok:false},{website:sites[2],rank:5,ok:true}];
+ const chosen=selectDistinctConcepts(candidates,c=>c.ok);
+ assert.deepEqual(chosen.map(c=>c.rank),[20,5]);
+ assert.equal(selectDistinctConcepts(candidates,()=>false).length,0);
+});
+test("generated industry pages offer truthful request paths and meaningful process sections",()=>{
+ const matrix=createDemoMatrix();
+ for(const {website} of matrix){
+   const sections=website.pages.flatMap(p=>p.sections).filter(s=>s.isVisible!==false);
+   assert.doesNotMatch(JSON.stringify(sections.map(s=>({title:s.content.title,items:s.content.items,description:s.content.description}))),/Evidence before claims|Responsive by design|Customer proof slots|The website structure is designed/);
+   for(const s of sections.filter(s=>s.type==="appointment")){
+      assert.equal(s.content.calendarTitle,"Preferred date");
+      assert.match(s.content.description,/confirm availability/);
+      assert.ok(s.content.services.length>0);
+   }
+ }
+ const education=matrix.find(x=>x.brief.id==="education")!.website;
+ assert.ok(education.pages.flatMap(p=>p.sections).some(s=>s.type==="contact"&&/programme/.test(s.content.enquiryPrompt||"")));
 });
