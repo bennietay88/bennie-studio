@@ -1789,6 +1789,7 @@ export function WebsiteRenderer({
         style={{ fontFamily: theme.fontFamily || "Inter, sans-serif", containerType: "inline-size", containerName: "customer-site" }}
         data-design-profile={designProfile.id}
         data-generation-mode={generationMode}
+        data-design-pack-version={theme.designPackVersion}
         data-source-driven={theme.sourceDriven ? "true" : "false"}
         data-motion-profile={selectedMotionProfile}
         data-image-profile={theme.imageProfile || designProfile.imageTreatment}
@@ -2429,7 +2430,7 @@ export function WebsiteRenderer({
               </div>
             </div>
           </footer>
-        ) : generationMode === "brand_led" ? (
+        ) : (generationMode === "brand_led" || theme.designPackVersion === "1.1.0") ? (
           <nav role="navigation" aria-label="Main Navigation" className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white/95 backdrop-blur">
             <div className="mx-auto flex min-h-16 max-w-[90rem] items-center justify-between gap-3 px-4 py-3 sm:min-h-20 sm:px-8">
               <button
@@ -2444,7 +2445,7 @@ export function WebsiteRenderer({
                 {theme.logoUrl ? (
                   <img src={theme.logoUrl} alt={displayBusinessName} className="max-h-9 max-w-[11rem] object-contain" referrerPolicy="no-referrer" />
                 ) : (
-                  <span className="min-w-0 break-words text-base leading-tight font-semibold tracking-[-0.035em] text-slate-950 sm:text-xl lg:text-2xl" style={{ fontFamily: theme.displayFont || designProfile.displayFont }}>{displayBusinessName}</span>
+                  <span className="bt-pack-brand-name min-w-0 break-words text-base leading-tight font-semibold tracking-[-0.035em] text-slate-950 sm:text-xl lg:text-2xl" style={{ fontFamily: theme.displayFont || designProfile.displayFont }}>{displayBusinessName}</span>
                 )}
                 <span className="hidden border-l border-slate-200 pl-4 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-600 xl:block">{displayBusinessDescriptor}</span>
               </button>
