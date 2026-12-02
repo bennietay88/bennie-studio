@@ -30,7 +30,7 @@ export type DesignPack = {
 
 export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
   conversion_local: {
-    id: "conversion_local", version: "1.0.0", status: "approved",
+    id: "conversion_local", version: "1.1.0", status: "approved",
     label: "Conversion-First Local", description: "Mobile-first service clarity, obvious enquiry paths and credible local trust.",
     bestFor: ["Local Services", "Renovation", "Trades", "Home Services", "Electrician"],
     profile: "modern_minimal", primaryColor: "#175D70", secondaryColor: "#EDF5F6",
@@ -41,7 +41,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
   editorial_authority: {
-    id: "editorial_authority", version: "1.0.0", status: "approved",
+    id: "editorial_authority", version: "1.1.0", status: "approved",
     label: "Editorial Authority", description: "Quiet typography-led credibility with measured spacing and founder or practitioner proof.",
     bestFor: ["Consultant", "Legal", "Corporate", "Professional Services", "Clinic / Healthcare"],
     profile: "trust_authority", primaryColor: "#243F53", secondaryColor: "#F1EFE9",
@@ -52,7 +52,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://www.w3.org/WAI/WCAG22/quickref/", "https://web.dev/vitals/"],
   },
   organic_human: {
-    id: "organic_human", version: "1.0.0", status: "approved",
+    id: "organic_human", version: "1.1.0", status: "approved",
     label: "Organic Human", description: "Warm editorial rhythm, approachable presentation and authentic people or product imagery.",
     bestFor: ["Wellness", "Education", "Restaurant", "Hospitality", "Beauty", "Community"],
     profile: "craft_organic", primaryColor: "#41634E", secondaryColor: "#F4F1E6",
@@ -63,7 +63,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
   luxury_editorial: {
-    id: "luxury_editorial", version: "1.0.0", status: "approved", label: "Luxury Editorial", description: "Luxury Editorial composition with distinct hero, service and proof treatments.",
+    id: "luxury_editorial", version: "1.1.0", status: "approved", label: "Luxury Editorial", description: "Luxury Editorial composition with distinct hero, service and proof treatments.",
     bestFor: ["Interior design","Luxury property","Boutique"], profile: "editorial_luxury", primaryColor: "#342D25", secondaryColor: "#F6F0E6", fontFamily: DESIGN_PROFILES.editorial_luxury.bodyFont,
     imageTreatment: "editorial", motion: "refined",
     sections: {"hero":"full_bleed_editorial","services":"alternating","about":"editorial_story","testimonials":"editorial_quote","cta":"full_bleed","gallery":"masonry","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
@@ -71,7 +71,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
   swiss_minimal: {
-    id: "swiss_minimal", version: "1.0.0", status: "approved", label: "Swiss Minimalist", description: "Swiss Minimalist composition with distinct hero, service and proof treatments.",
+    id: "swiss_minimal", version: "1.1.0", status: "approved", label: "Swiss Minimalist", description: "Swiss Minimalist composition with distinct hero, service and proof treatments.",
     bestFor: ["Consulting","Architecture","Professional services"], profile: "modern_minimal", primaryColor: "#1D272B", secondaryColor: "#F4F5F2", fontFamily: DESIGN_PROFILES.modern_minimal.bodyFont,
     imageTreatment: "clean", motion: "none",
     sections: {"hero":"minimal_statement","services":"minimal","about":"split_media_left","testimonials":"featured","cta":"minimal","gallery":"horizontal","features":"capability_matrix","faq":"accordion","proof":"certification_strip"},
@@ -79,7 +79,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
   enterprise_corporate: {
-    id: "enterprise_corporate", version: "1.0.0", status: "approved", label: "Enterprise Corporate", description: "Enterprise Corporate composition with distinct hero, service and proof treatments.",
+    id: "enterprise_corporate", version: "1.1.0", status: "approved", label: "Enterprise Corporate", description: "Enterprise Corporate composition with distinct hero, service and proof treatments.",
     bestFor: ["Corporate","B2B","Industrial"], profile: "brand_corporate", primaryColor: "#163052", secondaryColor: "#EAF1F7", fontFamily: DESIGN_PROFILES.brand_corporate.bodyFont,
     imageTreatment: "editorial", motion: "subtle",
     sections: {"hero":"brand_media","services":"brand_families","about":"split_media_right","testimonials":"featured","cta":"brand_band","gallery":"case_study","features":"bento","faq":"media_accordion","proof":"trust_strip"},
@@ -87,7 +87,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
   technology_product: {
-    id: "technology_product", version: "1.0.0", status: "approved", label: "Technology & SaaS", description: "Technology & SaaS composition with distinct hero, service and proof treatments.",
+    id: "technology_product", version: "1.1.0", status: "approved", label: "Technology & SaaS", description: "Technology & SaaS composition with distinct hero, service and proof treatments.",
     bestFor: ["Software","SaaS","Technology"], profile: "brand_corporate", primaryColor: "#332C75", secondaryColor: "#F0EEFF", fontFamily: DESIGN_PROFILES.brand_corporate.bodyFont,
     imageTreatment: "clean", motion: "refined",
     sections: {"hero":"statement_media","services":"image_grid","about":"split_media_left","testimonials":"review_grid","cta":"consultation","gallery":"case_study","features":"media_cards","faq":"editorial","proof":"metrics"},
@@ -95,7 +95,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
   bold_creative: {
-    id: "bold_creative", version: "1.0.0", status: "approved", label: "Bold Contemporary", description: "Bold Contemporary composition with distinct hero, service and proof treatments.",
+    id: "bold_creative", version: "1.1.0", status: "approved", label: "Bold Contemporary", description: "Bold Contemporary composition with distinct hero, service and proof treatments.",
     bestFor: ["Fitness","Creative agency","Events"], profile: "bold_contemporary", primaryColor: "#292314", secondaryColor: "#F6EAB4", fontFamily: DESIGN_PROFILES.bold_contemporary.bodyFont,
     imageTreatment: "clean", motion: "refined",
     sections: {"hero":"full_bleed","services":"alternating","about":"split_media_right","testimonials":"proof_wall","cta":"brand_band","gallery":"horizontal","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
@@ -103,7 +103,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
   clinical_authority: {
-    id: "clinical_authority", version: "1.0.0", status: "approved", label: "Clinical Authority", description: "Clinical Authority composition with distinct hero, service and proof treatments.",
+    id: "clinical_authority", version: "1.1.0", status: "approved", label: "Clinical Authority", description: "Clinical Authority composition with distinct hero, service and proof treatments.",
     bestFor: ["Dental","Medical","Healthcare"], profile: "trust_authority", primaryColor: "#20515A", secondaryColor: "#EDF7F6", fontFamily: DESIGN_PROFILES.trust_authority.bodyFont,
     imageTreatment: "clean", motion: "subtle",
     sections: {"hero":"editorial_split","services":"image_grid","about":"founder_feature","testimonials":"featured","cta":"consultation","gallery":"case_study","features":"capability_matrix","faq":"accordion","proof":"certification_strip"},
@@ -111,7 +111,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
   creative_portfolio: {
-    id: "creative_portfolio", version: "1.0.0", status: "approved", label: "Creative Portfolio", description: "Creative Portfolio composition with distinct hero, service and proof treatments.",
+    id: "creative_portfolio", version: "1.1.0", status: "approved", label: "Creative Portfolio", description: "Creative Portfolio composition with distinct hero, service and proof treatments.",
     bestFor: ["Photography","Design","Personal brand"], profile: "editorial_luxury", primaryColor: "#392D39", secondaryColor: "#F6EDF4", fontFamily: DESIGN_PROFILES.editorial_luxury.bodyFont,
     imageTreatment: "editorial", motion: "refined",
     sections: {"hero":"statement_media","services":"editorial_list","about":"editorial_story","testimonials":"editorial_quote","cta":"editorial","gallery":"masonry","features":"bento","faq":"media_accordion","proof":"trust_strip"},
@@ -119,7 +119,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
   hospitality_editorial: {
-    id: "hospitality_editorial", version: "1.0.0", status: "approved", label: "Premium Hospitality", description: "Premium Hospitality composition with distinct hero, service and proof treatments.",
+    id: "hospitality_editorial", version: "1.1.0", status: "approved", label: "Premium Hospitality", description: "Premium Hospitality composition with distinct hero, service and proof treatments.",
     bestFor: ["Restaurant","Hotel","Catering"], profile: "craft_organic", primaryColor: "#4A392B", secondaryColor: "#F7EDE0", fontFamily: DESIGN_PROFILES.craft_organic.bodyFont,
     imageTreatment: "organic", motion: "refined",
     sections: {"hero":"full_bleed_editorial","services":"image_grid","about":"split_media_right","testimonials":"slider","cta":"full_bleed","gallery":"horizontal","features":"media_cards","faq":"editorial","proof":"metrics"},
@@ -127,7 +127,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
   },
   product_showcase: {
-    id: "product_showcase", version: "1.0.0", status: "approved", label: "Product Showcase", description: "Product Showcase composition with distinct hero, service and proof treatments.",
+    id: "product_showcase", version: "1.1.0", status: "approved", label: "Product Showcase", description: "Product Showcase composition with distinct hero, service and proof treatments.",
     bestFor: ["Boutique","Retail","Florist"], profile: "modern_minimal", primaryColor: "#3E312C", secondaryColor: "#F7F2EC", fontFamily: DESIGN_PROFILES.modern_minimal.bodyFont,
     imageTreatment: "clean", motion: "subtle",
     sections: {"hero":"media_split","services":"alternating","about":"split_media_left","testimonials":"review_grid","cta":"minimal","gallery":"masonry","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
@@ -175,6 +175,7 @@ export function applyDesignPack(website: Website, packId: DesignPackId): Website
       // Source-driven layouts use evidence-aware renderers. Never replace
       // their protected hero or specialist source variants with pack presets.
       if (website.theme?.sourceDriven && (section.type === "hero" || String(section.settings?.variant || "").startsWith("source_"))) return section;
+      if (section.type === "hero" && page.slug && page.slug !== "home") return { ...section, settings: { ...section.settings, variant:"page_masthead" } };
       const variant = sectionVariantForPack(section, pack);
       return variant ? { ...section, settings: { ...section.settings, variant } } : section;
     }),
