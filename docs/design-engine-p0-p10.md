@@ -1,0 +1,13 @@
+# Design engine P0–P10 release scope
+
+The design lab uses the actual shared renderer. Thirty illustrative drafts are generated from ten synthetic industry briefs; each brief has three layout recipes. No real customers, paid work, ratings, or results are implied.
+
+## Verification
+- npm run test:design
+- node --import tsx --test tests/design-concepts.test.ts
+- npm run test:design:matrix (30 designs × desktop and mobile Chromium; screenshots attached to Playwright HTML report)
+- Inspect the screenshots manually before claiming premium visual quality. Structural fingerprints are section/variant signatures, not visual perceptual similarity or conversion measurements.
+- Preview /design-lab, compare concepts, and open the individual live studies. The selector in /generate-preview supports all twelve packs. New business quick concepts are local, unsaved drafts; full preview generation persists the selected direction through the existing authenticated/validated flow. Prospect outreach passes a recommended direction and never sends automatically.
+
+## Scope boundaries
+No commerce engine, custom booking availability, paid client results, or arbitrary bespoke layout renderer is added. Existing customer sites are not migrated or republished. Industry-specific education and technology architectures reuse existing enquiry forms. Existing-site redesign preserves source identity constraints. Browser audit output and production deployment must be verified separately.
