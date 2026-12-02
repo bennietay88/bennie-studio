@@ -14,7 +14,7 @@ The design lab uses the actual shared renderer. Thirty illustrative drafts are g
 No commerce engine, custom booking availability, paid client results, or arbitrary bespoke layout renderer is added. Existing customer sites are not migrated or republished. Industry-specific education and technology architectures reuse existing enquiry forms with tailored request prompts; process timelines and media/bento layouts use real renderer components. Appointment requests disclose that availability must be confirmed. Existing-site redesign preserves source identity constraints. Browser audit output and production deployment must be verified separately.
 
 ## Visual defect correction (pack version 1.1.0)
-- The design-study renderer is excluded from platform marketing analytics and cookie banners; the main marketing site and real published customer consent controls remain intact.
+- The design lab and its design-study renderer are excluded from platform marketing analytics and cookie banners; the main marketing site and real published customer consent controls remain intact.
 - Twelve dedicated hero compositions replace shared fallback layouts for newly generated versioned pack sites. Existing published legacy packs retain their original hero renderer.
 - Layout uses container-width-responsive typography, untruncated mobile names and explicitly paired contrast-safe CTA colors.
 - All study briefs use local assets: existing approved illustrative photography for renovation, dental, accounting, dining, wellness, education and portrait studio, and studio-authored SVG illustrations for retail and technology. These are illustrative assets, not commissioned client work. No stock photos are automatically injected into real customer sites.
