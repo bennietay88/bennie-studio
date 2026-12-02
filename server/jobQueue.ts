@@ -81,7 +81,7 @@ export function canReadAsyncJob(
 export const getJobWorkerSecret = () =>
   process.env.JOB_WORKER_SECRET || process.env.INTERNAL_JOB_SECRET || "";
 
-const getWorkerBaseUrl = () => {
+export const getWorkerBaseUrl = () => {
   const explicit = process.env.APP_PUBLIC_URL || process.env.PUBLIC_APP_URL;
   if (explicit) return explicit.replace(/\/+$/, "");
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {

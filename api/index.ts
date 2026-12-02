@@ -140,6 +140,7 @@ import { isNewIntroOfferCustomer } from "./introOfferEligibility.js";
 import { resolveStripeCommercialPlan } from "../src/lib/stripeCommercialPlanMapping.js";
 import { shouldRunMonthlyReportSchedule } from "../src/lib/monthlyGrowthReportWorkflow.js";
 import { createPlatformTrafficHandler } from "../server/platformTrafficRoutes.js";
+import { registerCustomerAiQueueRoutes, recoverCustomerAiQueue } from "../server/customerAiRequestQueue.js";
 import { recordPaidServicePeriod } from "../server/paidServicePeriods.js";
 import { checkMonthlyEnquiryRoutes } from "../server/enquiryRouteChecks.js";
 import { generateMonthlyGrowthReportDrafts } from "../server/monthlyGrowthReports.js";
@@ -3567,6 +3568,9 @@ async function startServer() {
     if (!secret || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: "Unauthorized" });
     try {
       const now = new Date().toISOString();
+      let customerAiRecovery: any = { available: false };
+      try { customerAiRecovery = await recoverCustomerAiQueue(supabaseAdmin); }
+      catch (error) { captureServerError(error,{phase:"customer_ai_queue_recovery"}); }
       const staleBefore = new Date(Date.now() - 15 * 60 * 1000).toISOString();
       const { data: stale, error: staleError } = await supabaseAdmin.from("async_jobs")
         .select("id,job_type,business_id,payload,locked_at,attempts,max_attempts")
@@ -3660,7 +3664,7 @@ async function startServer() {
         }
       }
       res.setHeader("Cache-Control", "no-store");
-      return res.json({ recoveredStaleJobs, exhaustedStaleJobs, dispatched: (queued || []).length, dispatchedSeo, failedSeoDispatches, completed, failedAttempts, unconfirmed, monthlyReportDrafts, checkedEnquiryRoutes });
+      return res.json({ customerAiRecovery, recoveredStaleJobs, exhaustedStaleJobs, dispatched: (queued || []).length, dispatchedSeo, failedSeoDispatches, completed, failedAttempts, unconfirmed, monthlyReportDrafts, checkedEnquiryRoutes });
     } catch (err: any) {
       captureServerError(err, { phase: "website_audit_cron" });
       return res.status(503).json({ error: "Website audit recovery temporarily unavailable." });
@@ -4029,7 +4033,8 @@ async function startServer() {
   registerCustomerSubscriptionRoutes({ app, supabaseAdmin, authenticate, getStripe, assertBusinessAdminAccess, handleAccessError, insertBillingLifecycleEvent, validateBody, uuidSchema: UUID_SCHEMA });
 
   // Unified AI Generation Route
-  registerCustomerAiGenerationRoutes({ app, authenticate, aiAccessGuard, rateLimit, getClientIp, validateBody, uuidSchema: UUID_SCHEMA, supabaseAdmin, getProfileForUser, assertBusinessAccess, handleAccessError, getFallbackSynthesis });
+  const generateCustomerAi = registerCustomerAiGenerationRoutes({ app, authenticate, aiAccessGuard, rateLimit, getClientIp, validateBody, uuidSchema: UUID_SCHEMA, supabaseAdmin, getProfileForUser, assertBusinessAccess, handleAccessError, getFallbackSynthesis });
+  registerCustomerAiQueueRoutes({app,supabaseAdmin,authenticate,aiAccessGuard,generate:generateCustomerAi,rateLimit,getProfileForUser,assertBusinessAccess,handleAccessError});
 
   registerPublicPortfolioLeadRoutes({
     app,
