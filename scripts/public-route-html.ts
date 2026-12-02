@@ -31,6 +31,14 @@ export function publicRouteHtml(): Plugin {
     generateBundle: {
       order: "post",
       handler(_, bundle) {
+        // index.html also serves private/customer routes; the guarded startup
+        // script requests this module only on a platform homepage.
+        const home = bundle["index.html"];
+        const homeModule = Object.values(bundle).find(item => item.type === "chunk"
+          && item.facadeModuleId?.replaceAll("\\", "/").endsWith("/src/components/BrandLedLandingPage.tsx"));
+        if (home?.type === "asset" && homeModule?.type === "chunk") {
+          home.source = String(home.source).replace('src="/public-start.js"', 'src="/public-start.js" data-bt-home-module="/' + homeModule.fileName + '"');
+        }
         const template = bundle["resources/index.html"];
         if (!template || template.type !== "asset") throw Error("Missing built resources entry");
         const pages = [
