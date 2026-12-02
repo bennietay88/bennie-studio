@@ -74,11 +74,15 @@ test("bulk prospect deletion uses caller-authenticated soft delete and reports a
   assert.match(ui, /result\.processedIds/);
 });
 
-test("bulk introduction preview enforces eligibility and follow-up drafts remain independently reviewable", () => {
+test("bulk outreach drafts remain independently reviewable while dispatch enforces recipient eligibility", () => {
   for (const name of ["ManualBulkProspectFollowUps", "ManualBulkProspectIntros"]) {
     const modal = readFileSync("src/components/SuperAdmin/" + name + ".tsx", "utf8");
-    if (name === "ManualBulkProspectIntros") assert.doesNotMatch(modal, /draftOnly: true/);
-    else assert.match(modal, /draftOnly: true/);
+    assert.match(modal, /draftOnly: true/);
+    if (name === "ManualBulkProspectIntros") {
+      assert.match(modal, /const ready = prepared\.filter\(\(row\) => !row\.permissionReason \|\| Boolean\(externalRecords\[/);
+      assert.match(modal, /recipientEvidence: externalRecords\[/);
+      assert.match(modal, /CONTACT_PERMISSION_NOT_VERIFIED/);
+    }
     assert.match(modal, /No emails submitted/);
   }
   assert.match(api, /error\?\.code === "P0001" && error\?\.message === "prospect is not eligible for outreach"/);
