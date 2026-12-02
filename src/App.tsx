@@ -124,7 +124,7 @@ const PRIVATE_ROUTE_PREFIXES = [
   "/manage-call",
   "/preview/template",
   "/preview/prospect",
-  "/design-lab/preview",
+  "/design-lab",
   "/p/",
   "/w/",
   "/affiliate",
