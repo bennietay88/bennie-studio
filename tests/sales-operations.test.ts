@@ -668,21 +668,29 @@ test("manual bulk send accepts verified external evidence without CRM consent mu
 });
 
 
-test("manual introductions and due staged follow-ups require documented permission and respect withdrawals", async () => {
+test("manual introductions and due staged follow-ups retain historical eligibility without manufacturing permission", async () => {
   const db = new MemoryDb({prospects:[{...websiteProof,id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",marketing_consent:false,notes:""}]});
   let sends=0;
-  const deliver=async(message:Row)=>{assert.equal(message.provider_payload.recipientPermissionVerified,true);assert.ok(message.provider_payload.permissionVerifiedAt);return {id:"manual-fixture-"+ ++sends};};
-  const intro={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:websiteProof.website_finding,requestId:"manual-intro-permission",actorId:"admin",deliver};
-  await assert.rejects(sendDirectProspectOutreach(db as any,intro,NOW),/CONTACT_PERMISSION_NOT_VERIFIED/);
-  assert.equal(sends,0);
-  Object.assign(db.tables.prospects[0],permissioned);
+  const deliver=async(message:Row)=>{
+    assert.equal(message.provider_payload.manualProspectEmail,true);
+    assert.equal(message.provider_payload.recipientPermissionVerified,false);
+    assert.equal(message.provider_payload.permissionVerifiedAt,null);
+    return {id:"manual-fixture-"+ ++sends};
+  };
+  const intro={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:websiteProof.website_finding,requestId:"manual-intro-historical",actorId:"admin",deliver};
   await assert.rejects(sendDirectProspectOutreach(db as any,{...intro,bodyText:"No verified finding"},NOW),/OUTREACH_VERIFIED_FINDING_REQUIRED/);
   assert.equal(sends,0);
   await sendDirectProspectOutreach(db as any,intro,NOW);
-  const followUp={...intro,templateId:"day3_neutral",requestId:"manual-stage1-permission"};
+  assert.equal(sends,1);
+  const followUp={...intro,templateId:"day3_neutral",requestId:"manual-stage1-historical"};
   const due=new Date(new Date(NOW).getTime()+3*86400000).toISOString();
   await assert.rejects(sendDirectProspectOutreach(db as any,followUp,NOW),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
-  db.tables.prospects[0].marketing_consent=false;
+  db.tables.prospects[0].consent_timestamp=NOW;
   await assert.rejects(sendDirectProspectOutreach(db as any,followUp,due),/CONTACT_SUPPRESSED/);
   assert.equal(sends,1);
+  delete db.tables.prospects[0].consent_timestamp;
+  await sendDirectProspectOutreach(db as any,followUp,due);
+  assert.equal(sends,2);
+  assert.equal(db.tables.prospects[0].marketing_consent,false);
+  assert.equal(db.tables.prospects[0].consent_timestamp,undefined);
 });

@@ -65,6 +65,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
               const payload = await response.json();
               if (!payload.prospect || !Array.isArray(payload.messages)) throw new Error("Current prospect history is incomplete.");
               const preview = prepareManualBulkFollowUp(payload.prospect, payload.messages, overrides, new Date(), { draftOnly: true });
+              if (payload.prospect.marketing_consent === false && payload.prospect.consent_timestamp) return { ...preview, kind: "skip", requestId, delivery: "skipped", reason: "Recipient permission was withdrawn. No email attempted." } as PreviewRow;
               return { ...preview, requestId, delivery: preview.kind === "ready" ? "ready" : "skipped" } as PreviewRow;
             } catch (error: any) {
               return { prospectId: id, name: "Selected prospect", email: "", kind: "skip", reason: error?.message || "Could not verify current prospect history.", requestId, delivery: "skipped" } as PreviewRow;
