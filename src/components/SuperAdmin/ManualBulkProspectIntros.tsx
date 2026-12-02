@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalOutreachEvidence, type ExternalEvidenceMap } from "./ExternalOutreachEvidence";
+import { salesEmailPermissionBlockReason, describeSalesEmailPermissionBlockReason } from "../../lib/salesAutomation";
 import { AlertTriangle, Loader2, Mail, Send, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
@@ -13,6 +14,7 @@ type PreviewRow = ManualBulkIntroPreview & {
   requestId: string;
   delivery: "ready" | "skipped" | "sending" | "submitted" | "failed";
   error?: string;
+  permissionReason?: string;
 };
 
 type Props = {
@@ -63,10 +65,10 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
               if (!response.ok) throw new Error("Current prospect history could not be verified.");
               const history = await response.json();
               if (!history.prospect || !Array.isArray(history.messages)) throw new Error("Current prospect history is incomplete.");
-              const preview = prepareManualBulkIntro(history.prospect, history.messages, overrides);
-              // Defensive fallback for an eligibility-mode result; permission-ineligible recipients cannot be selected for dispatch.
-              if (preview.kind === "permission_review") return { ...preview, kind: "skip", requestId, delivery: "skipped", reason: preview.reason || "Recipient permission evidence is incomplete. No email attempted." };
-              return { ...preview, requestId, delivery: preview.kind === "ready" ? "ready" : "skipped" };
+              const preview = prepareManualBulkIntro(history.prospect, history.messages, overrides, { draftOnly: true });
+              if (history.prospect.marketing_consent === false && history.prospect.consent_timestamp) return { ...preview, kind: "skip", requestId, delivery: "skipped", reason: "Recipient permission was withdrawn. No email attempted." };
+              const block = salesEmailPermissionBlockReason(history.prospect);
+              return { ...preview, requestId, delivery: preview.kind === "ready" ? "ready" : "skipped", permissionReason: block ? describeSalesEmailPermissionBlockReason(block) : undefined };
             } catch (error: any) {
               return { prospectId: id, name: "Selected prospect", email: "", kind: "skip",
                 reason: error?.message || "Could not verify current prospect history.", requestId, delivery: "skipped" };
@@ -96,7 +98,9 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const ready = rows.filter((row) => row.delivery === "ready");
+  const prepared = rows.filter((row) => row.delivery === "ready");
+  const ready = prepared.filter((row) => !row.permissionReason || Boolean(externalRecords[row.email.trim().toLowerCase()]));
+  const permissionReview = prepared.filter((row) => row.permissionReason && !externalRecords[row.email.trim().toLowerCase()]);
   const skipped = rows.filter((row) => row.delivery === "skipped");
   const submitted = rows.filter((row) => row.delivery === "submitted");
   const failed = rows.filter((row) => row.delivery === "failed");
@@ -183,7 +187,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
             <Mail className="h-5 w-5 text-indigo-600" /> Send introductions to new prospects
           </DialogTitle>
           <DialogDescription className="leading-6">
-            Review up to 25 selected prospects. Manual outreach does not require a CRM consent record. Before sending, ensure each recipient may be contacted under applicable rules and your provider terms. Only new, uncontacted prospects can qualify. The server rechecks contact history, suppression and duplicate protection before sending.
+            Review up to 25 selected prospects. Missing CRM consent does not prevent draft preparation. For delivery, use existing CRM permission or independently maintained recipient records. Only new, uncontacted prospects can qualify. The server rechecks contact history, suppression and duplicate protection before sending.
             Existing outbound email history, replies, closed records or duplicate recipients are skipped.
             Opening this screen never sends an email.
           </DialogDescription>
@@ -191,11 +195,12 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7">
           {loading && <div className="flex items-center gap-3 rounded-xl bg-indigo-50 p-4 text-sm font-medium text-indigo-900"><Loader2 className="h-5 w-5 animate-spin" /> Checking outreach history and preparing individual previews…</div>}
           {loadError && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertTriangle className="h-5 w-5 shrink-0" />{loadError}</div>}
-          {!loading && !finished && !!ready.length && <ExternalOutreachEvidence disabled={sending} emails={ready.map(row => row.email)} onChange={setExternalRecords}/>}
+          {!loading && !finished && !!prepared.length && <ExternalOutreachEvidence disabled={sending} emails={prepared.map(row => row.email)} onChange={setExternalRecords}/>}
           {!!rows.length && (
             <>
               <div className="flex flex-wrap gap-3 text-sm font-medium">
-                <span className="rounded-lg bg-indigo-50 px-3 py-2 text-indigo-800">{ready.length} drafts prepared</span>
+                <span className="rounded-lg bg-indigo-50 px-3 py-2 text-indigo-800">{prepared.length} drafts prepared</span>
+                {!!permissionReview.length && <span className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">{permissionReview.length} awaiting recipient evidence</span>}
                 <span className="rounded-lg bg-slate-100 px-3 py-2 text-slate-700">{skipped.length} skipped</span>
                 {!!submitted.length && <span className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">{submitted.length} submitted</span>}
                 {!!failed.length && <span className="rounded-lg bg-rose-50 px-3 py-2 text-rose-800">{failed.length} failed / needs review</span>}
@@ -214,7 +219,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
                         (row.delivery === "ready" ? "bg-indigo-100 text-indigo-800" :
                           row.delivery === "submitted" ? "bg-emerald-100 text-emerald-800" :
                             row.delivery === "failed" ? "bg-rose-100 text-rose-800" : "bg-slate-200 text-slate-600")}>
-                        {row.delivery === "ready" ? "Introduction · Draft prepared" :
+                        {row.delivery === "ready" ? (row.permissionReason && !externalRecords[row.email.trim().toLowerCase()] ? "Draft · Evidence needed" : "Introduction · Draft prepared") :
                           row.delivery === "sending" ? "Sending…" :
                             row.delivery === "submitted" ? "Submitted" :
                               row.delivery === "failed" ? "Delivery needs review" : "Skipped"}
@@ -229,6 +234,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
                         </div>
                       </details>
                     ) : row.kind === "skip" ? <p className="mt-2 text-xs leading-5 text-slate-600">{row.reason}</p> : null}
+                    {row.delivery === "ready" && row.permissionReason && !externalRecords[row.email.trim().toLowerCase()] && <p className="mt-2 text-xs text-amber-800">{row.permissionReason} Attach an existing recipient record above to proceed.</p>}
                     {row.error && <p className="mt-2 text-xs font-medium text-rose-800">{row.error} Do not resend until provider delivery is checked.</p>}
                   </div>
                 ))}
@@ -243,7 +249,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
         <DialogFooter className="!mx-0 !mb-0 shrink-0 gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={sending}>{finished ? "Close" : "Cancel"}</Button>
           {!finished && !loading && !loadError && !ready.length && !!rows.length && (
-            <p className="text-sm text-slate-600">No drafts available. See skipped reasons above.</p>
+            <p className="text-sm text-slate-600">No send-eligible drafts yet. Review recipient evidence or skipped reasons above.</p>
           )}
           {!finished && <Button onClick={() => void sendSelected()} disabled={loading || sending || !ready.length || !!loadError} className="bg-indigo-600 text-white hover:bg-indigo-700">
             {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
