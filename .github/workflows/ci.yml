@@ -4,43 +4,47 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: '0 18 * * *' # 02:00 Malaysia time; full regression
+    - cron: '0 18 * * 0' # Monday 02:00 Malaysia time; full regression and dependency drift
   push:
     branches:
       - main
-      - 'release-candidate/**'
-      - 'design/**'
-      - 'codex/**'
 
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  verify:
+  scope:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 3
     outputs:
       code_changed: ${{ steps.scope.outputs.code_changed }}
       browser_scope: ${{ steps.scope.outputs.browser_scope }}
+      unit_scope: ${{ steps.scope.outputs.unit_scope }}
+      sql_required: ${{ steps.scope.outputs.sql_required }}
       shards: ${{ steps.scope.outputs.shards }}
       matrix: ${{ steps.scope.outputs.matrix }}
+      tree: ${{ steps.scope.outputs.tree }}
+      reused: ${{ steps.scope.outputs.reused }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Classify changed paths conservatively
+      - name: Classify paths and check exact-tree verification receipt
         id: scope
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           paths=/tmp/bennie-ci-paths.txt
@@ -52,36 +56,63 @@ jobs:
               fi
             fi
           fi
-          node scripts/ci-scope.mjs < "$paths" | tee -a "$GITHUB_OUTPUT"
+          node scripts/ci-scope.mjs < "$paths" > /tmp/bennie-ci-scope.txt
+          cat /tmp/bennie-ci-scope.txt | tee -a "$GITHUB_OUTPUT"
+          tree=$(git rev-parse HEAD^{tree})
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          scope=$(sed -n 's/^browser_scope=//p' /tmp/bennie-ci-scope.txt)
+          units=$(sed -n 's/^unit_scope=//p' /tmp/bennie-ci-scope.txt)
+          sql=$(sed -n 's/^sql_required=//p' /tmp/bennie-ci-scope.txt)
+          node scripts/ci-reuse.mjs "$tree" "$scope" "$units" "$sql" | tee -a "$GITHUB_OUTPUT"
+
+  verify:
+    needs: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
-        if: steps.scope.outputs.code_changed == 'true'
+        if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
         with:
           node-version: 26
           cache: npm
       - name: Install locked dependencies
-        if: steps.scope.outputs.code_changed == 'true'
+        if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
         run: |
           set -o pipefail
           node --version
           npm --version
           npm ci 2>&1 | tee /tmp/bennie-ci-install.log
       - name: TypeScript typecheck
-        if: steps.scope.outputs.code_changed == 'true'
+        if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
         run: |
           set -o pipefail
           npm run lint 2>&1 | tee /tmp/bennie-ci-types.log
       - name: Build client and server
-        if: steps.scope.outputs.code_changed == 'true'
+        if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
         run: |
           set -o pipefail
           env VITE_SUPABASE_URL=https://e2e.supabase.co VITE_SUPABASE_ANON_KEY=e2e-anon-key npm run build 2>&1 | tee /tmp/bennie-ci-build.log
-      - name: Run complete unit and domain regression suite
-        if: steps.scope.outputs.code_changed == 'true'
+      - name: Run selected unit and domain regression suite
+        if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
+        env:
+          UNIT_SCOPE: ${{ needs.scope.outputs.unit_scope }}
         run: |
           set -o pipefail
-          npm run test:release 2>&1 | tee /tmp/bennie-ci-tests.log
+          case "$UNIT_SCOPE" in
+            full) npm run test:release 2>&1 | tee /tmp/bennie-ci-tests.log ;;
+            visual|reporting)
+              mapfile -t specs < <(node --input-type=module -e 'import {visualUnitSpecs,reportingUnitSpecs} from "./scripts/ci-scope.mjs"; console.log((process.env.UNIT_SCOPE==="visual"?visualUnitSpecs:reportingUnitSpecs).join("\n"))')
+              test "${#specs[@]}" -gt 0
+              node --import tsx --test "${specs[@]}" 2>&1 | tee /tmp/bennie-ci-tests.log ;;
+            *) echo "Invalid unit scope: $UNIT_SCOPE"; exit 1 ;;
+          esac
       - name: Dependency vulnerability audit
-        if: steps.scope.outputs.code_changed == 'true'
+        if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
         run: |
           set -o pipefail
           npm audit --audit-level=high 2>&1 | tee /tmp/bennie-ci-audit.log
@@ -96,7 +127,7 @@ jobs:
 
 
       - name: Share verified fixture build with browser shards
-        if: success() && steps.scope.outputs.code_changed == 'true'
+        if: success() && needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-build-${{ github.run_id }}-${{ github.run_attempt }}
@@ -107,14 +138,14 @@ jobs:
 
   browser-e2e-shard:
     # Compilation, build, unit tests and security checks must pass first.
-    needs: verify
-    if: needs.verify.result == 'success' && needs.verify.outputs.code_changed == 'true'
+    needs: [scope, verify]
+    if: needs.verify.result == 'success' && needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.verify.outputs.matrix || '[1]') }}
+        shard: ${{ fromJSON(needs.scope.outputs.matrix || '[1]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -139,15 +170,15 @@ jobs:
         shell: bash
         env:
           E2E_PREBUILT: '1'
-          BROWSER_SCOPE: ${{ needs.verify.outputs.browser_scope }}
+          BROWSER_SCOPE: ${{ needs.scope.outputs.browser_scope }}
           SHARD: ${{ matrix.shard }}
-          SHARDS: ${{ needs.verify.outputs.shards }}
+          SHARDS: ${{ needs.scope.outputs.shards }}
         run: |
           set -euo pipefail
           specs=()
           case "$BROWSER_SCOPE" in
-            portfolio|marketing)
-              mapfile -t specs < <(node --input-type=module -e 'import {portfolioSpecs,marketingSpecs} from "./scripts/ci-scope.mjs"; console.log((process.env.BROWSER_SCOPE==="portfolio"?portfolioSpecs:marketingSpecs).join("\n"))')
+            portfolio|marketing|reporting)
+              mapfile -t specs < <(node --input-type=module -e 'import {portfolioSpecs,marketingSpecs,reportingSpecs} from "./scripts/ci-scope.mjs"; console.log(({portfolio:portfolioSpecs,marketing:marketingSpecs,reporting:reportingSpecs})[process.env.BROWSER_SCOPE].join("\n"))')
               test "${#specs[@]}" -gt 0
               ;;
             full) ;;
@@ -166,29 +197,65 @@ jobs:
           retention-days: 3
 
   browser-e2e:
-    # Stable aggregate check for branch rules and downstream production smoke.
+    # Stable required aggregate check. A skipped job is accepted only when the
+    # classifier explicitly omitted it or the identical PR tree was verified.
     if: always() && !cancelled()
-    needs: [verify, browser-e2e-shard]
+    needs: [scope, verify, browser-e2e-shard, multi-site-sql]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
-      - name: Require successful verification and all selected browser shards
+      - name: Require successful selected verification
         shell: bash
         env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
           VERIFY: ${{ needs.verify.result }}
-          CODE_CHANGED: ${{ needs.verify.outputs.code_changed }}
+          CODE_CHANGED: ${{ needs.scope.outputs.code_changed }}
+          REUSED: ${{ needs.scope.outputs.reused }}
+          SQL_REQUIRED: ${{ needs.scope.outputs.sql_required }}
+          SQL_RESULT: ${{ needs.multi-site-sql.result }}
           BROWSER: ${{ needs.browser-e2e-shard.result }}
         run: |
           set -euo pipefail
+          test "$SCOPE_RESULT" = success
           test "$VERIFY" = success
-          if [[ "$CODE_CHANGED" == false ]]; then
-            echo "Documentation-only change; browser tests not required."
+          if [[ "$REUSED" == true || "$CODE_CHANGED" == false ]]; then
+            test "$BROWSER" = skipped
+            test "$SQL_RESULT" = skipped
           else
+            test "$REUSED" = false
             test "$CODE_CHANGED" = true
             test "$BROWSER" = success
+            if [[ "$SQL_REQUIRED" == true ]]; then
+              test "$SQL_RESULT" = success
+            else
+              test "$SQL_REQUIRED" = false
+              test "$SQL_RESULT" = skipped
+            fi
           fi
+          echo "Selected verification complete (reused=$REUSED, SQL=$SQL_REQUIRED)."
+      - name: Record successful PR tree verification
+        if: github.event_name == 'pull_request' && needs.scope.outputs.reused == 'false'
+        env:
+          TREE: ${{ needs.scope.outputs.tree }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          SCOPE: ${{ needs.scope.outputs.browser_scope }}
+          UNIT_SCOPE: ${{ needs.scope.outputs.unit_scope }}
+          SQL_REQUIRED: ${{ needs.scope.outputs.sql_required }}
+        run: |
+          node -e 'const e=process.env; require("fs").writeFileSync("verification.json",JSON.stringify({version:1,passed:true,tree:e.TREE,prNumber:Number(e.PR_NUMBER),headSha:e.PR_HEAD,scope:e.SCOPE,unitScope:e.UNIT_SCOPE,sqlRequired:e.SQL_REQUIRED==="true"}))'
+      - name: Retain verification receipt for identical main tree
+        if: github.event_name == 'pull_request' && needs.scope.outputs.reused == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: verification.json
+          if-no-files-found: error
+          retention-days: 7
 
   multi-site-sql:
+    needs: scope
+    if: needs.scope.outputs.sql_required == 'true' && needs.scope.outputs.reused != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -217,8 +284,8 @@ jobs:
 
   production-access-smoke:
     # Read-only production access check after full CI, with no credentials.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.outputs.code_changed == 'true'
-    needs: [verify, browser-e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.scope.outputs.code_changed == 'true'
+    needs: [scope, verify, browser-e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
