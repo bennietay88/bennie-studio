@@ -30,34 +30,45 @@ export function registerAiCreditBalanceSyncRoutes(deps: Dependencies) {
         return res.status(400).json({ error: "The selected user does not belong to the selected business." });
       }
 
-      const creditsUsed = payload.creditsUsed ?? 0;
-      const creditsRemaining = Math.max(payload.monthlyCreditLimit - creditsUsed, 0);
       const { data: existing, error: existingError } = await supabaseAdmin
         .from("ai_credit_balances")
-        .select("id")
+        .select("id,credits_used,credits_remaining,monthly_credit_limit,updated_at")
         .eq("user_id", payload.userId)
         .maybeSingle();
       if (existingError) throw existingError;
 
+      // An allowance-only sync must not silently reset accumulated usage.
+      // Explicit admin adjustments retain their established behavior.
+      const creditsUsed = payload.creditsUsed ?? Number(existing?.credits_used ?? 0);
+      const creditsRemaining = Math.max(payload.monthlyCreditLimit - creditsUsed, 0);
       const balancePayload = {
         user_id: payload.userId,
-        business_id: payload.businessId,
         monthly_credit_limit: payload.monthlyCreditLimit,
         credits_used: creditsUsed,
         credits_remaining: creditsRemaining,
         updated_at: new Date().toISOString(),
       };
-      const writeBalance = async (record: Record<string, any>) => existing
-        ? await supabaseAdmin.from("ai_credit_balances").update(record).eq("id", existing.id).eq("user_id", payload.userId)
-        : await supabaseAdmin.from("ai_credit_balances").insert({ ...record, created_at: new Date().toISOString() });
 
-      let result = await writeBalance(balancePayload);
-      if (result.error && (result.error.code === "42703" || /business_id/i.test(result.error.message || ""))) {
-        const legacyBalancePayload = { ...balancePayload };
-        delete (legacyBalancePayload as any).business_id;
-        result = await writeBalance(legacyBalancePayload);
+      // This is an optimistic compare-and-swap against the authoritative user
+      // balance. A generation debit/refund or another sync wins rather than
+      // being overwritten. The production table has no business_id column;
+      // membership has already been verified above.
+      if (existing) {
+        let update = supabaseAdmin.from("ai_credit_balances").update(balancePayload)
+          .eq("id", existing.id).eq("user_id", payload.userId);
+        for (const column of ["credits_used", "credits_remaining", "monthly_credit_limit", "updated_at"] as const) {
+          update = existing[column] == null ? update.is(column, null) : update.eq(column, existing[column]);
+        }
+        const { data: written, error } = await update.select("id").maybeSingle();
+        if (error) throw error;
+        if (!written) return res.status(409).json({ error: "AI_CREDIT_BALANCE_CHANGED", message: "Credit usage changed. Refresh the balance before syncing again." });
+      } else {
+        const { error } = await supabaseAdmin.from("ai_credit_balances")
+          .insert({ ...balancePayload, created_at: new Date().toISOString() });
+        if (error?.code === "23505") return res.status(409).json({ error: "AI_CREDIT_BALANCE_CHANGED", message: "A balance was created concurrently. Refresh before syncing again." });
+        if (error) throw error;
       }
-      if (result.error) throw result.error;
+      res.setHeader?.("Cache-Control", "private, no-store");
       return res.json({ success: true, creditsRemaining });
     } catch (error: any) {
       if (error instanceof z.ZodError) {

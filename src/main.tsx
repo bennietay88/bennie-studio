@@ -6,7 +6,6 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
 import { initClientObservability } from "./lib/observability";
-import { MotionConfig } from "motion/react";
 
 const staleAssetReloadKey = "bennie-vite-preload-reload-at";
 window.addEventListener("vite:preloadError", (event: Event) => {
@@ -33,10 +32,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
       <AuthProvider>
-        <MotionConfig reducedMotion="user">
-
-          <App />
-        </MotionConfig>
+        <App />
       </AuthProvider>
     </ErrorBoundary>
   </StrictMode>,

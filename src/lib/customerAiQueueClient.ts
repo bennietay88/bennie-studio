@@ -3,7 +3,7 @@
 export class CustomerAiQueueHttpError extends Error {
  constructor(public status:number, message?:string){super(message||"AI_QUEUE_HTTP_"+status);}
 }
-export type CustomerAiQueueStatus = {id:string;requestId:string;status:"queued"|"processing"|"completed"|"failed"|"cancelled"|"refund_pending"|"expired";result:Record<string,unknown>|null;error:string|null};
+export type CustomerAiQueueStatus = {id:string;requestId:string;status:"queued"|"processing"|"completed"|"failed"|"cancelled"|"refund_pending"|"expired";result:Record<string,unknown>|null;error:string|null;createdAt?:string;completedAt?:string|null;featureKey?:string};
 export async function enqueueCustomerAi(input:Record<string,unknown>,accessToken:string,signal?:AbortSignal):Promise<CustomerAiQueueStatus>{
  const response=await fetch("/api/ai/generate-async",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+accessToken},body:JSON.stringify(input),signal,cache:"no-store"});
  if(!response.ok)throw new CustomerAiQueueHttpError(response.status, (await response.json().catch(()=>({})))?.error);
@@ -63,5 +63,13 @@ export async function runCustomerAiQueued(
    job=next;
   }catch(error){if(options.signal?.aborted){if(job.status==="queued"){try{await cancelCustomerAiRequest(id,await token());}catch{}}throw error;}if(!retryable(error))throw error;}
  }
- throw new Error("AI request is still processing. Request reference: "+id);
+ throw new Error("AI request is still processing. Open User Profile > AI request history to recover the result. Request reference: "+id);
+}
+
+export async function listCustomerAiRequests(accessToken:string,signal?:AbortSignal):Promise<CustomerAiQueueStatus[]>{
+ const response=await fetch("/api/ai/requests",{headers:{authorization:"Bearer "+accessToken},cache:"no-store",signal});
+ if(!response.ok)throw new CustomerAiQueueHttpError(response.status);
+ const data=await response.json();
+ if(!Array.isArray(data.requests))throw new Error("AI_QUEUE_HISTORY_INVALID");
+ return data.requests;
 }
