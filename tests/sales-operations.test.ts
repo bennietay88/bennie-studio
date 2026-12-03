@@ -719,15 +719,16 @@ test("operator reconciliation links an existing inbound record to a verified ear
   assert.equal(reply.provider_payload.attribution,"operator_confirmed");
   assert.equal(db.tables.sales_tasks.find(t=>t.task_type==="reply_reconciliation")?.status,"dismissed");
 });
-test("preview-led policy rejects missing permission and schedules two manual drafts only",async()=>{
+test("preview-led manual policy preserves historical eligibility and schedules two manual drafts only",async()=>{
   const prospect={id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",...permissioned};
   const config={id:"s1",name:"Permissioned website review",status:"paused",settings:{outreachPolicy:"preview_led_v1",emailTemplateOverrides:{}}};
   let calls=0;
   const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Website idea",bodyText:"Would you like to see a free website concept?",requestId:"v2-intro",actorId:"admin",deliver:async()=>{calls++;return {id:"v2-provider"};}};
-  const blocked=new MemoryDb({prospects:[{...prospect,marketing_consent:null}],outreach_sequences:[config]});
-  await assert.rejects(sendDirectProspectOutreach(blocked as any,input,NOW),/CONTACT_PERMISSION_NOT_VERIFIED/);
+  const manualProspect={...prospect,marketing_consent:false,consent_timestamp:null,consent_email:null,consent_source:null,contact_jurisdiction:null,contact_recipient_type:null,contact_lawful_basis:null};
+  const withdrawn=new MemoryDb({prospects:[{...manualProspect,consent_timestamp:NOW}],outreach_sequences:[config]});
+  await assert.rejects(sendDirectProspectOutreach(withdrawn as any,input,NOW),/CONTACT_SUPPRESSED/);
   assert.equal(calls,0);
-  const db=new MemoryDb({prospects:[prospect],outreach_sequences:[config]});
+  const db=new MemoryDb({prospects:[manualProspect],outreach_sequences:[config]});
   await sendDirectProspectOutreach(db as any,input,NOW);
   const drafts=db.tables.sales_messages.filter(m=>m.provider_payload?.directProspectFollowUp);
   assert.equal(calls,1);
@@ -743,6 +744,10 @@ test("preview-led policy rejects missing permission and schedules two manual dra
   await assert.rejects(stage("day8_neutral","2026-09-09T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
   const terminal=await stage("day8_neutral","2026-09-10T10:00:00Z");
   assert.equal(terminal.message.provider_payload.followUpStage,"FOLLOW_UP_2_OF_2");
+  assert.equal(terminal.message.provider_payload.recipientPermissionVerified,false);
+  assert.equal(terminal.message.provider_payload.manualProspectEmail,true);
+  assert.equal(db.tables.prospects[0].marketing_consent,false);
+  assert.equal(db.tables.prospects[0].consent_timestamp,null);
   assert.equal(db.tables.prospects[0].next_follow_up_at,"2026-09-13T10:00:00.000Z");
   await assert.rejects(stage("day15_neutral","2026-09-14T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
   assert.equal(calls,3);

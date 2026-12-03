@@ -24,11 +24,11 @@ test("first contact templates ask one concrete reply question without unsupporte
     assert.ok((messageBody.match(/\?/g) || []).length === 1, template.id);
     if (template.id === "introduction") {
       assert.match(messageBody, /Bennie Studio/);
-      assert.match(messageBody, /two specific edits/);
+      assert.match(messageBody, /before-and-after mock-up/);
       assert.doesNotMatch(messageBody, /practical improvement/i);
     } else if (template.id === "general-introduction") {
       assert.doesNotMatch(draft, /the main contact button/);
-      assert.match(draft, /short overview and price range/);
+      assert.match(draft, /clickable page/);
     } else {
       assert.match(draft, /the main contact button/);
     }
@@ -42,7 +42,7 @@ test("first contact templates ask one concrete reply question without unsupporte
 test("the audit follow-up is a separate, delayed message with the prepared review link", () => {
   const draft = buildEmailTemplateDraft("audit-follow-up", { ...prospect, preview_url: "https://app.bennietay.com/website-audit?report=abc&key=secret" }, finding);
   assert.match(draft, /website-audit\?report=abc&key=secret/);
-  assert.match(draft, /short website review/);
+  assert.match(draft, /website review/);
   assert.equal(hasUnresolvedEmailPlaceholders(draft), false);
 });
 
@@ -69,8 +69,8 @@ test("Singapore advertising subject prefix remains intact", () => {
 });
 
 test("reply-to-sale messages ask for a call or a concrete proposal decision", () => {
-  assert.match(buildEmailTemplateDraft("interested", prospect, finding), /15 minutes/);
-  assert.match(buildEmailTemplateDraft("proposal", prospect, finding), /proceed/);
+  assert.match(buildEmailTemplateDraft("interested", prospect, finding), /main action you want customers to take/);
+  assert.match(buildEmailTemplateDraft("proposal", prospect, finding), /clarify before you decide/);
   assert.match(buildEmailTemplateDraft("call", prospect, finding), /booked discussion/);
 });
 
@@ -88,7 +88,7 @@ test("verified actionable recommendation is included directly instead of linking
   const draft = buildEmailTemplateDraft("enquiry", prospect, finding, recommendation);
   assert.match(draft, /Put a Request a Quote button beside the main service description/);
   assert.match(draft, /the main contact button is missing/);
-  assert.match(draft, /scope and price/i);
+  assert.match(draft, /show what that looks like, free/i);
   assert.doesNotMatch(draft, /https?:\/\/|website-audit\?|homepage concept|send you the review/i);
 });
 
