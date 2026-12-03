@@ -162,14 +162,18 @@ export function Helmet({ children, title, defaultTitle, titleTemplate, meta, lin
   }
   const unmanagedChildren = filter(children);
   const unmanagedMeta = meta?.filter(props => {
-    if (!seoKey("meta", props)) return true;
-    const record = asRecord("meta", props);
+    // React's typed DOM props are interfaces without a string index signature.
+    // Copy into a plain attribute record rather than casting away type safety.
+    const attrs: Record<string, unknown> = { ...props };
+    if (!seoKey("meta", attrs)) return true;
+    const record = asRecord("meta", attrs);
     if (record) records.push(record);
     return false;
   });
   const unmanagedLink = link?.filter(props => {
-    if (!seoKey("link", props)) return true;
-    const record = asRecord("link", props);
+    const attrs: Record<string, unknown> = { ...props };
+    if (!seoKey("link", attrs)) return true;
+    const record = asRecord("link", attrs);
     if (record) records.push(record);
     return false;
   });
