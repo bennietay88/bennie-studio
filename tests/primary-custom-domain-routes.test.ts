@@ -28,7 +28,8 @@ function setup(access: () => Promise<void>) {
   return { handlers, calls };
 }
 
-test("primary custom-domain mutations reject disabled accounts before database or provider access", async () => {
+test("primary custom-domain mutations reject disabled accounts before database or provider access", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   for (const [route, method] of [["/api/custom-domain/verify", "POST"], ["/api/custom-domain/vercel", "DELETE"]] as const) {
     const { handlers, calls } = setup(async () => { throw new Error("ACCOUNT_DISABLED"); });
     const response: any = { statusCode: 200, status(code: number) { this.statusCode = code; return this; }, json(body: any) { this.body = body; return this; } };
@@ -37,6 +38,7 @@ test("primary custom-domain mutations reject disabled accounts before database o
     assert.deepEqual(response.body, { error: "ACCOUNT_DISABLED" });
     assert.deepEqual(calls, []);
   }
+  assert.equal(log.mock.callCount(), 0, "Expected access denials are not server failures");
 });
 
 test("primary custom-domain mutations reject malformed identifiers before authorization", async () => {
