@@ -146,9 +146,8 @@ export default function BrandLedLandingPage() {
         <link rel="canonical" href={pageCms?.canonicalUrl || "https://app.bennietay.com/"} />
         <meta property="og:title" content={pageCms?.seoTitle || "Bennie Studio | Managed Website System"} />
         <meta property="og:description" content={pageCms?.seoDescription || "Strategy, design, lead capture, hosting and ongoing improvement in one managed website service."} />
-        {pageCms?.ogImage && <meta property="og:image" content={pageCms.ogImage} />}
         <meta property="og:type" content="website" />
-        <meta property="og:image" content="https://app.bennietay.com/og-preview.svg" />
+        <meta property="og:image" content={pageCms?.ogImage || "https://app.bennietay.com/og-preview.svg"} />
         <meta name="twitter:card" content="summary_large_image" />
         {analyticsAllowed && platformSettings?.gaMeasurementId ? <script async src={`https://www.googletagmanager.com/gtag/js?id=${platformSettings.gaMeasurementId}`} /> : null}
         {analyticsAllowed && platformSettings?.gaMeasurementId ? (

@@ -19,6 +19,13 @@ for (const [path, expected] of cases) {
     await expect(page).toHaveTitle(expected);
     await expect(page.locator("head > title")).toHaveCount(1);
     await expect(page.locator("head > title")).not.toHaveText(/^\s*$/);
+    await expect(page.locator('head meta[name="description"]')).toHaveCount(1);
+    await expect(page.locator('head meta[name="description"]')).not.toHaveAttribute("content", /^\s*$/);
+    await expect(page.locator('head link[rel="canonical"]')).toHaveCount(1);
+    await expect(page.locator('head meta[name="robots"]')).toHaveCount(1);
+    for (const selector of ['meta[property="og:title"]', 'meta[property="og:description"]', 'meta[property="og:image"]', 'meta[property="og:url"]', 'meta[name="twitter:card"]', 'meta[name="referrer"]']) {
+      expect(await page.locator("head " + selector).count(), path + ": " + selector).toBeLessThanOrEqual(1);
+    }
   });
 }
 
@@ -34,4 +41,21 @@ test("client navigation replaces rather than appends the document title", async 
   await expect(page).toHaveURL(/\/$/);
   await expect(page).toHaveTitle(/websites/i);
   await expect(page.locator("head > title")).toHaveCount(1);
+});
+
+test("route navigation replaces description and canonical without leaking private robots", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#root h1").first()).toBeVisible();
+  const description = await page.locator('head meta[name="description"]').getAttribute("content");
+  await page.locator('#root a[href="/pricing"]:visible').first().click();
+  await expect(page).toHaveURL(/\/pricing\/?$/);
+  await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute("href", "https://app.bennietay.com/pricing");
+  await expect(page.locator('head meta[name="description"]')).toHaveCount(1);
+  await expect(page.locator('head meta[name="description"]')).not.toHaveAttribute("content", description || "");
+  await page.goto("/login");
+  await expect(page.locator('head meta[name="robots"]')).toHaveCount(1);
+  await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /nofollow/);
+  await page.goto("/pricing");
+  await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /^(?!.*noindex).*index/);
 });
