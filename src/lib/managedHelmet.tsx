@@ -26,7 +26,7 @@ function readStaticHead() {
       const url = new URL(canonical, window.location.href);
       matches = url.origin === window.location.origin && pathKey(url.pathname) === path;
       // Vercel aliases intentionally carry the production canonical URL.
-      if (window.location.hostname.endsWith(".vercel.app") && url.hostname === "app.bennietay.com") {
+      if ((window.location.hostname.endsWith(".vercel.app") || ["localhost", "127.0.0.1"].includes(window.location.hostname)) && url.hostname === "app.bennietay.com") {
         matches = pathKey(url.pathname) === path;
       }
     } catch { matches = false; }

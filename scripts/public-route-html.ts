@@ -33,14 +33,23 @@ export function publicRouteHtml(): Plugin {
     generateBundle: {
       order: "post",
       handler(_, bundle) {
-        // index.html also serves private/customer routes; the guarded startup
-        // script requests this module only on a platform homepage.
+        // Homepage crawler HTML and the generic SPA shell are distinct assets.
+        // The guarded startup script requests the hero only on the platform homepage.
         const home = bundle["index.html"];
         const homeModule = Object.values(bundle).find(item => item.type === "chunk"
           && item.facadeModuleId?.replaceAll("\\", "/").endsWith("/src/components/BrandLedLandingPage.tsx"));
         if (home?.type === "asset" && homeModule?.type === "chunk") {
           home.source = String(home.source).replace('src="/public-start.js"', 'src="/public-start.js" data-bt-home-module="/' + homeModule.fileName + '"');
         }
+        if (!home || home.type !== "asset") throw Error("Missing built homepage");
+        // Preserve the hidden startup markup for existing private-route loading
+        // behavior, but never send homepage-specific SEO to unrelated routes.
+        const shell = String(home.source).replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, head => head
+          .replace(/<title>[\s\S]*?<\/title>/i, "<title>Bennie Studio</title>")
+          .replace(/<meta\s+(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi, "")
+          .replace(/<link\s+rel="canonical"[^>]*>/gi, "")
+          .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, ""));
+        this.emitFile({ type: "asset", fileName: "app-shell.html", source: shell });
         const template = bundle["resources/index.html"];
         if (!template || template.type !== "asset") throw Error("Missing built resources entry");
         const pages = [

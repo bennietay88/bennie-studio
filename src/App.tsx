@@ -402,6 +402,8 @@ function RouteRobotsMeta() {
     : isVercelPreview
       ? "noindex,follow"
       : "index,follow";
+  // The managed Helmet adapter handles robots without emitting any title.
+  // Keep one owner so CMS noindex cannot be overwritten by a separate effect.
   return <Helmet><meta name="robots" content={robots} /></Helmet>;
 }
 

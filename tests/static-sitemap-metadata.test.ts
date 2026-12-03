@@ -50,3 +50,12 @@ test("all built-in showcase documents and personal profile have short unique sta
     assert.ok(html.includes('rel="canonical" href="https://app.bennietay.com' + page.path + '"'), page.path);
   }
 });
+
+test("generic app shell does not inherit homepage SEO metadata", () => {
+  const html = readFileSync("dist/app-shell.html", "utf8");
+  const head = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i)?.[1] || "";
+  assert.match(head, /<title>Bennie Studio<\/title>/);
+  assert.doesNotMatch(head, /rel="canonical"|name="description"|property="og:|name="robots"|application\/ld\+json/);
+  assert.ok(routing.routes.some(route => route.src === "^/$" && route.dest === "/index.html"));
+  assert.equal(routing.routes.at(-1)?.dest, "/app-shell.html");
+});

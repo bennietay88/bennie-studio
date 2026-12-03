@@ -22,7 +22,7 @@ for (const [path, expected] of cases) {
     // Inspect the actual DOM content, retaining the non-empty assertion.
     await expect.poll(async () => (await page.locator("head > title").textContent())?.trim() || "").toMatch(/\S/);
     await expect(page.locator('head meta[name="description"]')).toHaveCount(1);
-    await expect(page.locator('head meta[name="description"]')).not.toHaveAttribute("content", /^\s*$/);
+    await expect(page.locator('head meta[name="description"]')).toHaveAttribute("content", /\S/);
     await expect(page.locator('head link[rel="canonical"]')).toHaveCount(1);
     await expect(page.locator('head meta[name="robots"]')).toHaveCount(1);
     for (const selector of ['meta[property="og:title"]', 'meta[property="og:description"]', 'meta[property="og:image"]', 'meta[property="og:url"]', 'meta[name="twitter:card"]', 'meta[name="referrer"]']) {
