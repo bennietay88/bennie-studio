@@ -42,7 +42,9 @@ test("direct outreach can reply to a stored inbound message", () => {
   assert.match(sales, /replyToMessageId\?: string \| null/);
   assert.match(sales, /reply_to_message_id: replyToMessageId/);
   assert.match(salesRoutes, /replyToMessageId: UUID_SCHEMA\.optional\(\)\.nullable\(\)/);
-  assert.match(prospects, /Personal reply sent from Prospect Explorer/);
+  assert.match(prospects, /replyToMessageId: outreachReplyToMessageId/);
+  assert.match(prospects, /observation: outreachReplyToMessageId \? "" :/);
+  assert.match(sales, /const observation = replyToMessageId \? "" : \(input\.observation\?\.trim\(\) \|\| ""\)/);
 });
 
 test("prospect conversion creates the connected customer handoff", () => {

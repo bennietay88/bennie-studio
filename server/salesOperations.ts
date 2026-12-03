@@ -836,7 +836,7 @@ export async function sendDirectProspectOutreach(
 
   // Explicit manual outreach is distinct from consent-gated automated outreach.
   // A manual follow-up is allowed only after confirmed prior sends and its
-  // 3/2/3-day interval; never accept a guessed CRM status as send authority.
+  // recorded campaign interval; never accept a guessed CRM status as send authority.
   if (followUpStage) {
     if (input.channel !== "email" || input.replyToMessageId) throw new Error("OUTREACH_FOLLOW_UP_INVALID");
     const { data: history } = checked(await db.from("sales_messages")
@@ -1051,7 +1051,7 @@ export async function sendDirectProspectOutreach(
       ...(externalEvidence ? { permissionSource: "external_record", permissionRecipient: externalEvidence.consent_email, permissionConsentTimestamp: externalEvidence.consent_timestamp,
         permissionEvidenceHash: createHash("sha256").update(JSON.stringify(externalEvidence)).digest("hex") } : {}),
       permissionVerifiedAt: input.channel === "email" && !replyToMessageId && (!manualProspectEmail || externalEvidence) ? now : null,
-      observation: input.observation || null,
+      observation: replyToMessageId ? null : input.observation || null,
       templateId: input.templateId || null,
       experimentId: experimentIdentity?.id || null,
       experimentVariant: experimentIdentity?.variant || null,
@@ -1143,7 +1143,7 @@ export async function sendDirectProspectOutreach(
     new Date(prospect.next_follow_up_at).getTime() > new Date(now).getTime()
       ? prospect.next_follow_up_at
       : null;
-  const observation = input.observation?.trim() || "";
+  const observation = replyToMessageId ? "" : (input.observation?.trim() || "");
   const notes = observation ? saveOutreachObservation(prospect.notes, observation) : String(prospect.notes || "");
   const updates: Row = {
     notes,

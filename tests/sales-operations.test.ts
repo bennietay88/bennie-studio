@@ -734,4 +734,28 @@ test("preview-led policy rejects missing permission and schedules two manual dra
   assert.equal(drafts.length,2);
   assert.deepEqual(drafts.map(m=>m.scheduled_at),["2026-09-04T10:00:00.000Z","2026-09-10T10:00:00.000Z"]);
   assert.ok(drafts.every(m=>m.status==="draft"&&m.provider_payload.autoSendEligible===false));
+  assert.deepEqual(drafts.map(m=>m.provider_payload.followUpStage),["FOLLOW_UP_1_OF_2","FOLLOW_UP_2_OF_2"]);
+  assert.deepEqual(drafts.map(m=>m.provider_payload.delayHours),[96,144]);
+  const stage=(templateId:string,date:string)=>sendDirectProspectOutreach(db as any,{...input,templateId,requestId:"v2-"+templateId},date);
+  await assert.rejects(stage("day3_neutral","2026-09-03T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
+  await stage("day3_neutral","2026-09-04T10:00:00Z");
+  assert.equal(db.tables.prospects[0].next_follow_up_at,"2026-09-10T10:00:00.000Z");
+  await assert.rejects(stage("day8_neutral","2026-09-09T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
+  const terminal=await stage("day8_neutral","2026-09-10T10:00:00Z");
+  assert.equal(terminal.message.provider_payload.followUpStage,"FOLLOW_UP_2_OF_2");
+  assert.equal(db.tables.prospects[0].next_follow_up_at,"2026-09-13T10:00:00.000Z");
+  await assert.rejects(stage("day15_neutral","2026-09-14T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
+  assert.equal(calls,3);
+});
+test("personal replies preserve verified notes and cannot start a new cold campaign",async()=>{
+  const notes="Verified website observation: Original verified finding\nResearch remains intact.";
+  const db=new MemoryDb({prospects:[{id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"replied",contact_email:"clinic@example.com",notes}],sales_messages:[{id:"inbound1",prospect_id:"p1",direction:"inbound",channel:"email",recipient:"clinic@example.com",classification:"interested",status:"replied",sent_at:NOW}],sales_tasks:[{id:"task1",prospect_id:"p1",task_type:"reply",status:"open"}]});
+  const result=await sendDirectProspectOutreach(db as any,{prospectId:"p1",channel:"email",subject:"Re: Website idea",bodyText:"Thanks for your reply. I can prepare a concept.",observation:"Personal reply is not website research",replyToMessageId:"inbound1",requestId:"personal-reply-test",actorId:"admin",deliver:async()=>({id:"personal-reply-provider"})},NOW);
+  assert.equal(result.message.reply_to_message_id,"inbound1");
+  assert.equal(result.message.provider_payload.observation,null);
+  assert.equal(db.tables.prospects[0].notes,notes);
+  assert.equal(db.tables.prospects[0].outreach_status,"replied");
+  assert.equal(db.tables.sales_tasks[0].status,"completed");
+  assert.equal(db.tables.sales_messages.length,2);
+  assert.equal(result.followUp,null);
 });
