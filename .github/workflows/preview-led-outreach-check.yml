@@ -23,4 +23,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test:outreach:preview-led
+      - name: Compile Express server for API fixture tests
+        run: ./node_modules/.bin/esbuild api/index.ts --bundle --platform=node --format=cjs --packages=external --minify --sourcemap --outfile=dist/server.cjs
       - run: npm run test:sales:api
