@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { renderTransactionalTemplate, demoTransactionalContext } from "../src/lib/transactionalEmailTemplates.ts";
 
 const salesRoutes = readFileSync("server/salesAutomationRoutes.ts", "utf8");
 const api = readFileSync("api/index.ts", "utf8");
@@ -56,7 +57,11 @@ test("prospect conversion creates the connected customer handoff", () => {
   assert.match(api, /registerProfileProvisioningRoutes\(/);
   assert.match(profileProvisioning, /claimPendingCustomerBusiness/);
   assert.match(api, /customer-onboarding-/);
-  assert.match(api, /Start onboarding/);
+  assert.match(api, /renderTransactionalTemplate\("onboarding", await loadTransactionalTemplate\(supabaseAdmin,"onboarding"\)/);
+  const invite = renderTransactionalTemplate("onboarding", null, demoTransactionalContext, "https://app.bennietay.com/onboarding");
+  assert.match(invite.html, /Start onboarding/);
+  assert.match(invite.html, /href="https:\/\/app\.bennietay\.com\/onboarding"/);
+  assert.match(invite.text, /Start onboarding: https:\/\/app\.bennietay\.com\/onboarding/);
   assert.match(prospects, /Convert to Customer/);
   assert.match(prospects, /Create Customer Workspace/);
 });
