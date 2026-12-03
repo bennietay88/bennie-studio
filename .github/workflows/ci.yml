@@ -74,7 +74,7 @@ jobs:
   secret-history:
     # Independent mandatory check; only exact reviewed historical fingerprints are excluded.
     needs: scope
-    if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
+    if: (needs.scope.outputs.unit_scope == 'full' || needs.scope.outputs.unit_scope == 'seo') && needs.scope.outputs.reused != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -153,8 +153,8 @@ jobs:
           set -o pipefail
           case "$UNIT_SCOPE" in
             full) npm run test:release 2>&1 | tee /tmp/bennie-ci-tests.log ;;
-            visual|reporting)
-              mapfile -t specs < <(node --input-type=module -e 'import {visualUnitSpecs,reportingUnitSpecs} from "./scripts/ci-scope.mjs"; console.log((process.env.UNIT_SCOPE==="visual"?visualUnitSpecs:reportingUnitSpecs).join("\n"))')
+            visual|reporting|seo)
+              mapfile -t specs < <(node --input-type=module -e 'import {visualUnitSpecs,reportingUnitSpecs,seoUnitSpecs} from "./scripts/ci-scope.mjs"; console.log(({visual:visualUnitSpecs,reporting:reportingUnitSpecs,seo:seoUnitSpecs})[process.env.UNIT_SCOPE].join("\n"))')
               test "${#specs[@]}" -gt 0
               node --import tsx --test "${specs[@]}" 2>&1 | tee /tmp/bennie-ci-tests.log ;;
             *) echo "Invalid unit scope: $UNIT_SCOPE"; exit 1 ;;
@@ -227,8 +227,8 @@ jobs:
           set -euo pipefail
           specs=()
           case "$BROWSER_SCOPE" in
-            portfolio|marketing|reporting)
-              mapfile -t specs < <(node --input-type=module -e 'import {portfolioSpecs,marketingSpecs,reportingSpecs} from "./scripts/ci-scope.mjs"; console.log(({portfolio:portfolioSpecs,marketing:marketingSpecs,reporting:reportingSpecs})[process.env.BROWSER_SCOPE].join("\n"))')
+            portfolio|marketing|reporting|seo)
+              mapfile -t specs < <(node --input-type=module -e 'import {portfolioSpecs,marketingSpecs,reportingSpecs,seoSpecs} from "./scripts/ci-scope.mjs"; console.log(({portfolio:portfolioSpecs,marketing:marketingSpecs,reporting:reportingSpecs,seo:seoSpecs})[process.env.BROWSER_SCOPE].join("\n"))')
               test "${#specs[@]}" -gt 0
               ;;
             full) ;;
@@ -282,7 +282,7 @@ jobs:
           set -euo pipefail
           test "$SCOPE_RESULT" = success
           test "$VERIFY" = success
-          if [[ "$UNIT_SCOPE" == full && "$REUSED" != true ]]; then
+          if [[ ( "$UNIT_SCOPE" == full || "$UNIT_SCOPE" == seo ) && "$REUSED" != true ]]; then
             test "$SECRET_RESULT" = success
           else
             test "$SECRET_RESULT" = skipped
