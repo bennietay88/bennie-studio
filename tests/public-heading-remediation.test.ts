@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { withPublicFirstPaint } from "../scripts/public-route-html";
-import { PERSONAL_PROFILE_SEO_DESCRIPTION } from "../src/lib/publicSeoTitles";
+import { PERSONAL_PROFILE_SEO_DESCRIPTION, PUBLIC_SEO_DESCRIPTIONS, preferPublicSeoDescription } from "../src/lib/publicSeoTitles";
 
 const countH1 = (html: string) => (html.match(/<h1\b[^>]*>/gi) || []).length;
 
@@ -25,4 +25,15 @@ test("public HTML keeps one native H1 and an accessible startup title", () => {
 
 test("personal profile description fits the editorial snippet budget", () => {
   assert.ok(PERSONAL_PROFILE_SEO_DESCRIPTION.length <= 155);
+});
+
+test("audited public descriptions stay within editorial budgets and match static documents", () => {
+  for (const [key, description] of Object.entries(PUBLIC_SEO_DESCRIPTIONS)) {
+    assert.ok(description.length >= 120 && description.length <= 155, key);
+    const route = ["renovation-contractor", "dental-clinic", "professional-advisory"].includes(key) ? "case-studies/showcase/" + key : key === "cookie" ? "cookie-policy" : key;
+    const html = readFileSync(route + "/index.html", "utf8");
+    assert.ok(html.includes('name="description" content="' + description + '"'), route);
+  }
+  assert.equal(preferPublicSeoDescription("Too short", PUBLIC_SEO_DESCRIPTIONS.contact), PUBLIC_SEO_DESCRIPTIONS.contact);
+  assert.equal(preferPublicSeoDescription("x".repeat(160), PUBLIC_SEO_DESCRIPTIONS.contact), PUBLIC_SEO_DESCRIPTIONS.contact);
 });
