@@ -14,3 +14,14 @@
 | Production | Read-only deployment and authenticated controlled fixtures | Pending deployment, not tested |
 
 No test is considered passed until actual results are recorded. Do not certify OWASP compliance from source review alone.
+
+
+## Follow-up checks added
+
+- Webhook actual production column mapping, source spoofing, nested metadata and expired/malformed key rejection.
+- Explicit sales share token cannot be bypassed using internal preview identifier.
+- Sales staff permission requirement for preview creation/publishing.
+- Redacted full reachable-history credential scan on full CI runs.
+- SQL fixture now exercises actual webhook lead column names.
+
+Pending execution on the follow-up tree.

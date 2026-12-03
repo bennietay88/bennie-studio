@@ -54,6 +54,8 @@ test("sales preview cannot resolve unrelated, converted, revoked or expired webs
   assert.equal((await request()).code,404);
   row={...lead,raw_fields:{...lead.raw_fields,previewShareRevokedAt:"2026-01-01T00:00:00Z"}};
   assert.equal((await request()).code,404);
+  row={...lead,raw_fields:{...lead.raw_fields,previewShareToken:"s_"+"a".repeat(20)}};
+  assert.equal((await request()).code,404,"internal identifier must not bypass a capability token");
   row=lead;business={id:"biz",owner_id:"customer"};
   assert.equal((await request()).code,404);
   business={id:"biz",owner_id:null};website={...website,id:"other"};

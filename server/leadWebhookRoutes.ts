@@ -42,11 +42,12 @@ export function registerLeadWebhookRoutes(deps: Dependencies) {
         const prefix = apiKey.slice(0, apiKey.indexOf("."));
         const { data: keyRecord, error: keyError } = await supabaseAdmin
           .from("api_keys")
-          .select("business_id,key_hash,is_active")
+          .select("business_id,key_hash,is_active,expires_at")
           .eq("key_prefix", prefix)
           .eq("is_active", true)
           .single();
-        if (keyError || !keyRecord || !matchesIntegrationApiKey(apiKey, keyRecord.key_hash)) {
+        if (keyError || !keyRecord || !matchesIntegrationApiKey(apiKey, keyRecord.key_hash) ||
+          (keyRecord.expires_at != null && (!Number.isFinite(Date.parse(keyRecord.expires_at)) || Date.parse(keyRecord.expires_at) <= Date.now()))) {
           return res.status(401).json({ error: "Invalid or inactive API key" });
         }
 
@@ -60,13 +61,21 @@ export function registerLeadWebhookRoutes(deps: Dependencies) {
           .from("leads")
           .insert({
             business_id: keyRecord.business_id,
-            full_name: name,
+            name,
             email,
-            phone_number: phone || null,
+            phone: phone || null,
             message: message || "Lead from external integration",
-            source: source || "External Webhook",
+            // Use actual live schema columns; caller-supplied attribution must
+            // never impersonate an internal sales-preview or checkout workflow.
+            source: "external_webhook",
+            source_platform: "integration",
             status: "new",
-            metadata: { ...(metadata || {}), webhook_received_at: new Date().toISOString(), user_agent: req.headers["user-agent"] || null },
+            raw_fields: {
+              integration_metadata: metadata || {},
+              integration_source: source || null,
+              webhook_received_at: new Date().toISOString(),
+              user_agent: String(req.headers["user-agent"] || "").slice(0, 500) || null,
+            },
             ...(digest ? { integration_request_digest: digest, integration_payload_digest: payloadDigest } : {}),
           })
           .select("id")

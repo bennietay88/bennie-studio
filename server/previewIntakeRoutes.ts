@@ -135,8 +135,10 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
     authenticate,
     async (req: any, res: any) => {
       const caller = await getProfileForUser(req.user.id).catch(() => null);
-      if (caller?.status !== "active" || !["super_admin", "platform_staff"].includes(String(caller.role))) {
-        return res.status(403).json({ error: "Bennie Studio staff access required." });
+      if (caller?.status !== "active" || (caller.role !== "super_admin" &&
+        (caller.role !== "platform_staff" || !Array.isArray(caller.staff_permissions) ||
+          !caller.staff_permissions.some((permission: string) => ["sales", "prospects"].includes(permission))))) {
+        return res.status(403).json({ error: "Bennie Studio sales staff access required." });
       }
       const body = validateBody(z.object({
         mode: z.enum(["website", "business"]),
@@ -260,8 +262,10 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
     authenticate,
     async (req: any, res: any) => {
       const caller = await getProfileForUser(req.user.id).catch(() => null);
-      if (caller?.status !== "active" || !["super_admin", "platform_staff"].includes(String(caller.role))) {
-        return res.status(403).json({ error: "Bennie Studio staff access required." });
+      if (caller?.status !== "active" || (caller.role !== "super_admin" &&
+        (caller.role !== "platform_staff" || !Array.isArray(caller.staff_permissions) ||
+          !caller.staff_permissions.some((permission: string) => ["sales", "prospects"].includes(permission))))) {
+        return res.status(403).json({ error: "Bennie Studio sales staff access required." });
       }
       const body = validateBody(z.object({
         previewId: z.string().trim().min(8).max(160),

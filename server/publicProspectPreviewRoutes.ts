@@ -28,6 +28,12 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
         const previewId = String(lead.preview_id || requestedId);
 
         const raw = lead.raw_fields && typeof lead.raw_fields === "object" ? lead.raw_fields : {};
+        // When a capability token exists, the internal preview identifier is
+        // not an alternative credential. Only genuine pre-token legacy rows
+        // can still resolve using the original identifier.
+        if (raw.previewShareToken && (!isShortShareToken || raw.previewShareToken !== requestedId)) {
+          return res.status(404).json({ error: "Preview not found." });
+        }
         const summary = raw.salesPreviewSummary && typeof raw.salesPreviewSummary === "object" ? raw.salesPreviewSummary : null;
         if (!summary || typeof raw.previewWebsiteId !== "string" || !raw.previewWebsiteId
           || raw.previewBusinessId !== lead.business_id) {
@@ -78,7 +84,7 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
           },
         });
       } catch (error: any) {
-        console.error("Prospect preview read failed", error?.message || error);
+        console.error("Prospect preview read failed");
         return res.status(500).json({ error: "Preview could not be loaded." });
       }
     },

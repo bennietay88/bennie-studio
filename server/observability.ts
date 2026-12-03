@@ -50,7 +50,9 @@ export function initServerObservability() {
     dsn,
     environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
     release: process.env.VERCEL_GIT_COMMIT_SHA || process.env.npm_package_version,
-    tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE || "0.05"),
+    // Trace spans may contain raw URLs and provider request details.
+    // Re-enable only with tested span-level sanitization.
+    tracesSampleRate: 0,
     sendDefaultPii: false,
     beforeSend(event) {
       // Request URLs, headers and raw exception strings can contain share
@@ -59,6 +61,9 @@ export function initServerObservability() {
       delete event.user;
       delete event.extra;
       delete event.breadcrumbs;
+      delete event.contexts;
+      delete event.tags;
+      if (event.transaction) event.transaction = "[redacted route]";
       for (const exception of event.exception?.values || []) {
         exception.value = "[redacted exception detail]";
       }
@@ -99,7 +104,8 @@ export function captureServerError(error: unknown, context: Record<string, unkno
     for (const [key, value] of Object.entries(sanitize(context) as Record<string, unknown>)) {
       scope.setContext(key, typeof value === "object" && value !== null ? value as Record<string, unknown> : { value });
     }
-    Sentry.captureException(new Error("Server exception; correlate with request ID"));
+    // beforeSend removes the raw value but retains the original exception stack.
+    Sentry.captureException(error);
   });
 }
 

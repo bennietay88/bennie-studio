@@ -81,6 +81,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Fetch complete Git history for secret scanning
+        if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
+        run: git fetch --unshallow --no-tags origin
+      - name: Scan reachable Git history for credentials (redacted)
+        if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
+        run: |
+          set -euo pipefail
+          docker run --rm --network none -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact=100 --no-banner --log-opts="--all" /repo
       - uses: actions/setup-node@v4
         if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
         with:

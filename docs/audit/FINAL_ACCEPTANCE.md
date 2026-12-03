@@ -13,3 +13,7 @@ Status: BLOCKED pending CI and isolated environment acceptance.
 - Confirm rollback path and database backup/restore evidence. Add no production credentials to CI artifacts.
 
 No live rollout or migration has been performed by this source change set.
+
+## Live schema findings and release constraints
+
+Read-only Supabase catalog and advisor inspection completed. Do not use blanket supabase db push: prior release documentation records source/ledger version mismatches. Verify the specific new additive migration against production schema and rehearse in isolation, then apply only as an authorized release step. Confirm leaked-password protection availability, Git history scan result and actual staging credentials/test-mode provider availability. Sentry tracing intentionally disabled pending safe span processing. Production stays unchanged until approved deployment.

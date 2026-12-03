@@ -12,7 +12,24 @@ function loadObservability(): Promise<SentryModule | null> {
         environment: import.meta.env.VITE_VERCEL_ENV || import.meta.env.MODE,
         release: import.meta.env.VITE_VERCEL_GIT_COMMIT_SHA,
         integrations: [Sentry.browserTracingIntegration()],
-        tracesSampleRate: Number(import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE || "0.05"),
+        // Disable browser tracing until URL-safe span processing is available.
+        // Share capabilities and reset tokens may be present in URLs.
+        tracesSampleRate: 0,
+        sendDefaultPii: false,
+        beforeSend(event) {
+          delete event.request;
+          delete event.user;
+          delete event.extra;
+          delete event.breadcrumbs;
+          delete event.contexts;
+          delete event.tags;
+          if (event.transaction) event.transaction = "[redacted route]";
+          for (const exception of event.exception?.values || []) {
+            exception.value = "[redacted exception detail]";
+          }
+          if (event.message) event.message = "[redacted message]";
+          return event;
+        },
         replaysSessionSampleRate: 0,
         replaysOnErrorSampleRate: 0,
       });
@@ -44,9 +61,8 @@ export function captureClientError(error: unknown, context: Record<string, unkno
   void loadObservability().then(Sentry => {
     if (!Sentry) return;
     Sentry.withScope(scope => {
-      Object.entries(context).forEach(([key, value]) => {
-        scope.setContext(key, typeof value === "object" && value !== null ? value as Record<string, unknown> : { value });
-      });
+      const source = typeof context.source === "string" && ["unhandledrejection","window.error"].includes(context.source) ? context.source : "application";
+      scope.setTag("error_source", source);
       Sentry.captureException(error);
     });
   }).catch(() => {});

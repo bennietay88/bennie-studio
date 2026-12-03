@@ -15,7 +15,7 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA auth TO anon, authenticated, service_ro
 
 CREATE TABLE public.page_views (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, business_id uuid NOT NULL, created_at timestamptz NOT NULL, page_path text);
 CREATE TABLE public.tracking_events (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, business_id uuid NOT NULL, created_at timestamptz NOT NULL, event_type text NOT NULL, source_page text);
-CREATE TABLE public.leads (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, business_id uuid NOT NULL, created_at timestamptz NOT NULL);
+CREATE TABLE public.leads (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, business_id uuid NOT NULL, created_at timestamptz NOT NULL, name text NOT NULL DEFAULT 'Fixture', email text NOT NULL DEFAULT 'fixture@example.invalid', phone text, message text, source text, source_platform text, status text DEFAULT 'new' CHECK (status IN ('new','contacted','closed')), raw_fields jsonb);
 CREATE TABLE public.websites (id uuid PRIMARY KEY, updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE public.appointments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), business_id uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;

@@ -77,7 +77,12 @@ test("valid webhook keys write leads only to the business bound to the key", asy
   const leadWrite = state.writes.find((write) => write.table === "leads");
   assert.equal(leadWrite.value.business_id, businessId);
   assert.equal(leadWrite.value.email, body.email);
-  assert.equal(leadWrite.value.metadata.user_agent, "external-crm/1.0");
+  assert.equal(leadWrite.value.name, body.name);
+  assert.equal(leadWrite.value.phone, body.phone);
+  assert.equal(leadWrite.value.raw_fields.user_agent, "external-crm/1.0");
+  assert.equal(leadWrite.value.source, "external_webhook");
+  assert.equal(leadWrite.value.source_platform, "integration");
+  assert.ok(!("full_name" in leadWrite.value) && !("phone_number" in leadWrite.value) && !("metadata" in leadWrite.value));
   assert.ok(state.filters.some((filter) => filter.table === "api_keys" && filter.column === "key_hash" && filter.value === keyHash));
 });
 
@@ -106,4 +111,26 @@ test("lead webhook retries are idempotent and conflicting payloads rejected", as
   await invalid.invoke({ headers: { "x-api-key": key, "idempotency-key": ["one", "two"] }, body });
   assert.equal(invalid.output.statusCode, 400);
   assert.equal(invalid.writes.length, 0);
+});
+
+test("expired and malformed integration-key expiries fail closed", async () => {
+  const key = generateIntegrationApiKey();
+  for (const expires_at of ["2000-01-01T00:00:00Z", "not-a-date"]) {
+    const state = setup({ business_id: businessId, key_hash: hashIntegrationApiKey(key), is_active: true, expires_at });
+    await state.invoke({ headers: { "x-api-key": key }, body });
+    assert.equal(state.output.statusCode, 401);
+    assert.equal(state.writes.length, 0);
+  }
+});
+
+test("integration lead source and metadata cannot impersonate internal previews", async () => {
+  const key = generateIntegrationApiKey();
+  const state = setup({ business_id: businessId, key_hash: hashIntegrationApiKey(key), is_active: true, expires_at: null });
+  await state.invoke({ headers: { "x-api-key": key }, body: {...body, source:"sales_preview", metadata:{previewShareToken:"fixture", previewWebsiteId:"fixture"}} });
+  assert.equal(state.output.statusCode, 201);
+  const lead = state.writes.find(w => w.table === "leads")?.value;
+  assert.equal(lead.source, "external_webhook");
+  assert.equal(lead.raw_fields.integration_source, "sales_preview");
+  assert.equal(lead.raw_fields.previewShareToken, undefined);
+  assert.equal(lead.raw_fields.integration_metadata.previewShareToken, "fixture");
 });

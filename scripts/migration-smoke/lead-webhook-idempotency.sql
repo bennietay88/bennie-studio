@@ -6,8 +6,8 @@ DO $test$
 DECLARE
   tenant uuid := '00000000-0000-4000-8000-000000000099';
 BEGIN
-  INSERT INTO public.leads(business_id, created_at, integration_request_digest, integration_payload_digest)
-  VALUES (tenant, now(), repeat('a',64), repeat('b',64));
+  INSERT INTO public.leads(business_id, created_at, name, email, phone, message, source, source_platform, status, raw_fields, integration_request_digest, integration_payload_digest)
+  VALUES (tenant, now(), 'Fixture', 'fixture@example.invalid', '123', 'Test enquiry', 'external_webhook', 'integration', 'new', '{"integration_metadata":{}}', repeat('a',64), repeat('b',64));
   BEGIN
     INSERT INTO public.leads(business_id, created_at, integration_request_digest, integration_payload_digest)
     VALUES (tenant, now(), repeat('a',64), repeat('b',64));
