@@ -1,3 +1,5 @@
+import { hasWebsiteProof } from "./outreachSegmentation.js";
+import { safeContactGreeting } from "./previewLedOutreach.js";
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate } from "./prospectFollowUpComposer";
 import { describeSalesEmailPermissionBlockReason, getOutreachObservation, salesEmailPermissionBlockReason } from "./salesAutomation";
 import type { ProspectSentMessage } from "./prospectFollowUpComposer";
@@ -21,6 +23,7 @@ export type ManualBulkFollowUpPreview = {
 type Prospect = NonNullable<Parameters<typeof salesEmailPermissionBlockReason>[0]> & {
   id: string;
   name?: string | null;
+  industry?: string | null;
   contact_email?: string | null;
   contact_first_name?: string | null;
   contact_name?: string | null;
@@ -93,13 +96,13 @@ export function prepareManualBulkFollowUp(
   const websiteStatus = !verifiedWebsite ? "unknown" as const
     : status === "no_website" ? false : ["weak", "average", "strong"].includes(status) ? true : "unknown" as const;
   const asset = safeProspectFollowUpAsset(prospect);
-  const observation = getOutreachObservation(prospect.notes).replace(/\s+/g, " ").trim().slice(0, 240);
+  const observation = hasWebsiteProof(prospect,now) ? String(prospect.website_finding||"").trim() : "";
   const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind) as ProspectEmailTemplateKey;
-  const contact = String(prospect.contact_first_name || prospect.contact_name || "").trim().split(/\s+/)[0]
-    || name + " team";
+  const contact = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
   const rendered = renderProspectEmailTemplate(templateId, {
     first_name: contact,
     business_name: name,
+    industry: prospect.industry,
     asset_url: asset?.url || "",
     portfolio_url: PORTFOLIO_URL,
     specific_observation: observation,

@@ -1,3 +1,4 @@
+import { safeContactGreeting } from "./previewLedOutreach.js";
 import { hasWebsiteProof } from "./outreachSegmentation";
 import type { ProspectSentMessage } from "./prospectFollowUpComposer";
 import { describeSalesEmailPermissionBlockReason, salesEmailPermissionBlockReason } from "./salesAutomation";
@@ -27,6 +28,7 @@ type Prospect = {
   website_verified_by?: string | null;
   website_evidence_confidence?: string | null;
   name?: string | null;
+  industry?: string | null;
   contact_email?: string | null;
   contact_first_name?: string | null;
   contact_name?: string | null;
@@ -87,10 +89,11 @@ export function prepareManualBulkIntro(
   if (permissionReason) return { ...base, kind: "permission_review", reason: describeSalesEmailPermissionBlockReason(permissionReason) };
   // A website finding enriches the first email; it is not an eligibility gate.
   const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding || "").trim() : "";
-  const firstName = String(prospect.contact_first_name || prospect.contact_name || "").trim().split(/\s+/)[0] || name + " team";
+  const firstName = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
   const rendered = renderProspectEmailTemplate("intro", {
     first_name: firstName,
     business_name: name,
+    industry: prospect.industry,
     portfolio_url: PORTFOLIO_URL,
     specific_observation: observation,
   }, overrides);

@@ -115,7 +115,7 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
     &&(!filters.provider||lower(m.provider_name)===filters.provider.toLowerCase())
     &&(!filters.template||lower(templateLabel(m))===filters.template.toLowerCase())
     &&(!filters.campaign||lower(m.campaign_id)===filters.campaign.toLowerCase()));
-  const sentIds=new Set(outbound.map(m=>asText(m.id)));
+  const sentIds=new Set(outbound.filter(m=>m.sent_at).map(m=>asText(m.id)));
   const human=data.messages.filter(m=>isHumanReply(m)
     &&inside(m.sent_at||m.created_at,filters.from,filters.to)
     &&(!hasProspectFilter||matchingIds.has(asText(m.prospect_id))));
@@ -165,7 +165,8 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
   }
   const taskReviews=reviewOutreachTasks(data.tasks, data.prospects, data.leads, [], data.messages);
   const emailProspects=new Set(outbound.filter(m=>m.sent_at&&m.prospect_id).map(m=>asText(m.prospect_id)));
-  const humanProspects=new Set(human.map(m=>asText(m.prospect_id)).filter(Boolean));
+  const humanProspects=new Set(human.filter(m=>sentIds.has(asText(m.reply_to_message_id))&&emailProspects.has(asText(m.prospect_id))).map(m=>asText(m.prospect_id)).filter(Boolean));
+  const positiveProspects=new Set(human.filter(m=>lower(m.classification)==="interested"&&sentIds.has(asText(m.reply_to_message_id))&&emailProspects.has(asText(m.prospect_id))).map(m=>asText(m.prospect_id)));
   const paidProspects=new Set(verifiedPayments.map(m=>asText(m.prospect_id)).filter(Boolean));
   const provider=(m:OutreachRow)=>asText(m.provider_name)||"Unknown provider";
   const template=templateLabel;
@@ -207,6 +208,7 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
       humanReplies:human.length,automaticReplies:automatic.length,unclassifiedReplies:unclassified.length,
       unmatchedReplies:unmatched.length,unlinkedSent:outbound.filter(m=>m.sent_at&&!m.prospect_id&&!m.lead_id).length,
       positiveReplyRate:pct(positiveIds.size,outbound.filter(m=>m.sent_at).length),
+      uniquePositiveProspects:positiveProspects.size,positiveProspectRate:pct(positiveProspects.size,emailProspects.size),
       complaintRate:pct(complaints,accepted),bounceRate:pct(outbound.filter(m=>lower(m.delivery_state)==="bounced"||lower(m.status)==="bounced").length,accepted),
       linkedHumanReplyMessages:repliedIds.size,positiveReplyMessages:positiveIds.size,
       confirmedDeliveryRate:pct(confirmed,accepted),linkedHumanReplyRate:pct(repliedIds.size,outbound.filter(m=>m.sent_at).length),

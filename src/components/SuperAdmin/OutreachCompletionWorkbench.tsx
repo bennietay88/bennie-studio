@@ -46,14 +46,14 @@ export function OutreachCompletionWorkbench() {
   const [review,setReview]=React.useState<Json|null>(null);
   const [busy,setBusy]=React.useState(false);
   const [error,setError]=React.useState("");
-  const [filters,setFilters]=React.useState({from:"",to:"",country:"",industry:"",tier:"",websiteStatus:"",provider:"resend",template:"",campaign:""});
+  const [filters,setFilters]=React.useState({from:"",to:"",country:"",industry:"",tier:"",websiteStatus:"",provider:"",template:"",campaign:""});
   const [view,setView]=React.useState("funnel");
   const [scorePreview,setScorePreview]=React.useState<Json|null>(null);
   const [scoreOffset,setScoreOffset]=React.useState(0);
   const [selectedTasks,setSelectedTasks]=React.useState<string[]>([]);
   const [taskPreview,setTaskPreview]=React.useState<Json|null>(null);
   const [website,setWebsite]=React.useState({prospectId:"",websiteStatus:"unknown",sourceUrl:"",method:"Manual website/search-engine verification",finding:"",confidence:"medium",verifiedAt:new Date().toISOString(),reviewedEvidence:false});
-  const [experiment,setExperiment]=React.useState({name:"",hypothesis:"",segment:"all",primaryMetric:"human_reply",
+  const [experiment,setExperiment]=React.useState({name:"",hypothesis:"",segment:"all",primaryMetric:"positive_reply",
     variantA:{subject:"A practical suggestion for {{business_name}}",body:"Hi {{first_name}},\n\n{{specific_observation}}\n\nA clearer enquiry action beside the service details could simplify the next step for customers. Is this on your list?\n\nBennie\nBennie Studio"},variantB:{subject:"Making customer enquiries easier",body:"Hi {{first_name}},\n\n{{specific_observation}}\n\nA clearer enquiry action beside the service details could simplify the next step for customers. Is this on your list?\n\nBennie\nBennie Studio"}});
   const [selectedExperiment,setSelectedExperiment]=React.useState("");
   const [experimentProspect,setExperimentProspect]=React.useState("");
@@ -129,7 +129,7 @@ export function OutreachCompletionWorkbench() {
       <MetricPanel {...m("Automated replies",formatNumber(metrics.automaticReplies),"Excluded from positive reply rate")}/>
       <MetricPanel {...m("Bounce rate",pct(metrics.bounceRate),"Hard bounces / provider-accepted messages")}/>
       <MetricPanel {...m("Complaint rate",pct(metrics.complaintRate),"Complaints / provider-accepted messages")}/>
-      <MetricPanel {...m("Positive reply rate",pct(metrics.positiveReplyRate),formatNumber(metrics.positiveReplyMessages)+" linked positive replies")}/>
+      <MetricPanel {...m("Positive reply rate",pct(metrics.positiveProspectRate),formatNumber(metrics.uniquePositiveProspects)+" unique positive prospects / distinct contacted prospects")}/>
       <MetricPanel {...m("Unmatched replies",formatNumber(metrics.unmatchedReplies),"Inbound records without an original message; review separately")}/>
       <MetricPanel {...m("Unattributed sends",formatNumber(metrics.unlinkedSent),"Sent without a prospect or lead association")}/>
       <MetricPanel {...m("Unclassified replies",formatNumber(metrics.unclassifiedReplies),"Not counted as qualified engagement")}/>

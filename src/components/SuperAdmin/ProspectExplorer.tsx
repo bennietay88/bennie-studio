@@ -52,6 +52,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Textarea } from "../ui/textarea";
 import { buildEmailTemplateDraft, hasUnresolvedEmailPlaceholders } from "./EmailTemplateHub";
 import { getOutreachObservation, getConfirmedReviewObservation, getConfirmedReviewInsight } from "../../lib/salesAutomation";
+import { hasWebsiteProof } from "../../lib/outreachSegmentation";
+import { safeContactGreeting } from "../../lib/previewLedOutreach";
 import { renderProspectEmailTemplate, PORTFOLIO_URL } from "../../lib/prospectOutreachTemplates";
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../../lib/prospectOutreachTemplates";
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, isStagedFollowUpTemplate } from "../../lib/prospectFollowUpComposer";
@@ -170,12 +172,11 @@ export function ProspectExplorer() {
 
   const personalizedIntro = (prospect: any, overrides: ProspectEmailOverrides = outreachEmailOverrides) =>
     renderProspectEmailTemplate("intro", {
-      first_name: String(prospect.contact_first_name || prospect.contact_name || "").trim().split(/\s+/)[0] || String(prospect.name || "there") + " team",
+      first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name,prospect.name),
       business_name: String(prospect.name || "your business"),
+      industry: prospect.industry,
       portfolio_url: PORTFOLIO_URL,
-      specific_observation: getOutreachObservation(prospect.notes).trim()
-        ? `I looked at your website and noticed: ${getOutreachObservation(prospect.notes).replace(/\s+/g, " ").trim().slice(0, 240)}`
-        : "I help service businesses make their websites clearer and easier for customers to enquire through.",
+      specific_observation: hasWebsiteProof(prospect) ? String(prospect.website_finding||"").trim() : "",
     }, overrides);
 
   const applyOutreachTemplate = (templateId: string, prospect = outreachProspect, observation = outreachObservation) => {
@@ -1283,12 +1284,12 @@ export function ProspectExplorer() {
                 || (parsed.pathname === "/website-audit" && Boolean(parsed.searchParams.get("report") && parsed.searchParams.get("key")));
             } catch { return false; }
           });
-          const observation = getOutreachObservation(prospect.notes).replace(/\s+/g, " ").trim().slice(0, 240);
+          const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding||"").trim() : "";
           const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind) as ProspectEmailTemplateKey;
           const name = String(prospect.name || "your business");
-          const firstName = String(prospect.contact_first_name || prospect.contact_name || "").trim().split(/\s+/)[0] || name + " team";
+          const firstName = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
           const draft = renderProspectEmailTemplate(templateId, {
-            first_name: firstName, business_name: name,
+            first_name: firstName, business_name: name, industry: prospect.industry,
             asset_url: asset ? new URL(String(asset.url), window.location.origin).href : "",
             portfolio_url: PORTFOLIO_URL,
             specific_observation: observation,
