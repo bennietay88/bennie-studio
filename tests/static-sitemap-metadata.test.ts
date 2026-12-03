@@ -14,6 +14,7 @@ test("sitemap entries serve their own canonical URL before hydration", () => {
     const entry = file === "/" ? "/index.html" : file.endsWith(".html") ? file : file + "/index.html";
     const html = readFileSync("dist" + entry, "utf8");
     assert.ok(html.includes(`rel="canonical" href="${location.href}"`), location.pathname);
+    assert.equal((html.match(/<title(?:\s[^>]*)?>/gi) || []).length, 1, `${location.pathname} must have exactly one static title`);
     assert.match(html, /<title>[^<]+<\/title>/, `${location.pathname} must have a pre-hydration title`);
     assert.match(html, /<meta name="description" content="[^"]+"\s*\/>/, `${location.pathname} must have a pre-hydration description`);
   }

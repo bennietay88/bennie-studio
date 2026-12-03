@@ -592,8 +592,7 @@ export default function App() {
           <TrafficTracker settings={platformSettings} />
             <PublicAnalytics settings={platformSettings} />
           <RouteEnhancers />
-          <Helmet>
-            <title>{defaultSiteTitle}</title>
+          <Helmet defaultTitle={defaultSiteTitle}>
             <meta
               name="keywords"
               content="lead generation website, managed website plans, small business website design, WhatsApp enquiry website, local SEO website, clinic website design, renovation contractor website, beauty salon website, consultant website, Bennie Studio"

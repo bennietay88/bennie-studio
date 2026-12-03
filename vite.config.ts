@@ -24,6 +24,18 @@ export default defineConfig(({ mode }) => {
           return normalized === code ? null : { code: normalized, map: null };
         },
       },
+      // React 19 hoists Helmet titles instead of replacing static HTML titles.
+      // Keep one title owner for every application route, including lazy routes.
+      {
+        name: "single-document-title",
+        enforce: "pre",
+        resolveId(source, importer) {
+          if (source !== "react-helmet-async" || !importer) return null;
+          const normalized = importer.replaceAll("\\", "/").split("?")[0];
+          if (!normalized.includes("/src/") || normalized.endsWith("/src/lib/managedHelmet.tsx")) return null;
+          return path.resolve(__dirname, "src/lib/managedHelmet.tsx");
+        },
+      },
       publicRouteHtml(),
       react(),
       tailwindcss(),
