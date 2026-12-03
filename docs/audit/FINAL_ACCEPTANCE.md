@@ -17,3 +17,7 @@ No live rollout or migration has been performed by this source change set.
 ## Live schema findings and release constraints
 
 Read-only Supabase catalog and advisor inspection completed. Do not use blanket supabase db push: prior release documentation records source/ledger version mismatches. Verify the specific new additive migration against production schema and rehearse in isolation, then apply only as an authorized release step. Confirm leaked-password protection availability, Git history scan result and actual staging credentials/test-mode provider availability. Sentry tracing intentionally disabled pending safe span processing. Production stays unchanged until approved deployment.
+
+## Credential-history incident gate
+
+Run 47053670787 failed with 50 unclassified Gitleaks findings across 1,821 commits. No production deployment, secret rotation, or history rewrite is authorized by this verification patch. Obtain private redacted classification, revoke or rotate confirmed exposed credentials, review provider access logs, and plan coordinated cleanup of reachable history/refs if necessary. False positives require individually documented evidence; do not broadly suppress rules. Require the independent secret-history and functional aggregate gates to pass on the release candidate. A successful functional test run alone cannot authorize release.

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
-import { registerLeadWebhookRoutes } from "../server/leadWebhookRoutes.js";
+import { canonicalWebhookPayload, registerLeadWebhookRoutes } from "../server/leadWebhookRoutes.js";
 import { generateIntegrationApiKey, hashIntegrationApiKey, isValidIntegrationApiKey, matchesIntegrationApiKey } from "../server/integrationApiKey.js";
 
 const businessId = "11111111-1111-4111-8111-111111111111";
@@ -133,4 +133,9 @@ test("integration lead source and metadata cannot impersonate internal previews"
   assert.equal(lead.raw_fields.integration_source, "sales_preview");
   assert.equal(lead.raw_fields.previewShareToken, undefined);
   assert.equal(lead.raw_fields.integration_metadata.previewShareToken, "fixture");
+});
+
+test("webhook retry identity ignores object key order but preserves array ordering", () => {
+  assert.equal(canonicalWebhookPayload({name:"Fixture",metadata:{z:1,a:{y:2,x:3}}}),canonicalWebhookPayload({metadata:{a:{x:3,y:2},z:1},name:"Fixture"}));
+  assert.notEqual(canonicalWebhookPayload({values:[1,2]}),canonicalWebhookPayload({values:[2,1]}));
 });

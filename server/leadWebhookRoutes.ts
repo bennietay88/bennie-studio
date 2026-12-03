@@ -12,6 +12,17 @@ type Dependencies = {
   supabaseAdmin: any;
 };
 
+/** JSON object key order is not part of a delivery's semantic identity. */
+export function canonicalWebhookPayload(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonicalWebhookPayload).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return "{" + Object.keys(record).filter(key => record[key] !== undefined).sort()
+      .map(key => JSON.stringify(key) + ":" + canonicalWebhookPayload(record[key])).join(",") + "}";
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
 export function registerLeadWebhookRoutes(deps: Dependencies) {
   const { app, rateLimit, validateBody, z, TEXT_SCHEMA, EMAIL_SCHEMA, OPTIONAL_TEXT_SCHEMA, supabaseAdmin } = deps;
   app.post(
@@ -56,7 +67,7 @@ export function registerLeadWebhookRoutes(deps: Dependencies) {
         // same key and payload. Persist only opaque digests, scoped to the API key.
         const digest = idempotencyKey ? createHash("sha256")
           .update(JSON.stringify([prefix, idempotencyKey])).digest("hex") : null;
-        const payloadDigest = digest ? createHash("sha256").update(JSON.stringify(body)).digest("hex") : null;
+        const payloadDigest = digest ? createHash("sha256").update(canonicalWebhookPayload(body)).digest("hex") : null;
         const { data: lead, error: leadError } = await supabaseAdmin
           .from("leads")
           .insert({

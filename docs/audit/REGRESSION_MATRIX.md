@@ -25,3 +25,6 @@ No test is considered passed until actual results are recorded. Do not certify O
 - SQL fixture now exercises actual webhook lead column names.
 
 Pending execution on the follow-up tree.
+
+
+Latest completed run 47053670787: scope and existing multi-site SQL passed; credential scan failed (50 findings); compile, unit, dependency and browser steps were not reached. Dedicated webhook SQL migration rehearsal is newly wired into CI and remains pending. No tests are marked passed for the new tree until execution results are available.

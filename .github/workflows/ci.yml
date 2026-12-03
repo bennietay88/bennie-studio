@@ -71,6 +71,36 @@ jobs:
           sql=$(sed -n 's/^sql_required=//p' /tmp/bennie-ci-scope.txt)
           node scripts/ci-reuse.mjs "$tree" "$scope" "$units" "$sql" | tee -a "$GITHUB_OUTPUT"
 
+  secret-history:
+    # Independent from functional verification; never suppress a finding.
+    needs: scope
+    if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan reachable Git history and emit aggregate rule counts only
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=$(mktemp -d)
+          chmod 777 "$report"
+          trap 'rm -rf "$report"' EXIT
+          status=0
+          docker run --rm --network none -v "$PWD:/repo:ro" -v "$report:/report" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact=100 --no-banner --log-opts="--all" --report-format=json --report-path=/report/findings.json /repo || status=$?
+          # Never upload the raw report, fingerprints, commit locations or matches
+          # to a public repository. Counts help classify the scope only.
+          if [[ -s "$report/findings.json" ]]; then
+            node -e 'const f=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const counts={}; for(const x of f){const k=String(x.RuleID||"unknown").replace(/[^a-zA-Z0-9_-]/g,"_");counts[k]=(counts[k]||0)+1;} console.log(JSON.stringify({total:f.length,byRule:counts})); if(f.length)process.exitCode=1' "$report/findings.json" || status=1
+          elif [[ "$status" != 0 ]]; then
+            echo "Secret scanner failed without a report; release remains blocked."
+          fi
+          exit "$status"
+
   verify:
     needs: scope
     runs-on: ubuntu-latest
@@ -81,14 +111,6 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Fetch complete Git history for secret scanning
-        if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
-        run: git fetch --unshallow --no-tags origin
-      - name: Scan reachable Git history for credentials (redacted)
-        if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
-        run: |
-          set -euo pipefail
-          docker run --rm --network none -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact=100 --no-banner --log-opts="--all" /repo
       - uses: actions/setup-node@v4
         if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
         with:
@@ -161,7 +183,8 @@ jobs:
           compression-level: 1
 
   browser-e2e-shard:
-    # Compilation, build, unit tests and security checks must pass first.
+    # Compilation, build and unit tests must pass first. The independent
+    # secret-history result is required by the final aggregate release gate.
     needs: [scope, verify]
     if: needs.verify.result == 'success' && needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
     runs-on: ubuntu-latest
@@ -237,7 +260,7 @@ jobs:
     # Stable required aggregate check. A skipped job is accepted only when the
     # classifier explicitly omitted it or the identical PR tree was verified.
     if: always() && !cancelled()
-    needs: [scope, verify, browser-e2e-shard, multi-site-sql]
+    needs: [scope, verify, browser-e2e-shard, multi-site-sql, secret-history]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -251,10 +274,17 @@ jobs:
           SQL_REQUIRED: ${{ needs.scope.outputs.sql_required }}
           SQL_RESULT: ${{ needs.multi-site-sql.result }}
           BROWSER: ${{ needs.browser-e2e-shard.result }}
+          UNIT_SCOPE: ${{ needs.scope.outputs.unit_scope }}
+          SECRET_RESULT: ${{ needs.secret-history.result }}
         run: |
           set -euo pipefail
           test "$SCOPE_RESULT" = success
           test "$VERIFY" = success
+          if [[ "$UNIT_SCOPE" == full && "$REUSED" != true ]]; then
+            test "$SECRET_RESULT" = success
+          else
+            test "$SECRET_RESULT" = skipped
+          fi
           if [[ "$REUSED" == true || "$CODE_CHANGED" == false ]]; then
             test "$BROWSER" = skipped
             test "$SQL_RESULT" = skipped
@@ -317,6 +347,10 @@ jobs:
           set -euo pipefail
           for file in supabase/rollout/tests/multi_site_fixture.sql supabase/rollout/multi_site_lifecycle.sql supabase/rollout/multi_site_admin.sql supabase/rollout/tests/multi_site_assertions.sql supabase/rollout/internal_owner_verification.sql supabase/rollout/tests/internal_owner_assertions.sql supabase/rollout/tests/external_outreach_assertions.sql supabase/rollout/tests/customer_ai_queue_fixture.sql supabase/migrations/20261129153000_idempotent_ai_credit_refunds.sql supabase/migrations/20261202030000_customer_ai_request_queue.sql supabase/rollout/tests/customer_ai_queue_assertions.sql supabase/migrations/20261202033000_customer_ai_queue_admission.sql supabase/rollout/tests/customer_ai_queue_admission_assertions.sql supabase/migrations/20261129144938_idempotent_ai_credit_topups.sql supabase/migrations/20261202043000_purchased_ai_credit_wallet.sql supabase/migrations/20261202043100_customer_ai_account_lifecycle.sql supabase/rollout/tests/customer_ai_wallet_lifecycle_assertions.sql; do
             psql -h 127.0.0.1 -U postgres -d multisite_test -v ON_ERROR_STOP=1 -f "$file"
+          done
+          createdb -h 127.0.0.1 -U postgres webhook_idempotency_test
+          for file in scripts/migration-smoke/bootstrap.sql supabase/migrations/20261203150000_lead_webhook_idempotency.sql scripts/migration-smoke/lead-webhook-idempotency.sql; do
+            psql -h 127.0.0.1 -U postgres -d webhook_idempotency_test -v ON_ERROR_STOP=1 -f "$file"
           done
           createdb -h 127.0.0.1 -U postgres website_asset_policy_test
           for file in supabase/rollout/tests/website_asset_upload_policy_fixture.sql supabase/migrations/20261201224629_secure_tenant_website_asset_uploads.sql supabase/rollout/tests/website_asset_upload_policy_assertions.sql; do
