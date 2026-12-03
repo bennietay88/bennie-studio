@@ -81,8 +81,11 @@ test.describe("Public site freeze QA",()=>{
       page.on("pageerror",listener);
       const result=await page.goto(path,{waitUntil:"domcontentloaded"});
       expect(result?.status()).toBeLessThan(400);
-      await expect(page.locator("h1:visible").first()).toBeVisible();
-      expect(await page.locator("h1:visible").count(),path).toBe(1);
+      // Wait for the React route, rather than counting temporary first-paint markup.
+      await expect(page.locator("#bt-public-start")).toHaveCount(0);
+      await expect(page.locator("#server-page-summary")).toHaveCount(0);
+      await expect(page.locator("h1"), path).toHaveCount(1);
+      await expect(page.locator("h1"), path).toBeVisible();
       expect(errors,path).toEqual([]);
       page.off("pageerror",listener);
     }

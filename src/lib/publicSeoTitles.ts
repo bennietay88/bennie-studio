@@ -41,4 +41,4 @@ export function portfolioSeoTitle(slug: string, title: string): string {
   }
   return (kept.length ? kept.join(" ") + " Website" : "Website Design Portfolio") + brand;
 }
-export const PERSONAL_PROFILE_SEO_DESCRIPTION = "A professional personal website for consultants, creatives and independent professionals. Bennie Studio builds it, hosts it and handles ongoing maintenance. See the verified Personal Profile plan.";
+export const PERSONAL_PROFILE_SEO_DESCRIPTION = "Get a professional personal website for consultants, creatives and independent professionals, with managed design, hosting and ongoing care.";

@@ -4,7 +4,11 @@ for (const path of ["/","/services","/pricing","/case-studies","/book-demo","/re
     await page.route("**/assets/*.js", route=>route.abort());
     await page.goto(path,{waitUntil:"domcontentloaded"});
     await expect(page.locator("#bt-public-start")).toBeVisible();
-    await expect(page.locator("#bt-public-start h1")).toBeVisible();
+    const startupHeading = page.locator("#bt-public-start").getByRole("heading", { level: 1 });
+    await expect(startupHeading).toHaveCount(1);
+    await expect(startupHeading).toBeVisible();
+    await expect(startupHeading).toHaveText(/\S/);
+    await expect(page.locator("#bt-public-start h1")).toHaveCount(0);
     await expect(page.locator("#bt-public-start .bt-start-actions a[href='/generate-preview']")).toBeVisible();
     await expect(page.locator("#bt-public-start .bt-start-nav a[href='/generate-preview']")).toBeVisible();
   });
