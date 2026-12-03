@@ -4,7 +4,7 @@
  * and verified review-asset selection are enforced by the delivery engine.
  */
 import { previewLedProfile, LEGACY_PREVIEW_LED_TEMPLATES } from "./previewLedOutreach.js";
-import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
 
 export const PORTFOLIO_URL = "https://app.bennietay.com/portfolio";
 
@@ -282,7 +282,8 @@ export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, tem
 function effectiveProspectTemplate(key: ProspectEmailTemplateKey, template: ProspectEmailTemplate | undefined, fallback: ProspectEmailTemplate) {
   if (!template || validateProspectEmailTemplate(key,template)) return fallback;
   const legacy=LEGACY_PREVIEW_LED_TEMPLATES[key];
-  return template.subject===legacy.subject && template.body===legacy.body ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
+  const prior=PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES[key];
+  return [legacy,prior].some(t=>template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
 }
 export function renderProspectEmailTemplate(
   key: ProspectEmailTemplateKey,

@@ -83,10 +83,20 @@ const LEGACY_PREVIEW_LED_EXPERIMENTS = {
   A: { subject: "A website idea for {{business_name}}", body: "Hi {{first_name}},\n\nI'm Bennie from Bennie Studio. I can prepare a free interactive website concept for {{business_name}} so you can see what a new or refreshed site could look like before committing.\n\nWould you like to see a concept?\n\nBennie\nBennie Studio\nhttps://app.bennietay.com\n\nIf this isn't relevant, reply and I'll stop following up." },
   B: { subject: "A clearer enquiry journey for {{business_name}}", body: "Hi {{first_name}},\n\nI'm Bennie from Bennie Studio. {{industry_angle}}\n\nI'd like to prepare a free interactive website concept for {{business_name}}. Would you like to see an example?\n\nBennie\nBennie Studio\nhttps://app.bennietay.com\n\nIf this isn't relevant, reply and I'll stop following up." }
 } as const;
-export const PREVIEW_LED_EXPERIMENTS = {
+const PRIOR_PREVIEW_LED_EXPERIMENTS = {
   A: { subject: "A quick idea for {{business_name}}", body: "Hi {{first_name}},\n\nCould customers see what you offer and enquire from one clear page? I can prepare a free interactive website concept for {{business_name}}.\n\nWould you like to see it?\n\nBennie\nBennie Studio" },
   B: { subject: "Make it easier to enquire", body: "Hi {{first_name}},\n\n{{industry_angle}}\n\nWould you like a free interactive website concept showing how this could work for {{business_name}}?\n\nBennie\nBennie Studio" },
 } as const;
+export const PREVIEW_LED_EXPERIMENTS = {
+  "A": {
+    "subject": "Could I sketch this for {{business_name}}?",
+    "body": "Hi {{first_name}},\n\nI can put your services, work and contact options on one clickable homepage mock-up. It's free to explore.\n\nWant me to make one?\n\nBennie\nBennie Studio"
+  },
+  "B": {
+    "subject": "Before a customer calls",
+    "body": "Hi {{first_name}},\n\n{{industry_angle}}\n\nWant me to sketch a free clickable homepage showing how that could work for {{business_name}}?\n\nBennie\nBennie Studio"
+  }
+} as const;
 export function isNeutralExperimentPreset(template: {subject:string;body:string}) {
- return [...Object.values(PREVIEW_LED_EXPERIMENTS),...Object.values(LEGACY_PREVIEW_LED_EXPERIMENTS)].some(t=>t.subject===template.subject&&t.body===template.body);
+ return [...Object.values(PREVIEW_LED_EXPERIMENTS),...Object.values(LEGACY_PREVIEW_LED_EXPERIMENTS),...Object.values(PRIOR_PREVIEW_LED_EXPERIMENTS)].some(t=>t.subject===template.subject&&t.body===template.body);
 }

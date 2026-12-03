@@ -1,7 +1,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "../src/lib/conciseProspectEmailTemplates.ts";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES } from "../src/lib/conciseProspectEmailTemplates.ts";
 import { PROSPECT_EMAIL_TEMPLATE_DEFINITIONS, validateProspectEmailTemplate, getEditableProspectTemplate, renderProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.ts";
 import { LEGACY_PREVIEW_LED_TEMPLATES, PREVIEW_LED_TEMPLATES } from "../src/lib/previewLedOutreach.ts";
 test("concise sales copy covers every existing template and preserves required evidence and asset tokens",()=>{
@@ -18,7 +18,7 @@ test("exact previously shipped preview-led copy upgrades but operator edits surv
   const custom={...old,subject:"My own subject"};
   assert.deepEqual(getEditableProspectTemplate("intro",{intro:custom}),custom);
   const result=renderProspectEmailTemplate("intro",{first_name:"Alex",business_name:"Example",industry:"landscaping"}, {intro:old});
-  assert.match(result.body_text,/free interactive website concept/);
+  assert.match(result.body_text,/clickable homepage/);
   assert.doesNotMatch(result.body_text,/I reviewed|I'm Bennie from|\{\{/);
 });
 test("demonstration never invents a personalized preview and offer closes the loop",()=>{
@@ -29,3 +29,5 @@ test("demonstration never invents a personalized preview and offer closes the lo
   assert.match(offer.body_text,/hosting, maintenance and agreed updates/);
   assert.match(offer.body_text,/I'll leave it with you/);
 });
+
+test("all first-contact subjects are distinct and the immediately prior pack upgrades",()=>{ const keys=PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map(d=>d.id); assert.equal(new Set(keys.map(k=>CONCISE_PROSPECT_EMAIL_TEMPLATES[k].subject)).size,keys.length); for(const k of keys) assert.deepEqual(getEditableProspectTemplate(k,{[k]:PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES[k]}),CONCISE_PROSPECT_EMAIL_TEMPLATES[k]); });
