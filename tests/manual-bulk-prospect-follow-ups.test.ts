@@ -84,3 +84,17 @@ test("draft-only follow-up preview defers consent verification but respects due 
   assert.equal(prepareManualBulkFollowUp(prospect, [INTRO, { direction:"inbound", status:"replied" }], {}, now, { draftOnly: true }).kind, "skip");
   assert.equal(prepareManualBulkFollowUp(prospect, [INTRO], {}, now).kind, "skip");
 });
+
+
+test("preview-led bulk follow-ups select Set B design and safe closing", () => {
+  const first={...INTRO,provider_payload:{outreachPolicy:"preview_led_v1"}};
+  const design="https://app.bennietay.com/preview/prospect/example_preview_123456";
+  const day4=prepareManualBulkFollowUp({...CONTACT,design_preview_url:design},[first],{},new Date("2026-11-05T09:00:00Z"));
+  assert.equal(day4.templateId,"preview_no_site_design");
+  assert.match(day4.bodyText || "",/example_preview_123456/);
+  const second={...OUTBOUND,sent_at:"2026-11-05T09:00:00Z"};
+  const closing=prepareManualBulkFollowUp({...CONTACT,audit_report_url:"https://app.bennietay.com/review/1234567890123456789012"},[first,second],{},new Date("2026-11-11T09:00:00Z"));
+  assert.equal(closing.templateId,"preview_no_site_close");
+  assert.equal(closing.subject,"Closing the loop");
+  assert.doesNotMatch(closing.bodyText || "",/sketch|\/review\//);
+});

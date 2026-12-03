@@ -97,13 +97,13 @@ export function prepareManualBulkFollowUp(
     : status === "no_website" ? false : ["weak", "average", "strong"].includes(status) ? true : "unknown" as const;
   const asset = safeProspectFollowUpAsset(prospect);
   const observation = hasWebsiteProof(prospect,now) ? String(prospect.website_finding||"").trim() : "";
-  const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind) as ProspectEmailTemplateKey;
+  const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind, next.policy) as ProspectEmailTemplateKey;
   const contact = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
   const rendered = renderProspectEmailTemplate(templateId, {
     first_name: contact,
     business_name: name,
     industry: prospect.industry,
-    asset_url: asset?.url || "",
+    asset_url: asset && (!["preview_existing_close", "preview_no_site_close"].includes(templateId) || asset.kind === "design") ? asset.url : "",
     portfolio_url: PORTFOLIO_URL,
     specific_observation: observation,
   }, overrides);

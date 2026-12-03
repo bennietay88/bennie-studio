@@ -54,7 +54,7 @@ import { buildEmailTemplateDraft, hasUnresolvedEmailPlaceholders } from "./Email
 import { getOutreachObservation, getConfirmedReviewObservation, getConfirmedReviewInsight } from "../../lib/salesAutomation";
 import { hasWebsiteProof } from "../../lib/outreachSegmentation";
 import { safeContactGreeting } from "../../lib/previewLedOutreach";
-import { renderProspectEmailTemplate, PORTFOLIO_URL, chooseProspectIntroTemplate } from "../../lib/prospectOutreachTemplates";
+import { renderProspectEmailTemplate, PORTFOLIO_URL, renderProspectIntroduction } from "../../lib/prospectOutreachTemplates";
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../../lib/prospectOutreachTemplates";
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, isStagedFollowUpTemplate } from "../../lib/prospectFollowUpComposer";
 import { applyProspectStageEvidence, filterProspectStage, prospectStageLabel, PROSPECT_STAGE_SELECT } from "../../lib/prospectOutreachLifecycle";
@@ -171,14 +171,7 @@ export function ProspectExplorer() {
 
 
   const personalizedIntro = (prospect: any, overrides: ProspectEmailOverrides = outreachEmailOverrides) =>
-    renderProspectEmailTemplate(chooseProspectIntroTemplate(prospect, hasWebsiteProof(prospect), overrides), {
-      source_url: prospect.website_evidence_source_url,
-      first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name,prospect.name),
-      business_name: String(prospect.name || "your business"),
-      industry: prospect.industry,
-      portfolio_url: PORTFOLIO_URL,
-      specific_observation: hasWebsiteProof(prospect) ? String(prospect.website_finding||"").trim() : "",
-    }, overrides);
+    renderProspectIntroduction(prospect, overrides);
 
   const applyOutreachTemplate = (templateId: string, prospect = outreachProspect, observation = outreachObservation) => {
     if (!prospect) return;
