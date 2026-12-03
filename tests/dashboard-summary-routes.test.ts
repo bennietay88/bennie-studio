@@ -33,7 +33,7 @@ function captureDashboardHandler(profile: { business_id: string | null; role: st
         order: () => builder,
         limit: () => builder,
         maybeSingle: async () => ({ data: table === "businesses" ? { id: ownBusiness, name: "Studio" } : null, error: null }),
-        single: async () => ({ data: profile, error: null }),
+        single: async () => ({ data: { status: "active", ...profile }, error: null }),
         then: (resolve: (value: any) => unknown, reject: (error: unknown) => unknown) =>
           Promise.resolve({ count: 0, data: [], error: null }).then(resolve, reject),
       };

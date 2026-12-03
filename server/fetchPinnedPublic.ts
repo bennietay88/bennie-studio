@@ -17,6 +17,23 @@ export async function resolvePinnedPublicAddress(hostname: string, timeoutMs = 5
   return addresses[0];
 }
 
+export const MAX_AUDIT_RESPONSE_BYTES = 4 * 1024 * 1024;
+
+// Bound streaming bytes, not just Content-Length (which can be absent or false).
+export function limitAuditBody(stream: ReadableStream<Uint8Array>, maxBytes = MAX_AUDIT_RESPONSE_BYTES) {
+  let total = 0;
+  return stream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      total += chunk.byteLength;
+      if (total > maxBytes) {
+        controller.error(new Error("AUDIT_RESPONSE_TOO_LARGE"));
+        return;
+      }
+      controller.enqueue(chunk);
+    },
+  }));
+}
+
 /** Fetch an HTTPS resource while pinning the socket lookup to the address we validated. */
 export async function fetchPinnedPublic(url: string, method: "GET" | "HEAD", timeoutMs: number): Promise<Response> {
   const startedAt = Date.now();
@@ -46,7 +63,7 @@ export async function fetchPinnedPublic(url: string, method: "GET" | "HEAD", tim
       const status = incoming.statusCode || 502;
       const body = method === "HEAD" || [204, 205, 304].includes(status)
         ? null
-        : Readable.toWeb(incoming) as ReadableStream<Uint8Array>;
+        : limitAuditBody(Readable.toWeb(incoming) as ReadableStream<Uint8Array>);
       if (!body) clearTimeout(timeout);
       else {
         incoming.once("end", () => clearTimeout(timeout));

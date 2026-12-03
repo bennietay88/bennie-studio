@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isValidIntegrationApiKey, matchesIntegrationApiKey } from "./integrationApiKey.js";
 
 type Dependencies = {
@@ -31,6 +32,11 @@ export function registerLeadWebhookRoutes(deps: Dependencies) {
       });
       const body = validateBody(webhookLeadSchema, req, res);
       if (!body) return;
+      const idempotencyKey = req.headers["idempotency-key"];
+      if (idempotencyKey !== undefined && (typeof idempotencyKey !== "string" ||
+        !/^[A-Za-z0-9._:-]{1,128}$/.test(idempotencyKey))) {
+        return res.status(400).json({ error: "Invalid Idempotency-Key" });
+      }
 
       try {
         const prefix = apiKey.slice(0, apiKey.indexOf("."));
@@ -45,6 +51,11 @@ export function registerLeadWebhookRoutes(deps: Dependencies) {
         }
 
         const { name, email, phone, message, source, metadata } = body;
+        // Optional for legacy integrations; callers that retry must send the
+        // same key and payload. Persist only opaque digests, scoped to the API key.
+        const digest = idempotencyKey ? createHash("sha256")
+          .update(JSON.stringify([prefix, idempotencyKey])).digest("hex") : null;
+        const payloadDigest = digest ? createHash("sha256").update(JSON.stringify(body)).digest("hex") : null;
         const { data: lead, error: leadError } = await supabaseAdmin
           .from("leads")
           .insert({
@@ -56,9 +67,23 @@ export function registerLeadWebhookRoutes(deps: Dependencies) {
             source: source || "External Webhook",
             status: "new",
             metadata: { ...(metadata || {}), webhook_received_at: new Date().toISOString(), user_agent: req.headers["user-agent"] || null },
+            ...(digest ? { integration_request_digest: digest, integration_payload_digest: payloadDigest } : {}),
           })
-          .select()
+          .select("id")
           .single();
+        if (leadError && digest && leadError.code === "23505") {
+          const { data: prior, error: priorError } = await supabaseAdmin.from("leads")
+            .select("id,integration_payload_digest")
+            .eq("business_id", keyRecord.business_id)
+            .eq("integration_request_digest", digest).maybeSingle();
+          if (priorError) throw priorError;
+          if (prior) {
+            if (prior.integration_payload_digest !== payloadDigest) {
+              return res.status(409).json({ error: "Idempotency-Key already used with a different payload" });
+            }
+            return res.status(200).json({ success: true, duplicate: true, lead_id: prior.id });
+          }
+        }
         if (leadError) throw leadError;
 
         const { error: updateError } = await supabaseAdmin
@@ -71,7 +96,7 @@ export function registerLeadWebhookRoutes(deps: Dependencies) {
 
         return res.status(201).json({ success: true, message: "Lead synchronized successfully", lead_id: lead.id });
       } catch (error) {
-        console.error("Lead Webhook Error:", error);
+        console.error("Lead webhook processing failed");
         return res.status(500).json({ error: "Failed to process lead synchronization" });
       }
     },

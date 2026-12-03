@@ -8,7 +8,7 @@ import { generateIntegrationApiKey, hashIntegrationApiKey, isValidIntegrationApi
 const businessId = "11111111-1111-4111-8111-111111111111";
 const body = { name: "Ada Lovelace", email: "ada@example.com", phone: "+60123456789", message: "Please contact me" };
 
-function setup(keyRecord: any = null) {
+function setup(keyRecord: any = null, duplicate: "same" | "different" | null = null) {
   let handler: any;
   const tables: string[] = [];
   const filters: any[] = [];
@@ -22,7 +22,8 @@ function setup(keyRecord: any = null) {
         eq(column: string, value: any) { filters.push({ table, column, value }); return builder; },
         single: async () => table === "api_keys"
           ? { data: keyRecord, error: keyRecord ? null : { message: "missing" } }
-          : { data: { id: "lead-1" }, error: null },
+           : duplicate ? { data: null, error: { code: "23505" } } : { data: { id: "lead-1" }, error: null },
+        maybeSingle: async () => ({ data: { id: "lead-1", integration_payload_digest: duplicate === "same" ? writes.find(w => w.table === "leads")?.value.integration_payload_digest : "different" }, error: null }),
         insert(value: any) { writes.push({ table, value }); return builder; },
         update(value: any) { writes.push({ table, value }); return builder; },
         then(resolve: (value: any) => unknown) { resolve({ error: null }); },
@@ -87,4 +88,22 @@ test("hash mismatch returns the same generic unauthorized response without a lea
   assert.equal(state.output.statusCode, 401);
   assert.deepEqual(state.output.body, { error: "Invalid or inactive API key" });
   assert.equal(state.writes.some((write) => write.table === "leads"), false);
+});
+
+test("lead webhook retries are idempotent and conflicting payloads rejected", async () => {
+  const key = generateIntegrationApiKey();
+  const record = { business_id: businessId, key_hash: hashIntegrationApiKey(key), is_active: true };
+  for (const mode of [null, "same", "different"] as const) {
+    const state = setup(record, mode);
+    await state.invoke({ headers: { "x-api-key": key, "idempotency-key": "delivery-123" }, body });
+    assert.equal(state.output.statusCode, mode === "same" ? 200 : mode === "different" ? 409 : 201);
+    const lead = state.writes.find(w => w.table === "leads")?.value;
+    assert.match(lead.integration_request_digest, /^[a-f0-9]{64}$/);
+    assert.match(lead.integration_payload_digest, /^[a-f0-9]{64}$/);
+    assert.ok(!JSON.stringify(lead).includes("delivery-123"));
+  }
+  const invalid = setup(record);
+  await invalid.invoke({ headers: { "x-api-key": key, "idempotency-key": ["one", "two"] }, body });
+  assert.equal(invalid.output.statusCode, 400);
+  assert.equal(invalid.writes.length, 0);
 });

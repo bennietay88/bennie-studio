@@ -68,3 +68,10 @@ test("disabled dashboard account is denied before any tenant data queries", asyn
   await handler({params:{businessId:"00000000-0000-4000-8000-000000000001"},user:{id:"disabled-user"}},res);
   assert.equal(res.code,403);
 });
+
+import { limitAuditBody } from "../server/fetchPinnedPublic.js";
+test("audit response body enforces a streamed byte limit", async () => {
+  const stream = (length: number) => new ReadableStream<Uint8Array>({start(controller) {controller.enqueue(new Uint8Array(length));controller.close();}});
+  assert.equal((await new Response(limitAuditBody(stream(3), 3)).arrayBuffer()).byteLength, 3);
+  await assert.rejects(new Response(limitAuditBody(stream(4), 3)).arrayBuffer(), /AUDIT_RESPONSE_TOO_LARGE/);
+});

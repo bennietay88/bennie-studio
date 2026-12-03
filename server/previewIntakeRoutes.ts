@@ -311,11 +311,12 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
 
         let businessId = lead.business_id as string | null;
         if (businessId) {
-          const { data: existingBusiness } = await supabaseAdmin
+          const { data: existingBusiness, error: businessLookupError } = await supabaseAdmin
             .from("businesses")
             .select("id,owner_id")
             .eq("id", businessId)
             .maybeSingle();
+          if (businessLookupError) throw businessLookupError;
           if (!existingBusiness || existingBusiness.owner_id) businessId = null;
         }
         if (!businessId) {
