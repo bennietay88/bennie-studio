@@ -2,11 +2,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "../src/lib/conciseProspectEmailTemplates.ts";
-import { PROSPECT_EMAIL_TEMPLATE_DEFINITIONS, validateProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.ts";
+import { PROSPECT_EMAIL_TEMPLATE_DEFINITIONS, validateProspectEmailTemplate, getEditableProspectTemplate, renderProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.ts";
+import { LEGACY_PREVIEW_LED_TEMPLATES, PREVIEW_LED_TEMPLATES } from "../src/lib/previewLedOutreach.ts";
 test("concise sales copy covers every existing template and preserves required evidence and asset tokens",()=>{
   for(const definition of PROSPECT_EMAIL_TEMPLATE_DEFINITIONS){
     const t=CONCISE_PROSPECT_EMAIL_TEMPLATES[definition.id];
     assert.ok(t,definition.id);assert.equal(validateProspectEmailTemplate(definition.id,t),null,definition.id);
     assert.ok(t.body.trim().split(/\s+/).length<=50,definition.id);
   }
+});
+
+test("exact previously shipped preview-led copy upgrades but operator edits survive",()=>{
+  const old=LEGACY_PREVIEW_LED_TEMPLATES.intro;
+  assert.deepEqual(getEditableProspectTemplate("intro",{intro:old}),PREVIEW_LED_TEMPLATES.intro);
+  const custom={...old,subject:"My own subject"};
+  assert.deepEqual(getEditableProspectTemplate("intro",{intro:custom}),custom);
+  const result=renderProspectEmailTemplate("intro",{first_name:"Alex",business_name:"Example",industry:"landscaping"}, {intro:old});
+  assert.match(result.body_text,/free interactive website concept/);
+  assert.doesNotMatch(result.body_text,/I reviewed|I'm Bennie from|\{\{/);
+});
+test("demonstration never invents a personalized preview and offer closes the loop",()=>{
+  const context={first_name:"Alex",business_name:"Example",industry:"landscaping"};
+  const fallback=renderProspectEmailTemplate("day3_design",context,PREVIEW_LED_TEMPLATES);
+  assert.match(fallback.body_text,/illustrative example/);
+  const offer=renderProspectEmailTemplate("day8_existing",context,PREVIEW_LED_TEMPLATES);
+  assert.match(offer.body_text,/hosting, maintenance and agreed updates/);
+  assert.match(offer.body_text,/I'll leave it with you/);
 });

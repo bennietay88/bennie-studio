@@ -1,4 +1,5 @@
 import type { ProspectEmailTemplateKey, ProspectEmailTemplate } from "./prospectOutreachTemplates.js";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
 
 /** New copy is staged until a sales administrator explicitly applies the pack. */
 export const PREVIEW_LED_POLICY = "preview_led_v1";
@@ -12,7 +13,7 @@ const optOut = "If this isn't relevant, reply and I'll stop following up.";
 const msg = (subject:string, ...paragraphs:string[]):ProspectEmailTemplate => ({
   subject, body:["Hi {{first_name}},",...paragraphs,sign,optOut].join("\n\n")
 });
-export const PREVIEW_LED_TEMPLATES: Record<ProspectEmailTemplateKey,ProspectEmailTemplate> = {
+export const LEGACY_PREVIEW_LED_TEMPLATES: Record<ProspectEmailTemplateKey,ProspectEmailTemplate> = {
   intro: msg("A website idea for {{business_name}}","I'm Bennie from Bennie Studio. I build and manage websites for businesses.","{{specific_observation}}","{{industry_angle}}","I'd like to prepare a free interactive website concept for {{business_name}}. You can see the design before deciding whether to build it.","Would you be open to seeing a concept?"),
   verified_no_site_intro: msg("A website concept for {{business_name}}","I'm Bennie from Bennie Studio.","{{specific_observation}}","{{industry_angle}}","I'd be happy to prepare a free interactive concept without replacing your existing contact channels. Would you like to see one?"),
   verified_existing_site_intro: msg("An idea for {{business_name}}'s website","I'm Bennie from Bennie Studio.","{{specific_observation}}","Rather than just suggesting changes, I can prepare a free interactive concept showing an alternative approach. Would you like to see it?"),
@@ -31,6 +32,9 @@ export const PREVIEW_LED_TEMPLATES: Record<ProspectEmailTemplateKey,ProspectEmai
   day15_no_site: msg("Closing my website enquiry","I'll leave this here rather than keep following up. If a website becomes useful in future, you're welcome to get in touch."),
   day15_neutral: msg("Closing my website enquiry","I'll leave this here rather than keep following up. If you'd like a website concept in future, you're welcome to get in touch."),
 };
+
+/** Retain the exact old shipped copy to distinguish it from operator edits. */
+export const PREVIEW_LED_TEMPLATES = CONCISE_PROSPECT_EMAIL_TEMPLATES;
 
 const profiles = [
   [/landscap|garden design|grounds maintenance/i,"landscape-design","For landscaping businesses, project galleries and structured quote enquiries can help customers understand the work before making contact."],
@@ -75,10 +79,14 @@ export function previewPreparationPath(prospect:{id:string;name?:string;industry
   return "/generate-preview?"+new URLSearchParams({sales:"1",prospectId:prospect.id,mode:"business",business:prospect.name||"",service:prospect.industry||"",location:prospect.location||""}).toString();
 }
 
-export const PREVIEW_LED_EXPERIMENTS = {
+const LEGACY_PREVIEW_LED_EXPERIMENTS = {
   A: { subject: "A website idea for {{business_name}}", body: "Hi {{first_name}},\n\nI'm Bennie from Bennie Studio. I can prepare a free interactive website concept for {{business_name}} so you can see what a new or refreshed site could look like before committing.\n\nWould you like to see a concept?\n\nBennie\nBennie Studio\nhttps://app.bennietay.com\n\nIf this isn't relevant, reply and I'll stop following up." },
   B: { subject: "A clearer enquiry journey for {{business_name}}", body: "Hi {{first_name}},\n\nI'm Bennie from Bennie Studio. {{industry_angle}}\n\nI'd like to prepare a free interactive website concept for {{business_name}}. Would you like to see an example?\n\nBennie\nBennie Studio\nhttps://app.bennietay.com\n\nIf this isn't relevant, reply and I'll stop following up." }
 } as const;
+export const PREVIEW_LED_EXPERIMENTS = {
+  A: { subject: "A quick idea for {{business_name}}", body: "Hi {{first_name}},\n\nCould customers see what you offer and enquire from one clear page? I can prepare a free interactive website concept for {{business_name}}.\n\nWould you like to see it?\n\nBennie\nBennie Studio" },
+  B: { subject: "Make it easier to enquire", body: "Hi {{first_name}},\n\n{{industry_angle}}\n\nWould you like a free interactive website concept showing how this could work for {{business_name}}?\n\nBennie\nBennie Studio" },
+} as const;
 export function isNeutralExperimentPreset(template: {subject:string;body:string}) {
- return Object.values(PREVIEW_LED_EXPERIMENTS).some(t=>t.subject===template.subject&&t.body===template.body);
+ return [...Object.values(PREVIEW_LED_EXPERIMENTS),...Object.values(LEGACY_PREVIEW_LED_EXPERIMENTS)].some(t=>t.subject===template.subject&&t.body===template.body);
 }

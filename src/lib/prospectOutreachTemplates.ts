@@ -3,7 +3,8 @@
  * Safe substitution: plain-text values only; marketing consent, cadence, reply stop,
  * and verified review-asset selection are enforced by the delivery engine.
  */
-import { previewLedProfile } from "./previewLedOutreach.js";
+import { previewLedProfile, LEGACY_PREVIEW_LED_TEMPLATES } from "./previewLedOutreach.js";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
 
 export const PORTFOLIO_URL = "https://app.bennietay.com/portfolio";
 
@@ -277,6 +278,12 @@ export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, tem
   return null;
 }
 
+/** Upgrade exact shipped preview-led presets, but never replace custom operator copy. */
+function effectiveProspectTemplate(key: ProspectEmailTemplateKey, template: ProspectEmailTemplate | undefined, fallback: ProspectEmailTemplate) {
+  if (!template || validateProspectEmailTemplate(key,template)) return fallback;
+  const legacy=LEGACY_PREVIEW_LED_TEMPLATES[key];
+  return template.subject===legacy.subject && template.body===legacy.body ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
+}
 export function renderProspectEmailTemplate(
   key: ProspectEmailTemplateKey,
   context: ProspectEmailContext,
@@ -290,7 +297,7 @@ export function renderProspectEmailTemplate(
   const definition = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find((item) => item.id === key);
   if (!definition) throw new Error("UNKNOWN_PROSPECT_TEMPLATE");
   const proposed = overrides?.[key];
-  const template = proposed && !validateProspectEmailTemplate(key, proposed) ? proposed : definition.defaultTemplate;
+  const template = effectiveProspectTemplate(key,proposed,definition.defaultTemplate);
   const profile = previewLedProfile(context.industry);
   const relevantPortfolio = template.body.includes("{{industry_angle}}") ? profile.portfolioUrl : (context.portfolio_url || PORTFOLIO_URL);
   const values: Record<string, string> = {
@@ -310,5 +317,5 @@ export function getEditableProspectTemplate(key: ProspectEmailTemplateKey, overr
   const definition = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find((item) => item.id === key);
   if (!definition) throw new Error("UNKNOWN_PROSPECT_TEMPLATE");
   const edited = overrides?.[key];
-  return edited && !validateProspectEmailTemplate(key, edited) ? edited : definition.defaultTemplate;
+  return effectiveProspectTemplate(key,edited,definition.defaultTemplate);
 }
