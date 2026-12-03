@@ -45,7 +45,9 @@ function readStoredConsent(
     if (!source) return { consent: null, storageReadable: false };
     const raw = source.getItem(SALES_CONSENT_KEY);
     if (!raw) return { consent: null, storageReadable: true };
-    const value = JSON.parse(raw);
+    // Invalid stored JSON is a readable but invalid choice, not unavailable storage.
+    let value: any;
+    try { value = JSON.parse(raw); } catch { return { consent: null, storageReadable: true }; }
     const consent = value?.version === SALES_CONSENT_VERSION &&
       typeof value?.analytics === "boolean" &&
       typeof value?.marketing === "boolean"

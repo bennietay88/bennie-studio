@@ -105,8 +105,12 @@ test("customer settings never fetch stored Stripe secrets or legacy AI balances"
 });
 
 test("shared auth context uses an explicit business projection without payment secrets", () => {
-  assert.equal((authContext.match(/\.from\("businesses"\)/g) || []).length, 2);
-  assert.equal((authContext.match(/\.select\(AUTH_BUSINESS_FIELDS\)/g) || []).length, 2);
+  // Every business read must use the explicit safe projection; consolidation
+  // into one shared query must not require adding a duplicate request.
+  const businessReads = authContext.match(/\.from\("businesses"\)/g) || [];
+  const safeBusinessReads = authContext.match(/\.from\("businesses"\)\s*\.select\(AUTH_BUSINESS_FIELDS\)/g) || [];
+  assert.ok(businessReads.length > 0);
+  assert.equal(safeBusinessReads.length, businessReads.length);
   const projection = authContext.match(/const AUTH_BUSINESS_FIELDS = "([^"]+)"/)?.[1] || "";
   assert.ok(projection);
   assert.doesNotMatch(projection, /stripe_secret_key|stripe_webhook_secret|ai_credits(?:_used)?/);

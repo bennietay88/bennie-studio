@@ -12,7 +12,7 @@ export const ProtectedRoute = ({
   children: React.ReactNode;
   allowedRoles?: string[];
 }) => {
-  const { user, profile, business, loading } = useAuth();
+  const { user, profile, business, loading, refreshProfile, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -41,7 +41,20 @@ export const ProtectedRoute = ({
     );
   }
 
-  if (profile?.status === "suspended" || profile?.status === "terminated") {
+  if (!profile || profile.uid !== user.id || (profile.businessId ? business?.id !== profile.businessId : Boolean(business))) {
+    return (
+      <div role="alert" className="flex min-h-40 flex-col items-center justify-center gap-4 p-6 text-center">
+        <h1 className="text-xl font-bold">Workspace access could not be verified</h1>
+        <p>Try loading your account again or sign out.</p>
+        <div className="flex gap-2">
+          <Button onClick={() => void refreshProfile()}>Retry</Button>
+          <Button variant="outline" onClick={() => void logout()}>Sign out</Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (profile.status === "suspended" || profile.status === "terminated") {
     const terminated = profile.status === "terminated";
     return (
       <div className="flex h-screen flex-col items-center justify-center p-6 text-center">

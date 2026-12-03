@@ -73,3 +73,19 @@ test("in-memory consent is used only when browser storage is unavailable", () =>
     setPlatformTrackingContext({ cookieBannerEnabled: true, consent: null });
   }
 });
+
+
+test("malformed persisted JSON cannot resurrect an older in-memory permission", () => {
+  const runtime = globalThis as any;
+  const previousWindow = runtime.window;
+  setPlatformTrackingContext({ cookieBannerEnabled: true, consent: consent(true, true) });
+  runtime.window = { localStorage: { getItem: () => "{invalid" } };
+  try {
+    assert.equal(hasPlatformTrackingConsent("analytics"), false);
+    assert.equal(hasPlatformTrackingConsent("marketing"), false);
+  } finally {
+    if (previousWindow === undefined) delete runtime.window;
+    else runtime.window = previousWindow;
+    setPlatformTrackingContext({ cookieBannerEnabled: true, consent: null });
+  }
+});

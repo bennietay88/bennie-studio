@@ -32,6 +32,7 @@ import { Badge } from "./ui/badge";
 import { cn } from "../lib/utils";
 import { useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { useAuth } from "../contexts/AuthContext";
 import { TrialReminder } from "./TrialReminder";
 import { Business } from "../types";
 import { NotificationCenter } from "./NotificationCenter";
@@ -51,7 +52,15 @@ export function DashboardLayout({
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [business, setBusiness] = useState<Business | null>(null);
+  const { profile, business: authBusiness } = useAuth();
+  const business = profile?.businessId && authBusiness?.id === profile.businessId
+    ? ({
+        id: authBusiness.id,
+        name: authBusiness.name,
+        subscriptionStatus: authBusiness.subscription_status,
+        trialEndsAt: authBusiness.trial_ends_at ? new Date(authBusiness.trial_ends_at).getTime() : NaN,
+      } as Business)
+    : null;
   const [isCollapsed, setIsCollapsed] = useState(false);
   const prefersReducedMotion = useReducedMotion();
 
@@ -87,57 +96,19 @@ export function DashboardLayout({
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
   useEffect(() => {
+    if (role !== "super_admin") return;
+    let active = true;
     const fetchSettings = async () => {
       const { data } = await supabase
         .from("settings")
         .select("content")
         .eq("id", "platform")
         .maybeSingle();
-      if (data?.content) {
+      if (active && data?.content) {
         setMaintenanceMode(data.content.maintenanceMode);
       }
     };
     fetchSettings();
-
-    const fetchBusiness = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data: profileData } = await supabase
-        .from("profiles")
-        .select("business_id")
-        .eq("id", user.id)
-        .single();
-
-      if (profileData?.business_id) {
-        const { data: bizData } = await supabase
-          .from("businesses")
-          .select(
-            "id,name,owner_id,plan,status,trial_ends_at,subscription_status,created_at",
-          )
-          .eq("id", profileData.business_id)
-          .single();
-
-        if (bizData) {
-          setBusiness({
-            id: bizData.id,
-            name: bizData.name,
-            ownerId: bizData.owner_id,
-            plan: bizData.plan,
-            status: bizData.status,
-            // AI usage is resolved separately from the current server balance.
-            aiCredits: 0,
-            aiCreditsUsed: 0,
-            trialEndsAt: new Date(bizData.trial_ends_at).getTime(),
-            subscriptionStatus: bizData.subscription_status,
-            createdAt: new Date(bizData.created_at).getTime(),
-          } as Business);
-        }
-      }
-    };
-    fetchBusiness();
 
     const channel = supabase
       .channel("platform_settings_layout")
@@ -150,16 +121,17 @@ export function DashboardLayout({
           filter: "id=eq.platform",
         },
         (payload: any) => {
-          if (payload.new?.content)
+          if (active && payload.new?.content)
             setMaintenanceMode(payload.new.content.maintenanceMode);
         },
       )
       .subscribe();
 
     return () => {
+      active = false;
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [role]);
 
   useEffect(() => {
     const root = window.document.documentElement;

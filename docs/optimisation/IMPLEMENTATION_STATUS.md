@@ -1,5 +1,17 @@
 # Architecture V2 implementation tracker
 
+## Current reconciliation checkpoint — 2026-12-03
+
+**Sandbox verification follow-through:** Full comparison of 144 ledger entries with all 161 tracked SQL files in the exact candidate checkout confirmed 49 byte-exact, 15 outer-whitespace/line-ending, 14 leading-comment/outer-whitespace matches and 66 unmatched. No replay authorized. The first Node 26 consolidated production build on 25d1b60f8b935fcaf66f58f64f22a23a176064dc passed TypeScript, bundling and bundle budgets; release tests 972/974, with two source-shape regressions in existing tests (account-status optional chaining and old duplicate business-query count). Updated assertions preserve the identity/status and explicit projection security invariants. Final suite must be rerun on the corrected candidate; dependency audit not reached in first run. No app code changes in this follow-through.
+
+**Content reconciliation follow-through:** [recorded SQL hash comparison](./PRODUCTION_MIGRATION_SQL_RECONCILIATION_20261203.md) establishes 49 byte-identical and 13 final-newline-only ledger matches (82 unmatched). [Live commercial effects](./COMMERCIAL_SCHEMA_EFFECT_RECONCILIATION_20261203.md) confirms 17 exact function bodies and two superseded definitions, with current triggers and critical ACL/RLS boundaries. No migration replay or repair. Source recovery for the staged CLI deployment remains blocked; project snapshot enumeration returned zero. The 82 unmatched records and full schema/integration acceptance remain open.
+
+- Authoritative remote main `11090785a163c1ce4a808ff723fc210d45141905`; verified production `dpl_Cx8UJGYb9NtoTZM1BkRzc9mgNf5Y`. Production Vercel build 967/967 tests passed, zero failures, zero reported dependency vulnerabilities. GitHub CI #371 passed but skipped the full verification steps on the main push. CLI `dpl_86n5T8GQDsgtqVb1i3is2wFXKGp2` READY, staged, no source SHA or production alias; 970 tests passed, exact source still unrecovered. No promotion.
+- [Unreleased P0/P1 candidate](./P0_P1_COMMERCIAL_SOURCE_CANDIDATE_20261203.md): scoped auth, consent and dashboard performance changes; local targeted tests 10/10, full suite pending. No old PRs merged and no changes to production or remote refs.
+- [Current migration version inventory](./PRODUCTION_MIGRATION_VERSION_INVENTORY_20261203.md): 44 exact version matches, 100 source-only and 100 ledger-only. No migrations applied; no ledger repairs. Historical effect evidence remains in the existing reconciliation tracker.
+- Design Engine P0–P10 ([design engine release scope](../design-engine-p0-p10.md)) is separate from Architecture V2 Batches 1–10 below; Batch 11 is [startup performance](../batch-11-startup-performance.md). Existing source is not an instruction to rebuild completed functionality. Commercial gates remain pending until tested against the exact reconciled tree.
+- Earlier checkpoints below are historical, including their local test counts, deployment identifiers and architecture backlog. No assertion of commercial acceptance.
+
 Production source baseline: `main` at `91d445dc12e3916085eec4043e03118f8dc90b04` (latest GitHub `main`, verified against Vercel Production on 2026-12-02). This isolated clone starts at that commit; the working tree contains uncommitted consent/client-readiness changes, migration reconciliation notes, and Batch 2 route extractions described below. It does not alter the pre-existing release-hardening checkout or its untracked migrations.
 
 ## Current production checkpoint (2026-12-02)

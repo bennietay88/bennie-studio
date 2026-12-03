@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "../lib/supabaseConfig";
 import { publicRouteKind } from "../lib/publicRouteLoading";
 import { UserProfile, UserRole } from "../types";
+import { createAuthRequestGuard } from "../lib/authRequestGuard";
 const notify = async (kind: "success" | "error", message: string) => { try { (await import("sonner")).toast[kind](message); } catch { /* Notification failure must not interrupt authentication. */ } };
 
 interface AuthContextType {
@@ -46,6 +47,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const requestGuard = useRef(createAuthRequestGuard());
+
+  const syncSessionUser = (next: User | null) => {
+    if (requestGuard.current.setUser(next?.id ?? null)) {
+      setProfile(null);
+      setBusiness(null);
+      setLoading(Boolean(next));
+      setIsAuthReady(!next);
+    }
+    setUser(next);
+  };
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -63,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (cancelled) return;
       const { data: { session } } = await supabase.auth.getSession();
       if (cancelled) return;
-      setUser(session?.user ?? null);
+      syncSessionUser(session?.user ?? null);
       if (session?.user) {
         void fetchProfile(session.user.id, supabase);
       } else {
@@ -74,7 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const authState = supabase.auth.onAuthStateChange((_event, nextSession) => {
         if (cancelled) return;
         const currentUser = nextSession?.user ?? null;
-        setUser(currentUser);
+        syncSessionUser(currentUser);
         if (currentUser) {
           void fetchProfile(currentUser.id, supabase);
         } else {
@@ -99,63 +111,72 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!publicEntry) initialize();
     return () => {
       cancelled = true;
+      requestGuard.current.invalidate();
       if (timer !== undefined) window.clearTimeout(timer);
       subscription?.unsubscribe();
     };
   }, []);
 
   const fetchProfile = async (uid: string, client?: Awaited<ReturnType<typeof loadSupabase>>) => {
+    const isCurrent = requestGuard.current.begin(uid);
+    if (!isCurrent) return;
     try {
       const supabase = client || await loadSupabase();
+      if (!isCurrent()) return;
       const { data, error: profileError } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", uid)
         .single();
 
+      if (!isCurrent()) return;
+      let dbProfile = data;
       if (profileError && profileError.code === "PGRST116") {
-        // Profile provisioning is server-controlled. The browser never calls
-        // the SECURITY DEFINER RPC or chooses role/business fields.
+        // Profile provisioning remains server-controlled and session-bound.
         const { data: sessionData } = await supabase.auth.getSession();
+        if (!isCurrent()) return;
         const accessToken = sessionData.session?.access_token;
-        if (!accessToken) throw new Error("AUTH_SESSION_REQUIRED");
+        if (!accessToken || sessionData.session?.user.id !== uid) throw new Error("AUTH_SESSION_REQUIRED");
         const response = await fetch("/api/auth/ensure-profile", {
           method: "POST",
           headers: { Authorization: `Bearer ${accessToken}` },
         });
         const payload = await response.json().catch(() => ({}));
+        if (!isCurrent()) return;
         if (!response.ok || !payload.profile) {
           throw new Error(payload.error || "PROFILE_PROVISIONING_FAILED");
         }
-        setProfile(mapProfile(payload.profile));
-        if (payload.profile.business_id) {
-          const { data: bizData } = await supabase
-            .from("businesses")
-            .select(AUTH_BUSINESS_FIELDS)
-            .eq("id", payload.profile.business_id)
-            .maybeSingle();
-          if (bizData) setBusiness(bizData);
-        }
+        dbProfile = payload.profile;
       } else if (profileError) {
         throw profileError;
-      } else if (data) {
-        setProfile(mapProfile(data));
-        // Fetch business info
-        if (data.business_id) {
-          const { data: bizData } = await supabase
-            .from("businesses")
-            .select(AUTH_BUSINESS_FIELDS)
-            .eq("id", data.business_id)
-            .maybeSingle();
-          if (bizData) setBusiness(bizData);
-        }
       }
+      if (!dbProfile || dbProfile.id !== uid) throw new Error("PROFILE_IDENTITY_MISMATCH");
+      let nextBusiness = null;
+      if (dbProfile.business_id) {
+        const { data: bizData, error: businessError } = await supabase
+          .from("businesses")
+          .select(AUTH_BUSINESS_FIELDS)
+          .eq("id", dbProfile.business_id)
+          .maybeSingle();
+        if (!isCurrent()) return;
+        if (businessError) throw businessError;
+        if (!bizData || bizData.id !== dbProfile.business_id) throw new Error("BUSINESS_SCOPE_UNAVAILABLE");
+        nextBusiness = bizData;
+      }
+      if (!isCurrent()) return;
+      setProfile(mapProfile(dbProfile));
+      setBusiness(nextBusiness);
     } catch (err: any) {
+      if (!isCurrent()) return;
       console.error("Error fetching profile:", err);
+      setProfile(null);
+      setBusiness(null);
       setError(err.message);
     } finally {
-      setLoading(false);
-      setIsAuthReady(true);
+      if (isCurrent()) {
+        setLoading(false);
+        setIsAuthReady(true);
+      }
     }
   };
 

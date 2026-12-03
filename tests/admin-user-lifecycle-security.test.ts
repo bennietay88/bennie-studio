@@ -40,7 +40,9 @@ test("permanent admin deletion preserves businesses, cleans internal states, and
 test("disabled accounts cannot use protected admin surfaces", () => {
   assert.match(api, /String\(profile\?\.status \|\| ""\)\.toLowerCase\(\) !== "active"/);
   assert.match(api, /String\(profile\?\.status \|\| ""\)\.toLowerCase\(\) === "active"/);
-  assert.match(protectedRoute, /profile\?\.status === "suspended" \|\| profile\?\.status === "terminated"/);
+  // The profile identity guard now narrows profile before checking account status.
+  assert.match(protectedRoute, /profile(?:\?)?\.status === "suspended" \|\| profile(?:\?)?\.status === "terminated"/);
+  assert.match(protectedRoute, /!profile \|\| profile\.uid !== user\.id/);
 });
 
 test("terminated users expose permanent deletion while suspended users can be restored", () => {
