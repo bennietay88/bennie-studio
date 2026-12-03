@@ -3,6 +3,7 @@ import { outreachGaps, PREVIEW_LED_POLICY } from "./previewLedOutreach.js";
 export const FOLLOW_UP_SENT = new Set(["sent", "delivered", "opened", "clicked"]);
 export const FOLLOW_UP_STOP = new Set(["replied", "call_booked", "won", "lost", "unsubscribed", "converted", "paid"]);
 export const FOLLOW_UP_TEMPLATE_STAGES: Record<string, 1 | 2 | 3> = {
+  preview_existing_design: 1, preview_no_site_design: 1, preview_existing_close: 2, preview_no_site_close: 2,
   day3_design: 1, day3_audit: 1, day3_portfolio_existing: 1, day3_portfolio_no_site: 1, day3_neutral: 1,
   day8_existing: 2, day8_no_site: 2, day8_neutral: 2, day15_existing: 3, day15_no_site: 3, day15_neutral: 3,
 };
@@ -54,8 +55,12 @@ export function chooseProspectFollowUp(
   return { kind: "follow_up", stage, dueAt, policy };
 }
 export function chooseProspectFollowUpTemplate(
-  stage: 1 | 2 | 3, websiteStatus: boolean | "unknown", asset?: "design" | "audit" | null,
+  stage: 1 | 2 | 3, websiteStatus: boolean | "unknown", asset?: "design" | "audit" | null, policy?: string,
 ): keyof typeof FOLLOW_UP_TEMPLATE_STAGES {
+  if (policy === PREVIEW_LED_POLICY && websiteStatus !== "unknown") {
+    if (stage === 1 && asset === "design") return websiteStatus ? "preview_existing_design" : "preview_no_site_design";
+    if (stage === 2) return websiteStatus ? "preview_existing_close" : "preview_no_site_close";
+  }
   if (stage === 1) {
     if (asset === "design") return "day3_design";
     if (asset === "audit") return "day3_audit";

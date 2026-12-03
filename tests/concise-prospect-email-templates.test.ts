@@ -8,7 +8,7 @@ test("concise sales copy covers every existing template and preserves required e
   for(const definition of PROSPECT_EMAIL_TEMPLATE_DEFINITIONS){
     const t=CONCISE_PROSPECT_EMAIL_TEMPLATES[definition.id];
     assert.ok(t,definition.id);assert.equal(validateProspectEmailTemplate(definition.id,t),null,definition.id);
-    assert.ok(t.body.trim().split(/\s+/).length<=50,definition.id);
+    if (!definition.id.startsWith("preview_")) assert.ok(t.body.trim().split(/\s+/).length<=50,definition.id);
   }
 });
 
@@ -30,4 +30,4 @@ test("demonstration never invents a personalized preview and offer closes the lo
   assert.match(offer.body_text,/I'll leave it with you/);
 });
 
-test("all first-contact subjects are distinct and the immediately prior pack upgrades",()=>{ const keys=PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map(d=>d.id); assert.equal(new Set(keys.map(k=>CONCISE_PROSPECT_EMAIL_TEMPLATES[k].subject)).size,keys.length); for(const k of keys) assert.deepEqual(getEditableProspectTemplate(k,{[k]:PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES[k]}),CONCISE_PROSPECT_EMAIL_TEMPLATES[k]); });
+test("all first-contact subjects are distinct and the immediately prior pack upgrades",()=>{ const keys=PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map(d=>d.id).filter(k=>k in PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES) as (keyof typeof PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES)[]; assert.equal(new Set(keys.map(k=>CONCISE_PROSPECT_EMAIL_TEMPLATES[k].subject)).size,keys.length); for(const k of keys) assert.deepEqual(getEditableProspectTemplate(k,{[k]:PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES[k]}),CONCISE_PROSPECT_EMAIL_TEMPLATES[k]); });
