@@ -1,3 +1,4 @@
+import { outreachGaps, PREVIEW_LED_POLICY } from "./previewLedOutreach.js";
 /** Select follow-ups from confirmed outbound email history, not a CRM badge. */
 export const FOLLOW_UP_SENT = new Set(["sent", "delivered", "opened", "clicked"]);
 export const FOLLOW_UP_STOP = new Set(["replied", "call_booked", "won", "lost", "unsubscribed", "converted", "paid"]);
@@ -11,12 +12,13 @@ export function isStagedFollowUpTemplate(id: string): boolean {
 export type ProspectSentMessage = {
   direction?: string | null; channel?: string | null; status?: string | null;
   sent_at?: string | null; created_at?: string | null; reply_to_message_id?: string | null;
-  provider_payload?: { directStage?: number; templateId?: string } | null;
+  provider_payload?: { directStage?: number; templateId?: string; outreachPolicy?: string } | null;
 };
 export type NextOutreachAction = {
   kind: "intro" | "follow_up" | "wait" | "stop";
   stage?: 1 | 2 | 3;
   dueAt?: string;
+  policy?: string;
   reason?: string;
 };
 export function chooseProspectFollowUp(
@@ -35,19 +37,21 @@ export function chooseProspectFollowUp(
     && !message.reply_to_message_id && FOLLOW_UP_SENT.has(String(message.status || "").toLowerCase()))
     .sort((a, b) => new Date(a.sent_at || a.created_at || "").getTime() - new Date(b.sent_at || b.created_at || "").getTime());
   if (!sent.length) return { kind: "intro" };
-  if (sent.length >= 4) return { kind: "stop", reason: "The introduction and three follow-ups have already been sent." };
+  const policy=sent[0].provider_payload?.outreachPolicy === PREVIEW_LED_POLICY ? PREVIEW_LED_POLICY : undefined;
+  const gaps=outreachGaps(policy);
+  if (sent.length > gaps.length) return { kind: "stop", reason: "The outreach sequence is complete." };
   const stage = sent.length as 1 | 2 | 3;
   const lastSentTime = new Date(sent[sent.length - 1].sent_at || sent[sent.length - 1].created_at || "").getTime();
   if (!Number.isFinite(lastSentTime)) return { kind: "stop", reason: "The latest sent email date could not be verified." };
-  const nextTime = lastSentTime + [3, 2, 3][stage - 1] * 86_400_000;
+  const nextTime = lastSentTime + gaps[stage - 1] * 86_400_000;
   const dueAt = new Date(nextTime).toISOString();
-  if (nextTime > now.getTime()) return { kind: "wait", stage, dueAt, reason: "The next follow-up is not due yet." };
+  if (nextTime > now.getTime()) return { kind: "wait", stage, dueAt, policy, reason: "The next follow-up is not due yet." };
   const pending = messages.some((message) => message.direction === "outbound"
     && ["sending", "queued", "approved"].includes(String(message.status || ""))
     && (Number(message.provider_payload?.directStage) === stage
       || FOLLOW_UP_TEMPLATE_STAGES[String(message.provider_payload?.templateId || "")] === stage));
   if (pending) return { kind: "stop", reason: "This follow-up is already scheduled or sending. Check Sales Inbox." };
-  return { kind: "follow_up", stage, dueAt };
+  return { kind: "follow_up", stage, dueAt, policy };
 }
 export function chooseProspectFollowUpTemplate(
   stage: 1 | 2 | 3, websiteStatus: boolean | "unknown", asset?: "design" | "audit" | null,

@@ -1,4 +1,5 @@
 import React from "react";
+import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES } from "../../lib/previewLedOutreach";
 import { Check, Copy, Eye, RefreshCw, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
@@ -45,6 +46,7 @@ export function ProspectEmailTemplateEditor() {
   );
   const [updatedAt, setUpdatedAt] = React.useState("");
   const [sequenceStatus, setSequenceStatus] = React.useState("");
+  const [policy,setPolicy]=React.useState("");
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
 
@@ -66,6 +68,7 @@ export function ProspectEmailTemplateEditor() {
       setOverrides(data.overrides || {});
       setUpdatedAt(data.updatedAt || "");
       setSequenceStatus(data.status || "");
+      setPolicy(data.outreachPolicy||"");
       setDraft(getEditableProspectTemplate(selected, data.overrides || {}));
     } catch (error: any) {
       toast.error(error.message || "Unable to load templates.");
@@ -103,6 +106,11 @@ export function ProspectEmailTemplateEditor() {
     }
   };
 
+  const applyPack=async()=>{
+    if(!window.confirm("Replace all 17 saved templates and enable the shorter cadence for new direct outreach? Existing sent history is retained. No emails are sent."))return;
+    setSaving(true);
+    try{const result=await requestTemplates("PATCH",{expectedUpdatedAt:updatedAt,overrides:PREVIEW_LED_TEMPLATES,activatePreviewLed:true});setOverrides(result.overrides);setUpdatedAt(result.updatedAt);setPolicy(result.outreachPolicy||"");setDraft(getEditableProspectTemplate(selected,result.overrides));toast.success("Preview-led pack applied. No emails sent.");}catch(error:any){toast.error(error.message||"Could not apply pack.");}finally{setSaving(false);}
+  };
   return (
     <Card className="rounded-3xl border-slate-200">
       <CardHeader className="space-y-3">
@@ -122,8 +130,10 @@ export function ProspectEmailTemplateEditor() {
           </Button>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Badge variant="outline">Day 0 · Day 3 · Day 5 · Day 8</Badge>
-          <Badge variant="outline">9 editable variants</Badge>
+          <Badge variant="outline">{policy===PREVIEW_LED_POLICY?"New direct outreach: Day 0 · Day 4 · Day 10":"Legacy: Day 0 · Day 3 · Day 5 · Day 8"}</Badge>
+          <Badge variant="outline">{PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.length} editable variants</Badge>
+          <Button type="button" variant="outline" disabled={loading||saving||!["paused","draft"].includes(sequenceStatus)} onClick={()=>void applyPack()}>Apply preview-led template pack</Button>
+          <Button type="button" variant="outline" disabled={saving} onClick={()=>setDraft({...PREVIEW_LED_TEMPLATES[selected]})}>Review recommended copy</Button>
           <Badge variant="outline">Sequence: {sequenceStatus || "Loading"}</Badge>
         </div>
         <p className="text-xs leading-5 text-slate-500">
@@ -164,7 +174,7 @@ export function ProspectEmailTemplateEditor() {
                   value={draft.body} onChange={(event) => setDraft((current) => ({ ...current, body: event.target.value }))}
                   maxLength={8000} />
                 <p className="text-xs leading-5 text-slate-500">
-                  Variables: <code>{"{{first_name}}"}</code>, <code>{"{{business_name}}"}</code>,
+                  Variables: <code>{"{{industry_angle}}"}</code>, <code>{"{{first_name}}"}</code>, <code>{"{{business_name}}"}</code>,
                   <code>{"{{portfolio_url}}"}</code>, <code>{"{{asset_url}}"}</code>.
                   {" "}<code>{"{{specific_observation}}"}</code> is available for the first email.
                   {" "}Design and review templates must include the asset URL; portfolio templates must include the portfolio URL.

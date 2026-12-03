@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { resolveManualRecipientEvidence, type ManualRecipientEvidence } from "../src/lib/manualRecipientEvidence.js";
 import { z } from "zod";
 import { classifyReply, salesEmailPermissionBlockReason, saveOutreachObservation } from "../src/lib/salesAutomation.js";
-import { PORTFOLIO_URL, renderProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.js";
+import { inboundThreadReferences, safeContactGreeting, previewPreparationPath, previewLedProfile, PREVIEW_LED_POLICY, PREVIEW_LED_OFFSETS, outreachGaps } from "../src/lib/previewLedOutreach.js";
+import { PORTFOLIO_URL, renderProspectEmailTemplate, getEditableProspectTemplate } from "../src/lib/prospectOutreachTemplates.js";
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../src/lib/prospectOutreachTemplates.js";
 import { chooseProspectFollowUp, FOLLOW_UP_TEMPLATE_STAGES } from "../src/lib/prospectFollowUpComposer.js";
 import { scheduleNoReplyArchive } from "./prospectLifecycle.js";
@@ -69,7 +70,7 @@ export const BENNIE_STUDIO_PORTFOLIO_URL = PORTFOLIO_URL;
 
 function prospectEmailIdentity(contact: Row) {
   const company = String(contact.name || contact.business_name || "your business").trim();
-  const firstName = String(contact.contact_first_name || contact.contact_name || "").trim().split(/\s+/)[0] || company + " team";
+  const firstName = safeContactGreeting(contact.contact_first_name || contact.contact_name,company);
   const verifiedWebsite = Boolean(contact.website_evidence_source_url && contact.website_verified_at
     && contact.website_verification_method && contact.website_finding && contact.website_verified_by);
   const status = String(contact.website_status || "").toLowerCase().trim();
@@ -93,7 +94,7 @@ export function renderProspectFollowUpStage(
   else if (stage === 2) id = websiteStatus === "unknown" ? "day8_neutral" : websiteStatus ? "day8_existing" : "day8_no_site";
   else id = websiteStatus === "unknown" ? "day15_neutral" : websiteStatus ? "day15_existing" : "day15_no_site";
   return renderProspectEmailTemplate(id, {
-    first_name: firstName, business_name: company,
+    first_name: firstName, business_name: company, industry: contact.industry,
     asset_url: asset?.url, portfolio_url: PORTFOLIO_URL, specific_observation: specificObservation,
   }, overrides);
 }
@@ -102,9 +103,9 @@ export function renderProspectInitialEmail(contact: Row, overrides: ProspectEmai
   const { company, firstName } = prospectEmailIdentity(contact);
   const observation = hasWebsiteProof(contact) ? String(contact.website_finding || "").trim() : "";
   return renderProspectEmailTemplate("intro", {
-    first_name: firstName, business_name: company,
+    first_name: firstName, business_name: company, industry: contact.industry,
     portfolio_url: PORTFOLIO_URL,
-    specific_observation: observation || "I help businesses plan a clear website and enquiry journey.",
+    specific_observation: observation,
   }, overrides);
 }
 
@@ -273,7 +274,7 @@ export async function runSalesDelivery(input: {
             continue;
           }
           const stage = Number(message.provider_payload?.directStage || 1);
-          if (!Number.isInteger(stage) || stage < 1 || stage > 3) {
+          if (!Number.isInteger(stage) || stage < 1 || stage > outreachGaps(message.provider_payload?.outreachPolicy).length) {
             await release({ status: "cancelled", error: "Invalid direct follow-up stage" });
             result.deferred++;
             continue;
@@ -289,7 +290,7 @@ export async function runSalesDelivery(input: {
               result.deliveryBlocked++;
               continue;
             }
-            const nextAt = new Date(preceding.sent_at).getTime() + (stage === 2 ? 2 : 3) * 86_400_000;
+            const nextAt = new Date(preceding.sent_at).getTime() + outreachGaps(message.provider_payload?.outreachPolicy)[stage-1] * 86_400_000;
             if (nextAt > new Date(now).getTime()) {
               await release({ status: candidate.status, scheduled_at: new Date(nextAt).toISOString() });
               result.deferred++;
@@ -304,7 +305,7 @@ export async function runSalesDelivery(input: {
           checked(await db.from("sales_messages").update({
             ...prepared,
             provider_payload: { ...message.provider_payload, reviewAssetKind: stage === 1 ? asset?.kind || "portfolio" : null,
-              reviewAssetUrl: stage === 1 ? asset?.url || BENNIE_STUDIO_PORTFOLIO_URL : null }, updated_at: now,
+              reviewAssetUrl: stage === 1 ? asset?.url || previewLedProfile(contact.industry).portfolioUrl : null }, updated_at: now,
           }).eq("id", message.id).eq("status", "sending"));
           Object.assign(message, prepared, { provider_payload: {
             ...message.provider_payload, reviewAssetKind: stage === 1 ? asset?.kind || "portfolio" : null,
@@ -409,11 +410,12 @@ export async function runSalesDelivery(input: {
         const campaign = String(message.provider_payload.directCampaignId || "");
         const { data: siblings } = checked(await db.from("sales_messages").select("*")
           .eq("prospect_id", message.prospect_id).eq("direction", "outbound"));
-        if (stage < 3) {
+        const gaps=outreachGaps(message.provider_payload?.outreachPolicy);
+        if (stage < gaps.length) {
           const following = (siblings || []).find((row: Row) => row.provider_payload?.directCampaignId === campaign
             && Number(row.provider_payload?.directStage) === stage + 1);
           if (following && following.status === "draft") {
-            const gapDays = stage === 1 ? 2 : 3;
+            const gapDays = gaps[stage];
             checked(await db.from("sales_messages").update({
               status: "queued", scheduled_at: new Date(new Date(now).getTime() + gapDays * 86_400_000).toISOString(),
               error: null, updated_at: now,
@@ -421,7 +423,7 @@ export async function runSalesDelivery(input: {
           }
           checked(await db.from("prospects").update({
             outreach_status: "contacted",
-            next_follow_up_at: new Date(new Date(now).getTime() + (stage === 1 ? 2 : 3) * 86_400_000).toISOString(),
+            next_follow_up_at: new Date(new Date(now).getTime() + gaps[stage] * 86_400_000).toISOString(),
             updated_at: now,
           }).eq("id", message.prospect_id).in("outreach_status", ["not_started", "queued", "contacted"]));
         } else {
@@ -536,19 +538,22 @@ export async function recordSalesDeliveryEvent(db: Db, event: Row, now: string) 
   }
 }
 
-export async function recordSalesReply(db: Db, event: Row, getBody: () => Promise<string>, now: string) {
+export async function reconcileSalesReply(db:Db,inboundId:string,outboundId:string,actorId:string,evidence:string,now:string) {
+  const {data: inbound}=checked(await db.from("sales_messages").select("*").eq("id",inboundId).eq("direction","inbound").eq("channel","email").maybeSingle());
+  if(!inbound?.provider_message_id || !inbound.sent_at || !normalizeSalesEmail(inbound.recipient)) throw new Error("RECONCILIATION_INVALID_INBOUND");
+  return recordSalesReply(db,{provider:inbound.provider_payload?.provider||inbound.provider_name||"resend",created_at:inbound.sent_at,data:{email_id:inbound.provider_message_id,from:inbound.recipient,subject:inbound.subject}},async()=>String(inbound.body_text||""),now,{inboundId,outboundId,actorId,evidence});
+}
+
+export async function recordSalesReply(db: Db, event: Row, getBody: () => Promise<string>, now: string, manual?: {inboundId:string;outboundId:string;actorId:string;evidence:string}) {
   const sender = normalizeSalesEmail(event.data?.from);
   if (!sender || !event.data?.email_id) throw new Error("INVALID_REPLY_EVENT");
   // Match only with provider thread identifiers. Sender recency is not identity evidence.
-  const rawReferences = [event.data?.in_reply_to, event.data?.inReplyTo, event.data?.headers?.["in-reply-to"],
-    ...(Array.isArray(event.data?.references) ? event.data.references : [event.data?.references])];
-  const references = [...new Set(rawReferences.flatMap((value: unknown) => String(value || "").match(/[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+|[^\s<>]+/g) || [])
-    .map((value: string) => value.replace(/[<>]/g, "").trim()).filter(Boolean))];
+  const references = inboundThreadReferences(event.data || {});
   let prior: Row | null = null;
   for (const referenceId of references) {
     const { data } = checked(await db.from("sales_messages").select("*")
-      .eq("provider_message_id", referenceId).eq("direction", "outbound").maybeSingle());
-    if (data && normalizeSalesEmail(data.recipient) === sender) { prior = data; break; }
+      .eq("provider_message_id", referenceId).eq("direction", "outbound").ilike("recipient", exactEmailPattern(sender)).limit(2));
+    if (data?.length === 1 && normalizeSalesEmail(data[0].recipient) === sender) { prior = data[0]; break; }
     const { data: rfcMatches } = checked(await db.from("sales_messages").select("*").eq("direction", "outbound").contains("provider_payload", { rfcMessageId: referenceId }).ilike("recipient", exactEmailPattern(sender)).limit(2));
     if (rfcMatches?.length === 1) { prior = rfcMatches[0]; break; }
   }
@@ -556,8 +561,19 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
   // A unique exact sender + original subject match with an explicit reply reference is
   // a candidate for operator review, not automatic thread attribution.
   const key = `${String(event.provider || "resend")}:inbound:${event.data.email_id}`;
-  const { data: existing } = checked(await db.from("sales_messages").select("id,classification,body_text")
-    .eq("idempotency_key", key).maybeSingle());
+  const { data: existing } = checked(await db.from("sales_messages").select("*")
+    .eq(manual ? "id" : "idempotency_key", manual?.inboundId || key).maybeSingle());
+  if (manual) {
+    if(!existing || existing.direction!=="inbound" || existing.channel!=="email" || normalizeSalesEmail(existing.recipient)!==sender || existing.provider_message_id!==event.data.email_id || (existing.reply_to_message_id && existing.reply_to_message_id!==manual.outboundId) || manual.evidence.trim().length<12) throw new Error("RECONCILIATION_CONFLICT");
+    const {data: selected}=checked(await db.from("sales_messages").select("*").eq("id",manual.outboundId).eq("direction","outbound").maybeSingle());
+    if(!selected || selected.channel!=="email" || normalizeSalesEmail(selected.recipient)!==sender || !selected.sent_at || !(Date.parse(selected.sent_at)<=Date.parse(existing.sent_at)) || !(selected.prospect_id||selected.lead_id)) throw new Error("RECONCILIATION_INVALID_CANDIDATE");
+    prior=selected;
+  }
+  // Repeated callbacks can omit headers; retain a previously verified link.
+  if (existing?.reply_to_message_id) {
+    const { data: linked } = checked(await db.from("sales_messages").select("*").eq("id",existing.reply_to_message_id).eq("direction","outbound").maybeSingle());
+    if(linked && normalizeSalesEmail(linked.recipient)===sender)prior=linked;
+  }
   let text = existing?.body_text || "";
   const missingBody = !text || /^\[(?:Hostinger email received|Reply received but body retrieval failed|Reply body unavailable)/i.test(text.trim());
   if (missingBody) {
@@ -565,22 +581,30 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     catch { text = "[Reply received but body retrieval failed. Review this message in the provider inbox before responding.]"; }
   }
   const replyText = text.split(/\n(?:On [\s\S]{0,500}?wrote:|[- ]*Original Message[- ]*|>)/i)[0].trim();
-  const classification = missingBody || !existing?.classification || existing.classification === "unknown"
-    ? (/^\[(?:Hostinger email received|Reply received but body retrieval failed|Reply body unavailable)/i.test(replyText) ? classifyReply(String(event.data.subject || "")) : classifyReply(`${event.data.subject || ""}\n${replyText}`)) : existing.classification;
+  // The quoted subject is not the recipient's buying intent. Only automated
+  // notification subjects are allowed to override classification of new text.
+  const subjectIntent=classifyReply(String(event.data.subject || ""));
+  const unavailable=!replyText || /^\[(?:Hostinger email received|Reply received but body retrieval failed|Reply body unavailable)/i.test(replyText);
+  const classification = missingBody || !existing?.classification || ["unknown","manual_review"].includes(existing.classification)
+    ? (["automatic_reply","delivery_notification"].includes(subjectIntent) ? subjectIntent : unavailable ? "manual_review" : classifyReply(replyText))
+    : existing.classification;
   const automatic = ["automatic_reply", "delivery_notification"].includes(classification);
-  const attribution = prior ? (references.includes(String(prior.provider_message_id)) || references.includes(String(prior.provider_payload?.rfcMessageId)) ? "provider_thread_reference" : "unmatched") : "unmatched";
-  checked(await db.from("sales_messages").upsert({
+  const attribution = prior ? (manual || existing?.provider_payload?.attribution==="operator_confirmed" ? "operator_confirmed" : "provider_thread_reference") : "unmatched";
+  const replyMetadata={...existing?.provider_payload,attribution,references:references.length?references:existing?.provider_payload?.references||[],provider:event.provider||"resend",...(manual?{reconciledBy:manual.actorId,reconciliationEvidence:manual.evidence,reconciledAt:now}:{})};
+  if (!existing) checked(await db.from("sales_messages").upsert({
     id: salesRecordId(key), idempotency_key: key, enrollment_id: prior?.enrollment_id || null,
     prospect_id: prior?.prospect_id || null, lead_id: prior?.lead_id || null,
     direction: "inbound", channel: "email", recipient: sender,
     subject: String(event.data.subject || "Inbound email").slice(0, 500), body_text: text,
     status: "replied", sent_at: event.created_at || now, provider_message_id: event.data.email_id,
     reply_to_message_id: prior?.id || null, classification,
-    provider_payload: { attribution, references, provider: event.provider || "resend" },
+    provider_payload: replyMetadata,
   }, { onConflict: "idempotency_key", ignoreDuplicates: true }));
   if (existing && (missingBody || prior)) {
-    checked(await db.from("sales_messages").update({ body_text: text, classification,
-      ...(prior ? { prospect_id: prior.prospect_id || null, lead_id: prior.lead_id || null, enrollment_id: prior.enrollment_id || null, reply_to_message_id: prior.id, provider_payload: { attribution, references, provider: event.provider || "resend" } } : {}), updated_at: now }).eq("id", existing.id));
+    const update=db.from("sales_messages").update({ body_text: text, classification,
+      ...(prior ? { prospect_id: prior.prospect_id || null, lead_id: prior.lead_id || null, enrollment_id: prior.enrollment_id || null, reply_to_message_id: prior.id, provider_payload: replyMetadata } : {}), updated_at: now }).eq("id", existing.id);
+    const result=checked(await (existing.reply_to_message_id ? update.eq("reply_to_message_id",existing.reply_to_message_id) : update.is("reply_to_message_id",null)).select("id").maybeSingle());
+    if(!result.data)throw new Error("RECONCILIATION_CONFLICT");
   }
 
   // A clear opt-out is actionable even without thread correlation. Never wait
@@ -592,7 +616,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
   if (!prior) {
     const originalSubject = String(event.data.subject || "").replace(/^\s*re:\s*/i, "").trim();
     const candidateIds: string[] = [];
-    if (references.length && /^\s*re:/i.test(String(event.data.subject || "")) && originalSubject) {
+    if (/^\s*re:/i.test(String(event.data.subject || "")) && originalSubject) {
       const { data: candidates } = checked(await db.from("sales_messages").select("id,subject,recipient").eq("direction", "outbound").eq("channel", "email").ilike("recipient", exactEmailPattern(sender)).eq("subject", originalSubject).not("sent_at", "is", null).limit(5));
       candidateIds.push(...(candidates || []).map((row: Row) => String(row.id)));
     }
@@ -613,6 +637,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     return { matched: false, classification };
   }
 
+  if(manual) checked(await db.from("sales_tasks").update({status:"dismissed",updated_at:now}).eq("task_type","reply_reconciliation").eq("status","open").contains("metadata",{messageId:event.data.email_id}));
   // Any linked inbound message pauses that contact's pending outreach. Automated
   // provider notifications are retained for review but never count as positive replies.
   if (prior.enrollment_id) await stopSalesEnrollment(db, prior.enrollment_id, automatic ? "Automated response received" : "Reply received", now);
@@ -640,11 +665,17 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
   if (classification === "unsubscribe" || classification === "not_interested") {
     return { matched: true, classification };
   }
+  const positive = classification === "interested" && Boolean(prior.prospect_id);
+  let previewPath: string | null = null;
+  if (positive) {
+    const {data: contact} = checked(await db.from("prospects").select("id,name,industry,location").eq("id",prior.prospect_id).maybeSingle());
+    if(contact) previewPath=previewPreparationPath({id:String(contact.id),name:contact.name,industry:contact.industry,location:contact.location});
+  }
   checked(await db.from("sales_tasks").upsert({
     id: salesRecordId(`reply-task:${event.data.email_id}`), lead_id: prior.lead_id, prospect_id: prior.prospect_id,
-    title: automatic ? "Review automated reply" : classification === "not_now" ? "Record the prospect's preferred follow-up timing" : "Respond personally to the prospect's reply",
+    title: positive ? "Review interest and prepare a personalised website preview" : automatic ? "Review automated reply" : classification === "not_now" ? "Record the prospect's preferred follow-up timing" : "Respond personally to the prospect's reply",
     task_type: automatic ? "reply_review" : "reply", priority: automatic ? "medium" : classification === "not_now" ? "medium" : "high", due_at: now,
-    metadata: { classification, messageId: event.data.email_id },
+    metadata: { classification, messageId: event.data.email_id, ...(positive ? {nextAction:"prepare_preview",previewPath,requiresOperatorReview:true} : {}) },
   }, { onConflict: "id", ignoreDuplicates: true }));
   return { matched: true, classification };
 }
@@ -728,8 +759,18 @@ export async function sendDirectProspectOutreach(
   const followUpStage = FOLLOW_UP_TEMPLATE_STAGES[String(input.templateId || "")] || null;
   const bulkIntro = input.templateId === "bulk-introduction";
   // Only authenticated, manually selected introduction and staged follow-up sends.
+  let outreachPolicy: string | undefined;
+  if(input.channel==="email" && !input.replyToMessageId && !followUpStage){
+    const {data: configuration}=checked(await db.from("outreach_sequences").select("settings").eq("name","Permissioned website review").limit(1).maybeSingle());
+    if(configuration?.settings?.outreachPolicy===PREVIEW_LED_POLICY)outreachPolicy=PREVIEW_LED_POLICY;
+  }
   const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["introduction", "general-introduction"].includes(String(input.templateId || "")));
-  if (input.templateId === "day3_audit" && (!reviewUrl || String(input.observation || "").trim().length < 15 || !input.bodyText.includes(String(input.observation).trim()))) throw new Error("OUTREACH_AUDIT_FINDING_REQUIRED");
+  if(input.templateId==="day3_audit" || input.templateId==="day3_design"){
+    const savedAsset=resolveProspectFollowUpAsset(prospect);
+    if(input.templateId==="day3_audit" && (!savedAsset || savedAsset.kind!=="audit" || !hasWebsiteProof(prospect,new Date(now))
+      || !input.bodyText.includes(savedAsset.url) || !input.bodyText.includes(String(prospect.website_finding||"").trim())))throw new Error("OUTREACH_AUDIT_FINDING_REQUIRED");
+    if(input.templateId==="day3_design" && (!savedAsset || savedAsset.kind!=="design" || !input.bodyText.includes(savedAsset.url)))throw new Error("OUTREACH_DESIGN_ASSET_REQUIRED");
+  }
   if (!input.replyToMessageId && !input.experimentId && input.templateId !== "general-introduction" && input.templateId !== "introduction" && !bulkIntro && !followUpStage && String(input.observation || "").trim().length < 10 && !reviewUrl) {
     throw new Error("OUTREACH_OBSERVATION_REQUIRED");
   }
@@ -769,12 +810,16 @@ export async function sendDirectProspectOutreach(
     // A missing CRM flag is not itself an opt-out for manually reviewed sends.
     // Preserve known withdrawals and leave automated/campaign eligibility intact.
     if (prospect.marketing_consent === false && prospect.consent_timestamp) throw new Error("CONTACT_SUPPRESSED");
-    if (!manualProspectEmail && !externalEvidence && prospect.marketing_consent !== true) throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason: "recipient_consent_missing_or_not_bound_to_address" });
+    if (!input.replyToMessageId && !manualProspectEmail && !externalEvidence && prospect.marketing_consent !== true) throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason: "recipient_consent_missing_or_not_bound_to_address" });
     const permissionBlockReason = !input.replyToMessageId && (!manualProspectEmail || externalEvidence) ? (externalEvidence
       ? salesEmailPermissionBlockReason({ ...prospect, ...externalEvidence }, new Date(now))
       : salesEmailPermissionBlockReason(prospect, new Date(now))) : null;
     if (permissionBlockReason) {
       throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason });
+    }
+    if(outreachPolicy===PREVIEW_LED_POLICY){
+      const reason=salesEmailPermissionBlockReason(externalEvidence?{...prospect,...externalEvidence}:prospect,new Date(now));
+      if(reason)throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"),{permissionBlockReason:reason});
     }
   } else {
     if (!/^\d{7,15}$/.test(phone)) throw new Error("CONTACT_CHANNEL_MISSING");
@@ -791,7 +836,7 @@ export async function sendDirectProspectOutreach(
 
   // Explicit manual outreach is distinct from consent-gated automated outreach.
   // A manual follow-up is allowed only after confirmed prior sends and its
-  // 3/2/3-day interval; never accept a guessed CRM status as send authority.
+  // recorded campaign interval; never accept a guessed CRM status as send authority.
   if (followUpStage) {
     if (input.channel !== "email" || input.replyToMessageId) throw new Error("OUTREACH_FOLLOW_UP_INVALID");
     const { data: history } = checked(await db.from("sales_messages")
@@ -799,6 +844,11 @@ export async function sendDirectProspectOutreach(
       .eq("prospect_id", prospect.id).order("created_at", { ascending: true }).limit(100));
     const next = chooseProspectFollowUp(prospect, history || [], new Date(now));
     if (next.kind !== "follow_up" || next.stage !== followUpStage) throw new Error("OUTREACH_FOLLOW_UP_STAGE_NOT_DUE");
+    outreachPolicy=next.policy;
+    if(outreachPolicy===PREVIEW_LED_POLICY){
+      const reason=salesEmailPermissionBlockReason(externalEvidence?{...prospect,...externalEvidence}:prospect,new Date(now));
+      if(reason)throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"),{permissionBlockReason:reason});
+    }
     const { data: enrollment } = checked(await db.from("outreach_enrollments").select("id")
       .eq("prospect_id", prospect.id).in("status", ["pending", "active", "paused"])
       .limit(1).maybeSingle());
@@ -838,9 +888,12 @@ export async function sendDirectProspectOutreach(
     const startMs = new Date(firstMessage.sent_at || now).getTime();
     const asset = resolveProspectFollowUpAsset(contact);
     const overrides = await loadProspectEmailOverrides(db);
-    const stages = ([3, 5, 8] as const).map((day, i) => ({
+    const policy=firstMessage.provider_payload?.outreachPolicy;
+    const offsets=policy===PREVIEW_LED_POLICY?PREVIEW_LED_OFFSETS:[3,5,8];
+    const gaps=outreachGaps(policy);
+    const stages = offsets.map((day, i) => ({
       day,
-      delayHours: [72, 48, 72][i],
+      delayHours: gaps[i]*24,
       ...renderProspectFollowUpStage(contact, (i + 1) as 1 | 2 | 3, asset, overrides),
     }));
     for (let i = 0; i < stages.length; i++) {
@@ -857,7 +910,8 @@ export async function sendDirectProspectOutreach(
           directProspectFollowUp: true,
           directAuditFollowUp: i === 0 && Boolean(asset?.kind === "audit"),
           followUpForMessageId: firstMessage.id, directCampaignId: input.requestId,
-          directStage: i + 1, followUpStage: "FOLLOW_UP_" + (i + 1) + "_OF_3",
+          directStage: i + 1, followUpStage: "FOLLOW_UP_" + (i + 1) + "_OF_" + gaps.length,
+          ...(policy ? {outreachPolicy:policy}:{}),
           delayHours: stage.delayHours, reviewUrl: reviewUrl || null,
           reviewAssetKind: i === 0 ? asset?.kind || "portfolio" : null,
           autoSendEligible: false, awaitingPriorStage: i > 0,
@@ -865,8 +919,8 @@ export async function sendDirectProspectOutreach(
       }, { onConflict: "idempotency_key", ignoreDuplicates: true });
       if (error) throw error;
     }
-    return { scheduledAt: new Date(startMs + 3 * 86_400_000).toISOString(),
-      status: "draft", stages: 3 };
+    return { scheduledAt: new Date(startMs + offsets[0] * 86_400_000).toISOString(),
+      status: "draft", stages: gaps.length };
   };
   const { data: prior } = checked(
     await db
@@ -936,12 +990,12 @@ export async function sendDirectProspectOutreach(
     const { data: parent } = checked(
       await db
         .from("sales_messages")
-        .select("id,prospect_id,direction")
+        .select("id,prospect_id,direction,channel,recipient,classification")
         .eq("id", input.replyToMessageId)
         .maybeSingle(),
     );
     // A reply exemption only applies to a genuine inbound message from this prospect.
-    if (!parent || parent.prospect_id !== prospect.id || parent.direction !== "inbound") {
+    if (!parent || parent.prospect_id !== prospect.id || parent.direction !== "inbound" || parent.channel !== "email" || input.channel !== "email" || normalizeSalesEmail(parent.recipient) !== email || ["unsubscribe","not_interested","automatic_reply","delivery_notification"].includes(String(parent.classification))) {
       throw new Error("OUTREACH_REPLY_CONFLICT");
     }
     replyToMessageId = parent.id;
@@ -950,6 +1004,22 @@ export async function sendDirectProspectOutreach(
   // Keep operator-initiated outreach distinct from documented recipient consent.
 
   const messageId = prior?.id || salesRecordId(key);
+  // Stable unrendered template fingerprint is separate from the provider's
+  // exact rendered message hash. Edited messages are not credited to a preset.
+  let templateRevision: string | null=null;
+  if(outreachPolicy===PREVIEW_LED_POLICY && !input.replyToMessageId && !input.experimentId){
+    const templateKey=(["introduction","general-introduction","bulk-introduction"].includes(String(input.templateId))?"intro":input.templateId) as ProspectEmailTemplateKey;
+    const overrides=await loadProspectEmailOverrides(db);
+    try{
+      const raw=getEditableProspectTemplate(templateKey,overrides);
+      const expected=followUpStage ? renderProspectFollowUpStage(prospect,followUpStage,resolveProspectFollowUpAsset(prospect),overrides)
+        : templateKey==="intro" ? renderProspectInitialEmail(prospect,overrides) : null;
+      templateRevision=expected && expected.subject===input.subject && expected.body_text===input.bodyText
+        ? createHash("sha256").update(raw.subject+"\n"+raw.body).digest("hex").slice(0,16) : "operator-edited";
+    }catch{templateRevision="operator-edited";}
+  }
+  const previewAsset=resolveProspectFollowUpAsset(prospect);
+  const previewShared=Boolean(input.channel==="email" && (replyToMessageId || input.templateId==="day3_design") && previewAsset?.kind==="design" && input.bodyText.includes(previewAsset.url));
   const messagePayload = {
     prospect_id: prospect.id,
     direction: "outbound",
@@ -970,6 +1040,7 @@ export async function sendDirectProspectOutreach(
     error: null,
     updated_at: now,
     provider_payload: {
+      previewShared,
       directSend: true,
       actorId: input.actorId,
       // Server verification is separate from the original recipient consent record.
@@ -980,11 +1051,12 @@ export async function sendDirectProspectOutreach(
       ...(externalEvidence ? { permissionSource: "external_record", permissionRecipient: externalEvidence.consent_email, permissionConsentTimestamp: externalEvidence.consent_timestamp,
         permissionEvidenceHash: createHash("sha256").update(JSON.stringify(externalEvidence)).digest("hex") } : {}),
       permissionVerifiedAt: input.channel === "email" && !replyToMessageId && (!manualProspectEmail || externalEvidence) ? now : null,
-      observation: input.observation || null,
+      observation: replyToMessageId ? null : input.observation || null,
       templateId: input.templateId || null,
       experimentId: experimentIdentity?.id || null,
       experimentVariant: experimentIdentity?.variant || null,
-      ...(followUpStage ? { directStage: followUpStage, followUpStage: "FOLLOW_UP_" + followUpStage + "_OF_3" } : {}),
+      ...(outreachPolicy ? {outreachPolicy,templateFamily:outreachPolicy+":"+String(input.templateId||"intro"),templateRevision} : {}),
+      ...(followUpStage ? { directStage: followUpStage, followUpStage: "FOLLOW_UP_" + followUpStage + "_OF_" + outreachGaps(outreachPolicy).length } : {}),
       reviewUrl: reviewUrl || null,
       replyToMessageId,
     },
@@ -1063,21 +1135,23 @@ export async function sendDirectProspectOutreach(
       .single(),
   );
 
-  const followUpAt = followUpStage === 3 ? null : new Date(new Date(now).getTime() + (followUpStage === 1 ? 2 : followUpStage === 2 ? 3 : 3) * 86400000).toISOString();
+  const gaps=outreachGaps(outreachPolicy);
+  const finalFollowUp=followUpStage===gaps.length;
+  const followUpAt = finalFollowUp || replyToMessageId ? null : new Date(new Date(now).getTime() + gaps[followUpStage||0] * 86400000).toISOString();
   const existingFollowUp =
     !followUpStage && prospect.next_follow_up_at &&
     new Date(prospect.next_follow_up_at).getTime() > new Date(now).getTime()
       ? prospect.next_follow_up_at
       : null;
-  const observation = input.observation?.trim() || "";
+  const observation = replyToMessageId ? "" : (input.observation?.trim() || "");
   const notes = observation ? saveOutreachObservation(prospect.notes, observation) : String(prospect.notes || "");
   const updates: Row = {
     notes,
     updated_at: now,
   };
 
-  if (!["replied", "call_booked"].includes(String(prospect.outreach_status || ""))) {
-    if (followUpStage === 3) {
+  if (!replyToMessageId && !["replied", "call_booked"].includes(String(prospect.outreach_status || ""))) {
+    if (finalFollowUp) {
       // Terminal no-reply handling is finalized below only after the send
       // has been recorded, with inbound and in-flight safety checks.
       updates.outreach_status = "contacted";
@@ -1097,7 +1171,7 @@ export async function sendDirectProspectOutreach(
       .single(),
   );
 
-  if (followUpStage === 3) {
+  if (finalFollowUp) {
     await scheduleNoReplyArchive(db, prospect.id, now);
   }
 
@@ -1115,13 +1189,13 @@ export async function sendDirectProspectOutreach(
     if (followUpAt) {
       checked(await db.from("sales_tasks").upsert({
         id: salesRecordId("manual-prospect-follow-up:" + prospect.id + ":" + (followUpStage + 1)),
-        prospect_id: prospect.id, title: "Follow up with " + prospect.name + " (" + (followUpStage + 1) + "/3)",
+        prospect_id: prospect.id, title: "Follow up with " + prospect.name + " (" + (followUpStage + 1) + "/" + gaps.length + ")",
         task_type: "follow_up", status: "open", priority: "medium",
         due_at: followUpAt,
         metadata: { source: "manual_follow_up", stage: followUpStage + 1 }, updated_at: now,
       }, { onConflict: "id", ignoreDuplicates: true }));
     }
-  } else if (!["replied", "call_booked"].includes(String(prospect.outreach_status || ""))) {
+  } else if (!replyToMessageId && !["replied", "call_booked"].includes(String(prospect.outreach_status || ""))) {
     checked(
       await db.from("sales_tasks").upsert(
         {

@@ -3,6 +3,8 @@
  * Safe substitution: plain-text values only; marketing consent, cadence, reply stop,
  * and verified review-asset selection are enforced by the delivery engine.
  */
+import { previewLedProfile } from "./previewLedOutreach.js";
+
 export const PORTFOLIO_URL = "https://app.bennietay.com/portfolio";
 
 export type ProspectEmailTemplateKey =
@@ -32,6 +34,7 @@ export type ProspectEmailContext = {
   asset_url?: string;
   portfolio_url?: string;
   specific_observation?: string;
+  industry?: string | null;
 };
 
 type TemplateDefinition = {
@@ -252,7 +255,7 @@ export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] 
 ];
 
 export const PROSPECT_TEMPLATE_KEYS = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map((row) => row.id);
-const PLACEHOLDERS = new Set(["first_name", "business_name", "asset_url", "portfolio_url", "specific_observation"]);
+const PLACEHOLDERS = new Set(["first_name", "business_name", "asset_url", "portfolio_url", "specific_observation", "industry_angle"]);
 
 export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, template: ProspectEmailTemplate): string | null {
   const definition = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find((item) => item.id === key);
@@ -264,7 +267,7 @@ export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, tem
     for (const match of text.matchAll(/\{\{([^{}]+)\}\}/g)) {
       if (!PLACEHOLDERS.has(match[1].trim())) return "Unsupported variable: " + match[1].trim();
     }
-    if (/{{|}}/.test(text.replace(/\{\{(?:first_name|business_name|asset_url|portfolio_url|specific_observation)\}\}/g, ""))) {
+    if (/{{|}}/.test(text.replace(/\{\{(?:first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle)\}\}/g, ""))) {
       return "Check incomplete or malformed template variables.";
     }
   }
@@ -288,14 +291,17 @@ export function renderProspectEmailTemplate(
   if (!definition) throw new Error("UNKNOWN_PROSPECT_TEMPLATE");
   const proposed = overrides?.[key];
   const template = proposed && !validateProspectEmailTemplate(key, proposed) ? proposed : definition.defaultTemplate;
+  const profile = previewLedProfile(context.industry);
+  const relevantPortfolio = template.body.includes("{{industry_angle}}") ? profile.portfolioUrl : (context.portfolio_url || PORTFOLIO_URL);
   const values: Record<string, string> = {
     first_name: context.first_name,
     business_name: context.business_name,
     asset_url: context.asset_url || "",
-    portfolio_url: context.portfolio_url || PORTFOLIO_URL,
-    specific_observation: context.specific_observation || (key === "intro" ? "I’m writing from Bennie Studio, which provides managed website services." : ""),
+    portfolio_url: relevantPortfolio,
+    industry_angle: profile.angle,
+    specific_observation: context.specific_observation || (key === "intro" && !template.body.includes("{{industry_angle}}") ? "I’m writing from Bennie Studio, which provides managed website services." : ""),
   };
-  const substitute = (text: string) => text.replace(/\{\{\s*(first_name|business_name|asset_url|portfolio_url|specific_observation)\s*\}\}/g,
+  const substitute = (text: string) => text.replace(/\{\{\s*(first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle)\s*\}\}/g,
     (_match, token: string) => values[token] || "").split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean).join("\n\n");
   return { subject: substitute(template.subject), body_text: substitute(template.body) };
 }

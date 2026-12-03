@@ -103,3 +103,10 @@ test("template breakdown includes legacy follow-up stage, failed, uncertain and 
  assert.equal(row.key,"FOLLOW_UP_1_OF_3");
  assert.equal(row.sent,1); assert.equal(row.failed,1); assert.equal(row.uncertain,1); assert.equal(row.positive,1);
 });
+
+test("preview milestones count only saved concepts and confirmed sent preview links",()=>{
+ const report=buildOutreachReport(data({prospects:[p("p1",{preview_generated_at:when,design_preview_url:"https://example.com/preview"}),p("p2",{preview_generated_at:when})],messages:[m("s1",{provider_payload:{previewShared:true}}),m("draft",{prospect_id:"p2",status:"draft",sent_at:null,provider_payload:{previewShared:true}}),m("answer",{direction:"inbound",classification:"interested",reply_to_message_id:"s1",sent_at:when})]}));
+ assert.equal(report.metrics.savedPersonalisedPreviews,1);
+ assert.equal(report.metrics.sharedPersonalisedPreviews,1);
+ assert.equal(report.metrics.positiveWithSavedPreview,1);
+});

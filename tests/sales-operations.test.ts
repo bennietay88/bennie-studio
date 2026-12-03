@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canManageSalesOperations, deliveryStatus, normalizeSalesEmail, recordSalesDeliveryEvent,
-  recordSalesReply, runSalesDelivery, saveManualOutreach, saveSalesCallOutcome, sendDirectProspectOutreach, suppressSalesRecipient,
+  recordSalesReply, reconcileSalesReply, runSalesDelivery, saveManualOutreach, saveSalesCallOutcome, sendDirectProspectOutreach, suppressSalesRecipient,
 } from "../server/salesOperations.ts";
 import { classifyReply, getOutreachObservation, hasDocumentedMarketingConsent, toLocalFollowUpInput } from "../src/lib/salesAutomation.ts";
 import { parseProspectCsv } from "../src/lib/prospectImport.ts";
@@ -191,7 +191,7 @@ test("manual prospect follow-ups stay as drafts and require explicit sends at ea
     sendDirectProspectOutreach(db as any, {
       prospectId: "p1", channel: "email", templateId,
       subject: "Reviewed follow-up for Example Clinic",
-      bodyText: "A carefully reviewed individual follow-up with the prospect.",
+      bodyText: "A carefully reviewed individual follow-up with the prospect." + (templateId==="day3_design" ? " https://app.bennietay.com/preview/prospect/preview_1234567890" : ""),
       requestId: "manually-sent-stage-" + stage, actorId: "admin", recipientPermissionConfirmed: true,
       deliver: async () => ({ id: "manual-provider-" + stage }),
     }, time);
@@ -706,4 +706,56 @@ test("manual bulk introduction dispatch accepts unknown website status with neut
   assert.equal(sends, 1);
   await sendDirectProspectOutreach(db as any, input, NOW);
   assert.equal(sends, 1);
+});
+
+test("operator reconciliation links an existing inbound record to a verified earlier message without sending",async()=>{
+  const db=fixture();Object.assign(db.tables.sales_messages[0],{status:"sent",sent_at:"2026-08-30T10:00:00Z"});
+  await recordSalesReply(db as any,{...inbound,data:{...inbound.data,email_id:"unmatched-manual",in_reply_to:""}},async()=>"Yes, send it",NOW);
+  const reply=db.tables.sales_messages.find(m=>m.direction==="inbound")!;
+  assert.equal(reply.reply_to_message_id,null);
+  await reconcileSalesReply(db as any,reply.id,db.tables.sales_messages[0].id,"admin","Verified original thread in the mailbox",NOW);
+  assert.equal(db.tables.sales_messages.filter(m=>m.direction==="inbound").length,1);
+  assert.equal(reply.reply_to_message_id,db.tables.sales_messages[0].id);
+  assert.equal(reply.provider_payload.attribution,"operator_confirmed");
+  assert.equal(db.tables.sales_tasks.find(t=>t.task_type==="reply_reconciliation")?.status,"dismissed");
+});
+test("preview-led policy rejects missing permission and schedules two manual drafts only",async()=>{
+  const prospect={id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",...permissioned};
+  const config={id:"s1",name:"Permissioned website review",status:"paused",settings:{outreachPolicy:"preview_led_v1",emailTemplateOverrides:{}}};
+  let calls=0;
+  const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Website idea",bodyText:"Would you like to see a free website concept?",requestId:"v2-intro",actorId:"admin",deliver:async()=>{calls++;return {id:"v2-provider"};}};
+  const blocked=new MemoryDb({prospects:[{...prospect,marketing_consent:null}],outreach_sequences:[config]});
+  await assert.rejects(sendDirectProspectOutreach(blocked as any,input,NOW),/CONTACT_PERMISSION_NOT_VERIFIED/);
+  assert.equal(calls,0);
+  const db=new MemoryDb({prospects:[prospect],outreach_sequences:[config]});
+  await sendDirectProspectOutreach(db as any,input,NOW);
+  const drafts=db.tables.sales_messages.filter(m=>m.provider_payload?.directProspectFollowUp);
+  assert.equal(calls,1);
+  assert.equal(drafts.length,2);
+  assert.deepEqual(drafts.map(m=>m.scheduled_at),["2026-09-04T10:00:00.000Z","2026-09-10T10:00:00.000Z"]);
+  assert.ok(drafts.every(m=>m.status==="draft"&&m.provider_payload.autoSendEligible===false));
+  assert.deepEqual(drafts.map(m=>m.provider_payload.followUpStage),["FOLLOW_UP_1_OF_2","FOLLOW_UP_2_OF_2"]);
+  assert.deepEqual(drafts.map(m=>m.provider_payload.delayHours),[96,144]);
+  const stage=(templateId:string,date:string)=>sendDirectProspectOutreach(db as any,{...input,templateId,requestId:"v2-"+templateId},date);
+  await assert.rejects(stage("day3_neutral","2026-09-03T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
+  await stage("day3_neutral","2026-09-04T10:00:00Z");
+  assert.equal(db.tables.prospects[0].next_follow_up_at,"2026-09-10T10:00:00.000Z");
+  await assert.rejects(stage("day8_neutral","2026-09-09T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
+  const terminal=await stage("day8_neutral","2026-09-10T10:00:00Z");
+  assert.equal(terminal.message.provider_payload.followUpStage,"FOLLOW_UP_2_OF_2");
+  assert.equal(db.tables.prospects[0].next_follow_up_at,"2026-09-13T10:00:00.000Z");
+  await assert.rejects(stage("day15_neutral","2026-09-14T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
+  assert.equal(calls,3);
+});
+test("personal replies preserve verified notes and cannot start a new cold campaign",async()=>{
+  const notes="Verified website observation: Original verified finding\nResearch remains intact.";
+  const db=new MemoryDb({prospects:[{id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"replied",contact_email:"clinic@example.com",notes}],sales_messages:[{id:"inbound1",prospect_id:"p1",direction:"inbound",channel:"email",recipient:"clinic@example.com",classification:"interested",status:"replied",sent_at:NOW}],sales_tasks:[{id:"task1",prospect_id:"p1",task_type:"reply",status:"open"}]});
+  const result=await sendDirectProspectOutreach(db as any,{prospectId:"p1",channel:"email",subject:"Re: Website idea",bodyText:"Thanks for your reply. I can prepare a concept.",observation:"Personal reply is not website research",replyToMessageId:"inbound1",requestId:"personal-reply-test",actorId:"admin",deliver:async()=>({id:"personal-reply-provider"})},NOW);
+  assert.equal(result.message.reply_to_message_id,"inbound1");
+  assert.equal(result.message.provider_payload.observation,null);
+  assert.equal(db.tables.prospects[0].notes,notes);
+  assert.equal(db.tables.prospects[0].outreach_status,"replied");
+  assert.equal(db.tables.sales_tasks[0].status,"completed");
+  assert.equal(db.tables.sales_messages.length,2);
+  assert.equal(result.followUp,null);
 });

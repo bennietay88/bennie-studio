@@ -2,6 +2,7 @@
  * Bennie Studio outreach reporting and task-review calculations.
  * Pure, evidence-first helpers: no provider calls, sends, or database writes.
  */
+import { salesEmailPermissionBlockReason } from "./salesAutomation.js";
 export type OutreachRow = Record<string, any>;
 export type OutreachFilters = {
   from?: string; to?: string; country?: string; industry?: string;
@@ -20,6 +21,7 @@ export type OutreachDataset = {
   experiments: OutreachRow[];
   assignments: OutreachRow[];
   costs?: OutreachRow[];
+  suppressions?: OutreachRow[];
 };
 const CLOSED = new Set(["won","lost","closed","converted","paid","unsubscribed","invalid","suppressed"]);
 const HUMAN = new Set(["interested","question","objection","not_interested","not_now","unsubscribe"]);
@@ -67,13 +69,10 @@ export function deliveryEvidence(message: OutreachRow) {
     uncertain: state === "uncertain" };
 }
 export function eligibleProspectForContact(p: OutreachRow) {
-  if (CLOSED.has(lower(p.status)) || CLOSED.has(lower(p.outreach_status))) return false;
-  if (p.marketing_consent !== true || !p.consent_email || lower(p.consent_email) !== lower(p.contact_email)) return false;
-  if (!Number.isFinite(isoTime(p.consent_timestamp)) || isoTime(p.consent_timestamp) > Date.now() || asText(p.consent_source).length < 10) return false;
-  if (!["US","GB","SG","MY","CA","AU"].includes(asText(p.contact_jurisdiction).toUpperCase())) return false;
-  if (!["business","individual"].includes(lower(p.contact_recipient_type))) return false;
-  return lower(p.contact_lawful_basis) === "consent";
+  if (CLOSED.has(lower(p.status)) || CLOSED.has(lower(p.outreach_status)) || p.deleted_at || p.archived_at) return false;
+  return !salesEmailPermissionBlockReason(p);
 }
+
 function breakdown(messages: OutreachRow[], key: (message: OutreachRow) => string,
   humanReplyMessageIds: Set<string>, max = 30, positiveReplyMessageIds = new Set<string>()) {
   const groups = new Map<string, {key:string; sent:number; accepted:number; delivered:number; unconfirmed:number; bounced:number; replied:number; positive:number; failed:number; uncertain:number}>();
@@ -115,7 +114,7 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
     &&(!filters.provider||lower(m.provider_name)===filters.provider.toLowerCase())
     &&(!filters.template||lower(templateLabel(m))===filters.template.toLowerCase())
     &&(!filters.campaign||lower(m.campaign_id)===filters.campaign.toLowerCase()));
-  const sentIds=new Set(outbound.map(m=>asText(m.id)));
+  const sentIds=new Set(outbound.filter(m=>m.sent_at).map(m=>asText(m.id)));
   const human=data.messages.filter(m=>isHumanReply(m)
     &&inside(m.sent_at||m.created_at,filters.from,filters.to)
     &&(!hasProspectFilter||matchingIds.has(asText(m.prospect_id))));
@@ -163,10 +162,17 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
     existing.spend+=amount;existing.entries++;
     costByCampaign.set(key,existing);
   }
-  const taskReviews=reviewOutreachTasks(data.tasks, data.prospects, data.leads, [], data.messages);
+  const taskReviews=reviewOutreachTasks(data.tasks, data.prospects, data.leads, data.suppressions||[], data.messages);
+  const suppressedEmails=new Set((data.suppressions||[]).map(s=>lower(s.email)).filter(Boolean));
+  const eligible=prospects.filter(p=>eligibleProspectForContact(p)&&!suppressedEmails.has(lower(p.contact_email)));
   const emailProspects=new Set(outbound.filter(m=>m.sent_at&&m.prospect_id).map(m=>asText(m.prospect_id)));
-  const humanProspects=new Set(human.map(m=>asText(m.prospect_id)).filter(Boolean));
+  const humanProspects=new Set(human.filter(m=>sentIds.has(asText(m.reply_to_message_id))&&emailProspects.has(asText(m.prospect_id))).map(m=>asText(m.prospect_id)).filter(Boolean));
+  const positiveProspects=new Set(human.filter(m=>lower(m.classification)==="interested"&&sentIds.has(asText(m.reply_to_message_id))&&emailProspects.has(asText(m.prospect_id))).map(m=>asText(m.prospect_id)));
   const paidProspects=new Set(verifiedPayments.map(m=>asText(m.prospect_id)).filter(Boolean));
+  const savedPreviews=new Set(data.prospects.filter(p=>pMatch(p)&&p.preview_generated_at&&p.design_preview_url&&inside(p.preview_generated_at,filters.from,filters.to)&&(!(filters.provider||filters.template||filters.campaign)||emailProspects.has(asText(p.id)))).map(p=>asText(p.id)));
+  const sharedPreviews=new Set(outbound.filter(m=>m.sent_at&&m.prospect_id&&m.provider_payload?.previewShared===true).map(m=>asText(m.prospect_id)));
+  const positiveSaved=[...positiveProspects].filter(id=>savedPreviews.has(id)).length;
+  const sharedPaid=[...sharedPreviews].filter(id=>paidProspects.has(id)).length;
   const provider=(m:OutreachRow)=>asText(m.provider_name)||"Unknown provider";
   const template=templateLabel;
   const campaign=(m:OutreachRow)=>asText(m.campaign_id)||"No campaign";
@@ -185,7 +191,9 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
       const members=new Set(assignments.filter(a=>a.variant===name).map(a=>asText(a.prospect_id)));
       const items=outbound.filter(m=>m.outreach_experiment_id===exp.id&&m.outreach_experiment_variant===name&&members.has(asText(m.prospect_id)));
       const ids=new Set(items.map(m=>asText(m.id)));const responses=human.filter(m=>ids.has(asText(m.reply_to_message_id)));
-      return {variant:name,assigned:members.size,sent:items.filter(m=>m.sent_at).length,
+      const sentProspects=new Set(items.filter(m=>m.sent_at).map(m=>asText(m.prospect_id)));
+      const positiveProspects=new Set(responses.filter(m=>m.classification==="interested"&&sentProspects.has(asText(m.prospect_id))).map(m=>asText(m.prospect_id)));
+      return {variant:name,assigned:members.size,sent:items.filter(m=>m.sent_at).length,uniqueContacted:sentProspects.size,uniquePositiveProspects:positiveProspects.size,positiveProspectRate:pct(positiveProspects.size,sentProspects.size),
         humanReplies:responses.length,positiveReplies:responses.filter(m=>m.classification==="interested").length,
         replyRate:pct(new Set(responses.map(m=>m.reply_to_message_id)).size,items.filter(m=>m.sent_at).length)};
     };
@@ -200,13 +208,15 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
       tierA:prospects.filter(p=>p.qualification_category==="tier_a").length,
       tierB:prospects.filter(p=>p.qualification_category==="tier_b").length,
       tierC:prospects.filter(p=>p.qualification_category==="tier_c").length,
-      contactEligible:prospects.filter(eligibleProspectForContact).length,
+      contactEligible:eligible.length,
       sent:outbound.filter(m=>m.sent_at).length,uniqueContacted:emailProspects.size,
       accepted,confirmedDelivery:confirmed,unconfirmed,bounced,complaints,
       failed:outbound.filter(m=>deliveryEvidence(m).failed).length,
       humanReplies:human.length,automaticReplies:automatic.length,unclassifiedReplies:unclassified.length,
       unmatchedReplies:unmatched.length,unlinkedSent:outbound.filter(m=>m.sent_at&&!m.prospect_id&&!m.lead_id).length,
       positiveReplyRate:pct(positiveIds.size,outbound.filter(m=>m.sent_at).length),
+      uniquePositiveProspects:positiveProspects.size,positiveProspectRate:pct(positiveProspects.size,emailProspects.size),
+       savedPersonalisedPreviews:savedPreviews.size,sharedPersonalisedPreviews:sharedPreviews.size,positiveWithSavedPreview:positiveSaved,sharedPreviewWithVerifiedPayment:sharedPaid,
       complaintRate:pct(complaints,accepted),bounceRate:pct(outbound.filter(m=>lower(m.delivery_state)==="bounced"||lower(m.status)==="bounced").length,accepted),
       linkedHumanReplyMessages:repliedIds.size,positiveReplyMessages:positiveIds.size,
       confirmedDeliveryRate:pct(confirmed,accepted),linkedHumanReplyRate:pct(repliedIds.size,outbound.filter(m=>m.sent_at).length),
@@ -216,9 +226,11 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
       openTasks:taskReviews.summary.open,overdueTasks:taskReviews.summary.overdue},
     funnel:[{stage:"Prospects",count:prospects.length},
       {stage:"Website verified",count:prospects.filter(p=>Boolean(p.website_verified_at)).length},
-      {stage:"Contact eligible",count:prospects.filter(eligibleProspectForContact).length},
+      {stage:"Contact eligible",count:eligible.length},
       {stage:"Unique contacted",count:emailProspects.size},
       {stage:"Human response linked",count:humanProspects.size},
+      {stage:"Personalised preview saved",count:savedPreviews.size},
+      {stage:"Personalised preview shared",count:sharedPreviews.size},
       {stage:"Consultation recorded",count:new Set(booked.map(b=>asText(b.prospect_id||b.lead_id))).size},
       {stage:"Proposal recorded",count:new Set(proposals.map(p=>asText(p.prospect_id||p.lead_id))).size},
       {stage:"Converted business",count:converted.length},
@@ -230,6 +242,7 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
       tier:breakdown(outbound,m=>asText(scope(m).qualification_category)||"Unscored",repliedIds),
       website:breakdown(outbound,segment,repliedIds),
       template:breakdown(outbound,template,repliedIds,30,positiveIds),
+      templateRevision:breakdown(outbound,m=>asText(m.provider_payload?.templateFamily||templateLabel(m))+" / "+asText(m.provider_payload?.templateRevision||"Unversioned"),repliedIds,30,positiveIds),
       subject:breakdown(outbound,m=>asText(m.subject)||"Unknown",repliedIds,30,positiveIds),
       campaign:breakdown(outbound,campaign,repliedIds),
       stage:breakdown(outbound,m=>asText(m.provider_payload?.directStage||m.provider_payload?.followUpStage)||"Intro/unspecified",repliedIds),

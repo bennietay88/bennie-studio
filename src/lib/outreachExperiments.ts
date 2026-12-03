@@ -1,3 +1,4 @@
+import { isNeutralExperimentPreset, previewLedProfile, safeContactGreeting } from "./previewLedOutreach.js";
 import { segmentIntroEvidenceError } from "./outreachSegmentation.js";
 
 export type ExperimentDraft = {id:string;name:string;status:string;segment:string;
@@ -30,11 +31,11 @@ function observationFor(experiment:ExperimentDraft,p:Prospect):string {
   return /^https?:\/\//i.test(String(p.website_evidence_source_url||"")) && p.website_verified_by && p.website_verification_method && Number.isFinite(time) && time<=Date.now() && Date.now()-time<=90*86400000
     ? String(p.website_finding||"").trim():"";
 }
-const placeholders=new Set(["first_name","business_name","specific_observation"]);
+const placeholders=new Set(["first_name","business_name","specific_observation","industry_angle"]);
 function substitute(text:string,values:Record<string,string>):string{
   const invalid=Array.from(text.matchAll(/\{\{\s*([^{}]+)\s*\}\}/g)).some(match=>!placeholders.has(match[1].trim()));
   if(invalid)throw new Error("OUTREACH_EXPERIMENT_UNKNOWN_VARIABLE");
-  const result=text.replace(/\{\{\s*(first_name|business_name|specific_observation)\s*\}\}/g,
+  const result=text.replace(/\{\{\s*(first_name|business_name|specific_observation|industry_angle)\s*\}\}/g,
     (_,name:string)=>values[name]||"").trim();
   if(/\{\{|\}\}/.test(result))throw new Error("OUTREACH_EXPERIMENT_UNRESOLVED_VARIABLE");
   return result;
@@ -43,14 +44,15 @@ export function prepareExperimentCopy(experiment:ExperimentDraft,variant:"A"|"B"
   if(experiment.status!=="active")throw new Error("OUTREACH_EXPERIMENT_INACTIVE");
   const template=variant==="A"?experiment.variant_a:experiment.variant_b;
   if(!template?.subject||!template.body)throw new Error("OUTREACH_EXPERIMENT_INCOMPLETE");
-  const observation=observationFor(experiment,p);
-  const values={first_name:String(p.contact_name||p.name||"there").split(/\s+/)[0],
-    business_name:String(p.name||""),specific_observation:observation};
+  const neutral=experiment.segment==="all" && isNeutralExperimentPreset(template);
+  const observation=neutral ? "" : observationFor(experiment,p);
+  const values={first_name:safeContactGreeting(p.contact_first_name||p.contact_name,p.name),
+    business_name:String(p.name||""),specific_observation:observation,industry_angle:previewLedProfile(p.industry).angle};
   const subject=substitute(template.subject,values);
   const body=substitute(template.body,values);
   if(!subject||subject.length>160||/[\r\n]/.test(subject)||body.length<20||body.length>10000||/\[[^\]\n]{3,}\]/.test(subject+"\n"+body))
     throw new Error("OUTREACH_EXPERIMENT_COPY_INVALID");
-  if(observation.length<15 || !body.includes(observation))
+  if(!neutral && (observation.length<15 || !body.includes(observation)))
     throw new Error("OUTREACH_EXPERIMENT_OBSERVATION_MISSING");
   const gate=segmentMap[String(experiment.segment||"").toLowerCase()];
   if(gate){

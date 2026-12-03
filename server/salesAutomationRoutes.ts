@@ -4,8 +4,9 @@ import { z } from "zod";
 import { normalizeDomainInput } from "../src/lib/tenantDomains.js";
 import { structuredLog } from "../server/observability.js";
 import { archiveDueNoReplyProspects } from "../server/prospectLifecycle.js";
-import { canManageSalesOperations, isSalesSuppressed, normalizeSalesEmail, renderProspectFollowUpStage, renderProspectInitialEmail, resolveProspectFollowUpAsset, saveManualOutreach, saveSalesCallOutcome, sendDirectProspectOutreach } from "../server/salesOperations.js";
+import { reconcileSalesReply, exactEmailPattern, canManageSalesOperations, isSalesSuppressed, normalizeSalesEmail, renderProspectFollowUpStage, renderProspectInitialEmail, resolveProspectFollowUpAsset, saveManualOutreach, saveSalesCallOutcome, sendDirectProspectOutreach } from "../server/salesOperations.js";
 import { manualRecipientEvidenceSchema } from "../src/lib/manualRecipientEvidence.js";
+import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES } from "../src/lib/previewLedOutreach.js";
 import { PROSPECT_TEMPLATE_KEYS, validateProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.js";
 import type { ProspectEmailTemplateKey, ProspectEmailOverrides } from "../src/lib/prospectOutreachTemplates.js";
 import { processDueFunnelWorkflowRuns } from "../server/funnelAutomation.js";
@@ -319,6 +320,35 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
 
 }
 export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,EMAIL_SCHEMA,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages}:Deps){
+  app.get("/api/admin/sales-automation/replies/unmatched",authenticate,async(req:any,res)=>{
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      const {data,error}=await supabaseAdmin.from("sales_messages").select("id,recipient,subject,sent_at,classification,provider_message_id").eq("direction","inbound").eq("channel","email").is("reply_to_message_id",null).order("sent_at",{ascending:false}).limit(100);
+      if(error)throw error;return res.json({items:data||[]});
+    }catch{return res.status(503).json({error:"Reply review unavailable"});}
+  });
+  app.get("/api/admin/sales-automation/replies/:id/candidates",authenticate,async(req:any,res)=>{
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      if(!UUID_SCHEMA.safeParse(req.params.id).success)return res.status(400).json({error:"Invalid reply ID"});
+      const {data:inbound,error}=await supabaseAdmin.from("sales_messages").select("id,recipient,sent_at,body_text,provider_message_id").eq("id",req.params.id).eq("direction","inbound").eq("channel","email").is("reply_to_message_id",null).maybeSingle();
+      if(error)throw error;
+      const sender=normalizeSalesEmail(inbound?.recipient);
+      if(!inbound?.sent_at||!sender||!inbound.provider_message_id)return res.status(409).json({error:"Reply lacks verifiable provider identity or timestamp"});
+      const result=await supabaseAdmin.from("sales_messages").select("id,subject,sent_at,prospect_id,lead_id").eq("direction","outbound").eq("channel","email").ilike("recipient",exactEmailPattern(sender)).not("sent_at","is",null).lte("sent_at",inbound.sent_at).order("sent_at",{ascending:false}).limit(50);
+      if(result.error)throw result.error;
+      return res.json({body:String(inbound.body_text||"").slice(0,8000),items:(result.data||[]).filter(m=>m.prospect_id||m.lead_id)});
+    }catch{return res.status(503).json({error:"Candidate review unavailable"});}
+  });
+  app.post("/api/admin/sales-automation/replies/:id/reconcile",authenticate,async(req:any,res)=>{
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      if(!UUID_SCHEMA.safeParse(req.params.id).success)return res.status(400).json({error:"Invalid reply ID"});
+      const body=validateBody(z.object({outboundId:UUID_SCHEMA,evidence:z.string().trim().min(12).max(1000),confirm:z.literal(true)}),req,res);
+      if(!body)return;
+      return res.json(await reconcileSalesReply(supabaseAdmin,req.params.id,body.outboundId,req.user.id,body.evidence,new Date().toISOString()));
+    }catch{return res.status(409).json({error:"Unable to verify the selected reply link. Refresh and review the evidence."});}
+  });
   app.get("/api/admin/sales-automation/templates", authenticate, async (req: any, res) => {
     try {
       const profile = await getProfileForUser(req.user.id);
@@ -331,6 +361,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
         sequenceId: data.id, status: data.status,
         updatedAt: data.updated_at,
         overrides: data.settings?.emailTemplateOverrides || {},
+        outreachPolicy: data.settings?.outreachPolicy || null,
       });
     } catch (error) {
       return res.status(503).json({ error: "Sales templates could not be loaded." });
@@ -343,6 +374,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       if (!canManageSalesOperations(profile)) return res.status(403).json({ error: "Sales access required" });
       const body = validateBody(z.object({
         expectedUpdatedAt: z.string().min(10).max(100),
+        activatePreviewLed: z.boolean().optional(),
         overrides: z.record(z.string(), z.object({
           subject: z.string().min(1).max(160),
           body: z.string().min(1).max(8000),
@@ -350,7 +382,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       }).strict(), req, res);
       if (!body) return;
       const next: ProspectEmailOverrides = {};
-      for (const [id, template] of Object.entries(body.overrides)) {
+      for (const [id, template] of Object.entries(body.activatePreviewLed ? PREVIEW_LED_TEMPLATES : body.overrides)) {
         if (!PROSPECT_TEMPLATE_KEYS.includes(id as ProspectEmailTemplateKey)) {
           return res.status(422).json({ error: "Unknown email template: " + id });
         }
@@ -359,21 +391,27 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
         next[id as ProspectEmailTemplateKey] = template;
       }
       const { data: existing, error: readError } = await supabaseAdmin.from("outreach_sequences")
-        .select("id,settings,updated_at").eq("name", "Permissioned website review").maybeSingle();
+        .select("id,status,settings,updated_at").eq("name", "Permissioned website review").maybeSingle();
       if (readError) throw readError;
       if (!existing) return res.status(404).json({ error: "Prospect sequence not found" });
       if (existing.updated_at !== body.expectedUpdatedAt) return res.status(409).json({
         error: "Templates have changed since you opened the editor. Reload before saving."
       });
+      if(body.activatePreviewLed && !["paused","draft"].includes(existing.status)) return res.status(409).json({error:"Pause the prospect sequence before applying the new pack."});
+      if(body.activatePreviewLed){
+        const {data:active,error:activeError}=await supabaseAdmin.from("outreach_enrollments").select("id").eq("sequence_id",existing.id).in("status",["pending","active","paused"]).limit(1).maybeSingle();
+        if(activeError)throw activeError;
+        if(active)return res.status(409).json({error:"Resolve existing managed enrollments before changing the outreach policy."});
+      }
       const updatedAt = new Date().toISOString();
       const { data: saved, error: saveError } = await supabaseAdmin.from("outreach_sequences").update({
-        settings: { ...(existing.settings || {}), emailTemplateOverrides: next, templateUpdatedAt: updatedAt, templateUpdatedBy: req.user.id },
+        settings: { ...(existing.settings || {}), ...(body.activatePreviewLed ? {outreachPolicy:PREVIEW_LED_POLICY, previousEmailTemplateOverrides:existing.settings?.previousEmailTemplateOverrides||existing.settings?.emailTemplateOverrides||{},previewLedActivatedAt:updatedAt}:{}), emailTemplateOverrides: next, templateUpdatedAt: updatedAt, templateUpdatedBy: req.user.id },
         updated_at: updatedAt,
       }).eq("id", existing.id).eq("updated_at", existing.updated_at).select("updated_at,settings").maybeSingle();
       if (saveError) throw saveError;
       if (!saved) return res.status(409).json({ error: "Templates changed during save. Reload and try again." });
       return res.json({ success: true, updatedAt: saved.updated_at,
-        overrides: saved.settings?.emailTemplateOverrides || {} });
+        overrides: saved.settings?.emailTemplateOverrides || {}, outreachPolicy:saved.settings?.outreachPolicy||null });
     } catch (error) {
       return res.status(503).json({ error: "Could not save email templates." });
     }
@@ -430,6 +468,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       if (!body) return;
       const { data: sequence, error: sequenceError } = await supabaseAdmin.from("outreach_sequences").select("*, outreach_sequence_steps(*)").eq("id", body.sequenceId).single();
       if (sequenceError || !sequence) return res.status(404).json({ error: "Sequence not found" });
+      if (sequence.name==="Permissioned website review" && sequence.settings?.outreachPolicy===PREVIEW_LED_POLICY) return res.status(409).json({error:"Preview-led outreach uses the direct approval-first workflow in Prospect Explorer. Managed cold enrollments are disabled for this policy."});
       if (sequence.status !== "active") return res.status(409).json({ error: "Activate the sequence before enrolling contacts" });
       const enrollmentFilter = body.leadId ? { lead_id: body.leadId } : { prospect_id: body.prospectId };
       const { data: existingEnrollment, error: existingEnrollmentError } = await supabaseAdmin.from("outreach_enrollments").select("id,sequence_id").match(enrollmentFilter).in("status", ["pending", "active", "paused"]).limit(1).maybeSingle();

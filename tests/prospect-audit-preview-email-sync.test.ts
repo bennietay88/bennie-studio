@@ -84,7 +84,7 @@ test("sequence enrollment composes stage-aware verified preview or honest portfo
   assert.match(sales, /recommendation: body\.recommendation/);
 });
 
-test("prospect composer keeps the introduction simple and schedules three separately labelled follow-ups", () => {
+test("prospect composer keeps the introduction simple and schedules policy-specific labelled follow-ups", () => {
   const ui = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
   assert.match(ui, /getConfirmedReviewInsight/);
   assert.match(ui, /Review first email/);
@@ -92,7 +92,10 @@ test("prospect composer keeps the introduction simple and schedules three separa
   assert.doesNotMatch(ui, /outreachRecommendation/);
   const operations = readFileSync("server/salesOperations.ts", "utf8");
   assert.match(operations, /directProspectFollowUp: true/);
-  assert.match(operations, /\[3, 5, 8\] as const/);
-  assert.match(operations, /delayHours: \[72, 48, 72\]\[i\]/);
+  assert.match(operations, /const offsets\s*=\s*policy\s*===\s*PREVIEW_LED_POLICY\s*\?\s*PREVIEW_LED_OFFSETS\s*:\s*\[3,\s*5,\s*8\]/);
+  assert.match(operations, /const gaps\s*=\s*outreachGaps\(policy\)/);
+  assert.match(operations, /delayHours:\s*gaps\[i\]\s*\*\s*24/);
+  assert.match(operations, /followUpStage: "FOLLOW_UP_" \+ \(i \+ 1\) \+ "_OF_" \+ gaps.length/);
+  assert.match(operations, /autoSendEligible: false/);
   assert.doesNotMatch(ui, /prospect\.preview_url \? ` I prepared a quick preview here:/);
 });

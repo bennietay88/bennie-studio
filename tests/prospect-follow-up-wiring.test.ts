@@ -17,10 +17,13 @@ test("contacted prospects open follow-up draft, never a generic first email or n
   assert.match(front, /Review Day /);
 });
 
-test("backend verifies stage history and does not restart the 3/2/3 sequence", () => {
+test("backend verifies stage history and preserves each campaign cadence", () => {
   assert.match(server, /OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
   assert.match(server, /if \(followUpStage \|\| input.channel !== "email"/);
-  assert.match(server, /followUpStage === 1 \? 2 : followUpStage === 2 \? 3 : 3/);
+  assert.match(server, /outreachPolicy\s*=\s*next\.policy/);
+  assert.match(server, /const gaps\s*=\s*outreachGaps\(outreachPolicy\)/);
+  assert.match(server, /const finalFollowUp\s*=\s*followUpStage\s*===\s*gaps\.length/);
+  assert.match(server, /finalFollowUp \|\| replyToMessageId \? null : new Date\(new Date\(now\)\.getTime\(\) \+ gaps\[followUpStage\|\|0\] \* 86400000\)/);
   assert.match(server, /Superseded by manually sent follow-up/);
   assert.match(salesRoutes, /templateId: z.string\(\).trim\(\).max\(80\).regex\(\/\^\[a-z\]\[a-z0-9_-\]\*\$\/i\)/);
   assert.match(salesInbox, /provider_message_id,provider_payload/);

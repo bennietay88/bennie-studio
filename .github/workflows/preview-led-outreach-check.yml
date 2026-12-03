@@ -1,0 +1,28 @@
+name: Preview-led outreach branch checks
+on:
+  push:
+    branches:
+      - feat/outreach-engine-p0-p3
+permissions:
+  contents: read
+concurrency:
+  group: preview-led-outreach-branch
+  cancel-in-progress: true
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test:outreach:preview-led
+      - name: Compile Express server for API fixture tests
+        run: ./node_modules/.bin/esbuild api/index.ts --bundle --platform=node --format=cjs --packages=external --minify --sourcemap --outfile=dist/server.cjs
+      - run: npm run test:sales:api

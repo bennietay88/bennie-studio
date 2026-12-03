@@ -111,7 +111,7 @@ export async function archiveDueNoReplyProspects(db: Db, now: string): Promise<n
     .is("outreach_exhausted_at", null).eq("outreach_status", "contacted")
     .lte("next_follow_up_at", now).eq("final.direction", "outbound").eq("final.channel", "email")
     .is("final.reply_to_message_id", null).in("final.status", ["sent", "delivered", "opened", "clicked"])
-    .eq("final.provider_payload->>followUpStage", "FOLLOW_UP_3_OF_3")
+    .in("final.provider_payload->>followUpStage", ["FOLLOW_UP_3_OF_3","FOLLOW_UP_2_OF_2"])
     .not("final.sent_at", "is", null).lte("final.sent_at", new Date(Date.parse(now) - NO_REPLY_GRACE_MS).toISOString())
     .eq("inbound.direction", "inbound").is("inbound", null)
     .order("sent_at", { referencedTable: "final", ascending: false }).limit(1, { referencedTable: "final" })
