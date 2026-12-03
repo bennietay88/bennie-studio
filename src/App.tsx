@@ -402,7 +402,16 @@ function RouteRobotsMeta() {
     : isVercelPreview
       ? "noindex,follow"
       : "index,follow";
-  return <Helmet><meta name="robots" content={robots} /></Helmet>;
+  React.useEffect(() => {
+    let robotsMeta = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!robotsMeta) {
+      robotsMeta = document.createElement("meta");
+      robotsMeta.name = "robots";
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.content = robots;
+  }, [robots]);
+  return null;
 }
 
 function isCustomerDomainHost() {
