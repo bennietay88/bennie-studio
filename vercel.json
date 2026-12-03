@@ -15,6 +15,7 @@
     }
   },
   "redirects": [
+    { "source": "/privacy-policy", "destination": "/privacy", "permanent": true },
     { "source": "/images/case-studies/photography/tuition-centre.jpg", "destination": "/template-assets/flagship-education.jpg", "permanent": true },
     { "source": "/images/case-studies/photography/dental-clinic.jpg", "destination": "/template-assets/flagship-clinic.jpg", "permanent": true },
     { "source": "/images/case-studies/photography/beauty-wellness.jpg", "destination": "/template-assets/flagship-beauty.jpg", "permanent": true },
@@ -147,11 +148,11 @@
       "dest": "/$1/index.html"
     },
     {
-      "src": "^/case-studies/showcase/(dental-clinic|renovation-contractor|professional-advisory|tuition-centre|beauty-wellness|accounting-firm)/?$",
+      "src": "^/case-studies/showcase/(dental-clinic|renovation-contractor|professional-advisory|tuition-centre|beauty-wellness|accounting-firm|physiotherapy-clinic|real-estate-agency|cleaning-service|hvac-specialist|landscape-design|business-consulting|interior-design|auto-detailing|fitness-coaching|photography-studio|pet-wellness|event-planning)/?$",
       "dest": "/case-studies/showcase/$1/index.html"
     },
     {
-      "src": "^/(managed-website-vs-diy|managed-website-vs-agency|pay-monthly-websites|website-subscription-service)/?$",
+      "src": "^/(managed-website-vs-diy|managed-website-vs-agency|pay-monthly-websites|website-subscription-service|personal-profile)/?$",
       "dest": "/$1/index.html"
     },
     {
@@ -159,11 +160,15 @@
       "dest": "/resources/$1/index.html"
     },
     {
+      "src": "^/$",
+      "dest": "/index.html"
+    },
+    {
       "handle": "filesystem"
     },
     {
       "src": "/(.*)",
-      "dest": "/index.html"
+      "dest": "/app-shell.html"
     }
   ],
   "git": {

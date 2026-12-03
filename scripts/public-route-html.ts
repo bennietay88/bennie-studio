@@ -2,6 +2,8 @@ import type { Plugin } from "vite";
 import { RESOURCE_ARTICLES } from "../src/content/resources";
 import { findOwnSalesSeoPage } from "../src/constants/ownSalesSeoPages";
 import { COMPARISON_GUIDES } from "../src/content/comparisonGuides";
+import { DEFAULT_PORTFOLIO_ITEMS } from "../src/lib/portfolioCatalog";
+import { portfolioSeoTitle, PERSONAL_PROFILE_SEO_TITLE, PERSONAL_PROFILE_SEO_DESCRIPTION } from "../src/lib/publicSeoTitles";
 
 function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -31,17 +33,32 @@ export function publicRouteHtml(): Plugin {
     generateBundle: {
       order: "post",
       handler(_, bundle) {
-        // index.html also serves private/customer routes; the guarded startup
-        // script requests this module only on a platform homepage.
+        // Homepage crawler HTML and the generic SPA shell are distinct assets.
+        // The guarded startup script requests the hero only on the platform homepage.
         const home = bundle["index.html"];
         const homeModule = Object.values(bundle).find(item => item.type === "chunk"
           && item.facadeModuleId?.replaceAll("\\", "/").endsWith("/src/components/BrandLedLandingPage.tsx"));
         if (home?.type === "asset" && homeModule?.type === "chunk") {
           home.source = String(home.source).replace('src="/public-start.js"', 'src="/public-start.js" data-bt-home-module="/' + homeModule.fileName + '"');
         }
+        if (!home || home.type !== "asset") throw Error("Missing built homepage");
+        // Preserve the hidden startup markup for existing private-route loading
+        // behavior, but never send homepage-specific SEO to unrelated routes.
+        const shell = String(home.source).replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, head => head
+          .replace(/<title>[\s\S]*?<\/title>/i, "<title>Bennie Studio</title>")
+          .replace(/<meta\s+(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi, "")
+          .replace(/<link\s+rel="canonical"[^>]*>/gi, "")
+          .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, ""));
+        this.emitFile({ type: "asset", fileName: "app-shell.html", source: shell });
         const template = bundle["resources/index.html"];
         if (!template || template.type !== "asset") throw Error("Missing built resources entry");
         const pages = [
+          { path: "/personal-profile", title: PERSONAL_PROFILE_SEO_TITLE, description: PERSONAL_PROFILE_SEO_DESCRIPTION },
+          ...DEFAULT_PORTFOLIO_ITEMS.filter(item => item.published).map(item => ({
+            path: "/case-studies/showcase/" + item.slug,
+            title: portfolioSeoTitle(item.slug, item.title),
+            description: `Illustrative Bennie Studio website design concept. ${item.challenge}`,
+          })),
           ...RESOURCE_ARTICLES.map(article => ({
             path: "/resources/" + article.slug, title: article.title + " | Bennie Studio", description: article.excerpt,
           })),
@@ -56,13 +73,21 @@ export function publicRouteHtml(): Plugin {
           const title = escapeHtml(page.title);
           const description = escapeHtml(page.description);
           const url = "https://app.bennietay.com" + page.path;
+          const fileName = page.path.slice(1) + "/index.html";
+          const existing = bundle[fileName];
+          if (existing?.type === "asset") {
+            existing.source = String(existing.source)
+              .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${title}</title>`)
+              .replace(/(<meta property="og:title" content=")[^"]*"/i, (_, prefix) => prefix + title + '"');
+            continue;
+          }
           const html = String(template.source)
             .replace(/<title>.*?<\/title>/, () => `<title>${title}</title>`)
             .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g, (_, prefix) => prefix + description + '"')
             .replace(/(<meta property="og:title" content=")[^"]*"/, (_, prefix) => prefix + title + '"')
             .replaceAll("https://app.bennietay.com/resources", url)
             .replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript><main><h1>${title}</h1><p>${description}</p></main></noscript>`);
-          this.emitFile({ type: "asset", fileName: page.path.slice(1) + "/index.html", source: withPublicFirstPaint(html, page.path) });
+          this.emitFile({ type: "asset", fileName, source: withPublicFirstPaint(html, page.path) });
         }
         for (const [filename, asset] of Object.entries(bundle)) {
           if (asset.type !== "asset" || !filename.endsWith("/index.html")) continue;

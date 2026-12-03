@@ -2918,8 +2918,9 @@ async function startServer() {
       // Match the built public route documents used by Vercel. Only safe
       // slug segments are eligible; unknown and private routes use the SPA.
       const routePath = req.path.replace(/\/+$/, "");
+      if (!routePath) return res.sendFile(path.join(distPath, "index.html"));
       if (!/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(routePath)) {
-        return res.sendFile(path.join(distPath, "index.html"));
+        return res.sendFile(path.join(distPath, "app-shell.html"));
       }
       const routeDocument = path.join(distPath, routePath.slice(1), "index.html");
       res.sendFile(routeDocument, (error) => {
@@ -2930,7 +2931,7 @@ async function startServer() {
         const missingFile = ("code" in error && error.code === "ENOENT")
           || ("status" in error && error.status === 404)
           || ("statusCode" in error && error.statusCode === 404);
-        if (missingFile) return res.sendFile(path.join(distPath, "index.html"));
+        if (missingFile) return res.sendFile(path.join(distPath, "app-shell.html"));
         return next(error);
       });
     });

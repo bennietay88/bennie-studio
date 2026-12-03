@@ -402,16 +402,9 @@ function RouteRobotsMeta() {
     : isVercelPreview
       ? "noindex,follow"
       : "index,follow";
-  React.useEffect(() => {
-    let robotsMeta = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
-    if (!robotsMeta) {
-      robotsMeta = document.createElement("meta");
-      robotsMeta.name = "robots";
-      document.head.appendChild(robotsMeta);
-    }
-    robotsMeta.content = robots;
-  }, [robots]);
-  return null;
+  // The managed Helmet adapter handles robots without emitting any title.
+  // Keep one owner so CMS noindex cannot be overwritten by a separate effect.
+  return <Helmet><meta name="robots" content={robots} /></Helmet>;
 }
 
 function isCustomerDomainHost() {
@@ -601,8 +594,7 @@ export default function App() {
           <TrafficTracker settings={platformSettings} />
             <PublicAnalytics settings={platformSettings} />
           <RouteEnhancers />
-          <Helmet>
-            <title>{defaultSiteTitle}</title>
+          <Helmet defaultTitle={defaultSiteTitle}>
             <meta
               name="keywords"
               content="lead generation website, managed website plans, small business website design, WhatsApp enquiry website, local SEO website, clinic website design, renovation contractor website, beauty salon website, consultant website, Bennie Studio"
@@ -687,7 +679,7 @@ export default function App() {
               <Route path="/preview/prospect/:previewId" element={<ProspectPreviewPage />} />
               <Route path="/p/:previewId" element={<ProspectPreviewPage />} />
               <Route path="/privacy" element={<PolicyPage type="privacy" />} />
-              <Route path="/privacy-policy" element={<PolicyPage type="privacy" />} />
+              <Route path="/privacy-policy" element={<Navigate to="/privacy" replace />} />
               <Route path="/terms" element={<PolicyPage type="terms" />} />
               <Route path="/terms-of-service" element={<PolicyPage type="terms" />} />
               <Route path="/cookie-policy" element={<PolicyPage type="cookie" />} />
