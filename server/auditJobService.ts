@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { finalizeSeoAuditCompletion } from "../server/seo/auditCompletion.js";
 import crypto from "crypto";
 import { selectEmailProvider } from "../server/emailProviders.js";
+import { loadTransactionalTemplate } from "./transactionalEmailTemplates.js";
+import { renderTransactionalTemplate } from "../src/lib/transactionalEmailTemplates.js";
 import { auditReportPath } from "../server/auditShareLinks.js";
 import { claimAsyncJob, completeAsyncJob, failAsyncJob, publishJobToQstash, type AsyncJobRecord } from "../server/jobQueue.js";
 import { captureServerError } from "../server/observability.js";
@@ -237,26 +239,11 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         }
         if (delivery !== "not_configured") {
           try {
-            const safeWebsite = escapeHtml(String(job.payload?.businessName || report.analyzedUrl || "your website").slice(0, 160));
-            const findings = (report.findings || []).slice(0, 3);
-            const findingHtml = findings.map((finding: any) => `<li><strong>${escapeHtml(String(finding.title || "").slice(0, 140))}</strong>: ${escapeHtml(String(finding.recommendation || "").slice(0, 280))}</li>`).join("");
-            const linkHtml = escapeHtml(reportUrl);
-            const emailHtml = `<div style="font-family:Arial,sans-serif;color:#182034;line-height:1.7;max-width:640px;margin:auto"><p style="color:#5746e8;font-weight:700">Bennie Studio · Free website review</p><h1>Your website review is ready</h1><p>We completed an automated review of <strong>${safeWebsite}</strong> based on publicly accessible page evidence. Findings may need human validation, especially on JavaScript-heavy websites.</p><h2>Recommended improvements</h2><ul>${findingHtml}</ul><p style="margin:28px 0"><a href="${linkHtml}" style="background:#5746e8;color:white;text-decoration:none;padding:14px 20px;border-radius:7px">Open your private review</a></p><p>Prefer to discuss your website with a person? <a href="${publicAppUrl()}/book-demo">Request a website consultation</a>.</p><p style="font-size:12px;color:#64748b">This is a requested review, not a guarantee of traffic, rankings, conversions or sales. The private link can be opened by anyone who possesses it.</p></div>`;
-            const textBody = [
-              "Your Bennie Studio website review is ready.",
-              `Website: ${report.analyzedUrl}`,
-              "Top recommendations:",
-              ...findings.map((finding: any, i: number) => `${i + 1}. ${finding.title}: ${finding.recommendation}`),
-              `Open the review: ${reportUrl}`,
-              `Discuss with the studio: ${publicAppUrl()}/book-demo`,
-              "This automated review is based on accessible page evidence. It is not a guarantee of rankings or revenue.",
-            ].join("\n\n");
+            const rendered = renderTransactionalTemplate("website_review", await loadTransactionalTemplate(supabaseAdmin,"website_review"), {website:String(job.payload?.businessName || report.analyzedUrl || "your website").slice(0,160)}, reportUrl);
             const { data, error } = await sendConfiguredEmail("transactional", {
               to: String(job.payload.leadEmail),
               replyTo: process.env.SALES_REPLY_TO || undefined,
-              subject: "Your Bennie Studio website review is ready",
-              html: emailHtml,
-              text: textBody,
+              ...rendered,
             }, `requested-website-audit-${job.id}`);
             if (error || !data?.id) throw new Error("AUDIT_EMAIL_NOT_ACCEPTED");
             delivery = "sent";

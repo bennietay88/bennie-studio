@@ -173,6 +173,7 @@ export function ProspectEmailTemplateEditor() {
                 <Textarea id="prospect-template-message" className="min-h-[320px] rounded-xl font-mono text-[13px] leading-6"
                   value={draft.body} onChange={(event) => setDraft((current) => ({ ...current, body: event.target.value }))}
                   maxLength={8000} />
+                <p className="text-xs text-slate-500">{preview.body_text.trim().split(/\s+/).filter(Boolean).length} words (rendered preview). Aim for one short message and one reply question.</p>
                 <p className="text-xs leading-5 text-slate-500">
                   Variables: <code>{"{{industry_angle}}"}</code>, <code>{"{{first_name}}"}</code>, <code>{"{{business_name}}"}</code>,
                   <code>{"{{portfolio_url}}"}</code>, <code>{"{{asset_url}}"}</code>.

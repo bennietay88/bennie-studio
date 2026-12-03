@@ -133,6 +133,8 @@ import { generateMonthlyGrowthReportDrafts } from "../server/monthlyGrowthReport
 import { registerMonthlyGrowthReportRoutes } from "../server/monthlyGrowthReportRoutes.js";
 import { registerEmailProviderRoutes } from "../server/emailProviderRoutes.js";
 import { registerEmailTestRoutes } from "../server/emailTestRoutes.js";
+import { loadTransactionalTemplate, registerTransactionalTemplateRoutes } from "../server/transactionalEmailTemplates.js";
+import { renderTransactionalTemplate } from "../src/lib/transactionalEmailTemplates.js";
 import { registerDashboardSummaryRoutes } from "../server/dashboardSummaryRoutes.js";
 import { createPendingCancellationsProcessor, registerPendingCancellationRoutes } from "../server/pendingCancellationRoutes.js";
 import { normalizeAffiliateReferralCode, registerAffiliateRoutes, resolvePlatformAffiliateAttribution as findPlatformAffiliateAttribution } from "../server/affiliateRoutes.js";
@@ -1174,20 +1176,11 @@ async function startServer() {
   }) => {
     await refreshPlatformSettings();
     const onboardingUrl = customerOnboardingUrl(input.email, input.hasAccount);
-    const greeting = input.contactName ? " " + escapeHtml(input.contactName) : "";
-    const inviteHtml = "<div style=\"font-family:Arial,sans-serif;line-height:1.65;color:#172033\">"
-      + "<p>Hi" + greeting + ",</p><p>Your Bennie Studio customer workspace for <strong>" + escapeHtml(input.businessName) + "</strong> is ready.</p>"
-      + "<p><a href=\"" + onboardingUrl + "\" style=\"display:inline-block;padding:12px 18px;border-radius:10px;background:#4f46e5;color:#fff;text-decoration:none;font-weight:700\">Start onboarding</a></p>"
-      + "<p style=\"color:#64748b;font-size:13px\">Use " + escapeHtml(input.email) + " when signing in or creating your account. Your workspace will attach automatically.</p></div>";
-    const inviteText = "Your Bennie Studio customer workspace for " + input.businessName
-      + " is ready. Start onboarding: " + onboardingUrl
-      + "\n\nUse " + input.email + " when signing in or creating your account. Your workspace will attach automatically.";
+    const invite = renderTransactionalTemplate("onboarding", await loadTransactionalTemplate(supabaseAdmin,"onboarding"), {business_name:input.businessName,contact_name:input.contactName||"there",email:input.email}, onboardingUrl);
     if (selectEmailProvider(platformSettings?.transactionalEmailProvider) === "hostinger") {
       const receipt = await sendHostingerMail({
         to: input.email,
-        subject: "Your Bennie Studio onboarding is ready",
-        html: inviteHtml,
-        text: inviteText,
+        ...invite,
         replyTo: process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
       }, await loadHostingerSettings(), reserveHostingerEmailQuota);
       return {
@@ -1199,9 +1192,7 @@ async function startServer() {
     const { data, error } = await (await getResendProvider()).client.emails.send({
       from: (await getResendProvider()).from,
       to: input.email,
-      subject: "Your Bennie Studio onboarding is ready",
-      html: inviteHtml,
-      text: inviteText,
+      ...invite,
       replyTo: process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
     }, { idempotencyKey: "customer-onboarding-" + input.businessId + "-" + input.requestId });
     if (error || !data?.id) throw new Error("CUSTOMER_INVITE_DELIVERY_FAILED");
@@ -2389,6 +2380,7 @@ async function startServer() {
   registerPublicSiteConfigRoutes(app, { supabaseAdmin, rateLimit });
 
   registerEmailTestRoutes({ app, authenticate, rateLimit, getProfileForUser, EMAIL_SCHEMA, sendConfiguredEmail });
+  registerTransactionalTemplateRoutes({app,authenticate,supabaseAdmin,getProfileForUser,rateLimit,sendConfiguredEmail,EMAIL_SCHEMA});
 
   // Sales Funnel Engine public boundary. Public visitors never write directly to
   // tenant tables; the server validates published state and records events with
