@@ -2,13 +2,13 @@
 export function createAuthenticateRequest(supabase: { auth: { getUser(token: string): PromiseLike<{ data: { user: any }; error: any }> } }) {
   return async (req: any, res: any, next: any) => {
     try {
-      console.log(`[Auth] Authenticating request: ${req.method} ${req.path}`);
       const authHeader = req.headers.authorization;
       if (!authHeader)
         return res.status(401).json({ error: "Missing Authorization header" });
 
-      const token = authHeader.split(" ")[1];
-      if (!token || token === "undefined") {
+      const match = typeof authHeader === "string" ? /^Bearer ([^\s,]+)$/i.exec(authHeader) : null;
+      const token = match?.[1];
+      if (!token || token === "undefined" || token.length > 8192) {
         return res.status(401).json({ error: "Unauthorized: Invalid token" });
       }
 
@@ -26,7 +26,7 @@ export function createAuthenticateRequest(supabase: { auth: { getUser(token: str
       req.user = user;
       next();
     } catch (err) {
-      console.error("Auth middleware error:", err);
+      console.error("Auth middleware error");
       res
         .status(500)
         .json({ error: "Internal Server Error during authentication" });

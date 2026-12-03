@@ -8,13 +8,12 @@ type Dependencies = {
 export function registerDashboardSummaryRoutes({ app, authenticate, supabaseAdmin, safeErrorMessage }: Dependencies) {
   app.get("/api/dashboard/summary/:businessId", authenticate, async (req: any, res) => {
     const { businessId } = req.params;
-    console.log(`[API] Dashboard summary for business: ${businessId}`);
-    console.log(`[Dashboard] Summary request for business: ${businessId} from user: ${req.user.id}`);
+    // Do not log customer or user identifiers.
 
     // Validate businessId is a valid UUID
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuidRegex.test(businessId)) {
-      console.warn(`[Dashboard] Invalid businessId format: ${businessId}`);
+      console.warn("[Dashboard] Invalid business ID format");
       return res.status(400).json({ error: "Invalid business ID format" });
     }
 
@@ -22,17 +21,18 @@ export function registerDashboardSummaryRoutes({ app, authenticate, supabaseAdmi
       // Security check: Ensure user belongs to this business or is super_admin
       const { data: userProfile, error: profileError } = await supabaseAdmin
         .from("profiles")
-        .select("business_id, role")
+        .select("business_id, role, status")
         .eq("id", req.user.id)
         .single();
       
       if (profileError) {
-        console.error("[Dashboard] Profile check error:", profileError);
+        console.error("[Dashboard] Profile check error");
         return res.status(500).json({ error: "Failed to verify user profile" });
       }
 
-      if (!userProfile || (userProfile.business_id !== businessId && userProfile.role !== 'super_admin')) {
-        console.warn(`[Dashboard] Unauthorized access attempt: User ${req.user.id} (Biz: ${userProfile?.business_id}) requested ${businessId}`);
+      if (!userProfile || String(userProfile.status || "").toLowerCase() !== "active" ||
+        (userProfile.business_id !== businessId && userProfile.role !== 'super_admin')) {
+        console.warn("[Dashboard] Unauthorized business access attempt");
         return res.status(403).json({ error: "Unauthorized access to business data" });
       }
 

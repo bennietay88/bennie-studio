@@ -15,7 +15,7 @@ function setup(lead: any = null, website: any = null) {
       query.contains = (column: string, value: any) => { query.filters.push(["contains", column, value]); return query; };
       query.order = (column: string, options: any) => { query.ordering = [column, options]; return query; };
       query.limit = (value: number) => { query.limitValue = value; return query; };
-      query.maybeSingle = async () => ({ data: table === "leads" ? lead : website, error: null });
+      query.maybeSingle = async () => ({ data: table === "leads" ? lead : table === "businesses" ? { id: lead?.business_id, owner_id: null } : website, error: null });
       return query;
     },
   };
@@ -33,10 +33,10 @@ test("public sales preview reads by short share token and returns a bounded, ten
   const { handler, queries } = setup({
     id: "lead-1", name: "Studio", business_id: "business-1", preview_id: "preview-long-id", source: "sales_preview",
     raw_fields: {
-      previewWebsiteId: "website-1", businessName: longText, websiteUrl: "https://source.example", industry: "retail",
+      previewBusinessId: "business-1", previewWebsiteId: "website-1", businessName: longText, websiteUrl: "https://source.example", industry: "retail",
       salesPreviewSummary: { headline: longText, opportunitySummary: longText, proposedStructure: [1, 2, 3, 4, 5, 6], proofSignals: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
     },
-  }, { id: "website-1", business_id: "business-1", theme: {}, pages: [1, 2, 3, 4, 5, 6], seo: {}, status: "draft", updated_at: "2026-01-01T00:00:00Z" });
+  }, { id: "website-1", business_id: "business-1", theme: {}, pages: [1, 2, 3, 4, 5, 6], seo: {}, status: "published", updated_at: "2026-01-01T00:00:00Z" });
   const res = response();
   await handler({ params: { previewId: token } }, res);
   assert.equal(res.statusCode, 200);
@@ -48,9 +48,10 @@ test("public sales preview reads by short share token and returns a bounded, ten
   assert.equal(preview.proofSignals.length, 8);
   assert.equal(preview.website.pages.length, 5);
   assert.deepEqual(queries[0].filters.find((filter: any[]) => filter[0] === "contains"), ["contains", "raw_fields", { previewShareToken: token }]);
-  assert.ok(queries[1].filters.some((filter: any[]) => filter[1] === "business_id" && filter[2] === "business-1"));
-  assert.ok(queries[1].filters.some((filter: any[]) => filter[1] === "id" && filter[2] === "website-1"));
-  assert.equal(queries[1].limitValue, 1);
+  assert.ok(queries[2].filters.some((filter: any[]) => filter[1] === "business_id" && filter[2] === "business-1"));
+  assert.ok(queries[2].filters.some((filter: any[]) => filter[1] === "id" && filter[2] === "website-1"));
+  assert.ok(queries[2].filters.some((filter: any[]) => filter[1] === "status" && filter[2] === "published"));
+  assert.equal(queries[2].ordering, undefined, "no latest-site fallback");
 });
 
 test("invalid public preview identifiers return not found before database access", async () => {

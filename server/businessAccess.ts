@@ -83,7 +83,7 @@ export function createBusinessAccess(supabaseAdmin: SupabaseClient) {
     if (err?.message === "FORBIDDEN_BUSINESS_ACCESS") {
       return res.status(403).json({ error: "Forbidden: business access required" });
     }
-     return res.status(500).json({ error: err?.message || "Access check failed" });
+     return res.status(500).json({ error: "Access check failed" });
   };
 
 

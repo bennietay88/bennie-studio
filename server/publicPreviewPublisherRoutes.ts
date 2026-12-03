@@ -62,7 +62,8 @@ export function registerPublicPreviewPublisherRoutes({
           .ilike("email", body.email)
           .maybeSingle();
         if (leadError) throw leadError;
-        if (!lead || lead.preview_id !== body.previewId) {
+        if (!lead || lead.preview_id !== body.previewId ||
+          String(lead.email || "").trim().toLowerCase() !== String(body.email).trim().toLowerCase()) {
           return res.status(403).json({ error: "This preview could not be verified." });
         }
 
@@ -111,13 +112,13 @@ export function registerPublicPreviewPublisherRoutes({
           if (linkError) throw linkError;
         }
 
-        const { data: currentWebsite, error: currentWebsiteError } = await supabaseAdmin
-          .from("websites")
-          .select("id")
-          .eq("business_id", businessId)
-          .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+        // Never overwrite the most recently updated unrelated website.
+        const boundWebsiteId = raw.previewBusinessId === businessId && typeof raw.previewWebsiteId === "string"
+          ? raw.previewWebsiteId : null;
+        const { data: currentWebsite, error: currentWebsiteError } = boundWebsiteId
+          ? await supabaseAdmin.from("websites").select("id")
+            .eq("business_id", businessId).eq("id", boundWebsiteId).maybeSingle()
+          : { data: null, error: null };
         if (currentWebsiteError) throw currentWebsiteError;
 
         const websitePayload = {
@@ -143,6 +144,7 @@ export function registerPublicPreviewPublisherRoutes({
             .from("websites")
             .update(websitePayload)
             .eq("id", currentWebsite.id)
+            .eq("business_id", businessId)
             .select("id")
             .single();
           if (updateError || !updated) throw updateError || new Error("WEBSITE_UPDATE_FAILED");
@@ -158,7 +160,7 @@ export function registerPublicPreviewPublisherRoutes({
         }
 
         const shareUrl = `${publicAppUrl()}/w/${businessId}`;
-        await supabaseAdmin.from("leads").update({
+        const { error: previewLinkError } = await supabaseAdmin.from("leads").update({
           raw_fields: {
             ...raw,
             previewBusinessId: businessId,
@@ -167,6 +169,7 @@ export function registerPublicPreviewPublisherRoutes({
             previewPublishedAt: new Date().toISOString(),
           },
         }).eq("id", lead.id);
+        if (previewLinkError) throw previewLinkError;
 
         const { error: observationError } = await supabaseAdmin.rpc("observe_preview", {
           p_preview: body.previewId, p_event: "completed", p_time: new Date().toISOString(),

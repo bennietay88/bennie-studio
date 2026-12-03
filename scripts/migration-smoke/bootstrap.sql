@@ -1,6 +1,9 @@
-CREATE ROLE anon NOLOGIN;
-CREATE ROLE authenticated NOLOGIN;
-CREATE ROLE service_role NOLOGIN;
+DO $roles$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+END $roles$;
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
 GRANT USAGE ON SCHEMA auth, private TO anon, authenticated, service_role;
@@ -15,7 +18,7 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA auth TO anon, authenticated, service_ro
 
 CREATE TABLE public.page_views (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, business_id uuid NOT NULL, created_at timestamptz NOT NULL, page_path text);
 CREATE TABLE public.tracking_events (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, business_id uuid NOT NULL, created_at timestamptz NOT NULL, event_type text NOT NULL, source_page text);
-CREATE TABLE public.leads (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, business_id uuid NOT NULL, created_at timestamptz NOT NULL);
+CREATE TABLE public.leads (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, business_id uuid NOT NULL, created_at timestamptz NOT NULL, name text NOT NULL DEFAULT 'Fixture', email text NOT NULL DEFAULT 'fixture@example.invalid', phone text, message text, source text, source_platform text, status text DEFAULT 'new' CHECK (status IN ('new','contacted','closed')), raw_fields jsonb);
 CREATE TABLE public.websites (id uuid PRIMARY KEY, updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE public.appointments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), business_id uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;

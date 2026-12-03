@@ -31,7 +31,7 @@ if (baseUrl) {
     "/terms",
   ];
   const marketingMetadata = {
-    "/": "Professional Websites for Service Businesses | Bennie Studio",
+    "/": "Business Websites That Build Trust &amp; Encourage Enquiries | Bennie Studio",
     "/pricing": "Website Plans &amp; Pricing | Bennie Studio",
     "/generate-preview": "Website Direction | Bennie Studio",
   };

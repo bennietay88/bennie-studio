@@ -54,13 +54,24 @@ const signIn = async (label, email, password) => {
 const getProfile = async (userId) => {
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, role, business_id")
+    .select("id, role, business_id, status")
     .eq("id", userId)
     .maybeSingle();
   if (error || !data) {
     throw new Error("Authenticated user profile was not found");
   }
+  if (data.status !== "active") throw new Error("Smoke account is not active");
   return data;
+};
+
+const assertApi = async (route, token, expected) => {
+  const response = await fetch(new URL(route, baseUrl), {
+    headers: token ? { Authorization: `Bearer ${token}`, Accept: "application/json" } : { Accept: "application/json" },
+    redirect: "manual",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (response.status !== expected) throw new Error(`${route} expected HTTP ${expected}, received ${response.status}`);
+  if (!response.headers.get("content-type")?.includes("application/json")) throw new Error(`${route} did not return JSON`);
 };
 
 const health = await fetch(new URL("/api/health-check", baseUrl));
@@ -89,6 +100,14 @@ for (const route of [
   await assertAppShell(route);
 }
 
+if (!businessProfile.business_id) throw new Error("Business smoke account must belong to a business");
+const summaryPath = `/api/dashboard/summary/${businessProfile.business_id}`;
+await assertApi(summaryPath, null, 401);
+await assertApi(summaryPath, business.session.access_token, 200);
+// A valid but non-owned fixture UUID must not be readable by a customer.
+const otherBusinessId = "00000000-0000-4000-8000-000000000001";
+if (businessProfile.business_id === otherBusinessId) throw new Error("Smoke fixture conflicts with isolation sentinel");
+await assertApi(`/api/dashboard/summary/${otherBusinessId}`, business.session.access_token, 403);
 await supabase.auth.signOut();
 
 const admin = await signIn(
@@ -116,4 +135,6 @@ for (const route of [
   await assertAppShell(route);
 }
 
+await assertApi(summaryPath, admin.session.access_token, 200);
+await supabase.auth.signOut();
 console.log("Authenticated smoke check passed");

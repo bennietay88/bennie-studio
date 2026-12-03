@@ -135,8 +135,10 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
     authenticate,
     async (req: any, res: any) => {
       const caller = await getProfileForUser(req.user.id).catch(() => null);
-      if (caller?.status !== "active" || !["super_admin", "platform_staff"].includes(String(caller.role))) {
-        return res.status(403).json({ error: "Bennie Studio staff access required." });
+      if (caller?.status !== "active" || (caller.role !== "super_admin" &&
+        (caller.role !== "platform_staff" || !Array.isArray(caller.staff_permissions) ||
+          !caller.staff_permissions.some((permission: string) => ["sales", "prospects"].includes(permission))))) {
+        return res.status(403).json({ error: "Bennie Studio sales staff access required." });
       }
       const body = validateBody(z.object({
         mode: z.enum(["website", "business"]),
@@ -260,8 +262,10 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
     authenticate,
     async (req: any, res: any) => {
       const caller = await getProfileForUser(req.user.id).catch(() => null);
-      if (caller?.status !== "active" || !["super_admin", "platform_staff"].includes(String(caller.role))) {
-        return res.status(403).json({ error: "Bennie Studio staff access required." });
+      if (caller?.status !== "active" || (caller.role !== "super_admin" &&
+        (caller.role !== "platform_staff" || !Array.isArray(caller.staff_permissions) ||
+          !caller.staff_permissions.some((permission: string) => ["sales", "prospects"].includes(permission))))) {
+        return res.status(403).json({ error: "Bennie Studio sales staff access required." });
       }
       const body = validateBody(z.object({
         previewId: z.string().trim().min(8).max(160),
@@ -311,11 +315,12 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
 
         let businessId = lead.business_id as string | null;
         if (businessId) {
-          const { data: existingBusiness } = await supabaseAdmin
+          const { data: existingBusiness, error: businessLookupError } = await supabaseAdmin
             .from("businesses")
             .select("id,owner_id")
             .eq("id", businessId)
             .maybeSingle();
+          if (businessLookupError) throw businessLookupError;
           if (!existingBusiness || existingBusiness.owner_id) businessId = null;
         }
         if (!businessId) {
@@ -341,13 +346,13 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
           businessId = business.id;
         }
 
-        const { data: currentWebsite, error: currentWebsiteError } = await supabaseAdmin
-          .from("websites")
-          .select("id")
-          .eq("business_id", businessId)
-          .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+        // Never overwrite the most recently updated unrelated website.
+        const boundWebsiteId = raw.previewBusinessId === businessId && typeof raw.previewWebsiteId === "string"
+          ? raw.previewWebsiteId : null;
+        const { data: currentWebsite, error: currentWebsiteError } = boundWebsiteId
+          ? await supabaseAdmin.from("websites").select("id")
+            .eq("business_id", businessId).eq("id", boundWebsiteId).maybeSingle()
+          : { data: null, error: null };
         if (currentWebsiteError) throw currentWebsiteError;
 
         const websitePayload = {
@@ -373,6 +378,7 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
             .from("websites")
             .update(websitePayload)
             .eq("id", currentWebsite.id)
+            .eq("business_id", businessId)
             .select("id")
             .single();
           if (updateError || !updated) throw updateError || new Error("WEBSITE_UPDATE_FAILED");
@@ -397,6 +403,8 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
           raw_fields: {
             ...raw,
             previewShareToken: shareToken,
+            previewShareExpiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
+            previewShareRevokedAt: null,
             salesPreviewSummary: body.summary,
             previewBusinessId: businessId,
             previewWebsiteId: websiteId,

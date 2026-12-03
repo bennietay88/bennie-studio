@@ -13,7 +13,7 @@ Professionally managed website service for Bennie Tay Studio. The app combines p
 
 ## Prerequisites
 
-- Node.js 22 or newer
+- Node.js 26.x (matches package engines and CI)
 - npm
 - Supabase project credentials
 - Stripe keys for billing features

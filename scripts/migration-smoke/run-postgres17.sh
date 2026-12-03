@@ -41,8 +41,9 @@ run_psql \
   -f "$REPO_ROOT/supabase/migrations/20261129140401_server_owned_appointment_inserts.sql" \
   -f "$REPO_ROOT/supabase/migrations/20261129144938_idempotent_ai_credit_topups.sql" \
   -f "$REPO_ROOT/supabase/migrations/20261129153000_idempotent_ai_credit_refunds.sql" \
-  -f "$REPO_ROOT/supabase/migrations/20261129231532_guard_business_entitlement_updates.sql"
-run_psql -f "$SCRIPT_DIR/behavior.sql"
+  -f "$REPO_ROOT/supabase/migrations/20261129231532_guard_business_entitlement_updates.sql" \
+  -f "$REPO_ROOT/supabase/migrations/20261203150000_lead_webhook_idempotency.sql"
+run_psql -f "$SCRIPT_DIR/behavior.sql" -f "$SCRIPT_DIR/lead-webhook-idempotency.sql"
 
 createdb -h "$SOCKET_DIR" -p "$PORT" -U "$(id -un)" website_asset_policy_test
 psql -X -v ON_ERROR_STOP=1 -h "$SOCKET_DIR" -p "$PORT" -U "$(id -un)" -d website_asset_policy_test \
