@@ -25,6 +25,8 @@ export function createWebsiteAuditService(supabaseAdmin:SupabaseClient){
       const response = await fetchPinnedPublic(current, method, Math.max(1, Math.min(5_000, remainingMs)));
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         const location = response.headers.get("location");
+        // Release the upstream stream before following a redirect.
+        if (response.body) await response.body.cancel().catch(() => {});
         if (!location) throw new Error("INVALID_REDIRECT");
         current = new URL(location, current).toString();
         continue;

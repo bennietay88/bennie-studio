@@ -22,8 +22,8 @@ function sanitize(value: unknown, depth = 0): unknown {
   if (value instanceof Error) {
     return {
       name: value.name,
-      message: value.message,
-      stack: process.env.NODE_ENV === "development" ? value.stack : undefined,
+      message: "[redacted exception detail]",
+      stack: undefined,
     };
   }
   if (!value || typeof value !== "object") return value;
@@ -51,6 +51,20 @@ export function initServerObservability() {
     environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
     release: process.env.VERCEL_GIT_COMMIT_SHA || process.env.npm_package_version,
     tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE || "0.05"),
+    sendDefaultPii: false,
+    beforeSend(event) {
+      // Request URLs, headers and raw exception strings can contain share
+      // capabilities or customer data. Keep event classification and frames.
+      delete event.request;
+      delete event.user;
+      delete event.extra;
+      delete event.breadcrumbs;
+      for (const exception of event.exception?.values || []) {
+        exception.value = "[redacted exception detail]";
+      }
+      if (event.message) event.message = "[redacted message]";
+      return event;
+    },
   });
   sentryInitialized = true;
 }
@@ -75,7 +89,7 @@ export function structuredLog(
 }
 
 export function captureServerError(error: unknown, context: Record<string, unknown> = {}) {
-  structuredLog("error", error instanceof Error ? error.message : "Server error", {
+  structuredLog("error", "server_exception", {
     error,
     ...context,
   });
@@ -85,21 +99,26 @@ export function captureServerError(error: unknown, context: Record<string, unkno
     for (const [key, value] of Object.entries(sanitize(context) as Record<string, unknown>)) {
       scope.setContext(key, typeof value === "object" && value !== null ? value as Record<string, unknown> : { value });
     }
-    Sentry.captureException(error);
+    Sentry.captureException(new Error("Server exception; correlate with request ID"));
   });
 }
 
 export function requestLogger(req: Request, res: Response, next: NextFunction) {
   const startedAt = Date.now();
-  const requestId = String((req as any).requestId || req.headers["x-request-id"] || "");
-  const path = req.originalUrl?.split("?")[0] || req.path;
-  const isApi = path.startsWith("/api");
+  const requestId = String((req as any).requestId || "");
+  const isApi = req.path.startsWith("/api");
+  // Express only knows the matched route after routing. Never log raw paths:
+  // review codes, preview tokens and identifiers may be URL path parameters.
+  const matchedRoute = () => {
+    const route = req.route?.path;
+    return typeof route === "string" && route.startsWith("/api/") ? route : "/api/[unmatched]";
+  };
 
   if (isApi) {
     structuredLog("info", "request_started", {
       requestId,
       method: req.method,
-      path,
+      path: "/api/[pending]",
       vercelId: req.headers["x-vercel-id"] || null,
     });
   }
@@ -111,7 +130,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
     structuredLog(level, "request_completed", {
       requestId,
       method: req.method,
-      path,
+      path: matchedRoute(),
       statusCode: res.statusCode,
       durationMs,
       contentLength: res.getHeader("content-length") || null,

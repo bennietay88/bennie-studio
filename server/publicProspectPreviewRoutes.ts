@@ -29,16 +29,29 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
 
         const raw = lead.raw_fields && typeof lead.raw_fields === "object" ? lead.raw_fields : {};
         const summary = raw.salesPreviewSummary && typeof raw.salesPreviewSummary === "object" ? raw.salesPreviewSummary : null;
-        if (!summary) return res.status(404).json({ error: "Preview not found." });
-
-        let websiteQuery = supabaseAdmin.from("websites")
+        if (!summary || typeof raw.previewWebsiteId !== "string" || !raw.previewWebsiteId
+          || raw.previewBusinessId !== lead.business_id) {
+          return res.status(404).json({ error: "Preview not found." });
+        }
+        // Newly issued share links have a bounded lifetime. An explicit revocation
+        // or invalid expiry must never fall through to the legacy path.
+        if (raw.previewShareRevokedAt || (raw.previewShareExpiresAt != null &&
+          (!Number.isFinite(Date.parse(String(raw.previewShareExpiresAt))) ||
+          Date.parse(String(raw.previewShareExpiresAt)) <= Date.now()))) {
+          return res.status(404).json({ error: "Preview not found." });
+        }
+        const { data: business, error: businessError } = await supabaseAdmin.from("businesses")
+          .select("id,owner_id").eq("id", lead.business_id).maybeSingle();
+        if (businessError) throw businessError;
+        // A sales preview is not an access grant to a converted customer's site.
+        if (!business || business.owner_id) return res.status(404).json({ error: "Preview not found." });
+        const { data: website, error: websiteError } = await supabaseAdmin.from("websites")
           .select("id,business_id,theme,pages,seo,status,updated_at")
-          .eq("business_id", lead.business_id);
-        if (raw.previewWebsiteId) websiteQuery = websiteQuery.eq("id", raw.previewWebsiteId);
-        const { data: website, error: websiteError } = await websiteQuery
-          .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+          .eq("business_id", lead.business_id).eq("id", raw.previewWebsiteId)
+          .eq("status", "published").maybeSingle();
         if (websiteError) throw websiteError;
-        if (!website) return res.status(404).json({ error: "Preview not found." });
+        if (!website || website.business_id !== lead.business_id || website.id !== raw.previewWebsiteId
+          || website.status !== "published") return res.status(404).json({ error: "Preview not found." });
 
         return res.json({
           preview: {

@@ -341,13 +341,13 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
           businessId = business.id;
         }
 
-        const { data: currentWebsite, error: currentWebsiteError } = await supabaseAdmin
-          .from("websites")
-          .select("id")
-          .eq("business_id", businessId)
-          .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+        // Never overwrite the most recently updated unrelated website.
+        const boundWebsiteId = raw.previewBusinessId === businessId && typeof raw.previewWebsiteId === "string"
+          ? raw.previewWebsiteId : null;
+        const { data: currentWebsite, error: currentWebsiteError } = boundWebsiteId
+          ? await supabaseAdmin.from("websites").select("id")
+            .eq("business_id", businessId).eq("id", boundWebsiteId).maybeSingle()
+          : { data: null, error: null };
         if (currentWebsiteError) throw currentWebsiteError;
 
         const websitePayload = {
@@ -373,6 +373,7 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
             .from("websites")
             .update(websitePayload)
             .eq("id", currentWebsite.id)
+            .eq("business_id", businessId)
             .select("id")
             .single();
           if (updateError || !updated) throw updateError || new Error("WEBSITE_UPDATE_FAILED");
@@ -397,6 +398,8 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
           raw_fields: {
             ...raw,
             previewShareToken: shareToken,
+            previewShareExpiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
+            previewShareRevokedAt: null,
             salesPreviewSummary: body.summary,
             previewBusinessId: businessId,
             previewWebsiteId: websiteId,
