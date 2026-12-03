@@ -23,7 +23,9 @@ const EXAMPLE = {
   business_name: "Example Service Company",
   asset_url: "https://app.bennietay.com/p/s_a1B2c3D4e5F6g7H8i9J0",
   portfolio_url: PORTFOLIO_URL,
-  specific_observation: "I help service businesses make their websites clearer and easier for customers to enquire through.",
+  specific_observation: "Your project photos are easy to find.",
+  source_url: "https://www.facebook.com/example-service-company",
+  industry: "landscaping",
 };
 
 async function requestTemplates(method: "GET" | "PATCH", payload?: unknown) {
@@ -117,7 +119,7 @@ export function ProspectEmailTemplateEditor() {
     }catch(error:any){toast.error(error.message||"Could not save concise templates.");}finally{setSaving(false);}
   };
   const applyPack=async()=>{
-    if(!window.confirm("Replace all 17 saved templates and enable the shorter cadence for new direct outreach? Existing sent history is retained. No emails are sent."))return;
+    if(!window.confirm("Replace all 23 saved templates and enable the shorter cadence for new direct outreach? Existing sent history is retained. No emails are sent."))return;
     setSaving(true);
     try{const result=await requestTemplates("PATCH",{expectedUpdatedAt:updatedAt,overrides:PREVIEW_LED_TEMPLATES,activatePreviewLed:true});setOverrides(result.overrides);setUpdatedAt(result.updatedAt);setPolicy(result.outreachPolicy||"");setDraft(getEditableProspectTemplate(selected,result.overrides));toast.success("Preview-led pack applied. No emails sent.");}catch(error:any){toast.error(error.message||"Could not apply pack.");}finally{setSaving(false);}
   };
@@ -188,7 +190,7 @@ export function ProspectEmailTemplateEditor() {
                 <p className="text-xs text-slate-500">{preview.body_text.trim().split(/\s+/).filter(Boolean).length} words (rendered preview). Aim for one short message and one reply question.</p>
                 <p className="text-xs leading-5 text-slate-500">
                   Variables: <code>{"{{industry_angle}}"}</code>, <code>{"{{first_name}}"}</code>, <code>{"{{business_name}}"}</code>,
-                  <code>{"{{portfolio_url}}"}</code>, <code>{"{{asset_url}}"}</code>.
+                  <code>{"{{portfolio_url}}"}</code>, <code>{"{{asset_url}}"}</code>, <code>{"{{industry_name}}"}</code>, <code>{"{{source_name}}"}</code>.
                   {" "}<code>{"{{specific_observation}}"}</code> is available for the first email.
                   {" "}Design and review templates must include the asset URL; portfolio templates must include the portfolio URL.
                 </p>

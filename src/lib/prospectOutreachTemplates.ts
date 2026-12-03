@@ -4,7 +4,7 @@
  * and verified review-asset selection are enforced by the delivery engine.
  */
 import { previewLedProfile, LEGACY_PREVIEW_LED_TEMPLATES } from "./previewLedOutreach.js";
-import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, SEGMENTED_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
 
 export const PORTFOLIO_URL = "https://app.bennietay.com/portfolio";
 
@@ -25,7 +25,16 @@ export type ProspectEmailTemplateKey =
   | "day8_neutral"
   | "day15_existing"
   | "day15_no_site"
-  | "day15_neutral";
+  | "day15_neutral"
+  | "preview_existing_intro"
+  | "preview_no_site_intro"
+  | "preview_existing_design"
+  | "preview_no_site_design"
+  | "preview_existing_close"
+  | "preview_no_site_close";
+
+export type SegmentedProspectEmailTemplateKey = "preview_existing_intro" | "preview_no_site_intro" | "preview_existing_design" | "preview_no_site_design" | "preview_existing_close" | "preview_no_site_close";
+export type LegacyProspectEmailTemplateKey = Exclude<ProspectEmailTemplateKey, SegmentedProspectEmailTemplateKey>;
 
 export type ProspectEmailTemplate = { subject: string; body: string };
 export type ProspectEmailOverrides = Partial<Record<ProspectEmailTemplateKey, ProspectEmailTemplate>>;
@@ -36,6 +45,7 @@ export type ProspectEmailContext = {
   portfolio_url?: string;
   specific_observation?: string;
   industry?: string | null;
+  source_url?: string | null;
 };
 
 type TemplateDefinition = {
@@ -43,13 +53,19 @@ type TemplateDefinition = {
   label: string;
   stage: string;
   description: string;
-  requiredTokens?: readonly ("asset_url" | "portfolio_url" | "specific_observation")[];
+  requiredTokens?: readonly ("asset_url" | "portfolio_url" | "specific_observation" | "source_name")[];
   defaultTemplate: ProspectEmailTemplate;
 };
 
 const body = (...paragraphs: string[]) => paragraphs.join("\n\n");
 
 export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
+  { id: "preview_existing_intro", stage: "Day 1", label: "Set A · existing website · introduction", description: "Requires a checked website finding and actual website status.", requiredTokens: ["specific_observation","portfolio_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_intro },
+  { id: "preview_no_site_intro", stage: "Day 1", label: "Set B · no website · introduction", description: "Requires verified website absence, source and one true observation.", requiredTokens: ["specific_observation","source_name","portfolio_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_intro },
+  { id: "preview_existing_design", stage: "Day 4", label: "Set A · existing website · share sketch", description: "Only use a real, prospect-specific design preview; verify described elements before sending.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_design },
+  { id: "preview_no_site_design", stage: "Day 4", label: "Set B · no website · share sketch", description: "Only use a real, prospect-specific one-page design preview; verify described elements before sending.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_design },
+  { id: "preview_existing_close", stage: "Day 10", label: "Set A · existing website · close the loop", description: "Include a sketch link only when a verified design preview exists; otherwise close without a link.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_close },
+  { id: "preview_no_site_close", stage: "Day 10", label: "Set B · no website · close the loop", description: "Include a sketch link only when a verified design preview exists; otherwise close without a link.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_close },
   {
     id: "intro", stage: "Day 0", label: "Initial introduction",
     description: "Used for the permissioned sequence and as the default first email in the prospect composer. A verified observation is included when one has been recorded.",
@@ -256,7 +272,7 @@ export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] 
 ];
 
 export const PROSPECT_TEMPLATE_KEYS = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map((row) => row.id);
-const PLACEHOLDERS = new Set(["first_name", "business_name", "asset_url", "portfolio_url", "specific_observation", "industry_angle"]);
+const PLACEHOLDERS = new Set(["first_name", "business_name", "asset_url", "portfolio_url", "specific_observation", "industry_angle", "industry_name", "source_name"]);
 
 export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, template: ProspectEmailTemplate): string | null {
   const definition = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find((item) => item.id === key);
@@ -268,7 +284,7 @@ export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, tem
     for (const match of text.matchAll(/\{\{([^{}]+)\}\}/g)) {
       if (!PLACEHOLDERS.has(match[1].trim())) return "Unsupported variable: " + match[1].trim();
     }
-    if (/{{|}}/.test(text.replace(/\{\{(?:first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle)\}\}/g, ""))) {
+    if (/{{|}}/.test(text.replace(/\{\{(?:first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name)\}\}/g, ""))) {
       return "Check incomplete or malformed template variables.";
     }
   }
@@ -281,9 +297,36 @@ export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, tem
 /** Upgrade exact shipped preview-led presets, but never replace custom operator copy. */
 function effectiveProspectTemplate(key: ProspectEmailTemplateKey, template: ProspectEmailTemplate | undefined, fallback: ProspectEmailTemplate) {
   if (!template || validateProspectEmailTemplate(key,template)) return fallback;
-  const legacy=LEGACY_PREVIEW_LED_TEMPLATES[key];
-  const prior=PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES[key];
-  return [legacy,prior].some(t=>template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
+  const legacy=(LEGACY_PREVIEW_LED_TEMPLATES as ProspectEmailOverrides)[key];
+  const prior=(PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key];
+  return [legacy,prior].some(t=>t && template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
+}
+/** Only a source actually recorded in the verified research may be named. */
+export function prospectSourceName(value: unknown): string {
+  try {
+    const url = new URL(String(value || ""));
+    if (!["https:", "http:"].includes(url.protocol)) return "";
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "maps.app.goo.gl" || host === "maps.google.com" || (/^google\.[a-z.]+$/.test(host) && url.pathname.startsWith("/maps"))) return "Google Maps";
+    if (host === "facebook.com" || host.endsWith(".facebook.com")) return "Facebook";
+    return host;
+  } catch { return ""; }
+}
+function isCustomIntroOverride(key: ProspectEmailTemplateKey, override: ProspectEmailTemplate | undefined): boolean {
+  if (!override || validateProspectEmailTemplate(key, override)) return false;
+  const shipped = [PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find(item => item.id === key)?.defaultTemplate, (LEGACY_PREVIEW_LED_TEMPLATES as ProspectEmailOverrides)[key], (PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key], CONCISE_PROSPECT_EMAIL_TEMPLATES[key]];
+  return !shipped.some(t => t && t.subject === override.subject && t.body === override.body);
+}
+export function chooseProspectIntroTemplate(prospect: {website_status?: unknown; website_evidence_source_url?: unknown; website_finding?: unknown}, verified: boolean, overrides: ProspectEmailOverrides = {}): ProspectEmailTemplateKey {
+  if (!verified || !String(prospect.website_finding || "").trim()) return "intro";
+  const status = String(prospect.website_status || "").trim().toLowerCase();
+  const segment = status === "no_website" && prospectSourceName(prospect.website_evidence_source_url) ? "preview_no_site_intro"
+    : ["weak", "average", "strong"].includes(status) ? "preview_existing_intro" : "intro";
+  // A specific operator edit wins, then an existing generic operator edit,
+  // then the shipped segmented default. Never treat a stock pack as custom.
+  if (segment !== "intro" && isCustomIntroOverride(segment, overrides[segment])) return segment;
+  if (isCustomIntroOverride("intro", overrides.intro)) return "intro";
+  return segment;
 }
 export function renderProspectEmailTemplate(
   key: ProspectEmailTemplateKey,
@@ -291,6 +334,8 @@ export function renderProspectEmailTemplate(
   overrides: ProspectEmailOverrides = {},
 ): { subject: string; body_text: string } {
   // Never render an audit or design claim with missing supporting context.
+  if ((key === "preview_existing_intro" || key === "preview_no_site_intro") && (!context.specific_observation?.trim() || (key === "preview_no_site_intro" && !prospectSourceName(context.source_url)))) return renderProspectEmailTemplate("intro", {...context, specific_observation: ""}, overrides);
+  if ((key === "preview_existing_design" || key === "preview_no_site_design") && !context.asset_url?.trim()) return renderProspectEmailTemplate(key === "preview_existing_design" ? "day3_portfolio_existing" : "day3_portfolio_no_site", context, overrides);
   if ((key === "day3_audit" && (!context.asset_url?.trim() || !context.specific_observation?.trim()))
     || (key === "day3_design" && !context.asset_url?.trim())) {
     return renderProspectEmailTemplate("day3_neutral", context, overrides);
@@ -298,7 +343,12 @@ export function renderProspectEmailTemplate(
   const definition = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find((item) => item.id === key);
   if (!definition) throw new Error("UNKNOWN_PROSPECT_TEMPLATE");
   const proposed = overrides?.[key];
-  const template = effectiveProspectTemplate(key,proposed,definition.defaultTemplate);
+  let template = effectiveProspectTemplate(key,proposed,definition.defaultTemplate);
+  // The close-out stays truthful even when a concept was never produced. Never substitute an audit URL for a sketch.
+  if (!context.asset_url?.trim() && (key === "preview_existing_close" || key === "preview_no_site_close")) {
+    const fallback = SEGMENTED_PROSPECT_EMAIL_TEMPLATES[key];
+    template = { ...fallback, body: fallback.body.replace(/ The sketch (?:link is still live if you want it|is still available here): \{\{asset_url\}\}/, "") };
+  }
   const profile = previewLedProfile(context.industry);
   const relevantPortfolio = template.body.includes("{{industry_angle}}") ? profile.portfolioUrl : (context.portfolio_url || PORTFOLIO_URL);
   const values: Record<string, string> = {
@@ -307,9 +357,11 @@ export function renderProspectEmailTemplate(
     asset_url: context.asset_url || "",
     portfolio_url: relevantPortfolio,
     industry_angle: profile.angle,
+    industry_name: String(context.industry || "service").trim().replace(/[\r\n{}]/g, " ").slice(0, 100) || "service",
+    source_name: prospectSourceName(context.source_url),
     specific_observation: context.specific_observation || (key === "intro" && !template.body.includes("{{industry_angle}}") ? "I’m writing from Bennie Studio, which provides managed website services." : ""),
   };
-  const substitute = (text: string) => text.replace(/\{\{\s*(first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle)\s*\}\}/g,
+  const substitute = (text: string) => text.replace(/\{\{\s*(first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name)\s*\}\}/g,
     (_match, token: string) => values[token] || "").split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean).join("\n\n");
   return { subject: substitute(template.subject), body_text: substitute(template.body) };
 }

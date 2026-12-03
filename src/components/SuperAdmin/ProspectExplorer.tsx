@@ -54,7 +54,7 @@ import { buildEmailTemplateDraft, hasUnresolvedEmailPlaceholders } from "./Email
 import { getOutreachObservation, getConfirmedReviewObservation, getConfirmedReviewInsight } from "../../lib/salesAutomation";
 import { hasWebsiteProof } from "../../lib/outreachSegmentation";
 import { safeContactGreeting } from "../../lib/previewLedOutreach";
-import { renderProspectEmailTemplate, PORTFOLIO_URL } from "../../lib/prospectOutreachTemplates";
+import { renderProspectEmailTemplate, PORTFOLIO_URL, chooseProspectIntroTemplate } from "../../lib/prospectOutreachTemplates";
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../../lib/prospectOutreachTemplates";
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, isStagedFollowUpTemplate } from "../../lib/prospectFollowUpComposer";
 import { applyProspectStageEvidence, filterProspectStage, prospectStageLabel, PROSPECT_STAGE_SELECT } from "../../lib/prospectOutreachLifecycle";
@@ -171,7 +171,8 @@ export function ProspectExplorer() {
 
 
   const personalizedIntro = (prospect: any, overrides: ProspectEmailOverrides = outreachEmailOverrides) =>
-    renderProspectEmailTemplate("intro", {
+    renderProspectEmailTemplate(chooseProspectIntroTemplate(prospect, hasWebsiteProof(prospect), overrides), {
+      source_url: prospect.website_evidence_source_url,
       first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name,prospect.name),
       business_name: String(prospect.name || "your business"),
       industry: prospect.industry,
@@ -1285,12 +1286,12 @@ export function ProspectExplorer() {
             } catch { return false; }
           });
           const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding||"").trim() : "";
-          const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind) as ProspectEmailTemplateKey;
+          const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind, next.policy) as ProspectEmailTemplateKey;
           const name = String(prospect.name || "your business");
           const firstName = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
           const draft = renderProspectEmailTemplate(templateId, {
             first_name: firstName, business_name: name, industry: prospect.industry,
-            asset_url: asset ? new URL(String(asset.url), window.location.origin).href : "",
+            asset_url: asset && (!(templateId === "preview_existing_close" || templateId === "preview_no_site_close") || asset.kind === "design") ? new URL(String(asset.url), window.location.origin).href : "",
             portfolio_url: PORTFOLIO_URL,
             specific_observation: observation,
           }, overrides);

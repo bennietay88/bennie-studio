@@ -1,4 +1,4 @@
-import type { ProspectEmailTemplateKey, ProspectEmailTemplate } from "./prospectOutreachTemplates.js";
+import type { LegacyProspectEmailTemplateKey, ProspectEmailTemplate } from "./prospectOutreachTemplates.js";
 import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
 
 /** New copy is staged until a sales administrator explicitly applies the pack. */
@@ -13,7 +13,7 @@ const optOut = "If this isn't relevant, reply and I'll stop following up.";
 const msg = (subject:string, ...paragraphs:string[]):ProspectEmailTemplate => ({
   subject, body:["Hi {{first_name}},",...paragraphs,sign,optOut].join("\n\n")
 });
-export const LEGACY_PREVIEW_LED_TEMPLATES: Record<ProspectEmailTemplateKey,ProspectEmailTemplate> = {
+export const LEGACY_PREVIEW_LED_TEMPLATES: Record<LegacyProspectEmailTemplateKey,ProspectEmailTemplate> = {
   intro: msg("A website idea for {{business_name}}","I'm Bennie from Bennie Studio. I build and manage websites for businesses.","{{specific_observation}}","{{industry_angle}}","I'd like to prepare a free interactive website concept for {{business_name}}. You can see the design before deciding whether to build it.","Would you be open to seeing a concept?"),
   verified_no_site_intro: msg("A website concept for {{business_name}}","I'm Bennie from Bennie Studio.","{{specific_observation}}","{{industry_angle}}","I'd be happy to prepare a free interactive concept without replacing your existing contact channels. Would you like to see one?"),
   verified_existing_site_intro: msg("An idea for {{business_name}}'s website","I'm Bennie from Bennie Studio.","{{specific_observation}}","Rather than just suggesting changes, I can prepare a free interactive concept showing an alternative approach. Would you like to see it?"),

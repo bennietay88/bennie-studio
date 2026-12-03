@@ -1,11 +1,11 @@
-import type { ProspectEmailTemplate, ProspectEmailTemplateKey } from "./prospectOutreachTemplates.js";
+import type { ProspectEmailTemplate, ProspectEmailTemplateKey, LegacyProspectEmailTemplateKey, SegmentedProspectEmailTemplateKey } from "./prospectOutreachTemplates.js";
 
 /** Epiphany Bridge-inspired, plain-text B2B copy. No sending or cadence changes. */
 const previousMsg=(subject:string,...body:string[]):ProspectEmailTemplate=>({
   subject,body:["Hi {{first_name}},",...body,"Bennie\nBennie Studio"].join("\n\n"),
 });
 const previousOffer="Bennie Studio handles design, hosting, maintenance and agreed updates. If a website is on your list, I can share a simple scope and price. I'll leave it with you.";
-export const PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<ProspectEmailTemplateKey,ProspectEmailTemplate>={
+export const PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<LegacyProspectEmailTemplateKey,ProspectEmailTemplate>={
   intro:previousMsg("A quick idea for {{business_name}}","{{specific_observation}}","{{industry_angle}}","Would you like a free interactive website concept showing a simpler customer journey?"),
   verified_no_site_intro:previousMsg("One page for your customers","{{specific_observation}}","Imagine customers finding your services, work and contact details in one place. Would you like to see a free interactive website concept?"),
   verified_existing_site_intro:previousMsg("One idea for your website","{{specific_observation}}","Could a visitor understand your services and request a quote in a few seconds? I can show a possible improvement in a free interactive concept. Interested?"),
@@ -25,8 +25,37 @@ export const PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<ProspectEmailTemplate
   day15_neutral:previousMsg("Closing my website enquiry","I'll leave this here rather than send further follow-ups. If you'd like a website concept, you're welcome to get in touch."),
 };
 
+/** Operator-supplied, website-status-specific three-message copy. */
+export const SEGMENTED_PROSPECT_EMAIL_TEMPLATES: Record<SegmentedProspectEmailTemplateKey, ProspectEmailTemplate> = {
+  "preview_existing_intro": {
+    "subject": "Quick question about {{business_name}}'s homepage",
+    "body": "Hi {{first_name}},\n\nI was looking at {{business_name}}'s website. {{specific_observation}}\n\nFor {{industry_name}} businesses, showing past work and a short quote form near the top usually means better-prepared enquiries.\n\nWould it be useful if I mocked up a clickable version of your homepage? I'd send it as a link, no cost, nothing to prepare.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."
+  },
+  "preview_no_site_intro": {
+    "subject": "Finding {{business_name}} online",
+    "body": "Hi {{first_name}},\n\nI found {{business_name}} on {{source_name}}. {{specific_observation}} But I couldn't find a website to see your services and past work.\n\nMany customers check a website before they call, and without one, some of them move on to whoever they can find. A simple one-page site with your services, photos of your work and a way to contact you usually fixes that.\n\nWould it help if I sketched what a homepage for {{business_name}} could look like? I'd send a link, no cost, nothing to prepare.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."
+  },
+  "preview_existing_design": {
+    "subject": "Re: Quick question about {{business_name}}'s homepage",
+    "body": "Hi {{first_name}},\n\nI put together a rough homepage idea for {{business_name}}: {{asset_url}}\n\nIt shows your best projects up top, a clear \"what we do and where\", and a short quote form. It's a sketch, so everything can change.\n\nIf it's useful, tell me what you'd change. If not, no worries, and you can keep the ideas.\n\nBennie"
+  },
+  "preview_no_site_design": {
+    "subject": "Re: Finding {{business_name}} online",
+    "body": "Hi {{first_name}},\n\nI made a rough one-page idea for {{business_name}}: {{asset_url}}\n\nIt has your name and what you do, a place for photos of your work, your area, and a button to call or WhatsApp you. I used placeholder text and images, so it's just to show what's possible.\n\nIf you like the direction, reply and I'll explain how it could go live. If not, no problem.\n\nBennie"
+  },
+  "preview_existing_close": {
+    "subject": "Closing the loop",
+    "body": "Hi {{first_name}},\n\nI'll stop here so I don't clutter your inbox. The sketch link is still live if you want it: {{asset_url}}\n\nIf you ever want a website that's managed and kept secure for you, I'm at Bennie Studio. Wishing {{business_name}} a good season.\n\nBennie"
+  },
+  "preview_no_site_close": {
+    "subject": "Closing the loop",
+    "body": "Hi {{first_name}},\n\nLast note from me. The sketch is still available here: {{asset_url}}\n\nIf you decide a website makes sense later, Bennie Studio builds and manages it for you, including security and updates, so you don't have to think about it.\n\nWishing {{business_name}} a good season.\n\nBennie"
+  }
+};
+
 /** Customer-first copy. One concrete benefit and a single reply CTA per message. */
 export const CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<ProspectEmailTemplateKey,ProspectEmailTemplate>={
+  ...SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
   "intro": {
     "subject": "Before customers call {{business_name}}",
     "body": "Hi {{first_name}},\n\nTry this: could a stranger find your services, proof of your work and a way to contact you in 10 seconds?\n\n{{specific_observation}}\n\n{{industry_angle}}\n\nWant me to sketch a clickable homepage for you, free?\n\nBennie\nBennie Studio"
