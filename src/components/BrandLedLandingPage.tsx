@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { HOME_SEO_TITLE, preferShortStudioTitle } from "../lib/publicSeoTitles";
 import {
   ArrowRight,
   Check,
@@ -140,11 +141,11 @@ export default function BrandLedLandingPage() {
   return (
     <div className={"brand-public min-h-screen overflow-x-hidden bg-[#f6f7fb] text-[#10131c]" + (showCookieBanner ? " c27-cookie-present" : "")}>
       <Helmet>
-        <title>{pageCms?.seoTitle || "Professional Websites for Service Businesses | Bennie Studio"}</title>
+        <title>{preferShortStudioTitle(pageCms?.seoTitle, HOME_SEO_TITLE)}</title>
         <meta name="description" content={pageCms?.seoDescription || "Professional websites for service businesses, designed for clearer enquiries. Get a free preview before choosing managed design, hosting and website support."} />
         {pageCms?.noIndex && <meta name="robots" content="noindex,nofollow" />}
         <link rel="canonical" href={pageCms?.canonicalUrl || "https://app.bennietay.com/"} />
-        <meta property="og:title" content={pageCms?.seoTitle || "Bennie Studio | Managed Website System"} />
+        <meta property="og:title" content={preferShortStudioTitle(pageCms?.seoTitle, HOME_SEO_TITLE)} />
         <meta property="og:description" content={pageCms?.seoDescription || "Strategy, design, lead capture, hosting and ongoing improvement in one managed website service."} />
         <meta property="og:type" content="website" />
         <meta property="og:image" content={pageCms?.ogImage || "https://app.bennietay.com/og-preview.svg"} />

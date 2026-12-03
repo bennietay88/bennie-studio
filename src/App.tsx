@@ -677,7 +677,7 @@ export default function App() {
               <Route path="/preview/prospect/:previewId" element={<ProspectPreviewPage />} />
               <Route path="/p/:previewId" element={<ProspectPreviewPage />} />
               <Route path="/privacy" element={<PolicyPage type="privacy" />} />
-              <Route path="/privacy-policy" element={<PolicyPage type="privacy" />} />
+              <Route path="/privacy-policy" element={<Navigate to="/privacy" replace />} />
               <Route path="/terms" element={<PolicyPage type="terms" />} />
               <Route path="/terms-of-service" element={<PolicyPage type="terms" />} />
               <Route path="/cookie-policy" element={<PolicyPage type="cookie" />} />

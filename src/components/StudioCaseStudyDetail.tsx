@@ -3,6 +3,7 @@ import { demoDesign } from "../lib/demoDesignProfiles";
 import "../styles/demoDesigns.css";
 import { Link, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { portfolioSeoTitle } from "../lib/publicSeoTitles";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Monitor, Smartphone } from "lucide-react";
 import { TemplatePreviewThumbnail } from "./TemplatePreviewThumbnail";
 import { trackPublicEvent } from "../lib/publicTracking";
@@ -38,12 +39,12 @@ export default function StudioCaseStudyDetail() {
   const contentStatus = useStudioPortfolioStatus();
   const study = catalog.find((item) => item.slug === slug && item.published);
   if (!study && contentStatus !== "ready") return <div className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><main className="brand-shell py-24" aria-live="polite"><h1 className="c27-section-title">{contentStatus === "pending" ? "Design study" : "Design study temporarily unavailable."}</h1><p className="mt-4 text-slate-600">{contentStatus === "pending" ? "Retrieving the published design details…" : "The catalogue could not be reached. Please retry."}</p>{contentStatus === "unavailable" && <button type="button" onClick={()=>window.location.reload()} className="c27-button mt-6">Retry</button>}<Link to="/case-studies" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
-  if (!study) return <div className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><main className="brand-shell py-24"><h1 className="c27-section-title">Design study not found.</h1><p className="mt-4 text-slate-600">This design may be unpublished or no longer available.</p><Link to="/case-studies" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
+  if (!study) return <div className="brand-public min-h-screen bg-[#f8f8f5]"><Helmet><title>Design Study Not Found | Bennie Studio</title><meta name="robots" content="noindex,nofollow" /></Helmet><PublicSiteHeader/><main className="brand-shell py-24"><h1 className="c27-section-title">Design study not found.</h1><p className="mt-4 text-slate-600">This design may be unpublished or no longer available.</p><Link to="/case-studies" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
   const activeDemoSlug = portfolioDemoSlug(study.slug,study.livePreviewSlug);
   const previewPath = activeDemoSlug ? "/case-studies/showcase/" + activeDemoSlug + "/preview" : "";
   return <div className="brand-public c27-public sfn-study-page min-h-screen bg-[#f8f8f5]" data-study-layout={demoDesign(study.slug).layout} style={{"--sfn-study-accent":study.category === "Healthcare" ? "#4e877c" : study.category === "Home services" ? "#bd7e4b" : study.category === "Beauty & wellness" ? "#aa788b" : "#7776ab"} as React.CSSProperties}>
     <Helmet>
-      <title>{study.title} Website Concept | Bennie Studio Portfolio</title>
+      <title>{portfolioSeoTitle(study.slug, study.title)}</title>
       <meta name="description" content={study.challenge || study.headline}/>
       <link rel="canonical" href={"https://app.bennietay.com/case-studies/showcase/" + study.slug}/>
       {(study.coverImage || study.desktopImage) && <meta property="og:image" content={study.coverImage || study.desktopImage}/>}

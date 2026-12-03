@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { PERSONAL_PROFILE_SEO_TITLE, PERSONAL_PROFILE_SEO_DESCRIPTION } from "../lib/publicSeoTitles";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ClipboardList,
@@ -213,8 +214,8 @@ export default function PersonalProfilePage() {
   return (
     <div className="brand-public pp2-root">
       <Helmet>
-        <title>Personal Profile Website — Built & Managed for You | Bennie Studio</title>
-        <meta name="description" content="A professional personal website for consultants, creatives and independent professionals. Bennie Studio builds it, hosts it and handles ongoing maintenance. See the verified Personal Profile plan." />
+        <title>{PERSONAL_PROFILE_SEO_TITLE}</title>
+        <meta name="description" content={PERSONAL_PROFILE_SEO_DESCRIPTION} />
         <link rel="canonical" href="https://app.bennietay.com/personal-profile" />
       </Helmet>
       <PublicSiteHeader />

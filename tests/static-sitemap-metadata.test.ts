@@ -29,3 +29,24 @@ test("sitemap entries serve their own canonical URL before hydration", () => {
     assert.match(html, /<meta name="description" content="[^"]+"\s*\/>/, `${location.pathname} must have a pre-hydration description`);
   }
 });
+
+import { DEFAULT_PORTFOLIO_ITEMS } from "../src/lib/portfolioCatalog";
+import { HOME_SEO_TITLE, PERSONAL_PROFILE_SEO_TITLE, portfolioSeoTitle } from "../src/lib/publicSeoTitles";
+
+test("all built-in showcase documents and personal profile have short unique static titles", () => {
+  const pages = [
+    { path: "/", title: HOME_SEO_TITLE },
+    { path: "/personal-profile", title: PERSONAL_PROFILE_SEO_TITLE },
+    ...DEFAULT_PORTFOLIO_ITEMS.filter(item => item.published).map(item => ({ path: "/case-studies/showcase/" + item.slug, title: portfolioSeoTitle(item.slug, item.title) })),
+  ];
+  const unique = new Set<string>();
+  for (const page of pages) {
+    const html = readFileSync("dist" + (page.path === "/" ? "" : page.path) + "/index.html", "utf8");
+    const title = html.match(/<title>([^<]+)<\/title>/)?.[1]?.replaceAll("&amp;", "&");
+    assert.equal(title, page.title, page.path);
+    assert.ok(title && Array.from(title).length <= 60, page.path);
+    assert.ok(!unique.has(title), page.path);
+    unique.add(title);
+    assert.ok(html.includes('rel="canonical" href="https://app.bennietay.com' + page.path + '"'), page.path);
+  }
+});
