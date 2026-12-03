@@ -817,10 +817,7 @@ export async function sendDirectProspectOutreach(
     if (permissionBlockReason) {
       throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason });
     }
-    if(outreachPolicy===PREVIEW_LED_POLICY){
-      const reason=salesEmailPermissionBlockReason(externalEvidence?{...prospect,...externalEvidence}:prospect,new Date(now));
-      if(reason)throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"),{permissionBlockReason:reason});
-    }
+    // Cadence selection must not override the historical manual-send eligibility above.
   } else {
     if (!/^\d{7,15}$/.test(phone)) throw new Error("CONTACT_CHANNEL_MISSING");
     const { data: suppression } = checked(
@@ -845,10 +842,7 @@ export async function sendDirectProspectOutreach(
     const next = chooseProspectFollowUp(prospect, history || [], new Date(now));
     if (next.kind !== "follow_up" || next.stage !== followUpStage) throw new Error("OUTREACH_FOLLOW_UP_STAGE_NOT_DUE");
     outreachPolicy=next.policy;
-    if(outreachPolicy===PREVIEW_LED_POLICY){
-      const reason=salesEmailPermissionBlockReason(externalEvidence?{...prospect,...externalEvidence}:prospect,new Date(now));
-      if(reason)throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"),{permissionBlockReason:reason});
-    }
+    // A due manual follow-up retains the historical eligibility; cadence is not consent.
     const { data: enrollment } = checked(await db.from("outreach_enrollments").select("id")
       .eq("prospect_id", prospect.id).in("status", ["pending", "active", "paused"])
       .limit(1).maybeSingle());

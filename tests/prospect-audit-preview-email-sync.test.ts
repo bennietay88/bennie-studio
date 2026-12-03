@@ -26,7 +26,7 @@ test("new outreach drafts present verified findings without automatically exposi
     assert.match(draft, /No clear contact or booking action/);
   }
   const introduction = buildEmailTemplateDraft("introduction", prospect, finding);
-  assert.match(introduction, /two specific edits/);
+  assert.match(introduction, /before-and-after mock-up/);
   assert.doesNotMatch(introduction, /practical improvement|https?:\/\//);
   const auditFollowUp = buildEmailTemplateDraft("audit-follow-up", prospect, finding);
   assert.match(auditFollowUp, /website-audit\?report=/);
