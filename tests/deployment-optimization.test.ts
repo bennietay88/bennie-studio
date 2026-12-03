@@ -65,6 +65,7 @@ test("GitHub CI uses change-aware PR and main verification without duplicate dev
   const secretHistory = ci.split("\n  secret-history:\n")[1]?.split("\n  verify:\n")[0] || "";
   assert.match(secretHistory, /--redact=100/);
   assert.match(secretHistory, /--log-opts="--all"/);
+  assert.match(secretHistory, /--gitleaks-ignore-path=\/repo\/\.gitleaksignore/);
   assert.match(secretHistory, /exit "\$status"/);
   assert.doesNotMatch(secretHistory, /continue-on-error:\s*true/);
   assert.doesNotMatch(secretHistory, /actions\/upload-artifact/);
@@ -83,4 +84,13 @@ test("GitHub CI uses change-aware PR and main verification without duplicate dev
 test("the separate preview-order QA workflow is manual-only to avoid duplicate pushes", () => {
   assert.match(optionalQa, /workflow_dispatch:/);
   assert.doesNotMatch(optionalQa, /^\s+push:/m);
+});
+
+ test("credential scan exceptions are limited to 50 individually reviewed historical fingerprints", () => {
+  const exceptions = readFileSync(".gitleaksignore", "utf8").trim().split("\n");
+  assert.equal(exceptions.length, 50);
+  assert.equal(new Set(exceptions).size, 50);
+  for(const entry of exceptions) assert.match(entry, /^[a-f0-9]{40}:[^:\r\n*?]+:generic-api-key:\d+$/);
+  assert.equal(exceptions.filter(entry=>entry.startsWith("b1ea14a21dcbde4a1b87d9426743624644783ef3:prospects/tmp/")).length,49);
+  assert.equal(exceptions.filter(entry=>entry==="a99d75b6e08ba8da49b2974f2f584885ea5bc24b:docs/optimisation/IMPLEMENTATION_STATUS.md:generic-api-key:26").length,1);
 });
