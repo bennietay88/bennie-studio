@@ -3,7 +3,7 @@ import { RESOURCE_ARTICLES } from "../src/content/resources";
 import { findOwnSalesSeoPage } from "../src/constants/ownSalesSeoPages";
 import { COMPARISON_GUIDES } from "../src/content/comparisonGuides";
 import { DEFAULT_PORTFOLIO_ITEMS } from "../src/lib/portfolioCatalog";
-import { portfolioSeoTitle, PERSONAL_PROFILE_SEO_TITLE, PERSONAL_PROFILE_SEO_DESCRIPTION } from "../src/lib/publicSeoTitles";
+import { portfolioSeoTitle, portfolioSeoDescription, PERSONAL_PROFILE_SEO_TITLE, PERSONAL_PROFILE_SEO_DESCRIPTION } from "../src/lib/publicSeoTitles";
 
 function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -57,7 +57,7 @@ export function publicRouteHtml(): Plugin {
           ...DEFAULT_PORTFOLIO_ITEMS.filter(item => item.published).map(item => ({
             path: "/case-studies/showcase/" + item.slug,
             title: portfolioSeoTitle(item.slug, item.title),
-            description: `Illustrative Bennie Studio website design concept. ${item.challenge}`,
+            description: portfolioSeoDescription(item.slug, `Illustrative Bennie Studio website design concept. ${item.challenge}`),
           })),
           ...RESOURCE_ARTICLES.map(article => ({
             path: "/resources/" + article.slug, title: article.title + " | Bennie Studio", description: article.excerpt,

@@ -2,6 +2,7 @@ import { COMMERCIAL_PILOTS, INDUSTRY_SOLUTIONS,isSalesProduct } from "../lib/com
 import React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { PUBLIC_SEO_DESCRIPTIONS } from "../lib/publicSeoTitles";
 import {
   ArrowRight,
   Building2,
@@ -271,7 +272,7 @@ export default function BookDemo() {
     <div className="brand-public min-h-screen bg-[#f6f7fb] text-[#141821]">
       <Helmet>
         <title>{isGrowthPartner ? "Book a Website Growth Partner Consultation | Bennie Studio" : "Discuss Your Website | Bennie Studio"}</title>
-        <meta name="description" content={isGrowthPartner ? "Book a Website Growth Partner consultation to scope conversion priorities, landing pages, local SEO expansion, traffic, and ongoing growth work." : "Book a focused review of your website, offer and enquiry path with Bennie Studio."} />
+        <meta name="description" content={isGrowthPartner ? "Book a Website Growth Partner consultation to scope conversion priorities, landing pages, local SEO expansion, traffic, and ongoing growth work." : PUBLIC_SEO_DESCRIPTIONS["book-demo"]} />
         <link rel="canonical" href="https://app.bennietay.com/book-demo" />
       </Helmet>
       <PublicSiteHeader />

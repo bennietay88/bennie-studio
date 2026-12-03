@@ -16,6 +16,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/src/lib/supabase";
 import ReactMarkdown from "react-markdown";
 import { Helmet } from "react-helmet-async";
+import { PUBLIC_SEO_DESCRIPTIONS } from "../lib/publicSeoTitles";
 import { DEFAULT_POLICIES } from "../constants/defaultPolicies";
 import { PublicSiteFooter, PublicSiteHeader } from "./PublicSiteChrome";
 import { COMMERCIAL_MARKETS, getMinimumTermMonths, getStoredMarket, type CommercialMarket } from "../lib/commercialPricing";
@@ -161,7 +162,7 @@ export function PolicyPage({ type }: PolicyPageProps) {
     <div className="brand-public min-h-screen bg-[#f8f8f5] text-[#141821]">
       <Helmet>
         <title>{policy.title} | Bennie Studio</title>
-        <meta name="description" content={`${policy.title} for Bennie Studio managed website customers and visitors.`} />
+        <meta name="description" content={PUBLIC_SEO_DESCRIPTIONS[type] || `${policy.title} for Bennie Studio managed website customers and visitors.`} />
         <link rel="canonical" href={`${window.location.origin}${window.location.pathname}`} />
       </Helmet>
       <PublicSiteHeader />

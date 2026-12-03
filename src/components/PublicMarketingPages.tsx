@@ -2,6 +2,7 @@ import { recommendCommercialProduct } from "../lib/recommendCommercialProduct";
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { PUBLIC_SEO_DESCRIPTIONS, preferPublicSeoDescription } from "../lib/publicSeoTitles";
 import {
   ArrowRight,
   Check,
@@ -101,7 +102,7 @@ const pageMeta: Record<PublicPageKind, { title: string; description: string }> =
   },
   contact: {
     title: "Contact Bennie Studio | Talk About Your Website",
-    description: "Start with a free website preview or book a focused review call with Bennie Studio.",
+    description: PUBLIC_SEO_DESCRIPTIONS.contact,
   },
   templates: {
     title: "Website Templates by Industry | Bennie Studio",
@@ -121,7 +122,7 @@ const pageMeta: Record<PublicPageKind, { title: string; description: string }> =
   "case-studies": {
     title: "Case Studies | In-House & Studio Website Showcases | Bennie Studio",
     description:
-      "Browse illustrated website design concepts across service industries. Explore image-led case studies, optional interactive demos and tailored managed website directions.",
+      PUBLIC_SEO_DESCRIPTIONS["case-studies"],
   },
   "website-audit": {
     title: "Free Website Growth Audit | Bennie Studio",
@@ -131,7 +132,7 @@ const pageMeta: Record<PublicPageKind, { title: string; description: string }> =
   "generate-preview": {
     title: "Free Website Preview | Bennie Studio",
     description:
-      "See a tailored managed website direction from your existing website URL or a short business brief.",
+      PUBLIC_SEO_DESCRIPTIONS["generate-preview"],
   },
   "preview-order": {
     title: "Launch Your Website | Bennie Studio",
@@ -3164,12 +3165,12 @@ export default function PublicMarketingPages() {
     <div className="brand-public c27-no-template-look min-h-screen bg-[#f8f8f5] text-[#141821]">
       <Helmet>
         <title>{pageCms?.seoTitle || meta.title}</title>
-        <meta name="description" content={pageCms?.seoDescription || meta.description} />
+        <meta name="description" content={(Object.values(PUBLIC_SEO_DESCRIPTIONS).includes(meta.description) ? preferPublicSeoDescription(pageCms?.seoDescription, meta.description) : pageCms?.seoDescription || meta.description)} />
         <link rel="canonical" href={isPrivateReview ? "https://app.bennietay.com/website-audit" : (pageCms?.canonicalUrl || `https://app.bennietay.com${location.pathname === "/" ? "/" : location.pathname.replace(/\/$/, "")}`)} />
         {(isPrivateReview || pageCms?.noIndex) && <meta name="robots" content="noindex,nofollow" />}
         {isPrivateReview && <meta name="referrer" content="no-referrer" />}
         <meta property="og:title" content={pageCms?.seoTitle || meta.title} />
-        <meta property="og:description" content={pageCms?.seoDescription || meta.description} />
+        <meta property="og:description" content={(Object.values(PUBLIC_SEO_DESCRIPTIONS).includes(meta.description) ? preferPublicSeoDescription(pageCms?.seoDescription, meta.description) : pageCms?.seoDescription || meta.description)} />
         {pageCms?.ogImage && <meta property="og:image" content={pageCms.ogImage} />}
       </Helmet>
       <PublicSiteHeader />
