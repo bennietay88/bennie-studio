@@ -1,0 +1,15 @@
+# Final acceptance — S9
+
+Status: BLOCKED pending CI and isolated environment acceptance.
+
+- Record the exact merged commit and deployed Vercel deployment.
+- Require successful typecheck, build, release tests, full desktop/mobile browser suites and SQL regression on the same tree.
+- Validate migration 20261203150000_lead_webhook_idempotency against an isolated database. Apply it before exposing keyed webhook requests.
+- Verify active/disabled users, role escalation, two actual controlled tenant fixtures and direct RLS restrictions.
+- Verify current preview records are bound; test republishing and 90-day expiry with controlled fixtures. Website-only URLs are separate public resources.
+- Test Stripe only in test mode, including duplicate events, failed payment and cancellations; verify AI wallet/refund reconciliation.
+- Scan full dependencies and secret history. Review GitHub public repository intent, production log retention, Sentry and provider telemetry.
+- Verify live headers, health, read-only auth rejection and authenticated smoke; inspect runtime errors after rollout.
+- Confirm rollback path and database backup/restore evidence. Add no production credentials to CI artifacts.
+
+No live rollout or migration has been performed by this source change set.
