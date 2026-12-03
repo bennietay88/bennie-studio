@@ -373,6 +373,9 @@ function RouteReady(){
   const {pathname}=useLocation();
   React.useLayoutEffect(()=>{
     document.getElementById("bt-public-start")?.remove();
+    // Static crawler summaries are useful without JS, but must not leave a
+    // second native H1 in the mounted application DOM.
+    document.getElementById("server-page-summary")?.remove();
     document.documentElement.removeAttribute("data-bt-public-start");
   },[pathname]);
   return null;

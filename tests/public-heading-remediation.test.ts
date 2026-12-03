@@ -15,8 +15,11 @@ test("public HTML keeps one native H1 and an accessible startup title", () => {
     const html = withPublicFirstPaint(source, "/" + path);
     assert.equal(countH1(html), 1, path);
     assert.match(html, /class="bt-start-title" role="heading" aria-level="1"/, path);
-    assert.match(html, /<noscript>[\s\S]*?<h1\b/i, path);
+    const fallback = html.match(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/i)?.[0] || "";
+    const summary = html.match(/<section\b[^>]*\bid="server-page-summary"[^>]*>[\s\S]*?<\/section>/i)?.[0] || "";
+    assert.equal(countH1(fallback) + countH1(summary), 1, path + ": native fallback H1");
   }
+  assert.match(readFileSync("src/App.tsx", "utf8"), /document\.getElementById\("server-page-summary"\)\?\.remove\(\)/);
   assert.match(readFileSync("public/public-start.css", "utf8"), /#bt-public-start \.bt-start-title\{/);
 });
 
