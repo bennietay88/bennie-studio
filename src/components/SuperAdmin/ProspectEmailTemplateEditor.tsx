@@ -1,5 +1,6 @@
 import React from "react";
 import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES } from "../../lib/previewLedOutreach";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "../../lib/conciseProspectEmailTemplates";
 import { Check, Copy, Eye, RefreshCw, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
@@ -106,6 +107,15 @@ export function ProspectEmailTemplateEditor() {
     }
   };
 
+  const applyConcisePack=async()=>{
+    if(!window.confirm("Replace all saved prospect templates with the Hook → Epiphany → Offer copy? This does not change cadence, outreach policy, or send any email."))return;
+    setSaving(true);
+    try {
+      const result=await requestTemplates("PATCH",{expectedUpdatedAt:updatedAt,overrides:CONCISE_PROSPECT_EMAIL_TEMPLATES});
+      setOverrides(result.overrides);setUpdatedAt(result.updatedAt);setPolicy(result.outreachPolicy||"");setDraft(getEditableProspectTemplate(selected,result.overrides));
+      toast.success("Hook → Epiphany → Offer templates saved. Outreach policy and cadence unchanged.");
+    }catch(error:any){toast.error(error.message||"Could not save concise templates.");}finally{setSaving(false);}
+  };
   const applyPack=async()=>{
     if(!window.confirm("Replace all 17 saved templates and enable the shorter cadence for new direct outreach? Existing sent history is retained. No emails are sent."))return;
     setSaving(true);
@@ -132,8 +142,10 @@ export function ProspectEmailTemplateEditor() {
         <div className="flex flex-wrap gap-2">
           <Badge variant="outline">{policy===PREVIEW_LED_POLICY?"New direct outreach: Day 0 · Day 4 · Day 10":"Legacy: Day 0 · Day 3 · Day 5 · Day 8"}</Badge>
           <Badge variant="outline">{PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.length} editable variants</Badge>
-          <Button type="button" variant="outline" disabled={loading||saving||!["paused","draft"].includes(sequenceStatus)} onClick={()=>void applyPack()}>Apply preview-led template pack</Button>
-          <Button type="button" variant="outline" disabled={saving} onClick={()=>setDraft({...PREVIEW_LED_TEMPLATES[selected]})}>Review recommended copy</Button>
+          <Badge variant="outline">Hook → Epiphany → Offer</Badge>
+          <Button type="button" variant="outline" disabled={loading||saving||!["paused","draft"].includes(sequenceStatus)} onClick={()=>void applyPack()}>Apply Day 0 / 4 / 10 sequence</Button>
+          <Button type="button" variant="outline" disabled={loading||saving} onClick={()=>setDraft({...CONCISE_PROSPECT_EMAIL_TEMPLATES[selected]})}>Use Hook → Epiphany → Offer copy</Button>
+          <Button type="button" variant="outline" disabled={loading||saving||!updatedAt} onClick={()=>void applyConcisePack()}>Apply revised sequence to all</Button>
           <Badge variant="outline">Sequence: {sequenceStatus || "Loading"}</Badge>
         </div>
         <p className="text-xs leading-5 text-slate-500">
@@ -173,6 +185,7 @@ export function ProspectEmailTemplateEditor() {
                 <Textarea id="prospect-template-message" className="min-h-[320px] rounded-xl font-mono text-[13px] leading-6"
                   value={draft.body} onChange={(event) => setDraft((current) => ({ ...current, body: event.target.value }))}
                   maxLength={8000} />
+                <p className="text-xs text-slate-500">{preview.body_text.trim().split(/\s+/).filter(Boolean).length} words (rendered preview). Aim for one short message and one reply question.</p>
                 <p className="text-xs leading-5 text-slate-500">
                   Variables: <code>{"{{industry_angle}}"}</code>, <code>{"{{first_name}}"}</code>, <code>{"{{business_name}}"}</code>,
                   <code>{"{{portfolio_url}}"}</code>, <code>{"{{asset_url}}"}</code>.

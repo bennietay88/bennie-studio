@@ -118,6 +118,7 @@ const SuperAdminAffiliates = React.lazy(() => import("./SuperAdminAffiliates").t
 const SuperAdminAffiliatePartners = React.lazy(() => import("./SuperAdminAffiliatePartners").then((module) => ({ default: module.SuperAdminAffiliatePartners })));
 const StyleThemeManager = React.lazy(() => import("./SuperAdmin/StyleThemeManager").then((module) => ({ default: module.StyleThemeManager })));
 import { EmailProviderSettings } from "./SuperAdmin/EmailProviderSettings";
+const TransactionalEmailTemplateEditor = React.lazy(() => import("./SuperAdmin/TransactionalEmailTemplateEditor"));
 const RevenueCommand = React.lazy(() => import("./SuperAdmin/RevenueCommand").then((module) => ({ default: module.RevenueCommand })));
 const FinanceDashboard = React.lazy(() => import("./SuperAdmin/FinanceDashboard").then((module) => ({ default: module.FinanceDashboard })));
 const SalesHome = React.lazy(() => import("./SuperAdmin/SalesHome").then((module) => ({ default: module.SalesHome })));
@@ -2014,6 +2015,7 @@ export default function SuperAdminDashboard() {
                   sales={platformSettings.salesEmailProvider}
                   onChange={(key, value) => setPlatformSettings((previous) => ({ ...previous, [key]: value }))}
                 />}
+                {isSuperAdmin && <React.Suspense fallback={<p>Loading email templates…</p>}><TransactionalEmailTemplateEditor /></React.Suspense>}
                 <StyleThemeManager />
                 </>
                 )}
