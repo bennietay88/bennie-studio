@@ -33,3 +33,12 @@ test("extract thread references from case-insensitive RFC headers without guessi
   assert.deepEqual(inboundThreadReferences({headers:{"In-Reply-To":"<abc@example.test>",References:"<root@example.test> <abc@example.test>"}}),["abc@example.test","root@example.test"]);
   assert.deepEqual(inboundThreadReferences({headers:[{name:"References",value:"<a@b.test>"}]}),["a@b.test"]);
 });
+
+test("generic experiment presets are usable without inventing website observations",async()=>{
+  const { PREVIEW_LED_EXPERIMENTS }=await import("../src/lib/previewLedOutreach.ts");
+  const {prepareExperimentCopy}=await import("../src/lib/outreachExperiments.ts");
+  const exp={id:"e1",name:"Example",status:"active",segment:"all",variant_a:PREVIEW_LED_EXPERIMENTS.A,variant_b:PREVIEW_LED_EXPERIMENTS.B};
+  const result=prepareExperimentCopy(exp,"B",{name:"Example Landscapes",industry:"Landscaping"});
+  assert.equal(result.observation,"");assert.match(result.body,/project galleries/);
+  assert.throws(()=>prepareExperimentCopy({...exp,variant_b:{subject:"Your website",body:"I reviewed your website and found a serious issue."}},"B",{name:"Example"}),/OBSERVATION_MISSING/);
+});

@@ -22,7 +22,7 @@ export const PREVIEW_LED_TEMPLATES: Record<ProspectEmailTemplateKey,ProspectEmai
   day3_design: msg("Your website concept for {{business_name}}","I've prepared an initial interactive design concept for your business. It is a discussion preview, not your published website.","{{asset_url}}","Does this direction fit what you have in mind?"),
   day3_audit: msg("A practical website improvement","One finding from the checked review:","{{specific_observation}}","Here are the review details and suggested next steps: {{asset_url}}","Would a free concept showing an alternative approach be useful?"),
   day3_portfolio_existing: msg("An example for {{business_name}}","Here is an illustrative website design example you can explore: {{portfolio_url}}","{{industry_angle}}","Would you like to see a concept tailored to your business?"),
-  day3_portfolio_no_site: msg("An example of a business website","Here's an illustrative website example: {{portfolio_url}}","A focused site can show what you offer and how customers can get in touch. Would a free concept for your business be useful?"),
+  day3_portfolio_no_site: msg("An example of a business website","Here's an illustrative website example: {{portfolio_url}}","{{industry_angle}}","Would a free concept for your business be useful?"),
   day3_neutral: msg("A website example for {{business_name}}","Here is an illustrative website design example: {{portfolio_url}}","{{industry_angle}}","Would you like to see a concept tailored to your business?"),
   day8_existing: msg("Website plans for {{business_name}}","If a website improvement is on your list, I can prepare a free concept and explain the setup and ongoing costs separately.","Would that be useful?"),
   day8_no_site: msg("A possible starting point","If a new website becomes useful, I can prepare a free concept and a simple scope, including the ongoing management costs.","Would that help you decide?"),
@@ -73,4 +73,12 @@ export function inboundThreadReferences(data:Record<string,any>):string[] {
 }
 export function previewPreparationPath(prospect:{id:string;name?:string;industry?:string;location?:string}) {
   return "/generate-preview?"+new URLSearchParams({sales:"1",prospectId:prospect.id,mode:"business",business:prospect.name||"",service:prospect.industry||"",location:prospect.location||""}).toString();
+}
+
+export const PREVIEW_LED_EXPERIMENTS = {
+  A: { subject: "A website idea for {{business_name}}", body: "Hi {{first_name}},\n\nI'm Bennie from Bennie Studio. I can prepare a free interactive website concept for {{business_name}} so you can see what a new or refreshed site could look like before committing.\n\nWould you like to see a concept?\n\nBennie\nBennie Studio\nhttps://app.bennietay.com\n\nIf this isn't relevant, reply and I'll stop following up." },
+  B: { subject: "A clearer enquiry journey for {{business_name}}", body: "Hi {{first_name}},\n\nI'm Bennie from Bennie Studio. {{industry_angle}}\n\nI'd like to prepare a free interactive website concept for {{business_name}}. Would you like to see an example?\n\nBennie\nBennie Studio\nhttps://app.bennietay.com\n\nIf this isn't relevant, reply and I'll stop following up." }
+} as const;
+export function isNeutralExperimentPreset(template: {subject:string;body:string}) {
+ return Object.values(PREVIEW_LED_EXPERIMENTS).some(t=>t.subject===template.subject&&t.body===template.body);
 }

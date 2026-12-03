@@ -369,9 +369,14 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
         error: "Templates have changed since you opened the editor. Reload before saving."
       });
       if(body.activatePreviewLed && !["paused","draft"].includes(existing.status)) return res.status(409).json({error:"Pause the prospect sequence before applying the new pack."});
+      if(body.activatePreviewLed){
+        const {data:active,error:activeError}=await supabaseAdmin.from("outreach_enrollments").select("id").eq("sequence_id",existing.id).in("status",["pending","active","paused"]).limit(1).maybeSingle();
+        if(activeError)throw activeError;
+        if(active)return res.status(409).json({error:"Resolve existing managed enrollments before changing the outreach policy."});
+      }
       const updatedAt = new Date().toISOString();
       const { data: saved, error: saveError } = await supabaseAdmin.from("outreach_sequences").update({
-        settings: { ...(existing.settings || {}), ...(body.activatePreviewLed ? {outreachPolicy:PREVIEW_LED_POLICY, previousEmailTemplateOverrides:existing.settings?.emailTemplateOverrides||{},previewLedActivatedAt:updatedAt}:{}), emailTemplateOverrides: next, templateUpdatedAt: updatedAt, templateUpdatedBy: req.user.id },
+        settings: { ...(existing.settings || {}), ...(body.activatePreviewLed ? {outreachPolicy:PREVIEW_LED_POLICY, previousEmailTemplateOverrides:existing.settings?.previousEmailTemplateOverrides||existing.settings?.emailTemplateOverrides||{},previewLedActivatedAt:updatedAt}:{}), emailTemplateOverrides: next, templateUpdatedAt: updatedAt, templateUpdatedBy: req.user.id },
         updated_at: updatedAt,
       }).eq("id", existing.id).eq("updated_at", existing.updated_at).select("updated_at,settings").maybeSingle();
       if (saveError) throw saveError;
@@ -434,6 +439,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       if (!body) return;
       const { data: sequence, error: sequenceError } = await supabaseAdmin.from("outreach_sequences").select("*, outreach_sequence_steps(*)").eq("id", body.sequenceId).single();
       if (sequenceError || !sequence) return res.status(404).json({ error: "Sequence not found" });
+      if (sequence.name==="Permissioned website review" && sequence.settings?.outreachPolicy===PREVIEW_LED_POLICY) return res.status(409).json({error:"Preview-led outreach uses the direct approval-first workflow in Prospect Explorer. Managed cold enrollments are disabled for this policy."});
       if (sequence.status !== "active") return res.status(409).json({ error: "Activate the sequence before enrolling contacts" });
       const enrollmentFilter = body.leadId ? { lead_id: body.leadId } : { prospect_id: body.prospectId };
       const { data: existingEnrollment, error: existingEnrollmentError } = await supabaseAdmin.from("outreach_enrollments").select("id,sequence_id").match(enrollmentFilter).in("status", ["pending", "active", "paused"]).limit(1).maybeSingle();

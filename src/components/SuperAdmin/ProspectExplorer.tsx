@@ -1412,7 +1412,7 @@ export function ProspectExplorer() {
             channel: "email",
             subject: outreachSubject.trim(),
             bodyText: outreachBody.trim(),
-            observation: outreachReplyToMessageId ? "Personal reply sent from Prospect Explorer." : outreachObservation.trim(),
+            observation: outreachReplyToMessageId ? "" : ["introduction","general-introduction"].includes(outreachTemplateId) ? (hasWebsiteProof(outreachProspect) && outreachBody.includes(String(outreachProspect.website_finding||"").trim()) ? String(outreachProspect.website_finding).trim() : "") : outreachObservation.trim(),
             templateId: outreachTemplateId,
             reviewUrl: outreachReplyToMessageId ? null : outreachProspect.preview_url || null,
             replyToMessageId: outreachReplyToMessageId,

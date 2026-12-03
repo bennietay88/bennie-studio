@@ -186,7 +186,9 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
       const members=new Set(assignments.filter(a=>a.variant===name).map(a=>asText(a.prospect_id)));
       const items=outbound.filter(m=>m.outreach_experiment_id===exp.id&&m.outreach_experiment_variant===name&&members.has(asText(m.prospect_id)));
       const ids=new Set(items.map(m=>asText(m.id)));const responses=human.filter(m=>ids.has(asText(m.reply_to_message_id)));
-      return {variant:name,assigned:members.size,sent:items.filter(m=>m.sent_at).length,
+      const sentProspects=new Set(items.filter(m=>m.sent_at).map(m=>asText(m.prospect_id)));
+      const positiveProspects=new Set(responses.filter(m=>m.classification==="interested"&&sentProspects.has(asText(m.prospect_id))).map(m=>asText(m.prospect_id)));
+      return {variant:name,assigned:members.size,sent:items.filter(m=>m.sent_at).length,uniqueContacted:sentProspects.size,uniquePositiveProspects:positiveProspects.size,positiveProspectRate:pct(positiveProspects.size,sentProspects.size),
         humanReplies:responses.length,positiveReplies:responses.filter(m=>m.classification==="interested").length,
         replyRate:pct(new Set(responses.map(m=>m.reply_to_message_id)).size,items.filter(m=>m.sent_at).length)};
     };
@@ -232,6 +234,7 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
       tier:breakdown(outbound,m=>asText(scope(m).qualification_category)||"Unscored",repliedIds),
       website:breakdown(outbound,segment,repliedIds),
       template:breakdown(outbound,template,repliedIds,30,positiveIds),
+      templateRevision:breakdown(outbound,m=>asText(m.provider_payload?.templateFamily||templateLabel(m))+" / "+asText(m.provider_payload?.templateRevision||"Unversioned"),repliedIds,30,positiveIds),
       subject:breakdown(outbound,m=>asText(m.subject)||"Unknown",repliedIds,30,positiveIds),
       campaign:breakdown(outbound,campaign,repliedIds),
       stage:breakdown(outbound,m=>asText(m.provider_payload?.directStage||m.provider_payload?.followUpStage)||"Intro/unspecified",repliedIds),

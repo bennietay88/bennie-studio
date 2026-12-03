@@ -20,7 +20,7 @@
     "smoke:audit": "node --import tsx scripts/audit-smoke.ts",
     "test": "node --import tsx --test",
     "test:seo": "node --import tsx --test tests/seo-audit.test.ts",
-    "test:outreach:preview-led": "node --import tsx --test tests/preview-led-outreach.test.ts tests/prospect-email-templates.test.ts tests/prospect-follow-up-composer.test.ts tests/manual-bulk-prospect-intros.test.ts tests/sales-operations.test.ts tests/outreach-completion.test.ts",
+    "test:outreach:preview-led": "node --import tsx --test tests/preview-led-outreach.test.ts tests/prospect-email-templates.test.ts tests/prospect-follow-up-composer.test.ts tests/manual-bulk-prospect-intros.test.ts tests/manual-bulk-prospect-follow-ups.test.ts tests/sales-operations.test.ts tests/outreach-completion.test.ts",
     "test:sales": "node --import tsx --test tests/commercial-pricing.test.ts tests/sales-call-slots.test.ts tests/sales-automation.test.ts tests/sales-operations.test.ts tests/onboarding.test.ts tests/launch-foundation.test.ts",
     "test:sales:api": "node --import tsx --test tests/sales-api-boundaries.test.ts",
     "test:billing": "node --import tsx --test tests/billing-hardening.test.ts tests/handover-export.test.ts",

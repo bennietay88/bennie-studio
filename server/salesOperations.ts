@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { resolveManualRecipientEvidence, type ManualRecipientEvidence } from "../src/lib/manualRecipientEvidence.js";
 import { z } from "zod";
 import { classifyReply, salesEmailPermissionBlockReason, saveOutreachObservation } from "../src/lib/salesAutomation.js";
-import { inboundThreadReferences, safeContactGreeting, previewPreparationPath, PREVIEW_LED_POLICY, PREVIEW_LED_OFFSETS, outreachGaps } from "../src/lib/previewLedOutreach.js";
+import { inboundThreadReferences, safeContactGreeting, previewPreparationPath, previewLedProfile, PREVIEW_LED_POLICY, PREVIEW_LED_OFFSETS, outreachGaps } from "../src/lib/previewLedOutreach.js";
 import { PORTFOLIO_URL, renderProspectEmailTemplate, getEditableProspectTemplate } from "../src/lib/prospectOutreachTemplates.js";
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../src/lib/prospectOutreachTemplates.js";
 import { chooseProspectFollowUp, FOLLOW_UP_TEMPLATE_STAGES } from "../src/lib/prospectFollowUpComposer.js";
@@ -305,7 +305,7 @@ export async function runSalesDelivery(input: {
           checked(await db.from("sales_messages").update({
             ...prepared,
             provider_payload: { ...message.provider_payload, reviewAssetKind: stage === 1 ? asset?.kind || "portfolio" : null,
-              reviewAssetUrl: stage === 1 ? asset?.url || BENNIE_STUDIO_PORTFOLIO_URL : null }, updated_at: now,
+              reviewAssetUrl: stage === 1 ? asset?.url || previewLedProfile(contact.industry).portfolioUrl : null }, updated_at: now,
           }).eq("id", message.id).eq("status", "sending"));
           Object.assign(message, prepared, { provider_payload: {
             ...message.provider_payload, reviewAssetKind: stage === 1 ? asset?.kind || "portfolio" : null,
@@ -569,8 +569,13 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     catch { text = "[Reply received but body retrieval failed. Review this message in the provider inbox before responding.]"; }
   }
   const replyText = text.split(/\n(?:On [\s\S]{0,500}?wrote:|[- ]*Original Message[- ]*|>)/i)[0].trim();
-  const classification = missingBody || !existing?.classification || existing.classification === "unknown"
-    ? (/^\[(?:Hostinger email received|Reply received but body retrieval failed|Reply body unavailable)/i.test(replyText) ? classifyReply(String(event.data.subject || "")) : classifyReply(`${event.data.subject || ""}\n${replyText}`)) : existing.classification;
+  // The quoted subject is not the recipient's buying intent. Only automated
+  // notification subjects are allowed to override classification of new text.
+  const subjectIntent=classifyReply(String(event.data.subject || ""));
+  const unavailable=!replyText || /^\[(?:Hostinger email received|Reply received but body retrieval failed|Reply body unavailable)/i.test(replyText);
+  const classification = missingBody || !existing?.classification || ["unknown","manual_review"].includes(existing.classification)
+    ? (["automatic_reply","delivery_notification"].includes(subjectIntent) ? subjectIntent : unavailable ? "manual_review" : classifyReply(replyText))
+    : existing.classification;
   const automatic = ["automatic_reply", "delivery_notification"].includes(classification);
   const attribution = prior ? "provider_thread_reference" : "unmatched";
   checked(await db.from("sales_messages").upsert({
@@ -648,7 +653,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
   let previewPath: string | null = null;
   if (positive) {
     const {data: contact} = checked(await db.from("prospects").select("id,name,industry,location").eq("id",prior.prospect_id).maybeSingle());
-    if(contact) previewPath=previewPreparationPath(contact);
+    if(contact) previewPath=previewPreparationPath({id:String(contact.id),name:contact.name,industry:contact.industry,location:contact.location});
   }
   checked(await db.from("sales_tasks").upsert({
     id: salesRecordId(`reply-task:${event.data.email_id}`), lead_id: prior.lead_id, prospect_id: prior.prospect_id,
@@ -744,7 +749,12 @@ export async function sendDirectProspectOutreach(
     if(configuration?.settings?.outreachPolicy===PREVIEW_LED_POLICY)outreachPolicy=PREVIEW_LED_POLICY;
   }
   const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["introduction", "general-introduction"].includes(String(input.templateId || "")));
-  if (input.templateId === "day3_audit" && (!reviewUrl || String(input.observation || "").trim().length < 15 || !input.bodyText.includes(String(input.observation).trim()))) throw new Error("OUTREACH_AUDIT_FINDING_REQUIRED");
+  if(input.templateId==="day3_audit" || input.templateId==="day3_design"){
+    const savedAsset=resolveProspectFollowUpAsset(prospect);
+    if(input.templateId==="day3_audit" && (!savedAsset || savedAsset.kind!=="audit" || !hasWebsiteProof(prospect,new Date(now))
+      || !input.bodyText.includes(savedAsset.url) || !input.bodyText.includes(String(prospect.website_finding||"").trim())))throw new Error("OUTREACH_AUDIT_FINDING_REQUIRED");
+    if(input.templateId==="day3_design" && (!savedAsset || savedAsset.kind!=="design" || !input.bodyText.includes(savedAsset.url)))throw new Error("OUTREACH_DESIGN_ASSET_REQUIRED");
+  }
   if (!input.replyToMessageId && !input.experimentId && input.templateId !== "general-introduction" && input.templateId !== "introduction" && !bulkIntro && !followUpStage && String(input.observation || "").trim().length < 10 && !reviewUrl) {
     throw new Error("OUTREACH_OBSERVATION_REQUIRED");
   }
@@ -978,6 +988,20 @@ export async function sendDirectProspectOutreach(
   // Keep operator-initiated outreach distinct from documented recipient consent.
 
   const messageId = prior?.id || salesRecordId(key);
+  // Stable unrendered template fingerprint is separate from the provider's
+  // exact rendered message hash. Edited messages are not credited to a preset.
+  let templateRevision: string | null=null;
+  if(outreachPolicy===PREVIEW_LED_POLICY && !input.replyToMessageId && !input.experimentId){
+    const templateKey=(["introduction","general-introduction","bulk-introduction"].includes(String(input.templateId))?"intro":input.templateId) as ProspectEmailTemplateKey;
+    const overrides=await loadProspectEmailOverrides(db);
+    try{
+      const raw=getEditableProspectTemplate(templateKey,overrides);
+      const expected=followUpStage ? renderProspectFollowUpStage(prospect,followUpStage,resolveProspectFollowUpAsset(prospect),overrides)
+        : templateKey==="intro" ? renderProspectInitialEmail(prospect,overrides) : null;
+      templateRevision=expected && expected.subject===input.subject && expected.body_text===input.bodyText
+        ? createHash("sha256").update(raw.subject+"\n"+raw.body).digest("hex").slice(0,16) : "operator-edited";
+    }catch{templateRevision="operator-edited";}
+  }
   const messagePayload = {
     prospect_id: prospect.id,
     direction: "outbound",
@@ -1012,7 +1036,7 @@ export async function sendDirectProspectOutreach(
       templateId: input.templateId || null,
       experimentId: experimentIdentity?.id || null,
       experimentVariant: experimentIdentity?.variant || null,
-      ...(outreachPolicy ? {outreachPolicy,templateFamily:outreachPolicy+":"+String(input.templateId||"intro")} : {}),
+      ...(outreachPolicy ? {outreachPolicy,templateFamily:outreachPolicy+":"+String(input.templateId||"intro"),templateRevision} : {}),
       ...(followUpStage ? { directStage: followUpStage, followUpStage: "FOLLOW_UP_" + followUpStage + "_OF_" + outreachGaps(outreachPolicy).length } : {}),
       reviewUrl: reviewUrl || null,
       replyToMessageId,
@@ -1107,7 +1131,7 @@ export async function sendDirectProspectOutreach(
     updated_at: now,
   };
 
-  if (!["replied", "call_booked"].includes(String(prospect.outreach_status || ""))) {
+  if (!replyToMessageId && !["replied", "call_booked"].includes(String(prospect.outreach_status || ""))) {
     if (finalFollowUp) {
       // Terminal no-reply handling is finalized below only after the send
       // has been recorded, with inbound and in-flight safety checks.
@@ -1152,7 +1176,7 @@ export async function sendDirectProspectOutreach(
         metadata: { source: "manual_follow_up", stage: followUpStage + 1 }, updated_at: now,
       }, { onConflict: "id", ignoreDuplicates: true }));
     }
-  } else if (!["replied", "call_booked"].includes(String(prospect.outreach_status || ""))) {
+  } else if (!replyToMessageId && !["replied", "call_booked"].includes(String(prospect.outreach_status || ""))) {
     checked(
       await db.from("sales_tasks").upsert(
         {

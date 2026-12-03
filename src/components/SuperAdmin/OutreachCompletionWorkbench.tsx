@@ -1,3 +1,4 @@
+import { PREVIEW_LED_EXPERIMENTS } from "../../lib/previewLedOutreach";
 import React from "react";
 import { BarChart3, CheckCircle2, FileWarning, RefreshCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -53,8 +54,7 @@ export function OutreachCompletionWorkbench() {
   const [selectedTasks,setSelectedTasks]=React.useState<string[]>([]);
   const [taskPreview,setTaskPreview]=React.useState<Json|null>(null);
   const [website,setWebsite]=React.useState({prospectId:"",websiteStatus:"unknown",sourceUrl:"",method:"Manual website/search-engine verification",finding:"",confidence:"medium",verifiedAt:new Date().toISOString(),reviewedEvidence:false});
-  const [experiment,setExperiment]=React.useState({name:"",hypothesis:"",segment:"all",primaryMetric:"positive_reply",
-    variantA:{subject:"A practical suggestion for {{business_name}}",body:"Hi {{first_name}},\n\n{{specific_observation}}\n\nA clearer enquiry action beside the service details could simplify the next step for customers. Is this on your list?\n\nBennie\nBennie Studio"},variantB:{subject:"Making customer enquiries easier",body:"Hi {{first_name}},\n\n{{specific_observation}}\n\nA clearer enquiry action beside the service details could simplify the next step for customers. Is this on your list?\n\nBennie\nBennie Studio"}});
+  const [experiment,setExperiment]=React.useState({name:"Preview-led offer test",hypothesis:"A specific commercial benefit will earn more positive replies than a general free concept offer.",segment:"all",primaryMetric:"positive_reply",variantA:{...PREVIEW_LED_EXPERIMENTS.A},variantB:{...PREVIEW_LED_EXPERIMENTS.B}});
   const [selectedExperiment,setSelectedExperiment]=React.useState("");
   const [experimentProspect,setExperimentProspect]=React.useState("");
   const [experimentPreview,setExperimentPreview]=React.useState<Json|null>(null);
