@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classify,portfolioSpecs,marketingSpecs,smokeSpecs } from "./ci-scope.mjs";
+import { classify,portfolioSpecs,marketingSpecs,smokeSpecs,seoSpecs,seoUnitSpecs } from "./ci-scope.mjs";
 import { existsSync } from "node:fs";
 test("documentation only skips application jobs",()=>assert.equal(classify(["README.md","docs/guide.md"]).scope,"docs"));
 test("known portfolio-only changes use targeted tests",()=>assert.equal(classify(["src/components/IndustryExperience.tsx","public/images/case-studies/captures/example.webp"]).scope,"portfolio"));
@@ -37,4 +37,33 @@ test("main reuse requires exact tree, PR head and sufficient prior coverage",()=
   assert.equal(receiptCovers({...receipt,...patch},required),false);
  }
  assert.equal(receiptCovers(receipt,{...required,scope:"portfolio",unitScope:"visual",sqlRequired:false}),true);
+});
+
+test("reviewed SEO documents select targeted unit and browser coverage",()=>{
+ const expected={scope:"seo",codeChanged:true,shards:1,unitScope:"seo",sqlRequired:false};
+ for(const path of ["src/lib/publicSeoTitles.ts","pricing/index.html","generate-preview/index.html","services/index.html","case-studies/index.html","website-audit/index.html","resources/index.html"]){
+  assert.deepEqual(classify([path]),expected,path);
+  assert.deepEqual(classify([path,"docs/seo.md"]),expected,path);
+ }
+ assert.deepEqual(classify(["pricing/index.html","src/lib/publicSeoTitles.ts"]),expected);
+ for(const file of seoUnitSpecs)assert.ok(existsSync(file),file);
+ for(const spec of seoSpecs)assert.ok(existsSync(spec),spec);
+ for(const spec of smokeSpecs)assert.ok(seoSpecs.includes(spec),spec);
+ assert.ok(seoSpecs.includes("e2e/public-freeze-qa.spec.ts"));
+});
+test("SEO mixed with shared runtime, sensitive or unreviewed paths is fail-closed",()=>{
+ for(const file of ["index.html","src/App.tsx","scripts/public-route-html.ts","public/public-start.js","public/public-start.css","middleware.ts","vercel.json","package.json","package-lock.json","src/lib/managedHelmet.tsx","src/lib/permissions.ts","api/index.ts","supabase/migrations/example.sql","tests/public-heading-remediation.test.ts","unknown/index.html","src/styles/demoDesigns.css",".github/workflows/ci.yml","scripts/ci-scope.mjs"]){
+  const result=classify(["src/lib/publicSeoTitles.ts",file]);
+  assert.equal(result.scope,"full",file);
+  assert.equal(result.unitScope,"full",file);
+  assert.equal(result.sqlRequired,true,file);
+  assert.equal(result.shards,4,file);
+ }
+});
+test("SEO receipts never authorize full regression reuse",()=>{
+ const required={tree:"tree1",prNumber:78,headSha:"head1",scope:"seo",unitScope:"seo",sqlRequired:false};
+ const receipt={version:1,passed:true,...required};
+ assert.equal(receiptCovers(receipt,required),true);
+ assert.equal(receiptCovers(receipt,{...required,scope:"full",unitScope:"full",sqlRequired:true}),false);
+ assert.equal(receiptCovers({...receipt,scope:"full",unitScope:"full",sqlRequired:true},required),true);
 });
