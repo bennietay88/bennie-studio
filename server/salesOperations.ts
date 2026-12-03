@@ -99,7 +99,7 @@ export function renderProspectFollowUpStage(
 export function renderProspectInitialEmail(contact: Row, overrides: ProspectEmailOverrides = {}) {
   const { company, firstName } = prospectEmailIdentity(contact);
   const observation = hasWebsiteProof(contact) ? String(contact.website_finding || "").trim() : "";
-  return renderProspectEmailTemplate(chooseProspectIntroTemplate(contact, hasWebsiteProof(contact)), {
+  return renderProspectEmailTemplate(chooseProspectIntroTemplate(contact, hasWebsiteProof(contact), overrides), {
     first_name: firstName, business_name: company, industry: contact.industry, source_url: contact.website_evidence_source_url,
     portfolio_url: PORTFOLIO_URL,
     specific_observation: observation,
@@ -762,11 +762,20 @@ export async function sendDirectProspectOutreach(
     if(configuration?.settings?.outreachPolicy===PREVIEW_LED_POLICY)outreachPolicy=PREVIEW_LED_POLICY;
   }
   const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["introduction", "general-introduction"].includes(String(input.templateId || "")));
-  if(input.templateId==="day3_audit" || input.templateId==="day3_design"){
+  const isDesignFollowUp = ["day3_design", "preview_existing_design", "preview_no_site_design"].includes(String(input.templateId));
+  if(input.templateId==="day3_audit" || isDesignFollowUp){
     const savedAsset=resolveProspectFollowUpAsset(prospect);
     if(input.templateId==="day3_audit" && (!savedAsset || savedAsset.kind!=="audit" || !hasWebsiteProof(prospect,new Date(now))
       || !input.bodyText.includes(savedAsset.url) || !input.bodyText.includes(String(prospect.website_finding||"").trim())))throw new Error("OUTREACH_AUDIT_FINDING_REQUIRED");
-    if(input.templateId==="day3_design" && (!savedAsset || savedAsset.kind!=="design" || !input.bodyText.includes(savedAsset.url)))throw new Error("OUTREACH_DESIGN_ASSET_REQUIRED");
+    if(isDesignFollowUp && (!savedAsset || savedAsset.kind!=="design" || !input.bodyText.includes(savedAsset.url)))throw new Error("OUTREACH_DESIGN_ASSET_REQUIRED");
+  }
+  if (["preview_existing_design", "preview_no_site_design", "preview_existing_close", "preview_no_site_close"].includes(String(input.templateId))) {
+    const {websiteStatus} = prospectEmailIdentity(prospect);
+    if (websiteStatus === "unknown" || websiteStatus !== String(input.templateId).includes("_existing_")) throw new Error("OUTREACH_SEGMENT_EVIDENCE_REQUIRED");
+    if (String(input.templateId).endsWith("_close") && /sketch (?:link|is still available)/i.test(input.bodyText)) {
+      const savedAsset=resolveProspectFollowUpAsset(prospect);
+      if (!savedAsset || savedAsset.kind !== "design" || !input.bodyText.includes(savedAsset.url)) throw new Error("OUTREACH_DESIGN_ASSET_REQUIRED");
+    }
   }
   if (!input.replyToMessageId && !input.experimentId && input.templateId !== "general-introduction" && input.templateId !== "introduction" && !bulkIntro && !followUpStage && String(input.observation || "").trim().length < 10 && !reviewUrl) {
     throw new Error("OUTREACH_OBSERVATION_REQUIRED");
@@ -999,12 +1008,13 @@ export async function sendDirectProspectOutreach(
   // exact rendered message hash. Edited messages are not credited to a preset.
   let templateRevision: string | null=null;
   if(outreachPolicy===PREVIEW_LED_POLICY && !input.replyToMessageId && !input.experimentId){
-    const templateKey=(["introduction","general-introduction","bulk-introduction"].includes(String(input.templateId))?"intro":input.templateId) as ProspectEmailTemplateKey;
     const overrides=await loadProspectEmailOverrides(db);
+    const isIntroduction=["introduction","general-introduction","bulk-introduction"].includes(String(input.templateId));
+    const templateKey=(isIntroduction ? chooseProspectIntroTemplate(prospect, hasWebsiteProof(prospect), overrides) : input.templateId) as ProspectEmailTemplateKey;
     try{
       const raw=getEditableProspectTemplate(templateKey,overrides);
       const expected=followUpStage ? renderProspectFollowUpStage(prospect,followUpStage,resolveProspectFollowUpAsset(prospect),overrides,outreachPolicy)
-        : templateKey==="intro" ? renderProspectInitialEmail(prospect,overrides) : null;
+        : isIntroduction ? renderProspectInitialEmail(prospect,overrides) : null;
       templateRevision=expected && expected.subject===input.subject && expected.body_text===input.bodyText
         ? createHash("sha256").update(raw.subject+"\n"+raw.body).digest("hex").slice(0,16) : "operator-edited";
     }catch{templateRevision="operator-edited";}

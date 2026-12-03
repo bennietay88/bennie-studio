@@ -117,3 +117,15 @@ test("generic introduction identifies the sender when no observation exists", ()
   assert.match(rendered.body_text, /managed website services/);
   assert.doesNotMatch(rendered.body_text, /I looked at your website|\{\{/);
 });
+
+
+test("segmented introduction prefers saved segment copy, preserves generic custom copy and ignores shipped generic presets", async () => {
+  const {PREVIEW_LED_TEMPLATES} = await import("../src/lib/previewLedOutreach.ts");
+  const defaultDraft = renderProspectInitialEmail(noSite, PREVIEW_LED_TEMPLATES);
+  assert.equal(defaultDraft.subject, "Finding American Carpentry NC LLC online");
+  const generic = {subject:"Custom {{business_name}}",body:"Hi {{first_name}},\n\nCustom introduction."};
+  const specific = {...PREVIEW_LED_TEMPLATES.preview_no_site_intro,subject:"Specific {{business_name}}"};
+  assert.equal(renderProspectInitialEmail(noSite,{...PREVIEW_LED_TEMPLATES,intro:generic}).subject,"Custom American Carpentry NC LLC");
+  assert.equal(renderProspectInitialEmail(noSite,{...PREVIEW_LED_TEMPLATES,intro:generic,preview_no_site_intro:specific}).subject,"Specific American Carpentry NC LLC");
+  assert.equal(renderProspectInitialEmail(existing, PREVIEW_LED_TEMPLATES).subject,"Quick question about Example Dental's homepage");
+});

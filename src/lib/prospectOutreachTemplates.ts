@@ -312,12 +312,21 @@ export function prospectSourceName(value: unknown): string {
     return host;
   } catch { return ""; }
 }
-export function chooseProspectIntroTemplate(prospect: {website_status?: unknown; website_evidence_source_url?: unknown; website_finding?: unknown}, verified: boolean): ProspectEmailTemplateKey {
+function isCustomIntroOverride(key: ProspectEmailTemplateKey, override: ProspectEmailTemplate | undefined): boolean {
+  if (!override || validateProspectEmailTemplate(key, override)) return false;
+  const shipped = [PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find(item => item.id === key)?.defaultTemplate, (LEGACY_PREVIEW_LED_TEMPLATES as ProspectEmailOverrides)[key], (PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key], CONCISE_PROSPECT_EMAIL_TEMPLATES[key]];
+  return !shipped.some(t => t && t.subject === override.subject && t.body === override.body);
+}
+export function chooseProspectIntroTemplate(prospect: {website_status?: unknown; website_evidence_source_url?: unknown; website_finding?: unknown}, verified: boolean, overrides: ProspectEmailOverrides = {}): ProspectEmailTemplateKey {
   if (!verified || !String(prospect.website_finding || "").trim()) return "intro";
   const status = String(prospect.website_status || "").trim().toLowerCase();
-  if (status === "no_website" && prospectSourceName(prospect.website_evidence_source_url)) return "preview_no_site_intro";
-  if (["weak", "average", "strong"].includes(status)) return "preview_existing_intro";
-  return "intro";
+  const segment = status === "no_website" && prospectSourceName(prospect.website_evidence_source_url) ? "preview_no_site_intro"
+    : ["weak", "average", "strong"].includes(status) ? "preview_existing_intro" : "intro";
+  // A specific operator edit wins, then an existing generic operator edit,
+  // then the shipped segmented default. Never treat a stock pack as custom.
+  if (segment !== "intro" && isCustomIntroOverride(segment, overrides[segment])) return segment;
+  if (isCustomIntroOverride("intro", overrides.intro)) return "intro";
+  return segment;
 }
 export function renderProspectEmailTemplate(
   key: ProspectEmailTemplateKey,

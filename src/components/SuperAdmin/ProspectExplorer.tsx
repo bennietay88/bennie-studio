@@ -171,7 +171,7 @@ export function ProspectExplorer() {
 
 
   const personalizedIntro = (prospect: any, overrides: ProspectEmailOverrides = outreachEmailOverrides) =>
-    renderProspectEmailTemplate(chooseProspectIntroTemplate(prospect, hasWebsiteProof(prospect)), {
+    renderProspectEmailTemplate(chooseProspectIntroTemplate(prospect, hasWebsiteProof(prospect), overrides), {
       source_url: prospect.website_evidence_source_url,
       first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name,prospect.name),
       business_name: String(prospect.name || "your business"),
