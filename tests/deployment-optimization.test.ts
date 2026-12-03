@@ -58,7 +58,16 @@ test("GitHub CI uses change-aware PR and main verification without duplicate dev
   assert.match(shard, /if: needs\.verify\.result == 'success' && needs\.scope\.outputs\.code_changed == 'true' && needs\.scope\.outputs\.reused != 'true'/);
   assert.match(shard, /--project=chromium-desktop --project=mobile-chromium --shard=/);
   const gate = ci.split("\n  browser-e2e:\n")[1]?.split("\n  multi-site-sql:\n")[0] || "";
-  assert.match(gate, /needs: \[scope, verify, browser-e2e-shard, multi-site-sql\]/);
+  assert.match(gate, /needs: \[scope, verify, browser-e2e-shard, multi-site-sql, secret-history\]/);
+  assert.match(gate, /SECRET_RESULT: \$\{\{ needs\.secret-history\.result \}\}/);
+  assert.match(gate, /test "\$SECRET_RESULT" = success/);
+  assert.match(gate, /test "\$SECRET_RESULT" = skipped/);
+  const secretHistory = ci.split("\n  secret-history:\n")[1]?.split("\n  verify:\n")[0] || "";
+  assert.match(secretHistory, /--redact=100/);
+  assert.match(secretHistory, /--log-opts="--all"/);
+  assert.match(secretHistory, /exit "\$status"/);
+  assert.doesNotMatch(secretHistory, /continue-on-error:\s*true/);
+  assert.doesNotMatch(secretHistory, /actions\/upload-artifact/);
   assert.match(gate, /test "\$SCOPE_RESULT" = success/);
   assert.match(gate, /test "\$VERIFY" = success/);
   assert.match(gate, /test "\$BROWSER" = success/);
