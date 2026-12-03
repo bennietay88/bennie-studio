@@ -18,7 +18,9 @@ for (const [path, expected] of cases) {
     await expect(page.locator("#root h1").first()).toBeVisible();
     await expect(page).toHaveTitle(expected);
     await expect(page.locator("head > title")).toHaveCount(1);
-    await expect(page.locator("head > title")).not.toHaveText(/^\s*$/);
+    // Playwright's visible-text extraction skips document-head elements.
+    // Inspect the actual DOM content, retaining the non-empty assertion.
+    await expect.poll(async () => (await page.locator("head > title").textContent())?.trim() || "").toMatch(/\S/);
     await expect(page.locator('head meta[name="description"]')).toHaveCount(1);
     await expect(page.locator('head meta[name="description"]')).not.toHaveAttribute("content", /^\s*$/);
     await expect(page.locator('head link[rel="canonical"]')).toHaveCount(1);
