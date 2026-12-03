@@ -28,3 +28,6 @@ Pending execution on the follow-up tree.
 
 
 Latest completed run 47053670787: scope and existing multi-site SQL passed; credential scan failed (50 findings); compile, unit, dependency and browser steps were not reached. Dedicated webhook SQL migration rehearsal is newly wired into CI and remains pending. No tests are marked passed for the new tree until execution results are available.
+
+
+P1 evidence: run 47056504064 on 34da06c3 passed 1,000/1,000 unit/regression tests, build, typecheck, zero npm vulnerabilities, and disposable PostgreSQL. New independent SQL connection concurrency checks and staging tenant harness are added and must be executed before claiming their results. No actual Stripe test-mode payment or separate hosted staging tenant verification was performed.

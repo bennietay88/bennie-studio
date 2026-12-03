@@ -1,5 +1,6 @@
 -- Optional idempotency for legacy-compatible lead webhook deliveries.
 -- Apply before enabling callers that supply Idempotency-Key.
+BEGIN;
 SET LOCAL lock_timeout = '5s';
 ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS integration_request_digest text;
 ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS integration_payload_digest text;
@@ -30,3 +31,5 @@ $$;
 DROP TRIGGER IF EXISTS guard_lead_integration_digests ON public.leads;
 CREATE TRIGGER guard_lead_integration_digests BEFORE INSERT OR UPDATE ON public.leads
   FOR EACH ROW EXECUTE FUNCTION public.guard_lead_integration_digests();
+
+COMMIT;

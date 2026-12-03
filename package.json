@@ -17,6 +17,7 @@
     "smoke:public": "node scripts/smoke.mjs",
     "smoke:staging": "node scripts/smoke.mjs",
     "smoke:auth": "node scripts/auth-smoke.mjs",
+    "smoke:tenant-isolation": "node scripts/tenant-isolation-smoke.mjs",
     "smoke:audit": "node --import tsx scripts/audit-smoke.ts",
     "test": "node --import tsx --test",
     "test:seo": "node --import tsx --test tests/seo-audit.test.ts",
