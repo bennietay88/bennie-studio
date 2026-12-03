@@ -1,5 +1,6 @@
 import React from "react";
 import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES } from "../../lib/previewLedOutreach";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "../../lib/conciseProspectEmailTemplates";
 import { Check, Copy, Eye, RefreshCw, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
@@ -106,6 +107,15 @@ export function ProspectEmailTemplateEditor() {
     }
   };
 
+  const applyConcisePack=async()=>{
+    if(!window.confirm("Replace all saved prospect templates with concise copy? This does not change cadence, outreach policy, or send any email."))return;
+    setSaving(true);
+    try {
+      const result=await requestTemplates("PATCH",{expectedUpdatedAt:updatedAt,overrides:CONCISE_PROSPECT_EMAIL_TEMPLATES});
+      setOverrides(result.overrides);setUpdatedAt(result.updatedAt);setPolicy(result.outreachPolicy||"");setDraft(getEditableProspectTemplate(selected,result.overrides));
+      toast.success("Concise templates saved. Outreach policy and cadence unchanged.");
+    }catch(error:any){toast.error(error.message||"Could not save concise templates.");}finally{setSaving(false);}
+  };
   const applyPack=async()=>{
     if(!window.confirm("Replace all 17 saved templates and enable the shorter cadence for new direct outreach? Existing sent history is retained. No emails are sent."))return;
     setSaving(true);
@@ -134,6 +144,8 @@ export function ProspectEmailTemplateEditor() {
           <Badge variant="outline">{PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.length} editable variants</Badge>
           <Button type="button" variant="outline" disabled={loading||saving||!["paused","draft"].includes(sequenceStatus)} onClick={()=>void applyPack()}>Apply preview-led template pack</Button>
           <Button type="button" variant="outline" disabled={saving} onClick={()=>setDraft({...PREVIEW_LED_TEMPLATES[selected]})}>Review recommended copy</Button>
+          <Button type="button" variant="outline" disabled={loading||saving} onClick={()=>setDraft({...CONCISE_PROSPECT_EMAIL_TEMPLATES[selected]})}>Use concise copy</Button>
+          <Button type="button" variant="outline" disabled={loading||saving||!updatedAt} onClick={()=>void applyConcisePack()}>Apply concise copy to all</Button>
           <Badge variant="outline">Sequence: {sequenceStatus || "Loading"}</Badge>
         </div>
         <p className="text-xs leading-5 text-slate-500">
