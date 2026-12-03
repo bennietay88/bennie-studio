@@ -601,8 +601,10 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     provider_payload: replyMetadata,
   }, { onConflict: "idempotency_key", ignoreDuplicates: true }));
   if (existing && (missingBody || prior)) {
-    checked(await db.from("sales_messages").update({ body_text: text, classification,
-      ...(prior ? { prospect_id: prior.prospect_id || null, lead_id: prior.lead_id || null, enrollment_id: prior.enrollment_id || null, reply_to_message_id: prior.id, provider_payload: replyMetadata } : {}), updated_at: now }).eq("id", existing.id));
+    const update=db.from("sales_messages").update({ body_text: text, classification,
+      ...(prior ? { prospect_id: prior.prospect_id || null, lead_id: prior.lead_id || null, enrollment_id: prior.enrollment_id || null, reply_to_message_id: prior.id, provider_payload: replyMetadata } : {}), updated_at: now }).eq("id", existing.id);
+    const result=checked(await (existing.reply_to_message_id ? update.eq("reply_to_message_id",existing.reply_to_message_id) : update.is("reply_to_message_id",null)).select("id").maybeSingle());
+    if(!result.data)throw new Error("RECONCILIATION_CONFLICT");
   }
 
   // A clear opt-out is actionable even without thread correlation. Never wait
