@@ -112,10 +112,14 @@ test("AI guard admits only entitled current subscriptions and verified internal 
   assert.equal(noPlan.state.nextCalls, 0);
 });
 
-test("AI subscription lookup failures fail closed with service unavailable", async () => {
+test("AI subscription lookup failures fail closed with service unavailable", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   const failed = harness({ flags: { customer_ai_controls: true }, subscriptionError: new Error("database unavailable") });
   await failed.guard(failed.request, failed.res, failed.next);
   assert.equal(failed.state.status, 503);
   assert.equal(failed.state.body && (failed.state.body as any).error, "AI_ACCESS_CHECK_UNAVAILABLE");
   assert.equal(failed.state.nextCalls, 0);
+  assert.equal(log.mock.callCount(), 1);
+  assert.equal(log.mock.calls[0].arguments[0], "AI access guard failed");
+  assert.match(String(log.mock.calls[0].arguments[1]), /database unavailable/);
 });

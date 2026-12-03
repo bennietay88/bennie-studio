@@ -85,7 +85,8 @@ test("affiliate click tracking normalizes codes and records only safe source URL
   assert.equal(insert.inserted.metadata.referer, "https://example.com/page");
 });
 
-test("affiliate click tracking reports database failures instead of claiming success", async () => {
+test("affiliate click tracking reports database failures instead of claiming success", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   const state = setup({ insertError: new Error("write failed") });
   const response = await invoke(state.routes.get("POST /api/affiliate/track-click")![1], {
     body: { referralCode: "ABC-123" },
@@ -93,6 +94,8 @@ test("affiliate click tracking reports database failures instead of claiming suc
   });
   assert.equal(response.statusCode, 503);
   assert.deepEqual(response.body, { error: "Affiliate click could not be recorded." });
+  assert.equal(log.mock.callCount(), 1);
+  assert.deepEqual(log.mock.calls[0].arguments, ["Affiliate click could not be recorded:", "write failed"]);
 });
 
 test("business affiliate clicks are scoped to the linked business and active affiliate", async () => {

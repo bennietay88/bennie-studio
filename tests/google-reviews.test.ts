@@ -79,7 +79,8 @@ test("Google Places detail lookup validates IDs and normalizes a bounded review 
   assert.equal(place.reviews[0].text, "Review 0");
 });
 
-test("Google Places search bounds results and reports provider failures", async () => {
+test("Google Places search bounds results and reports provider failures", async (t) => {
+  const log = t.mock.method(console, "warn", () => {});
   let requestBody = "";
   const fetcher: typeof fetch = async (_input, init) => {
     requestBody = String(init?.body || "");
@@ -96,4 +97,9 @@ test("Google Places search bounds results and reports provider failures", async 
     searchGooglePlaces("Cafe", { GOOGLE_PLACES_API_KEY: "server-secret" }, async () => new Response("{}", { status: 503 })),
     { message: "GOOGLE_PLACES_SEARCH_FAILED" },
   );
+  assert.equal(log.mock.callCount(), 1);
+  const event = JSON.parse(String(log.mock.calls[0].arguments[0]));
+  assert.equal(event.level, "warn");
+  assert.equal(event.message, "google_places_search_failed");
+  assert.equal(event.status, 503);
 });

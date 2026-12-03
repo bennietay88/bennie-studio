@@ -95,19 +95,27 @@ test("account without a business can be permanently deleted", async () => {
   assert.equal(state.userDeletes, 1);
 });
 
-test("failed profile deletion stops before removing the authenticated user", async () => {
+test("failed profile deletion stops before removing the authenticated user", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   const state = setup({ businessId: null, profileDeleteError: new Error("profile delete failed") });
   const response = await invoke(state.handler);
   assert.equal(response.statusCode, 500);
   assert.equal(state.userDeletes, 0);
+  assert.equal(log.mock.callCount(), 1);
+  assert.equal(log.mock.calls[0].arguments[0], "[Account Deletion] Failed:");
+  assert.match(String(log.mock.calls[0].arguments[1]), /profile delete failed/);
 });
 
-test("failed tenant deletion stops before deleting the account profile", async () => {
+test("failed tenant deletion stops before deleting the account profile", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   const state = setup({ businessDeleteError: new Error("tenant delete failed") });
   const response = await invoke(state.handler);
   assert.equal(response.statusCode, 500);
   assert.equal(state.operations.some((call) => call.table === "profiles" && call.operation === "delete"), false);
   assert.equal(state.userDeletes, 0);
+  assert.equal(log.mock.callCount(), 1);
+  assert.equal(log.mock.calls[0].arguments[0], "[Account Deletion] Failed:");
+  assert.match(String(log.mock.calls[0].arguments[1]), /tenant delete failed/);
 });
 
 test("account deletion route is registered from the API composition root", () => {

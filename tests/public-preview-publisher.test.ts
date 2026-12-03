@@ -109,7 +109,8 @@ test("preview publishing requires a matching lead email and preview token before
   assert.deepEqual(harness.calls, [{ table: "leads", operation: "maybeSingle" }]);
 });
 
-test("preview business lookup errors fail closed instead of creating duplicate prospect businesses", async () => {
+test("preview business lookup errors fail closed instead of creating duplicate prospect businesses", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   const harness = createHarness({
     lead: {
       id: LEAD_ID, name: "Aisha", email: "aisha@example.com", business_id: "existing-business",
@@ -121,6 +122,8 @@ test("preview business lookup errors fail closed instead of creating duplicate p
   assert.equal(response.statusCode, 500);
   assert.equal(harness.writes.some((write) => write.table === "businesses" && write.operation === "insert"), false);
   assert.equal(harness.writes.some((write) => write.table === "websites"), false);
+  assert.equal(log.mock.callCount(), 1);
+  assert.deepEqual(log.mock.calls[0].arguments, ["Shareable preview persistence failed", "database unavailable"]);
 });
 
 test("owned business linked to a lead is never reused for a public preview", async () => {

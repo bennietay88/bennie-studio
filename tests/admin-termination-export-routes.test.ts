@@ -115,13 +115,16 @@ test("termination export reports a missing business without reading tenant data"
   assert.equal(queries[0].table, "businesses");
 });
 
-test("termination export reports partial table failures in its read warnings", async () => {
+test("termination export reports partial table failures in its read warnings", async (t) => {
+  const log = t.mock.method(console, "warn", () => {});
   const { handler } = setup({ tableError: "leads" });
   const response = await invoke(handler);
   assert.equal(response.statusCode, 200);
   const exportPackage = JSON.parse(response.sent || "{}");
   assert.deepEqual(exportPackage.data.leads, []);
   assert.equal(exportPackage.readWarnings.leads, "mock read failed");
+  assert.equal(log.mock.callCount(), 1);
+  assert.deepEqual(log.mock.calls[0].arguments, ["[Termination Export] Skipping leads: mock read failed"]);
 });
 
 test("termination export route is registered by the API composition root", () => {
