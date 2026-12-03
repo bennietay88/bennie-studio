@@ -346,7 +346,7 @@ function PublicNavigationPrefetch(){
     // One likely next route only, after first paint and only on suitable connections.
     let idleTimer:ReturnType<typeof setTimeout>|undefined;
     if(allowSpeculation){
-      if(kind==="home")idleTimer=setTimeout(()=>{void loadPublicMarketingPages().catch(()=>{});void loadRouteMotionProvider().catch(()=>{});},1800);
+      if(kind==="home")idleTimer=setTimeout(()=>{void loadPublicMarketingPages().catch(()=>{});void loadRouteMotionProvider().catch(()=>{});},350);
       document.addEventListener("pointerover",prepare);
       document.addEventListener("focusin",prepare);
       document.addEventListener("touchstart",prepare,{passive:true});
