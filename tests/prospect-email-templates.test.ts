@@ -65,7 +65,7 @@ test("custom Day 8 and final variants override sent email copy for the correct p
 });
 
 test("initial email is editable for first-message previews", () => {
-  const rendered = renderProspectInitialEmail(noSite, {
+  const rendered = renderProspectInitialEmail({...noSite, website_verified_at:null}, {
     intro: { subject: "Hello {{business_name}}", body: "Hi {{first_name}},\n\nI'd like to introduce Bennie Studio." },
   });
   assert.equal(rendered.subject, "Hello American Carpentry NC LLC");
@@ -114,18 +114,20 @@ test("missing audit observation uses neutral copy without an unsupported audit c
 });
 test("generic introduction identifies the sender when no observation exists", () => {
   const rendered = renderProspectEmailTemplate("intro", { first_name: "Alex", business_name: "Example" });
-  assert.match(rendered.body_text, /managed website services/);
+  assert.match(rendered.body_text, /clickable homepage/);
+  assert.match(rendered.body_text, /If this isn\x27t relevant/);
   assert.doesNotMatch(rendered.body_text, /I looked at your website|\{\{/);
 });
 
 
-test("segmented introduction prefers saved segment copy, preserves generic custom copy and ignores shipped generic presets", async () => {
+test("segmented introduction prefers saved segment copy and never uses a generic override for verified status", async () => {
   const {PREVIEW_LED_TEMPLATES} = await import("../src/lib/previewLedOutreach.ts");
   const defaultDraft = renderProspectInitialEmail(noSite, PREVIEW_LED_TEMPLATES);
   assert.equal(defaultDraft.subject, "Finding American Carpentry NC LLC online");
   const generic = {subject:"Custom {{business_name}}",body:"Hi {{first_name}},\n\nCustom introduction."};
   const specific = {...PREVIEW_LED_TEMPLATES.preview_no_site_intro,subject:"Specific {{business_name}}"};
-  assert.equal(renderProspectInitialEmail(noSite,{...PREVIEW_LED_TEMPLATES,intro:generic}).subject,"Custom American Carpentry NC LLC");
+  assert.equal(renderProspectInitialEmail(noSite,{...PREVIEW_LED_TEMPLATES,intro:generic}).subject,"Finding American Carpentry NC LLC online");
+  assert.equal(renderProspectInitialEmail({...noSite,website_verified_at:null},{...PREVIEW_LED_TEMPLATES,intro:generic}).subject,"Custom American Carpentry NC LLC");
   assert.equal(renderProspectInitialEmail(noSite,{...PREVIEW_LED_TEMPLATES,intro:generic,preview_no_site_intro:specific}).subject,"Specific American Carpentry NC LLC");
   assert.equal(renderProspectInitialEmail(existing, PREVIEW_LED_TEMPLATES).subject,"Quick question about Example Dental's homepage");
 });

@@ -53,13 +53,16 @@ export const SEGMENTED_PROSPECT_EMAIL_TEMPLATES: Record<SegmentedProspectEmailTe
   }
 };
 
+/** Exact previously shipped generic copy, retained for automatic migration. */
+export const PRE_SET_AB_NEUTRAL_INTRO: ProspectEmailTemplate = {
+    "subject": "Before customers call {{business_name}}",
+    "body": "Hi {{first_name}},\n\nTry this: could a stranger find your services, proof of your work and a way to contact you in 10 seconds?\n\n{{specific_observation}}\n\n{{industry_angle}}\n\nWant me to sketch a clickable homepage for you, free?\n\nBennie\nBennie Studio"
+  };
+
 /** Customer-first copy. One concrete benefit and a single reply CTA per message. */
 export const CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<ProspectEmailTemplateKey,ProspectEmailTemplate>={
   ...SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
-  "intro": {
-    "subject": "Before customers call {{business_name}}",
-    "body": "Hi {{first_name}},\n\nTry this: could a stranger find your services, proof of your work and a way to contact you in 10 seconds?\n\n{{specific_observation}}\n\n{{industry_angle}}\n\nWant me to sketch a clickable homepage for you, free?\n\nBennie\nBennie Studio"
-  },
+  "intro": {"subject":"Quick question about {{business_name}}","body":"Hi {{first_name}},\n\nWould it be useful if I mocked up a clickable homepage showing your services, past work and a simple way for customers to request a quote?\n\nI'd send it as a link, no cost, nothing to prepare.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."},
   "verified_no_site_intro": {
     "subject": "Where should customers go next?",
     "body": "Hi {{first_name}},\n\n{{specific_observation}}\n\nWhat if every referral had one link to see your work, services and contact details?\n\nI'll mock up that page for you, free. Want to see it?\n\nBennie\nBennie Studio"

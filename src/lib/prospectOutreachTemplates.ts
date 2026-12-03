@@ -3,8 +3,10 @@
  * Safe substitution: plain-text values only; marketing consent, cadence, reply stop,
  * and verified review-asset selection are enforced by the delivery engine.
  */
-import { previewLedProfile, LEGACY_PREVIEW_LED_TEMPLATES } from "./previewLedOutreach.js";
-import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, SEGMENTED_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
+import { previewLedProfile, LEGACY_PREVIEW_LED_TEMPLATES, safeContactGreeting } from "./previewLedOutreach.js";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, SEGMENTED_PROSPECT_EMAIL_TEMPLATES, PRE_SET_AB_NEUTRAL_INTRO } from "./conciseProspectEmailTemplates.js";
+
+import { hasWebsiteProof } from "./outreachSegmentation.js";
 
 export const PORTFOLIO_URL = "https://app.bennietay.com/portfolio";
 
@@ -67,16 +69,9 @@ export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] 
   { id: "preview_existing_close", stage: "Day 10", label: "Set A · existing website · close the loop", description: "Include a sketch link only when a verified design preview exists; otherwise close without a link.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_close },
   { id: "preview_no_site_close", stage: "Day 10", label: "Set B · no website · close the loop", description: "Include a sketch link only when a verified design preview exists; otherwise close without a link.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_close },
   {
-    id: "intro", stage: "Day 0", label: "Initial introduction",
-    description: "Used for the permissioned sequence and as the default first email in the prospect composer. A verified observation is included when one has been recorded.",
-    defaultTemplate: {
-      subject: "A practical suggestion for {{business_name}}",
-      body: body("Hi {{first_name}},",
-        "{{specific_observation}}",
-        "A clear services page with one prominent enquiry option can make the next step simpler for customers.",
-        "Is improving customer enquiries a priority right now?",
-        "Bennie\nBennie Studio"),
-    },
+    id: "intro", stage: "Day 1", label: "Neutral introduction · website unverified",
+    description: "Used when the website status or evidence is unavailable. Never claims that a site was reviewed or is missing.",
+    defaultTemplate: CONCISE_PROSPECT_EMAIL_TEMPLATES.intro,
   },
   {
     id: "verified_no_site_intro", stage: "Day 0", label: "Verified no website · new website",
@@ -299,7 +294,7 @@ function effectiveProspectTemplate(key: ProspectEmailTemplateKey, template: Pros
   if (!template || validateProspectEmailTemplate(key,template)) return fallback;
   const legacy=(LEGACY_PREVIEW_LED_TEMPLATES as ProspectEmailOverrides)[key];
   const prior=(PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key];
-  return [legacy,prior].some(t=>t && template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
+  return [legacy,prior,key === "intro" ? PRE_SET_AB_NEUTRAL_INTRO : undefined].some(t=>t && template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
 }
 /** Only a source actually recorded in the verified research may be named. */
 export function prospectSourceName(value: unknown): string {
@@ -312,21 +307,27 @@ export function prospectSourceName(value: unknown): string {
     return host;
   } catch { return ""; }
 }
-function isCustomIntroOverride(key: ProspectEmailTemplateKey, override: ProspectEmailTemplate | undefined): boolean {
-  if (!override || validateProspectEmailTemplate(key, override)) return false;
-  const shipped = [PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find(item => item.id === key)?.defaultTemplate, (LEGACY_PREVIEW_LED_TEMPLATES as ProspectEmailOverrides)[key], (PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key], CONCISE_PROSPECT_EMAIL_TEMPLATES[key]];
-  return !shipped.some(t => t && t.subject === override.subject && t.body === override.body);
-}
-export function chooseProspectIntroTemplate(prospect: {website_status?: unknown; website_evidence_source_url?: unknown; website_finding?: unknown}, verified: boolean, overrides: ProspectEmailOverrides = {}): ProspectEmailTemplateKey {
+/** A saved neutral introduction is editable, but cannot override a verified segment. */
+export function chooseProspectIntroTemplate(prospect: {website_status?: unknown; website_evidence_source_url?: unknown; website_finding?: unknown}, verified: boolean, _overrides: ProspectEmailOverrides = {}): ProspectEmailTemplateKey {
   if (!verified || !String(prospect.website_finding || "").trim()) return "intro";
   const status = String(prospect.website_status || "").trim().toLowerCase();
-  const segment = status === "no_website" && prospectSourceName(prospect.website_evidence_source_url) ? "preview_no_site_intro"
-    : ["weak", "average", "strong"].includes(status) ? "preview_existing_intro" : "intro";
-  // A specific operator edit wins, then an existing generic operator edit,
-  // then the shipped segmented default. Never treat a stock pack as custom.
-  if (segment !== "intro" && isCustomIntroOverride(segment, overrides[segment])) return segment;
-  if (isCustomIntroOverride("intro", overrides.intro)) return "intro";
-  return segment;
+  if (status === "no_website" && prospectSourceName(prospect.website_evidence_source_url)) return "preview_no_site_intro";
+  if (["weak", "average", "strong"].includes(status)) return "preview_existing_intro";
+  return "intro";
+}
+
+/** Shared first-contact composition for individual, bulk and server-side previews. */
+export function renderProspectIntroduction(prospect: Record<string, any>, overrides: ProspectEmailOverrides = {}, now = new Date()) {
+  const name = String(prospect.name || prospect.business_name || "your business").trim();
+  const verified = hasWebsiteProof(prospect, now);
+  const finding = verified ? String(prospect.website_finding || "").trim() : "";
+  const templateId = chooseProspectIntroTemplate(prospect, verified, overrides);
+  const rendered = renderProspectEmailTemplate(templateId, {
+    first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name, name),
+    business_name: name, industry: prospect.industry, source_url: prospect.website_evidence_source_url,
+    portfolio_url: PORTFOLIO_URL, specific_observation: finding,
+  }, overrides);
+  return { ...rendered, templateId, observation: finding && rendered.body_text.includes(finding) ? finding : "" };
 }
 export function renderProspectEmailTemplate(
   key: ProspectEmailTemplateKey,

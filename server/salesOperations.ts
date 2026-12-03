@@ -4,7 +4,7 @@ import { resolveManualRecipientEvidence, type ManualRecipientEvidence } from "..
 import { z } from "zod";
 import { classifyReply, salesEmailPermissionBlockReason, saveOutreachObservation } from "../src/lib/salesAutomation.js";
 import { inboundThreadReferences, safeContactGreeting, previewPreparationPath, previewLedProfile, PREVIEW_LED_POLICY, PREVIEW_LED_OFFSETS, outreachGaps } from "../src/lib/previewLedOutreach.js";
-import { PORTFOLIO_URL, renderProspectEmailTemplate, getEditableProspectTemplate, chooseProspectIntroTemplate } from "../src/lib/prospectOutreachTemplates.js";
+import { PORTFOLIO_URL, renderProspectEmailTemplate, getEditableProspectTemplate, chooseProspectIntroTemplate, renderProspectIntroduction } from "../src/lib/prospectOutreachTemplates.js";
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../src/lib/prospectOutreachTemplates.js";
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, FOLLOW_UP_TEMPLATE_STAGES } from "../src/lib/prospectFollowUpComposer.js";
 import { scheduleNoReplyArchive } from "./prospectLifecycle.js";
@@ -97,13 +97,8 @@ export function renderProspectFollowUpStage(
 }
 
 export function renderProspectInitialEmail(contact: Row, overrides: ProspectEmailOverrides = {}) {
-  const { company, firstName } = prospectEmailIdentity(contact);
-  const observation = hasWebsiteProof(contact) ? String(contact.website_finding || "").trim() : "";
-  return renderProspectEmailTemplate(chooseProspectIntroTemplate(contact, hasWebsiteProof(contact), overrides), {
-    first_name: firstName, business_name: company, industry: contact.industry, source_url: contact.website_evidence_source_url,
-    portfolio_url: PORTFOLIO_URL,
-    specific_observation: observation,
-  }, overrides);
+  const { subject, body_text } = renderProspectIntroduction(contact, overrides);
+  return { subject, body_text };
 }
 
 export function renderProspectFollowUpOne(contact: Row, asset: ProspectReviewAsset | null = null,

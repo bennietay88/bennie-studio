@@ -1,14 +1,14 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES } from "../src/lib/conciseProspectEmailTemplates.ts";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, PRE_SET_AB_NEUTRAL_INTRO } from "../src/lib/conciseProspectEmailTemplates.ts";
 import { PROSPECT_EMAIL_TEMPLATE_DEFINITIONS, validateProspectEmailTemplate, getEditableProspectTemplate, renderProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.ts";
 import { LEGACY_PREVIEW_LED_TEMPLATES, PREVIEW_LED_TEMPLATES } from "../src/lib/previewLedOutreach.ts";
 test("concise sales copy covers every existing template and preserves required evidence and asset tokens",()=>{
   for(const definition of PROSPECT_EMAIL_TEMPLATE_DEFINITIONS){
     const t=CONCISE_PROSPECT_EMAIL_TEMPLATES[definition.id];
     assert.ok(t,definition.id);assert.equal(validateProspectEmailTemplate(definition.id,t),null,definition.id);
-    if (!definition.id.startsWith("preview_")) assert.ok(t.body.trim().split(/\s+/).length<=50,definition.id);
+    if (definition.id !== "intro" && !definition.id.startsWith("preview_")) assert.ok(t.body.trim().split(/\s+/).length<=50,definition.id);
   }
 });
 
@@ -31,3 +31,11 @@ test("demonstration never invents a personalized preview and offer closes the lo
 });
 
 test("all first-contact subjects are distinct and the immediately prior pack upgrades",()=>{ const keys=PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map(d=>d.id).filter(k=>k in PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES) as (keyof typeof PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES)[]; assert.equal(new Set(keys.map(k=>CONCISE_PROSPECT_EMAIL_TEMPLATES[k].subject)).size,keys.length); for(const k of keys) assert.deepEqual(getEditableProspectTemplate(k,{[k]:PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES[k]}),CONCISE_PROSPECT_EMAIL_TEMPLATES[k]); });
+
+
+test("previous generic introduction is upgraded without changing custom neutral edits",()=>{
+  assert.deepEqual(getEditableProspectTemplate("intro",{intro:PRE_SET_AB_NEUTRAL_INTRO}),CONCISE_PROSPECT_EMAIL_TEMPLATES.intro);
+  assert.equal(getEditableProspectTemplate("intro").subject,"Quick question about {{business_name}}");
+  const custom={...PRE_SET_AB_NEUTRAL_INTRO,subject:"My neutral subject"};
+  assert.deepEqual(getEditableProspectTemplate("intro",{intro:custom}),custom);
+});

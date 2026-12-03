@@ -299,8 +299,12 @@ test("commercial lifecycle covers conversion, customer access and fresh launch Q
     expect(salesEmailPermissionBlockReason(prospect)).toBeNull();
     expect(payload.requestId).toMatch(/[0-9a-f-]{36}/i);
     expect(String(payload.bodyText)).toContain("Bennie Studio");
-    expect(String(payload.bodyText)).toContain("I’m writing from Bennie Studio, which provides managed website services.");
-    expect(String(payload.bodyText)).toContain("Is improving customer enquiries a priority right now?");
+    expect(payload.subject).toBe("Quick question about Example Dental");
+    expect(String(payload.bodyText)).toContain("Would it be useful if I mocked up a clickable homepage showing your services, past work and a simple way for customers to request a quote?");
+    expect(String(payload.bodyText)).toContain("I'd send it as a link, no cost, nothing to prepare.");
+    expect(String(payload.bodyText)).toContain("Bennie Studio | https://app.bennietay.com/portfolio");
+    expect(String(payload.bodyText)).toContain("If this isn't relevant, just tell me and I won't email again.");
+    expect(String(payload.bodyText)).not.toMatch(/I was looking at|couldn't find a website|Before customers call/);
     expect(payload.observation).toBe("");
     expect(String(payload.bodyText)).not.toContain("Primary enquiry action is not prominent");
     expect(String(payload.bodyText)).not.toContain("/website-audit?");
@@ -403,7 +407,10 @@ test("commercial lifecycle covers conversion, customer access and fresh launch Q
   await page.getByRole("button", { name: "Prepare & Email", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Review first email" })).toBeVisible();
   await expect(page.getByText(/A simple introduction first/i)).toBeVisible();
-  await expect(page.locator("textarea").last()).toHaveValue(/I’m writing from Bennie Studio, which provides managed website services/);
+  await expect(page.locator("textarea").last()).toHaveValue(/Would it be useful if I mocked up a clickable homepage/);
+  await expect(page.locator("textarea").last()).toHaveValue(/Bennie Studio \| https:\/\/app\.bennietay\.com\/portfolio/);
+  await expect(page.locator("textarea").last()).toHaveValue(/If this isn't relevant, just tell me and I won't email again/);
+  await expect(page.locator("textarea").last()).not.toHaveValue(/I was looking at|couldn't find a website|Before customers call/);
   await expect(page.locator("textarea").last()).not.toHaveValue(/Primary enquiry action is not prominent|\/website-audit\?/);
   await expect(page.getByText("View or edit saved email templates")).toBeVisible();
   await expect(page.getByText("Review the recipient and message before sending. Suppressed addresses and duplicate sends remain blocked.", { exact: true })).toBeVisible();

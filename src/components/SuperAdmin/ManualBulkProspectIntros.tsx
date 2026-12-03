@@ -185,7 +185,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
           </DialogTitle>
           <DialogDescription className="leading-6">
             Review up to 25 selected prospects. Manual outreach does not require a CRM consent record. Before sending, ensure each recipient may be contacted under applicable rules and your provider terms. Only new, uncontacted prospects can qualify. The server rechecks contact history, suppression and duplicate protection before sending.
-            Website research is optional; a general introduction is prepared when no current verified finding is available.
+            Verified existing websites use Set A; verified website absence uses Set B. Without current evidence, a neutral introduction is prepared. Review website status before sending if you want a researched introduction.
             Existing outbound email history, replies, closed records or duplicate recipients are skipped.
             Opening this screen never sends an email.
           </DialogDescription>
@@ -216,7 +216,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
                         (row.delivery === "ready" ? "bg-indigo-100 text-indigo-800" :
                           row.delivery === "submitted" ? "bg-emerald-100 text-emerald-800" :
                             row.delivery === "failed" ? "bg-rose-100 text-rose-800" : "bg-slate-200 text-slate-600")}>
-                        {row.delivery === "ready" ? "Introduction · Draft prepared" :
+                        {row.delivery === "ready" ? (row.templateId === "preview_existing_intro" ? "Set A · Existing website" : row.templateId === "preview_no_site_intro" ? "Set B · No website" : "Neutral · Website unverified") + " · Draft prepared" :
                           row.delivery === "sending" ? "Sending…" :
                             row.delivery === "submitted" ? "Submitted" :
                               row.delivery === "failed" ? "Delivery needs review" : "Skipped"}

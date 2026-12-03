@@ -1,9 +1,7 @@
-import { safeContactGreeting } from "./previewLedOutreach.js";
-import { hasWebsiteProof } from "./outreachSegmentation";
 import type { ProspectSentMessage } from "./prospectFollowUpComposer";
 import { describeSalesEmailPermissionBlockReason, salesEmailPermissionBlockReason } from "./salesAutomation";
-import { PORTFOLIO_URL, renderProspectEmailTemplate } from "./prospectOutreachTemplates";
-import type { ProspectEmailOverrides } from "./prospectOutreachTemplates";
+import { renderProspectIntroduction } from "./prospectOutreachTemplates";
+import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "./prospectOutreachTemplates";
 
 export const MAX_MANUAL_BULK_INTRO = 25;
 
@@ -12,6 +10,7 @@ export type ManualBulkIntroPreview = {
   name: string;
   email: string;
   kind: "ready" | "skip" | "permission_review";
+  templateId?: ProspectEmailTemplateKey;
   subject?: string;
   bodyText?: string;
   observation?: string;
@@ -87,20 +86,11 @@ export function prepareManualBulkIntro(
   // Draft-only previews are not authorization to dispatch. The send endpoint independently verifies recipient eligibility.
   const permissionReason = options.draftOnly ? null : salesEmailPermissionBlockReason(prospect);
   if (permissionReason) return { ...base, kind: "permission_review", reason: describeSalesEmailPermissionBlockReason(permissionReason) };
-  // A website finding enriches the first email; it is not an eligibility gate.
-  const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding || "").trim() : "";
-  const firstName = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
-  const rendered = renderProspectEmailTemplate("intro", {
-    first_name: firstName,
-    business_name: name,
-    industry: prospect.industry,
-    portfolio_url: PORTFOLIO_URL,
-    specific_observation: observation,
-  }, overrides);
+  const rendered = renderProspectIntroduction(prospect, overrides);
   if (!rendered.subject.trim() || !rendered.body_text.trim()
     || /\{\{[^}]+\}\}|\[[^\]\n]{3,}\]/.test(rendered.subject + "\n" + rendered.body_text)) {
     return skip("Email template contains missing information. Fix the saved template before sending.");
   }
   return { ...base, kind: "ready", subject: rendered.subject, bodyText: rendered.body_text,
-    observation: observation && rendered.body_text.includes(observation) ? observation : "" };
+    templateId: rendered.templateId, observation: rendered.observation };
 }

@@ -7,7 +7,8 @@ test("all preview-led templates are valid and neutral intro can render without w
   assert.equal(Object.keys(PREVIEW_LED_TEMPLATES).length,23);
   for(const key of PROSPECT_TEMPLATE_KEYS)assert.equal(validateProspectEmailTemplate(key,PREVIEW_LED_TEMPLATES[key]),null,key);
   const draft=renderProspectEmailTemplate("intro",{first_name:"there",business_name:"Example Landscapes",industry:"Landscaping"},PREVIEW_LED_TEMPLATES);
-  assert.match(draft.body_text,/project galleries/i);
+  assert.match(draft.body_text,/past work/i);
+  assert.match(draft.body_text,/If this isn\x27t relevant/);
   assert.match(draft.body_text,/clickable homepage/i);
   assert.doesNotMatch(draft.body_text,/\{\{|I reviewed|I noticed/);
   const followup=renderProspectEmailTemplate("day3_neutral",{first_name:"there",business_name:"Example Landscapes",industry:"landscaping"},PREVIEW_LED_TEMPLATES);

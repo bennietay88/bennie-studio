@@ -23,7 +23,7 @@ test("manual bulk introductions show up to 25 personalized opening emails", () =
 });
 
 test("saved intro template overrides are rendered for every individual prospect", () => {
-  const preview = prepareManualBulkIntro({ ...CONTACT, contact_first_name: "Jamie" }, [], {
+  const preview = prepareManualBulkIntro({ ...CONTACT, contact_first_name: "Jamie", website_verified_at:null }, [], {
     intro: { subject: "Hello {{business_name}}", body: "Hi {{first_name}},\n\n{{specific_observation}}\n\nHere is our portfolio: {{portfolio_url}}\n\nBennie" },
   });
   assert.equal(preview.kind, "ready");
@@ -55,7 +55,7 @@ test("manual bulk introductions exclude missing emails, queued and closed or con
 });
 
 test("unresolved placeholders never become send-ready messages", () => {
-  const outcome = prepareManualBulkIntro(CONTACT, [], {
+  const outcome = prepareManualBulkIntro({...CONTACT,website_verified_at:null}, [], {
     intro: { subject: "For {{business_name}}", body: "Hello {{first_name}}, please see [INSERT LINK]." },
   });
   assert.equal(outcome.kind, "skip");
@@ -139,7 +139,26 @@ test("new prospects receive neutral introduction drafts regardless of website st
   const verified = prepareManualBulkIntro(CONTACT, []);
   assert.equal(verified.observation, CONTACT.website_finding);
   assert.ok(verified.bodyText?.includes(CONTACT.website_finding));
-  const generic = prepareManualBulkIntro(CONTACT, [], {intro:{subject:"Hello",body:"Hi there, a generic message."}});
+  const generic = prepareManualBulkIntro({...CONTACT,website_verified_at:null}, [], {intro:{subject:"Hello",body:"Hi there, a generic message."}});
   assert.equal(generic.kind,"ready");
   assert.equal(generic.observation,"");
+});
+
+
+test("bulk and server introduction render identical Set A, Set B and neutral drafts", async () => {
+  const {renderProspectInitialEmail} = await import("../server/salesOperations.ts");
+  const {PREVIEW_LED_TEMPLATES} = await import("../src/lib/previewLedOutreach.ts");
+  const overrides = {...PREVIEW_LED_TEMPLATES, intro:{subject:"Custom neutral",body:PREVIEW_LED_TEMPLATES.intro.body}};
+  for (const [prospect,key,subject] of [
+    [CONTACT,"preview_existing_intro","Quick question about Example Carpentry's homepage"],
+    [{...CONTACT,website_status:"no_website",website_finding:"No independent website found after research",website_evidence_source_url:"https://www.facebook.com/example"},"preview_no_site_intro","Finding Example Carpentry online"],
+    [{...CONTACT,name:"Hortlands Ltd",website_status:"unknown",website_verified_at:null},"intro","Custom neutral"],
+  ] as const) {
+    const bulk=prepareManualBulkIntro(prospect,[],overrides,{draftOnly:true});
+    const single=renderProspectInitialEmail(prospect,overrides);
+    assert.equal(bulk.templateId,key);
+    assert.equal(bulk.subject,subject);
+    assert.equal(bulk.subject,single.subject);
+    assert.equal(bulk.bodyText,single.body_text);
+  }
 });
