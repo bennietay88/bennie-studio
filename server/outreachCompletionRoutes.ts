@@ -145,7 +145,7 @@ export function registerOutreachCompletionRoutes({app,db,authenticate,getProfile
           // Field projection keeps message bodies, private CRM notes and provider headers
           // out of report reads. Source rows remain in Supabase; only aggregates return.
           const [prospects,messages,tasks,leads,bookings,proposals,businesses,attribution,experiments,assignments,suppressions,costs]=await Promise.all([
-            getAll(db,"prospects","id,name,industry,contact_email,status,outreach_status,website_status,website_verified_at,qualification_score_version,qualification_category,contact_jurisdiction,tags,marketing_consent,consent_email,consent_timestamp,consent_source,contact_recipient_type,contact_lawful_basis,converted_business_id,created_at"),
+            getAll(db,"prospects","id,name,industry,contact_email,status,outreach_status,website_status,website_verified_at,qualification_score_version,qualification_category,contact_jurisdiction,tags,marketing_consent,consent_email,consent_timestamp,consent_source,contact_recipient_type,contact_lawful_basis,converted_business_id,preview_generated_at,design_preview_url,archived_at,deleted_at,created_at"),
             getAll(db,"sales_messages","id,prospect_id,lead_id,direction,channel,subject,classification,delivery_state,delivery_confirmed_at,provider_accepted_at,status,provider_name,sent_at,attempted_at,created_at,reply_to_message_id,provider_payload,campaign_id,outreach_experiment_id,outreach_experiment_variant"),
             getAll(db,"sales_tasks","id,prospect_id,lead_id,proposal_id,title,task_type,status,priority,due_at,created_at"),
             getAll(db,"leads","id,status,created_at"),
@@ -158,7 +158,7 @@ export function registerOutreachCompletionRoutes({app,db,authenticate,getProfile
             getAll(db,"sales_suppressions","id,email,created_at"),
             getAll(db,"outreach_acquisition_costs","id,campaign_id,market,period_start,period_end,amount,currency,created_at"),
           ]);
-          const dataset:OutreachDataset={prospects,messages,tasks,leads,bookings,proposals,businesses,attribution,experiments,assignments,costs};
+          const dataset:OutreachDataset={prospects,messages,tasks,leads,bookings,proposals,businesses,attribution,experiments,assignments,costs,suppressions};
           const report=buildOutreachReport(dataset,input);
           const taskReview=reviewOutreachTasks(tasks,prospects,leads,suppressions,messages);
           return {report,taskReview:{summary:taskReview.summary,items:taskReview.items.slice(0,300)},datasetTruncated:false};

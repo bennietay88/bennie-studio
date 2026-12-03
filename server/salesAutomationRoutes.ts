@@ -4,7 +4,7 @@ import { z } from "zod";
 import { normalizeDomainInput } from "../src/lib/tenantDomains.js";
 import { structuredLog } from "../server/observability.js";
 import { archiveDueNoReplyProspects } from "../server/prospectLifecycle.js";
-import { canManageSalesOperations, isSalesSuppressed, normalizeSalesEmail, renderProspectFollowUpStage, renderProspectInitialEmail, resolveProspectFollowUpAsset, saveManualOutreach, saveSalesCallOutcome, sendDirectProspectOutreach } from "../server/salesOperations.js";
+import { reconcileSalesReply, exactEmailPattern, canManageSalesOperations, isSalesSuppressed, normalizeSalesEmail, renderProspectFollowUpStage, renderProspectInitialEmail, resolveProspectFollowUpAsset, saveManualOutreach, saveSalesCallOutcome, sendDirectProspectOutreach } from "../server/salesOperations.js";
 import { manualRecipientEvidenceSchema } from "../src/lib/manualRecipientEvidence.js";
 import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES } from "../src/lib/previewLedOutreach.js";
 import { PROSPECT_TEMPLATE_KEYS, validateProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.js";
@@ -320,6 +320,35 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
 
 }
 export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,EMAIL_SCHEMA,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages}:Deps){
+  app.get("/api/admin/sales-automation/replies/unmatched",authenticate,async(req:any,res)=>{
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      const {data,error}=await supabaseAdmin.from("sales_messages").select("id,recipient,subject,sent_at,classification,provider_message_id").eq("direction","inbound").eq("channel","email").is("reply_to_message_id",null).order("sent_at",{ascending:false}).limit(100);
+      if(error)throw error;return res.json({items:data||[]});
+    }catch{return res.status(503).json({error:"Reply review unavailable"});}
+  });
+  app.get("/api/admin/sales-automation/replies/:id/candidates",authenticate,async(req:any,res)=>{
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      if(!UUID_SCHEMA.safeParse(req.params.id).success)return res.status(400).json({error:"Invalid reply ID"});
+      const {data:inbound,error}=await supabaseAdmin.from("sales_messages").select("id,recipient,sent_at,body_text,provider_message_id").eq("id",req.params.id).eq("direction","inbound").eq("channel","email").is("reply_to_message_id",null).maybeSingle();
+      if(error)throw error;
+      const sender=normalizeSalesEmail(inbound?.recipient);
+      if(!inbound?.sent_at||!sender||!inbound.provider_message_id)return res.status(409).json({error:"Reply lacks verifiable provider identity or timestamp"});
+      const result=await supabaseAdmin.from("sales_messages").select("id,subject,sent_at,prospect_id,lead_id").eq("direction","outbound").eq("channel","email").ilike("recipient",exactEmailPattern(sender)).not("sent_at","is",null).lte("sent_at",inbound.sent_at).order("sent_at",{ascending:false}).limit(50);
+      if(result.error)throw result.error;
+      return res.json({body:String(inbound.body_text||"").slice(0,8000),items:(result.data||[]).filter(m=>m.prospect_id||m.lead_id)});
+    }catch{return res.status(503).json({error:"Candidate review unavailable"});}
+  });
+  app.post("/api/admin/sales-automation/replies/:id/reconcile",authenticate,async(req:any,res)=>{
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      if(!UUID_SCHEMA.safeParse(req.params.id).success)return res.status(400).json({error:"Invalid reply ID"});
+      const body=validateBody(z.object({outboundId:UUID_SCHEMA,evidence:z.string().trim().min(12).max(1000),confirm:z.literal(true)}),req,res);
+      if(!body)return;
+      return res.json(await reconcileSalesReply(supabaseAdmin,req.params.id,body.outboundId,req.user.id,body.evidence,new Date().toISOString()));
+    }catch{return res.status(409).json({error:"Unable to verify the selected reply link. Refresh and review the evidence."});}
+  });
   app.get("/api/admin/sales-automation/templates", authenticate, async (req: any, res) => {
     try {
       const profile = await getProfileForUser(req.user.id);

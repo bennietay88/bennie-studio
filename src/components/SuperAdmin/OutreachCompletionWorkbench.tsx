@@ -134,6 +134,10 @@ export function OutreachCompletionWorkbench() {
       <MetricPanel {...m("Unattributed sends",formatNumber(metrics.unlinkedSent),"Sent without a prospect or lead association")}/>
       <MetricPanel {...m("Unclassified replies",formatNumber(metrics.unclassifiedReplies),"Not counted as qualified engagement")}/>
       <MetricPanel {...m("Recorded consultations",formatNumber(metrics.bookedConsultations))}/>
+      <MetricPanel {...m("Saved personalised previews",formatNumber(metrics.savedPersonalisedPreviews))}/>
+      <MetricPanel {...m("Shared personalised previews",formatNumber(metrics.sharedPersonalisedPreviews),"Sent email contained verified preview link")}/>
+      <MetricPanel {...m("Positive replies with saved preview",formatNumber(metrics.positiveWithSavedPreview),"Recorded overlap, not causal attribution")}/>
+      <MetricPanel {...m("Shared preview with verified payment",formatNumber(metrics.sharedPreviewWithVerifiedPayment),"Recorded overlap, not causal attribution")}/>
       <MetricPanel {...m("Open / overdue tasks",formatNumber(metrics.openTasks)+" / "+formatNumber(metrics.overdueTasks))}/>
     </div>
     <div className="flex flex-wrap gap-2">{tabs.map(tab=><Button key={tab} variant={view===tab?"default":"outline"}
@@ -167,6 +171,7 @@ export function OutreachCompletionWorkbench() {
       {Object.entries(breakdowns).map(([name,rows])=><Breakdown key={name} title={name.replace(/^\w/,l=>l.toUpperCase())} rows={rows as any[]}/>)}
     </div>}
     {view==="work queue"&&<div className="space-y-4">
+      <ReplyReconciliationPanel/>
       <Card className="rounded-2xl border-[#E2E8F0] bg-white shadow-sm"><CardHeader><CardTitle className="text-xl">Historical task reconciliation · operator approval only</CardTitle></CardHeader><CardContent>
         <p className="text-base leading-relaxed text-[#475569]">{formatNumber(summary.open)} open tasks, {formatNumber(summary.overdue)} overdue. No old tasks were automatically removed.</p>
         <div className="mt-3 flex flex-wrap gap-2">{Object.entries(summary.byCategory||{}).map(([key,value])=><Badge key={key} variant="outline" className="text-sm">{key.replaceAll("_"," ")}: {String(value)}</Badge>)}</div>
@@ -313,7 +318,7 @@ export function OutreachCompletionWorkbench() {
         {(report?.experiments||[]).map((exp:any)=><div key={exp.id} className="rounded-xl border border-[#E2E8F0] p-4">
           <p className="font-semibold">{exp.name}</p>
           <p className="mt-1 text-base text-[#475569]">{exp.note}</p>
-          {exp.variants?.map((v:any)=><p key={v.variant} className="mt-2 text-base">Variant {v.variant}: {v.assigned} assigned · {v.sent} sent · {v.humanReplies} human replies · {v.positiveReplies} positive · {pct(v.replyRate)} response rate</p>)}
+          {exp.variants?.map((v:any)=><p key={v.variant} className="mt-2 text-base">Variant {v.variant}: {v.assigned} assigned · {v.sent} sent · {v.humanReplies} human replies · {v.positiveReplies} positive · {pct(v.replyRate)} message response rate · {pct(v.positiveProspectRate)} positive prospect rate</p>)}
         </div>)}
       </CardContent></Card>
     </div>}
@@ -399,4 +404,18 @@ export function OutreachCompletionWorkbench() {
       <p>This administrative workspace uses the site's cool slate canvas, bordered white cards, royal-blue primary actions and readable 16px body typography.</p>
     </footer>
   </section>;
+}
+
+function ReplyReconciliationPanel(){
+  const [items,setItems]=useState<any[]>([]),[candidates,setCandidates]=useState<any[]>([]),[reply,setReply]=useState(""),[chosen,setChosen]=useState(""),[evidence,setEvidence]=useState(""),[body,setBody]=useState(""),[busy,setBusy]=useState(false);
+  const base="/api/admin/sales-automation/replies";
+  const refresh=async()=>{setBusy(true);try{const r=await request(base+"/unmatched");setItems(r.items||[]);setReply("");setCandidates([]);setChosen("");setEvidence("");setBody("");}catch(e:any){toast.error(e.message);}finally{setBusy(false);}};
+  const select=async(id:string)=>{setReply(id);setChosen("");setEvidence("");setCandidates([]);setBody("");if(!id)return;setBusy(true);try{const r=await request(base+"/"+encodeURIComponent(id)+"/candidates");setCandidates(r.items||[]);setBody(r.body||"");}catch(e:any){toast.error(e.message);}finally{setBusy(false);}};
+  const reconcile=async()=>{if(!reply||!chosen||evidence.trim().length<12||!window.confirm("Confirm this reply belongs to the selected earlier email? No email will be sent."))return;setBusy(true);try{await request(base+"/"+encodeURIComponent(reply)+"/reconcile",{method:"POST",body:JSON.stringify({outboundId:chosen,evidence,confirm:true})});toast.success("Reply linked. No email sent.");await refresh();}catch(e:any){toast.error(e.message);}finally{setBusy(false);}};
+  return <Card><CardHeader><CardTitle>Review unmatched replies</CardTitle></CardHeader><CardContent className="space-y-3">
+    <p className="text-sm text-slate-600">Choose only an earlier email to the exact sender and record thread evidence. Matching candidates are not proof of attribution. No automatic sending or historical bulk changes.</p>
+    <Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Load unmatched replies</Button>
+    <select aria-label="Unmatched reply" className="w-full rounded border p-2" disabled={busy} value={reply} onChange={e=>void select(e.target.value)}><option value="">Select reply</option>{items.map(m=><option key={m.id} value={m.id}>{m.recipient} · {m.subject||"(no subject)"} · {m.sent_at||""}</option>)}</select>
+    {reply&&<><p className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-slate-50 p-3 text-sm">{body||"Body unavailable"}</p><select aria-label="Earlier sent email" className="w-full rounded border p-2" disabled={busy} value={chosen} onChange={e=>setChosen(e.target.value)}><option value="">Select verified original email</option>{candidates.map(m=><option key={m.id} value={m.id}>{m.subject||"(no subject)"} · {m.sent_at}</option>)}</select><Textarea aria-label="Thread evidence" placeholder="Record how you verified the thread in the source mailbox" value={evidence} onChange={e=>setEvidence(e.target.value)} maxLength={1000}/><Button disabled={busy||!chosen||evidence.trim().length<12} onClick={()=>void reconcile()}>Confirm reply link</Button></>}
+  </CardContent></Card>;
 }

@@ -538,7 +538,13 @@ export async function recordSalesDeliveryEvent(db: Db, event: Row, now: string) 
   }
 }
 
-export async function recordSalesReply(db: Db, event: Row, getBody: () => Promise<string>, now: string) {
+export async function reconcileSalesReply(db:Db,inboundId:string,outboundId:string,actorId:string,evidence:string,now:string) {
+  const {data: inbound}=checked(await db.from("sales_messages").select("*").eq("id",inboundId).eq("direction","inbound").eq("channel","email").maybeSingle());
+  if(!inbound?.provider_message_id || !inbound.sent_at || !normalizeSalesEmail(inbound.recipient)) throw new Error("RECONCILIATION_INVALID_INBOUND");
+  return recordSalesReply(db,{provider:inbound.provider_payload?.provider||inbound.provider_name||"resend",created_at:inbound.sent_at,data:{email_id:inbound.provider_message_id,from:inbound.recipient,subject:inbound.subject}},async()=>String(inbound.body_text||""),now,{inboundId,outboundId,actorId,evidence});
+}
+
+export async function recordSalesReply(db: Db, event: Row, getBody: () => Promise<string>, now: string, manual?: {inboundId:string;outboundId:string;actorId:string;evidence:string}) {
   const sender = normalizeSalesEmail(event.data?.from);
   if (!sender || !event.data?.email_id) throw new Error("INVALID_REPLY_EVENT");
   // Match only with provider thread identifiers. Sender recency is not identity evidence.
@@ -555,10 +561,16 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
   // A unique exact sender + original subject match with an explicit reply reference is
   // a candidate for operator review, not automatic thread attribution.
   const key = `${String(event.provider || "resend")}:inbound:${event.data.email_id}`;
-  const { data: existing } = checked(await db.from("sales_messages").select("id,classification,body_text,reply_to_message_id,provider_payload")
-    .eq("idempotency_key", key).maybeSingle());
+  const { data: existing } = checked(await db.from("sales_messages").select("*")
+    .eq(manual ? "id" : "idempotency_key", manual?.inboundId || key).maybeSingle());
+  if (manual) {
+    if(!existing || existing.direction!=="inbound" || existing.channel!=="email" || normalizeSalesEmail(existing.recipient)!==sender || existing.provider_message_id!==event.data.email_id || (existing.reply_to_message_id && existing.reply_to_message_id!==manual.outboundId) || manual.evidence.trim().length<12) throw new Error("RECONCILIATION_CONFLICT");
+    const {data: selected}=checked(await db.from("sales_messages").select("*").eq("id",manual.outboundId).eq("direction","outbound").maybeSingle());
+    if(!selected || selected.channel!=="email" || normalizeSalesEmail(selected.recipient)!==sender || !selected.sent_at || !(Date.parse(selected.sent_at)<=Date.parse(existing.sent_at)) || !(selected.prospect_id||selected.lead_id)) throw new Error("RECONCILIATION_INVALID_CANDIDATE");
+    prior=selected;
+  }
   // Repeated callbacks can omit headers; retain a previously verified link.
-  if (!prior && existing?.reply_to_message_id) {
+  if (existing?.reply_to_message_id) {
     const { data: linked } = checked(await db.from("sales_messages").select("*").eq("id",existing.reply_to_message_id).eq("direction","outbound").maybeSingle());
     if(linked && normalizeSalesEmail(linked.recipient)===sender)prior=linked;
   }
@@ -577,19 +589,20 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     ? (["automatic_reply","delivery_notification"].includes(subjectIntent) ? subjectIntent : unavailable ? "manual_review" : classifyReply(replyText))
     : existing.classification;
   const automatic = ["automatic_reply", "delivery_notification"].includes(classification);
-  const attribution = prior ? "provider_thread_reference" : "unmatched";
-  checked(await db.from("sales_messages").upsert({
+  const attribution = prior ? (manual || existing?.provider_payload?.attribution==="operator_confirmed" ? "operator_confirmed" : "provider_thread_reference") : "unmatched";
+  const replyMetadata={...existing?.provider_payload,attribution,references:references.length?references:existing?.provider_payload?.references||[],provider:event.provider||"resend",...(manual?{reconciledBy:manual.actorId,reconciliationEvidence:manual.evidence,reconciledAt:now}:{})};
+  if (!existing) checked(await db.from("sales_messages").upsert({
     id: salesRecordId(key), idempotency_key: key, enrollment_id: prior?.enrollment_id || null,
     prospect_id: prior?.prospect_id || null, lead_id: prior?.lead_id || null,
     direction: "inbound", channel: "email", recipient: sender,
     subject: String(event.data.subject || "Inbound email").slice(0, 500), body_text: text,
     status: "replied", sent_at: event.created_at || now, provider_message_id: event.data.email_id,
     reply_to_message_id: prior?.id || null, classification,
-    provider_payload: { attribution, references, provider: event.provider || "resend" },
+    provider_payload: replyMetadata,
   }, { onConflict: "idempotency_key", ignoreDuplicates: true }));
   if (existing && (missingBody || prior)) {
     checked(await db.from("sales_messages").update({ body_text: text, classification,
-      ...(prior ? { prospect_id: prior.prospect_id || null, lead_id: prior.lead_id || null, enrollment_id: prior.enrollment_id || null, reply_to_message_id: prior.id, provider_payload: { attribution, references, provider: event.provider || "resend" } } : {}), updated_at: now }).eq("id", existing.id));
+      ...(prior ? { prospect_id: prior.prospect_id || null, lead_id: prior.lead_id || null, enrollment_id: prior.enrollment_id || null, reply_to_message_id: prior.id, provider_payload: replyMetadata } : {}), updated_at: now }).eq("id", existing.id));
   }
 
   // A clear opt-out is actionable even without thread correlation. Never wait
@@ -622,6 +635,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     return { matched: false, classification };
   }
 
+  if(manual) checked(await db.from("sales_tasks").update({status:"dismissed",updated_at:now}).eq("task_type","reply_reconciliation").eq("status","open").contains("metadata",{messageId:event.data.email_id}));
   // Any linked inbound message pauses that contact's pending outreach. Automated
   // provider notifications are retained for review but never count as positive replies.
   if (prior.enrollment_id) await stopSalesEnrollment(db, prior.enrollment_id, automatic ? "Automated response received" : "Reply received", now);
@@ -794,7 +808,7 @@ export async function sendDirectProspectOutreach(
     // A missing CRM flag is not itself an opt-out for manually reviewed sends.
     // Preserve known withdrawals and leave automated/campaign eligibility intact.
     if (prospect.marketing_consent === false && prospect.consent_timestamp) throw new Error("CONTACT_SUPPRESSED");
-    if (!manualProspectEmail && !externalEvidence && prospect.marketing_consent !== true) throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason: "recipient_consent_missing_or_not_bound_to_address" });
+    if (!input.replyToMessageId && !manualProspectEmail && !externalEvidence && prospect.marketing_consent !== true) throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason: "recipient_consent_missing_or_not_bound_to_address" });
     const permissionBlockReason = !input.replyToMessageId && (!manualProspectEmail || externalEvidence) ? (externalEvidence
       ? salesEmailPermissionBlockReason({ ...prospect, ...externalEvidence }, new Date(now))
       : salesEmailPermissionBlockReason(prospect, new Date(now))) : null;
@@ -872,7 +886,7 @@ export async function sendDirectProspectOutreach(
     const startMs = new Date(firstMessage.sent_at || now).getTime();
     const asset = resolveProspectFollowUpAsset(contact);
     const overrides = await loadProspectEmailOverrides(db);
-    const policy=firstMessage.provider_payload?.outreachPolicy || outreachPolicy;
+    const policy=firstMessage.provider_payload?.outreachPolicy;
     const offsets=policy===PREVIEW_LED_POLICY?PREVIEW_LED_OFFSETS:[3,5,8];
     const gaps=outreachGaps(policy);
     const stages = offsets.map((day, i) => ({
@@ -974,12 +988,12 @@ export async function sendDirectProspectOutreach(
     const { data: parent } = checked(
       await db
         .from("sales_messages")
-        .select("id,prospect_id,direction")
+        .select("id,prospect_id,direction,channel,recipient,classification")
         .eq("id", input.replyToMessageId)
         .maybeSingle(),
     );
     // A reply exemption only applies to a genuine inbound message from this prospect.
-    if (!parent || parent.prospect_id !== prospect.id || parent.direction !== "inbound") {
+    if (!parent || parent.prospect_id !== prospect.id || parent.direction !== "inbound" || parent.channel !== "email" || input.channel !== "email" || normalizeSalesEmail(parent.recipient) !== email || ["unsubscribe","not_interested","automatic_reply","delivery_notification"].includes(String(parent.classification))) {
       throw new Error("OUTREACH_REPLY_CONFLICT");
     }
     replyToMessageId = parent.id;
@@ -1002,6 +1016,8 @@ export async function sendDirectProspectOutreach(
         ? createHash("sha256").update(raw.subject+"\n"+raw.body).digest("hex").slice(0,16) : "operator-edited";
     }catch{templateRevision="operator-edited";}
   }
+  const previewAsset=resolveProspectFollowUpAsset(prospect);
+  const previewShared=Boolean(input.channel==="email" && (replyToMessageId || input.templateId==="day3_design") && previewAsset?.kind==="design" && input.bodyText.includes(previewAsset.url));
   const messagePayload = {
     prospect_id: prospect.id,
     direction: "outbound",
@@ -1022,6 +1038,7 @@ export async function sendDirectProspectOutreach(
     error: null,
     updated_at: now,
     provider_payload: {
+      previewShared,
       directSend: true,
       actorId: input.actorId,
       // Server verification is separate from the original recipient consent record.
