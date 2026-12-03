@@ -133,10 +133,10 @@ export function registerPrimaryCustomDomainRoutes({
         vercelDomain,
       });
     } catch (error: any) {
-      console.error("Custom domain verify error:", error);
       if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "ACCOUNT_DISABLED", "FORBIDDEN_BUSINESS_ACCESS"].includes(error?.message)) {
         return handleAccessError(res, error);
       }
+      console.error("Custom domain verify error:", error);
       return res.status(500).json({
         error: error?.message?.includes("custom_domain_status") || error?.message?.includes("domain_dns_records")
           ? "Apply the latest Supabase migration before using custom domain checks."
@@ -178,10 +178,10 @@ export function registerPrimaryCustomDomainRoutes({
       if (updateError) throw updateError;
       return res.json({ success: true });
     } catch (error: any) {
-      console.error("Custom domain Vercel removal error:", error);
       if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "ACCOUNT_DISABLED", "FORBIDDEN_BUSINESS_ACCESS"].includes(error?.message)) {
         return handleAccessError(res, error);
       }
+      console.error("Custom domain Vercel removal error:", error);
       return res.status(500).json({ error: safeErrorMessage(error) });
     }
   });
