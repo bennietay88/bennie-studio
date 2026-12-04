@@ -123,7 +123,7 @@ export function WorkStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         <div className="s32-featured-work">
           {featured ? <>
             <StudioBrowser slug={featured.slug} liveSlug={portfolioDemoSlug(featured.slug,featured.livePreviewSlug)} title={featured.title}><PortfolioShowcaseVisual item={featured} priority /></StudioBrowser>
-            <div className="s32-featured-caption"><div><span>Sample</span><strong>{featured.title}</strong><p>{featured.category} · {featured.style}</p></div><Link to={`/case-studies/showcase/${featured.slug}`} aria-label={`Explore ${featured.title} sample`} className="text-sm font-semibold">View sample <ArrowUpRight size={18} aria-hidden="true"/></Link></div>
+            <div className="s32-featured-caption"><div><strong>{featured.title}</strong><p>{featured.category} · {featured.style}</p></div><Link to={`/case-studies/showcase/${featured.slug}`} aria-label={`Explore ${featured.title} sample`} className="text-sm font-semibold">View sample <ArrowUpRight size={18} aria-hidden="true"/></Link></div>
           </> : <div className="s32-featured-empty"><Globe2 size={32} aria-hidden="true"/><p>Website samples will appear here when published.</p></div>}
         </div>
       </div>

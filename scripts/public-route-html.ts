@@ -26,13 +26,38 @@ export function withPublicFirstPaint(html: string, pathname: string) {
     .replace(/<div\s+id="root"\s*><\/div>/, shell + '<div id="root"></div>');
 }
 
+
+// Refresh crawler-visible prices using the same public catalogue consumed by checkout.
+// If the catalogue is unavailable or malformed, fail closed rather than advertise stale rates.
+const htmlPriceSection = /<section id="public-html-pricing"[^>]*>[\s\S]*?<\/section>/;
+async function currentPublicPricingHtml() {
+  const names = ["Managed Website", "Website Growth", "Growth Partner"];
+  const slugs = ["managed-website", "website-growth", "growth-partner"];
+  const wrapper = (body: string) => '<section id="public-html-pricing" style="max-width:1080px;margin:32px auto;padding:24px;font:16px/1.6 system-ui,sans-serif;color:#172033"><h2>Managed website plans</h2>' + body + '</section>';
+  try {
+    const response = await fetch("https://app.bennietay.com/api/public/pricing?market=INTL", { signal: AbortSignal.timeout(8000), cache: "no-store" });
+    if (!response.ok) throw new Error("Pricing unavailable");
+    const data = await response.json();
+    const cards = slugs.map((slug, index) => {
+      const price = data.products?.find((product: {slug:string}) => product.slug === slug)?.price;
+      if (price?.currency !== "USD" || price.recurringConfigStatus !== "live" || price.monthlyConfigured !== true || !Number.isFinite(price.setupFee) || price.setupFee < 0 || !Number.isFinite(price.monthlyPrice) || price.monthlyPrice < 0 || !Number.isInteger(price.minimumTermMonths) || price.minimumTermMonths < 0) throw new Error("Unverified pricing");
+      const money = (value:number) => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(value);
+      const term = price.minimumTermMonths === 0 ? "Month-to-month (no minimum initial term)" : price.minimumTermMonths + "-month initial term";
+      return '<article style="border:1px solid #dce2e8;padding:20px"><h3>'+ names[index] +'</h3><p><strong>USD '+money(price.monthlyPrice)+'/month</strong></p><p>USD '+money(price.setupFee)+' setup · '+term+'</p></article>';
+    }).join("");
+    return wrapper('<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px">'+cards+'</div><p>USD, before tax. Confirm current rates at checkout. No leads, rankings or sales are guaranteed.</p><p><a href="/pricing">Compare plan scope</a></p>');
+  } catch {
+    return wrapper('<p>Current prices could not be verified. <a href="/pricing">Check the live pricing page</a> before ordering.</p><p>No leads, rankings or sales are guaranteed.</p>');
+  }
+}
+
 export function publicRouteHtml(): Plugin {
   return {
     name: "public-route-html",
     apply: "build",
     generateBundle: {
       order: "post",
-      handler(_, bundle) {
+      async handler(_, bundle) {
         // Homepage crawler HTML and the generic SPA shell are distinct assets.
         // The guarded startup script requests the hero only on the platform homepage.
         const home = bundle["index.html"];
@@ -42,9 +67,13 @@ export function publicRouteHtml(): Plugin {
           home.source = String(home.source).replace('src="/public-start.js"', 'src="/public-start.js" data-bt-home-module="/' + homeModule.fileName + '"');
         }
         if (!home || home.type !== "asset") throw Error("Missing built homepage");
+        const pricingHtml = await currentPublicPricingHtml();
+        home.source = String(home.source).replace(htmlPriceSection, () => pricingHtml);
+        const pricingPage = bundle["pricing/index.html"];
+        if (pricingPage?.type === "asset") pricingPage.source = String(pricingPage.source).replace(htmlPriceSection, () => pricingHtml);
         // Preserve the hidden startup markup for existing private-route loading
         // behavior, but never send homepage-specific SEO to unrelated routes.
-        const shell = String(home.source).replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, head => head
+        const shell = String(home.source).replace(htmlPriceSection, "").replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, head => head
           .replace(/<title>[\s\S]*?<\/title>/i, "<title>Bennie Studio</title>")
           .replace(/<meta\s+(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi, "")
           .replace(/<link\s+rel="canonical"[^>]*>/gi, "")

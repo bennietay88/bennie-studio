@@ -38,7 +38,7 @@ function PortfolioConceptFallback({item}:{item:PortfolioItem}) {
         <span className="portfolio-concept-art-caption">{item.style}</span>
       </div>
     </div>
-    <div className="portfolio-concept-footer"><span>EXPLORATORY WEBSITE DIRECTION</span><span>SAMPLE</span></div>
+    <div className="portfolio-concept-footer"><span>EXPLORATORY WEBSITE DIRECTION</span></div>
   </div>;
 }
 
@@ -67,7 +67,7 @@ export function PortfolioShowcaseVisual({ item, compact = false, priority = fals
       onError={() => setFailure({ signature, index: index + 1 })}
       className={`block w-full object-cover object-top ${compact ? "aspect-[8/5]" : "aspect-[8/5]"}`}
     /> : <PortfolioConceptFallback item={item}/>}
-    {<span className="absolute left-3 top-3 rounded bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-900 shadow-sm">Sample</span>}
+    <span className="absolute left-3 top-3 rounded bg-white px-3 py-1.5 text-xs font-bold tracking-wide text-slate-900 shadow-sm">Sample</span>
   </div>;
 }
 

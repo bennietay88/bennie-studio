@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { HOME_SEO_TITLE, preferShortStudioTitle } from "../lib/publicSeoTitles";
+import { HOME_SEO_TITLE } from "../lib/publicSeoTitles";
 import {
   ArrowRight,
   Check,
@@ -21,7 +21,6 @@ import { ConversionHomepage } from "./ConversionHomepage";
 import "../styles/homepageEditorialPolish.css";
 import "../styles/homepageSecondPass.css";
 import { usePublishedPlatformCms } from "../lib/platformSiteCms";
-import { PlatformCmsSections } from "./PlatformCmsSections";
 import { getPublicSiteConfig } from "../lib/publicSiteConfigCache";
 import {
   notifyTrackingConsentChanged,
@@ -34,13 +33,6 @@ import {
 
 type Consent = SalesTrackingConsent;
 
-const faqs = [
-  ["What do I pay to get started?", "The first payment is setup plus the first month of service. The pricing step shows your selected plan, market currency, due-today amount and billing terms before checkout."],
-  ["What happens after launch?", "Your plan continues to cover managed hosting, maintenance and its stated update allowance. Higher tiers include additional conversion, local SEO and growth work."],
-  ["Who approves the website before it goes live?", "Bennie Studio reviews the build, then you review and approve it before publication. Your plan covers hosting, maintenance and the stated update allowance after launch."],
-  ["What if I cancel or move my website?", "Your domain and supplied business assets remain yours. Review the plan's initial term, cancellation notice and handover options in the written terms before checkout."],
-  ["Can I see a direction before buying?", "Yes. The free preview is an illustrative starting direction, not the finished paid website. No card is required."],
-];
 
 
 
@@ -72,7 +64,7 @@ export default function BrandLedLandingPage() {
     }
     void import("../lib/supabase").then(({supabase}) => supabase
       .from("customer_testimonials")
-      .select("id,title,customer_name,company,testimonial,result_summary,result_metrics,date_approved")
+      .select("id,title,customer_name,company,testimonial,date_approved")
       .in("id", approvedIds)
       .eq("publish_status", "published")
       .eq("consent_status", "approved")
@@ -192,7 +184,7 @@ export default function BrandLedLandingPage() {
                     <article key={proof.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-7">
                       <p className="text-lg leading-8 !text-[#0F172A]">“{proof.testimonial}”</p>
                       <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-[#E2E8F0] pt-5">
-                        <div><p className="font-semibold !text-[#0F172A]">{proof.customer_name || "Customer"}</p><p className="mt-1 text-sm !text-[#475569]">{proof.company || proof.title || proof.result_summary}</p></div>
+                        <div><p className="font-semibold !text-[#0F172A]">{proof.customer_name || "Customer"}</p><p className="mt-1 text-sm !text-[#475569]">{proof.company || proof.title}</p></div>
                       </div>
                     </article>
                   ))}
@@ -246,7 +238,7 @@ export default function BrandLedLandingPage() {
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm font-semibold">
               <Link to="/pricing" className="text-[#1D4ED8] underline underline-offset-4 hover:text-[#1741ed]">Compare full plan scope</Link>
-              <Link to="/generate-preview" onClick={() => trackPublicEvent({ eventType: "sales_cta_clicked", label: "Pricing section free preview", target: "/generate-preview" })} className="text-[#1D4ED8] underline underline-offset-4 hover:text-[#1741ed]">Get a free website direction</Link>
+
             </div>
           </div>
         </section>

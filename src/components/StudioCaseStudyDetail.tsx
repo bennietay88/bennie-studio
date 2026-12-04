@@ -56,11 +56,11 @@ export default function StudioCaseStudyDetail() {
           <Link to="/examples" className="c27-quiet"><ArrowLeft size={16}/> All examples</Link>
           <div className="mt-10 max-w-4xl">
             <div>
-              <p className="sfn-study-kicker">{study.category} / {study.style} / SAMPLE</p>
+              <p className="sfn-study-kicker">{study.category} / {study.style}</p>
               <h1 data-testid="study-title" className="c27-major mt-5">{study.title}</h1>
               {study.headline&&study.headline!==study.title&&<p data-testid="study-subtitle" className="mt-4 text-xl font-semibold leading-snug sm:text-2xl">{study.headline}</p>}
               <p className="mt-6 text-base leading-8 text-[#525b66]">{study.challenge}</p>
-              <p className="mt-3 text-sm font-medium text-[#566273]">Sample</p>
+              <span className="mt-3 inline-block rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">Sample</span>
               <div className="mt-8 flex flex-wrap gap-4">
                 {previewPath && <Link to={previewPath} className="c27-button" onClick={() => trackPublicEvent({eventType:"showcase_live_preview_clicked",label:study.title,target:previewPath,metadata:{showcase:study.slug}})}>Explore interactive demo <ArrowUpRight size={18}/></Link>}
                 <Link to={"/generate-preview?industry=" + encodeURIComponent(study.industry)} className={previewPath ? "c27-quiet" : "c27-button"}>Get a preview for my business <ArrowRight size={16}/></Link>
