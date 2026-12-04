@@ -160,6 +160,10 @@
       "dest": "/resources/$1/index.html"
     },
     {
+      "src": "^/portfolio/sample/dental/?$",
+      "dest": "/portfolio/sample/dental/index.html"
+    },
+    {
       "src": "^/$",
       "dest": "/index.html"
     },

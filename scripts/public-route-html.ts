@@ -3,7 +3,7 @@ import { RESOURCE_ARTICLES } from "../src/content/resources";
 import { findOwnSalesSeoPage } from "../src/constants/ownSalesSeoPages";
 import { COMPARISON_GUIDES } from "../src/content/comparisonGuides";
 import { DEFAULT_PORTFOLIO_ITEMS } from "../src/lib/portfolioCatalog";
-import { portfolioSeoTitle, PERSONAL_PROFILE_SEO_TITLE, PERSONAL_PROFILE_SEO_DESCRIPTION } from "../src/lib/publicSeoTitles";
+import { portfolioSeoTitle, PERSONAL_PROFILE_SEO_TITLE, PERSONAL_PROFILE_SEO_DESCRIPTION, DENTAL_SAMPLE_SEO } from "../src/lib/publicSeoTitles";
 
 function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -53,6 +53,7 @@ export function publicRouteHtml(): Plugin {
         const template = bundle["resources/index.html"];
         if (!template || template.type !== "asset") throw Error("Missing built resources entry");
         const pages = [
+          DENTAL_SAMPLE_SEO,
           { path: "/personal-profile", title: PERSONAL_PROFILE_SEO_TITLE, description: PERSONAL_PROFILE_SEO_DESCRIPTION },
           ...DEFAULT_PORTFOLIO_ITEMS.filter(item => item.published).map(item => ({
             path: "/case-studies/showcase/" + item.slug,

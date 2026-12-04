@@ -42,3 +42,9 @@ export function portfolioSeoTitle(slug: string, title: string): string {
   return (kept.length ? kept.join(" ") + " Website" : "Website Design Portfolio") + brand;
 }
 export const PERSONAL_PROFILE_SEO_DESCRIPTION = "Get a professional personal website for consultants, creatives and independent professionals, with managed design, hosting and ongoing care.";
+
+export const DENTAL_SAMPLE_SEO = {
+  path: "/portfolio/sample/dental",
+  title: "SmileHaus Dental Clinic | Concept Case Study",
+  description: "Dental clinic website demo for Kuala Lumpur with treatment pages, WhatsApp booking, patient FAQs, dentist trust sections, and local SEO-ready content.",
+} as const;

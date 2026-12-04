@@ -6,6 +6,7 @@
 import React from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { DENTAL_SAMPLE_SEO } from "../lib/publicSeoTitles";
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,8 +34,7 @@ const samples = {
     challenge: "Patients need treatment clarity, practitioner reassurance, and location confidence before they are ready to book.",
     strategy: "Organise treatments in plain language, build dentist trust, answer common questions, and keep WhatsApp booking visible throughout the journey.",
     intendedOutcome: "Turn treatment research into better-informed appointment enquiries.",
-    metaDescription:
-      "Dental clinic website demo for Kuala Lumpur with treatment pages, WhatsApp booking, patient FAQs, dentist trust sections, and local SEO-ready content.",
+    metaDescription: DENTAL_SAMPLE_SEO.description,
     image:
       "/brand-template-preview.svg",
     accent: "text-cyan-700",
@@ -251,6 +251,7 @@ export default function WaasSamplePage() {
     <div className="brand-public min-h-screen bg-[#f8f8f5] text-[#15191f]">
       <Helmet>
         <title>{sample.name} | Concept Case Study</title>
+        {requestedSample === "dental" && <link rel="canonical" href={"https://app.bennietay.com" + DENTAL_SAMPLE_SEO.path} />}
         <meta
           name="description"
           content={sample.metaDescription}
