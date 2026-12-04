@@ -136,11 +136,11 @@ export default function BrandLedLandingPage() {
     <div className={"brand-public min-h-screen overflow-x-hidden bg-[#f6f7fb] text-[#10131c]" + (showCookieBanner ? " c27-cookie-present" : "")}>
       <Helmet>
         <title>{HOME_SEO_TITLE}</title>
-        <meta name="description" content={"Managed websites for renovation contractors. Showcase your projects, make quote requests easy and get ongoing website care. See a free website preview."} />
+        <meta name="description" content={"Professional managed websites for businesses. Website design, hosting and ongoing care with transparent pricing. See your free website preview."} />
         {pageCms?.noIndex && <meta name="robots" content="noindex,nofollow" />}
         <link rel="canonical" href={pageCms?.canonicalUrl || "https://app.bennietay.com/"} />
         <meta property="og:title" content={HOME_SEO_TITLE} />
-        <meta property="og:description" content={"Managed websites for renovation contractors. Showcase your projects, make quote requests easy and get ongoing website care. See a free website preview."} />
+        <meta property="og:description" content={"Professional managed websites for businesses. Website design, hosting and ongoing care with transparent pricing. See your free website preview."} />
         <meta property="og:type" content="website" />
         <meta property="og:image" content={pageCms?.ogImage || "https://app.bennietay.com/og-preview.svg"} />
         <meta name="twitter:card" content="summary_large_image" />
@@ -244,11 +244,11 @@ export default function BrandLedLandingPage() {
         </section>
 
 
-        <section className="brand-shell py-12"><h2 className="text-2xl font-semibold">How it works</h2><div className="mt-5 grid gap-4 sm:grid-cols-3">{[["1. Share your business","Tell us about your renovation services."],["2. Review your free preview","Choose your plan and confirm the scope."],["3. Approve and launch","We build, host and maintain the agreed website."]].map(([title,copy])=><div key={title} className="rounded-lg border border-slate-200 bg-white p-5"><h3 className="font-semibold">{title}</h3><p className="mt-2 text-sm text-slate-600">{copy}</p></div>)}</div></section>
+        <section className="brand-shell py-12"><h2 className="text-2xl font-semibold">How it works</h2><div className="mt-5 grid gap-4 sm:grid-cols-3">{[["1. Share your business","Tell us about your business and what you want your website to achieve."],["2. Review your free preview","Choose your plan and confirm the scope."],["3. Approve and launch","We build, host and maintain the agreed website."]].map(([title,copy])=><div key={title} className="rounded-lg border border-slate-200 bg-white p-5"><h3 className="font-semibold">{title}</h3><p className="mt-2 text-sm text-slate-600">{copy}</p></div>)}</div></section>
         <section className="brand-shell py-12"><div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8"><h2 className="text-2xl font-semibold">What you keep</h2><ul className="mt-4 space-y-2 text-slate-700"><li>Your domain</li><li>Your supplied content, logos and images, subject to third-party rights</li><li>A portable static website export available in your account before your service ends</li></ul><p className="mt-4 text-sm text-slate-600">Platform code and proprietary tools are not included. Dynamic features must be reconnected when moving. <Link to="/terms" className="underline">Read the terms</Link>.</p></div></section>
-        <section className="brand-shell py-6"><p className="text-sm text-slate-600">Not in renovation? <Link to="/services" className="underline">See websites for other industries.</Link></p></section>
+        <section className="brand-shell py-6"><p className="text-sm text-slate-600">For small businesses, professional practices, growing companies and independent professionals. <Link to="/services" className="underline">Explore our website services.</Link></p></section>
 
-        <section className="c26-close"><div className="brand-shell"><div><h2>See your renovation website before you commit.</h2></div><div><button type="button" onClick={()=>go("/generate-preview?industry=contractor","Homepage closing preview")}>See my free website preview <ArrowRight size={18}/></button></div></div></section>
+        <section className="c26-close"><div className="brand-shell"><div><h2>See your new website before you commit.</h2></div><div><button type="button" onClick={()=>go("/generate-preview","Homepage closing preview")}>See my free website preview <ArrowRight size={18}/></button></div></div></section>
       </main>
 
       <PublicSiteFooter

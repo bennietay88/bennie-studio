@@ -104,7 +104,7 @@ export function WorkStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   const filtered = published.filter(item=>(industry==="all"||item.category===industry)
     &&(style==="all"||item.style===style)
     &&(!search.trim()||[item.title,item.category,item.style,item.headline].join(" ").toLowerCase().includes(search.trim().toLowerCase())));
-  const featured = published.find(item=>item.slug==="renovation-contractor") || published.find(item=>item.featured) || published[0] || null;
+  const featured = published.find(item=>item.featured) || published[0] || null;
   const hasFilter = industry!=="all"||style!=="all"||Boolean(search.trim());
   const clear = ()=>{setIndustry("all");setStyle("all");setSearch("");};
   return <div className="s32-page s32-work-page" data-testid="editorial-work-page">

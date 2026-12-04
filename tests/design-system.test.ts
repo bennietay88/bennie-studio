@@ -56,9 +56,10 @@ test("public brand uses product-led positioning guardrails", async () => {
   ]);
 
   assert.match(homepage, /<ConversionHomepage onCta=\{go\}/);
-  assert.match(conversionHomepage, /Managed websites for renovation contractors/);
-  assert.match(conversionHomepage, /make quote requests easy/);
-  assert.match(conversionHomepage, /renovation-contractor/);
+  assert.match(conversionHomepage, /Professional websites\. Fully managed\./);
+  assert.match(conversionHomepage, /focus on running your business/);
+  for (const slug of ["professional-advisory","dental-clinic","tuition-centre","renovation-contractor"]) assert.ok(conversionHomepage.includes(slug));
+  assert.doesNotMatch(conversionHomepage + homepage, /generate-preview\?industry=contractor|Not in renovation|websites for renovation contractors/i);
   assert.doesNotMatch(conversionHomepage, /guaranteed (leads|rankings|sales)/i);
   assert.match(conversionHomepage, /No card required/);
   assert.match(homepage, /id="plans"/);

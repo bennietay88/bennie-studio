@@ -1,6 +1,6 @@
 // Public marketing title budget is an editorial target, not a Google limit.
 export const STUDIO_TITLE_MAX = 60;
-export const HOME_SEO_TITLE = "Renovation Contractor Websites | Bennie Studio";
+export const HOME_SEO_TITLE = "Managed Business Websites | Bennie Studio";
 export const PERSONAL_PROFILE_SEO_TITLE = "Personal Profile Website Design | Bennie Studio";
 const PORTFOLIO_TITLE_PREFIXES: Record<string, string> = {
   "dental-clinic": "Dental Clinic Website Design",

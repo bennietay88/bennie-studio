@@ -23,6 +23,11 @@
     if (heroImage) {
       heroImage.fetchPriority = "high";
       heroImage.src = heroImage.getAttribute("data-bt-home-src");
+      shell.querySelectorAll("img[data-bt-home-src]").forEach(function (image) {
+        if (image === heroImage) return;
+        image.loading = "lazy";
+        image.src = image.getAttribute("data-bt-home-src");
+      });
     }
   }
   // The generated homepage module is requested before React boots, only on the actual homepage.
