@@ -15,21 +15,6 @@
   } catch (_) {}
   document.documentElement.setAttribute("data-bt-public-start", "");
   shell.hidden = false;
-  // The shared index.html also serves private and customer-domain paths. Keep
-  // the large, high-priority study image off those pages; request it only after
-  // the platform homepage has passed the host, path, and maintenance checks.
-  if (actualPath === "/") {
-    var heroImage = shell.querySelector("img[data-bt-home-src]");
-    if (heroImage) {
-      heroImage.fetchPriority = "high";
-      heroImage.src = heroImage.getAttribute("data-bt-home-src");
-      shell.querySelectorAll("img[data-bt-home-src]").forEach(function (image) {
-        if (image === heroImage) return;
-        image.loading = "lazy";
-        image.src = image.getAttribute("data-bt-home-src");
-      });
-    }
-  }
   // The generated homepage module is requested before React boots, only on the actual homepage.
   if (actualPath === "/") {
     var entry = document.currentScript && document.currentScript.getAttribute("data-bt-home-module");

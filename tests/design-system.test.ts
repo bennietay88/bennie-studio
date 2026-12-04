@@ -57,8 +57,9 @@ test("public brand uses product-led positioning guardrails", async () => {
 
   assert.match(homepage, /<ConversionHomepage onCta=\{go\}/);
   assert.match(conversionHomepage, /Websites that <em>earn trust\.<\/em>/);
-  assert.match(conversionHomepage, /make your business easier to trust/);
-  for (const section of ["StudioSignatureStage","StudioSelectedWork","StudioComparisonDemo","StudioProcessTimeline"]) assert.ok(conversionHomepage.includes("<"+section));
+  assert.match(conversionHomepage, /make enquiries easier/);
+  for (const section of ["ManagedWebsiteVisual","StudioProcessTimeline"]) assert.ok(conversionHomepage.includes("<"+section));
+  assert.doesNotMatch(conversionHomepage, /StudioSignatureStage|StudioSelectedWork|StudioComparisonDemo|STUDIO_SHOWCASES/);
   assert.doesNotMatch(conversionHomepage + homepage, /generate-preview\?industry=contractor|Not in renovation|websites for renovation contractors/i);
   assert.doesNotMatch(conversionHomepage, /guaranteed (leads|rankings|sales)/i);
   assert.match(conversionHomepage, /No card required/);

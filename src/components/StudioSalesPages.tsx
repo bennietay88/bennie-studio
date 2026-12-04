@@ -1,9 +1,7 @@
 import "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, Globe2, MonitorSmartphone, ShieldCheck } from "lucide-react";
-import { STUDIO_SHOWCASES } from "./StudioCaseStudyDetail";
-import { StudioConceptCanvas } from "./StudioCreativeShowcase";
-import { useStudioShowcaseCatalog } from "../lib/studioShowcaseCms";
+import { ManagedWebsiteVisual } from "./ManagedWebsiteVisual";
 import type { PlatformCmsPage } from "../lib/platformSiteCms";
 import { Pricing } from "./Pricing";
 import { StudioEmailOptIn } from "./StudioEmailOptIn";
@@ -35,8 +33,6 @@ const websiteItems=[
 ] as const;
 
 export function ServicesSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
- const showcase=useStudioShowcaseCatalog(STUDIO_SHOWCASES).slice(0,3);
- const heroShowcase=showcase.find(study=>study.slug==="renovation-contractor") || STUDIO_SHOWCASES[1];
  return <main id="main-content" className="bs-sales bs-sales-services s31-sales">
   <section className="s28-hero s28-services-hero s31-services-hero" aria-labelledby="s28-services-title">
    <div className="brand-shell s28-services-layout">
@@ -51,20 +47,12 @@ export function ServicesSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
      </div>
      <p className="s28-tiny-note"><Check size={14}/> Free initial direction. No card required. No obligation to proceed.</p>
     </div>
-    <div className="s28-services-art s28-services-showcase-art">
-     <div className="s28-services-art-top"><span>THE WORK / 001</span><span>DESIGN → ENQUIRY</span></div>
-     <div className="s28-services-preview-frame">
-      <div className="s28-services-preview-browser"><span>app.bennietay.com</span><span>RENOVATION / WEBSITE CONCEPT</span></div>
-      <StudioConceptCanvas slug={heroShowcase.slug} />
-      <div className="s28-services-preview-caption"><span>Service pages · Project gallery</span><span>Quote request</span></div>
-     </div>
-     <div className="s28-art-caption"><span>Sample</span><span>Built around the enquiry journey</span></div>
-    </div>
+    <ManagedWebsiteVisual />
    </div>
   </section>
 
   <section className="s28-strip" aria-label="Website service overview"><div className="brand-shell">
-    <span>DESIGNED FOR SERVICE BUSINESSES</span><div><MonitorSmartphone size={18}/> Responsive website design</div><div><Globe2 size={18}/> Build & technical launch</div><div><ShieldCheck size={18}/> Managed hosting & support</div>
+    <span>DESIGNED FOR BUSINESSES</span><div><MonitorSmartphone size={18}/> Responsive website design</div><div><Globe2 size={18}/> Build & technical launch</div><div><ShieldCheck size={18}/> Managed hosting & support</div>
    </div></section>
 
   <section className="s31-outcomes" aria-labelledby="s31-outcomes-title">
@@ -72,8 +60,7 @@ export function ServicesSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
     <div className="s31-outcome-lead">
      <span className="s31-eyebrow">The outcome we're working toward</span>
      <h2 id="s31-outcomes-title">Make it easy to understand your business—and easier to enquire.</h2>
-     <p>Good design should do more than look polished. Your customers should know what you offer, why they can trust you, and how to take the next step.</p>
-     <Link to="/examples" className="s28-text-link" onClick={salesLink("Services relevant examples","/examples")}>See how different businesses are presented <ArrowUpRight size={17}/></Link>
+     <p>Help customers understand your offer, trust your business and take the next step.</p>
     </div>
     <div className="s31-outcome-stack">
      {[
@@ -93,16 +80,11 @@ export function ServicesSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
    </div>
   </section>
 
-  <section className="s28-work brand-shell" aria-labelledby="s28-work-title">
-   <div className="s28-intro-grid"><div><h2 id="s28-work-title">Different businesses need different websites.</h2></div><div><p>Explore website directions produced from the actual templates inside Bennie Studio. </p><Link to="/examples" className="s28-text-link">All website examples <ArrowUpRight size={17}/></Link></div></div>
-   <div className="s28-website-grid">{showcase.map(study=><article key={study.slug}><StudioConceptCanvas slug={study.slug} compact /><div className="s28-showcase-copy"><span>{study.category} / Sample</span><h3>{study.headline}</h3><p>{study.goal}</p><Link to={"/case-studies/showcase/"+study.slug} onClick={salesLink("Services case study "+study.slug,"/case-studies/showcase/"+study.slug)}>See design decisions <ArrowUpRight size={17}/></Link></div></article>)}</div>
-   <p className="s28-showcase-disclaimer">Design studies rendered from existing product templates. Hypothetical business scenarios; not real client projects or measured commercial outcomes.</p>
-  </section>
 
   <section className="s31-services-close">
    <div className="brand-shell s31-services-close-layout">
     <div><p className="s31-eyebrow">Start without a commitment</p><h2>See a direction for your business before choosing a plan.</h2></div>
-    <div><p>Share what your business does. Explore a preliminary website direction at no cost, then review setup, monthly pricing and the exact delivery scope only if you're ready.</p>
+    <div><p>See a free preview, then choose your plan and confirm the scope.</p>
      <Link to="/generate-preview" onClick={salesLink("Services final preview","/generate-preview")} className="s28-button">Get your free website preview <ArrowUpRight size={18}/></Link>
      <p className="s31-quiet-note">No card required for the preview.</p>
     </div>
@@ -153,7 +135,7 @@ export function PricingSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
      <div className="s31-optin-form"><StudioEmailOptIn sourcePage="/pricing" title="Get the free website checklist" description="Occasional practical website advice. Signing up is optional and unrelated to requesting a free preview." /></div>
     </details>
   </section>
-  <section className="brand-shell py-12"><div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8"><h2 className="text-2xl font-semibold">What you keep</h2><ul className="mt-4 space-y-2 text-slate-700"><li>Your domain</li><li>Your supplied content, logos and images, subject to third-party rights</li><li>A portable static website export available in your account before your service ends</li></ul><p className="mt-4 text-sm text-slate-600">Platform code and proprietary tools are not included. Dynamic features must be reconnected when moving. <Link to="/terms" className="underline">Read the terms</Link>.</p></div></section>
+  <section className="brand-shell py-12" aria-labelledby="website-ownership"><div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8"><h2 id="website-ownership" className="text-2xl font-semibold">What you keep</h2><div className="mt-5 grid gap-4 sm:grid-cols-3"><div><h3 className="font-semibold">Your domain</h3><p className="mt-1 text-sm text-slate-600">You keep control of your domain.</p></div><div><h3 className="font-semibold">Your content</h3><p className="mt-1 text-sm text-slate-600">Your supplied content, logos and images, subject to third-party rights.</p></div><div><h3 className="font-semibold">Your website export</h3><p className="mt-1 text-sm text-slate-600">Download a portable static website from your account before your service ends.</p></div></div><p className="mt-5 text-sm text-slate-600">Platform code and proprietary tools are not included. Dynamic features must be reconnected when moving. <Link to="/terms" className="underline">Read the terms</Link>.</p></div></section>
   <SalesFaqs questions={pricingFaqs} heading="Understand your plan before committing." />
   <section className="s28-pricing-end"><div className="brand-shell"><h2>{cmsPage?.finalCtaTitle || <>Start by seeing what your <em>business could look like.</em></>}</h2><p>{cmsPage?.finalCtaDescription || "The first direction is free. Review it before choosing whether a managed website makes sense."}</p><div className="flex flex-wrap items-center gap-5"><Link to={cmsPage?.primaryCtaHref || "/generate-preview"} onClick={salesLink("Pricing bottom free preview",cmsPage?.primaryCtaHref || "/generate-preview")} className="s28-button s28-button-white">{cmsPage?.primaryCtaLabel || "Get your free website preview"} <ArrowUpRight size={18}/></Link><Link to="/book-demo" onClick={salesLink("Pricing bottom consult","/book-demo")} className="s28-text-link">Prefer to speak first? <ArrowRight size={17}/></Link></div></div></section>
  </main>

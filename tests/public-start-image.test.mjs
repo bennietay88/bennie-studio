@@ -14,15 +14,14 @@ function runStartup({hostname="app.bennietay.com",pathname="/",maintenance=false
  vm.runInNewContext(startup,{document,location:{hostname,pathname},sessionStorage:{getItem:()=>JSON.stringify({maintenanceMode:maintenance})}});
  return {attributes,appended,images,shell};
 }
-test("homepage featured sample has reserved image size and no parser-discovered source",()=>{
- assert.equal(tags.length,1);
- assert.equal(new Set(tags.map(t=>t[1])).size,1);
- for(const [tag] of tags){assert.doesNotMatch(tag,/\ssrc=/i);assert.match(tag,/width="640"/);assert.match(tag,/height="480"/);}
+test("homepage service visual contains no sample image requests",()=>{
+ assert.equal(tags.length,0);
+ assert.match(html,/YOUR WEBSITE, TAKEN CARE OF/);
+ assert.doesNotMatch(html,/flagship-renovation|data-bt-home-src/);
 });
-test("platform homepage prioritizes its featured sample",()=>{
+test("platform homepage reveals service visual and preloads only its module",()=>{
  const {attributes,appended,images,shell}=runStartup();
- assert.equal(shell.hidden,false);assert.equal(images[0].fetchPriority,"high");assert.deepEqual(images.map(i=>i.src),tags.map(t=>t[1]));
- for(const i of images.slice(1)){assert.equal(i.loading,"lazy");assert.equal(i.fetchPriority,"auto");}
+ assert.equal(shell.hidden,false);assert.equal(images.length,0);
  assert.equal(attributes.has("data-bt-public-start"),true);assert.equal(appended.length,1);
 });
 test("dashboard never requests homepage samples or module",()=>{
