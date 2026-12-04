@@ -1,3 +1,4 @@
+import { normalizeLegacyMarketingUrl } from "./src/lib/legacyMarketingUrl.js";
 import { matchWebsiteRedirect } from "./src/lib/websiteRedirects.js";
 import { SECONDARY_SITE_ROUTE_FIELDS, secondaryDomainFailure, type SecondaryRouteRow } from "./src/lib/secondarySiteRouting.js";
 import { choosePrimaryWebsite } from "./src/lib/primaryWebsite.js";
@@ -133,6 +134,10 @@ export default async function middleware(request: Request) {
   const host = normalizeDomainInput(request.headers.get("host") || url.hostname);
 
   if (!host || getPlatformHosts(process.env as Record<string, string | undefined>).has(host)) {
+    if (host === "app.bennietay.com" && (request.method === "GET" || request.method === "HEAD")) {
+      const target = normalizeLegacyMarketingUrl(url);
+      if (target) return Response.redirect(target, 308);
+    }
     return next();
   }
 
