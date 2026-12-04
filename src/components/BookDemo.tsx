@@ -271,7 +271,7 @@ export default function BookDemo() {
     <div className="brand-public min-h-screen bg-[#f6f7fb] text-[#141821]">
       <Helmet>
         <title>{isGrowthPartner ? "Book a Website Growth Partner Consultation | Bennie Studio" : "Book a Website Consultation | Bennie Studio"}</title>
-        <meta name="description" content={isGrowthPartner ? "Book a Website Growth Partner consultation to scope conversion priorities, landing pages, local SEO expansion, traffic, and ongoing growth work." : "Book a focused review of your website, offer and enquiry path with Bennie Studio."} />
+        <meta name="description" content={isGrowthPartner ? "Book a Website Growth Partner consultation to scope conversion priorities, landing pages, local SEO expansion, traffic, and ongoing growth work." : "Book a website consultation with Bennie Studio to discuss your business goals, website requirements, managed service options, scope and costs."} />
         <link rel="canonical" href="https://app.bennietay.com/book-demo" />
       </Helmet>
       <PublicSiteHeader />

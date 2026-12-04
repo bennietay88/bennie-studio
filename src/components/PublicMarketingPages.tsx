@@ -89,7 +89,7 @@ const PublicWebsiteRenderer = React.lazy(() =>
 const pageMeta: Record<PublicPageKind, { title: string; description: string }> = {
   services: {
     title: "Website Design, Hosting & Support | Bennie Studio",
-    description: "Get a professional business website designed, built, hosted and maintained under one managed plan.",
+    description: "Get a professional business website designed, built, hosted and maintained under one managed plan. Explore services, pricing and ongoing support.",
   },
   about: {
     title: "Your Managed Website Partner | Bennie Studio",
@@ -3158,12 +3158,12 @@ export default function PublicMarketingPages() {
     <div className="brand-public c27-no-template-look min-h-screen bg-[#f8f8f5] text-[#141821]">
       <Helmet>
         <title>{pageCms?.seoTitle || meta.title}</title>
-        <meta name="description" content={pageCms?.seoDescription || meta.description} />
+        <meta name="description" content={(pageKind === "services" && (pageCms?.seoDescription?.trim().length ?? 0) < 110 ? meta.description : pageCms?.seoDescription) || meta.description} />
         <link rel="canonical" href={isPrivateReview ? "https://app.bennietay.com/website-audit" : (pageCms?.canonicalUrl || `https://app.bennietay.com${location.pathname === "/" ? "/" : location.pathname.replace(/\/$/, "")}`)} />
         {(isPrivateReview || pageCms?.noIndex) && <meta name="robots" content="noindex,nofollow" />}
         {isPrivateReview && <meta name="referrer" content="no-referrer" />}
         <meta property="og:title" content={pageCms?.seoTitle || meta.title} />
-        <meta property="og:description" content={pageCms?.seoDescription || meta.description} />
+        <meta property="og:description" content={(pageKind === "services" && (pageCms?.seoDescription?.trim().length ?? 0) < 110 ? meta.description : pageCms?.seoDescription) || meta.description} />
         {pageCms?.ogImage && <meta property="og:image" content={pageCms.ogImage} />}
       </Helmet>
       <PublicSiteHeader />
