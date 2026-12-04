@@ -26,6 +26,6 @@ test("shared interactions remain accessible, editable, and available to generate
   assert.match(renderer,/!beforeImageUrl \|\| !afterImageUrl/);
   assert.match(renderer,/<InteractiveProcessTimeline/);
   assert.match(component,/export function StudioComparisonDemo\(/);
-  assert.doesNotMatch(home,/<StudioComparisonDemo/); // customer editor retains comparison, sales homepage does not
+  assert.match(home,/<StudioComparisonDemo/); // interactive comparison remains visible on the homepage
   assert.match(layer,/Math.min\(5, Math.max\(-5,value\)\)/);
 });

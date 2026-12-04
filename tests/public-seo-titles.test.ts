@@ -84,6 +84,7 @@ test("homepage and pricing HTML use verified checkout catalogue and fail closed 
   assert.match(html, /Websites that <em>earn trust\.<\/em>/);
   assert.doesNotMatch(html, /generate-preview\?industry=contractor|websites for renovation contractors/i);
   assert.match(html, /href="\/examples"/);
-  assert.match(html, /YOUR WEBSITE, TAKEN CARE OF/);
-  assert.doesNotMatch(html, /data-bt-home-src|flagship-renovation|case-studies\/showcase\//);
+  assert.match(html, /data-bt-home-src/);
+  assert.match(html, /Renovation contractor \/ Sample/);
+  assert.doesNotMatch(html, /NOT A LIVE CLIENT WEBSITE|not a commissioned client result/i);
  });

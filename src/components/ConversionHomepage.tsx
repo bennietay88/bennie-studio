@@ -2,12 +2,16 @@ import "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Check, Globe2, MonitorSmartphone, ShieldCheck, Sparkles } from "lucide-react";
 import { StudioProcessTimeline } from "./StudioFieldNotes";
-import { ManagedWebsiteVisual } from "./ManagedWebsiteVisual";
+import { StudioSignatureStage, StudioSelectedWork } from "./StudioCreativeShowcase";
+import { StudioComparisonDemo } from "./InteractiveSiteSections";
+import { STUDIO_SHOWCASES } from "../lib/studioShowcaseDefaults";
+import { useStudioShowcaseCatalog } from "../lib/studioShowcaseCms";
 import "../styles/conversionHomepage.css";
 
-/** Editorial layout focused on the managed service, not sample designs. */
+/** Editorial sales layout with concise copy and interactive design demonstrations. */
 export function ConversionHomepage({ onCta }: { onCta: (path: string, label: string) => void }) {
   const cta = (label: string) => onCta("/generate-preview", label);
+  const showcases = useStudioShowcaseCatalog(STUDIO_SHOWCASES);
   return (
     <div className="conversion-home sfn-home">
       <section className="c26-hero sfn-hero" aria-labelledby="c26-title">
@@ -26,7 +30,7 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
               <li><Check size={14} aria-hidden="true" /> Hosting & ongoing care</li>
             </ul>
           </div>
-          <ManagedWebsiteVisual />
+          <StudioSignatureStage studies={showcases}/>
         </div>
       </section>
 
@@ -45,6 +49,9 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
         </div>
       </section>
 
+
+      <StudioSelectedWork studies={showcases}/>
+      <StudioComparisonDemo />
 
       <section className="c27-studio-proof" aria-labelledby="c27-proof-title">
         <div className="brand-shell c27-studio-proof-layout">

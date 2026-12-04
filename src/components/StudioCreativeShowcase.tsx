@@ -133,7 +133,7 @@ export function StudioSignatureStage({studies}: {studies: readonly StudioShowcas
         <span className="sfn-signature-kicker">{selected.eyebrow}</span>
         <strong>{selected.heading}</strong>
         <span className="sfn-signature-description">{selected.signature}</span>
-        <Link to={"/case-studies/showcase/"+selected.slug} onClick={()=>trackPublicEvent({eventType:"case_study_clicked",label:"Hero stage "+selected.slug,target:"/case-studies/showcase/"+selected.slug})}>Explore design decisions <ArrowUpRight size={16}/></Link>
+        <Link to={"/case-studies/showcase/"+selected.slug} onClick={()=>trackPublicEvent({eventType:"case_study_clicked",label:"Hero stage "+selected.slug,target:"/case-studies/showcase/"+selected.slug})}>View sample <ArrowUpRight size={16}/></Link>
       </div>
       <div className="sfn-signature-controls">
         <div role="tablist" aria-label="Choose a website industry" onKeyDown={onKeys}>
@@ -158,7 +158,7 @@ export function StudioSelectedWork({studies}:{studies:readonly StudioShowcase[]}
     <div className="brand-shell">
       <div className="sfn-work-heading">
         <div><p className="sfn-kicker">DESIGN IS NOT A TEMPLATE</p><h2 id="sfn-work-title">Different businesses. Different design directions.</h2></div>
-        <div><p>Every business deserves its own visual story. Explore sample websites by industry.</p><Link to="/examples">View all examples <MoveUpRight size={17}/></Link></div>
+        <div><p>Explore designs shaped around different businesses.</p><Link to="/examples">Explore more examples <MoveUpRight size={17}/></Link></div>
       </div>
       <div className="sfn-work-grid">
         {curated.map((study,index)=>{
@@ -167,12 +167,12 @@ export function StudioSelectedWork({studies}:{studies:readonly StudioShowcase[]}
             <div className="sfn-work-card-top"><span>{String(index+1).padStart(2,"0")} / {study.category}</span><span>SAMPLE ↗</span></div>
             <Link to={"/case-studies/showcase/"+study.slug} className="sfn-work-art" aria-label={"Explore "+study.title+" design concept"} onClick={()=>trackPublicEvent({eventType:"case_study_clicked",label:study.title,target:"/case-studies/showcase/"+study.slug})}>
               <div className="sfn-work-art-inner c27-work-browser">
-                <div className="c27-work-browser-bar"><span className="c27-work-dots" aria-hidden="true"><i/><i/><i/></span><span>{study.category} · Website study</span></div>
+                <div className="c27-work-browser-bar"><span className="c27-work-dots" aria-hidden="true"><i/><i/><i/></span><span>{study.category}</span></div>
                 <StudioConceptCanvas slug={study.slug} compact />
               </div>
               <span className="sfn-work-open"><ArrowUpRight size={23}/></span>
             </Link>
-            <div className="sfn-work-card-foot"><div><span>Sample · {dir?.kind || "Industry design"}</span><h3>{study.title}</h3><p>{dir?.line || study.goal}</p></div><Link to={"/case-studies/showcase/"+study.slug} aria-label={"View "+study.title+" sample"}><ArrowRight size={24}/></Link></div>
+            <div className="sfn-work-card-foot"><div><span>{dir?.kind || "Industry design"}</span><h3>{study.title}</h3><p>{dir?.line || study.goal}</p></div><Link to={"/case-studies/showcase/"+study.slug} aria-label={"View "+study.title+" sample"}><ArrowRight size={24}/></Link></div>
           </article>;
         })}
       </div>

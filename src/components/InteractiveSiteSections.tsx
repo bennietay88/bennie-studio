@@ -97,12 +97,12 @@ function IllustrativeDesign({ refined }: {refined: boolean}) {
 
 export function StudioComparisonDemo() {
   return <section className="brand-shell bt-studio-comparison">
-    <div className="bt-comparison-heading"><p className="c27-kicker">Design in practice</p><h2>See what a clearer website can change.</h2><p>Drag the divider or select a full view to explore how layout, messaging and a clearer enquiry path change the same fictional renovation business.</p></div>
-    <BeforeAfterComparison before={<IllustrativeDesign refined={false}/>} after={<IllustrativeDesign refined={true}/>} beforeLabel="Basic concept" afterLabel="Refined concept" studio caption="Sample comparison · design illustration, not a measured customer result."/>
+    <div className="bt-comparison-heading"><p className="c27-kicker">Design in practice</p><h2>See what a clearer website can change.</h2><p>Drag to compare clearer messaging, design and enquiry paths.</p></div>
+    <BeforeAfterComparison before={<IllustrativeDesign refined={false}/>} after={<IllustrativeDesign refined={true}/>} beforeLabel="Basic concept" afterLabel="Refined concept" studio caption="Sample design comparison."/>
     <div className="bt-comparison-insights">
       <div><span>01 / MESSAGE</span><strong>A clear reason to stay.</strong><p>A specific headline replaces a generic welcome.</p></div>
-      <div><span>02 / PRESENTATION</span><strong>Work that speaks for itself.</strong><p>Photography and service hierarchy help visitors understand the offer.</p></div>
-      <div><span>03 / ACTION</span><strong>A more obvious next step.</strong><p>A descriptive enquiry button replaces a vague link.</p></div>
+      <div><span>02 / PRESENTATION</span><strong>Work that speaks for itself.</strong><p>Clear visuals explain the offer.</p></div>
+      <div><span>03 / ACTION</span><strong>A more obvious next step.</strong><p>Make the next step obvious.</p></div>
     </div>
   </section>;
 }
