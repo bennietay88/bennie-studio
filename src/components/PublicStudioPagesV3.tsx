@@ -282,7 +282,7 @@ export function ResourcesStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) 
       <div className="brand-shell s33-resources-hero-grid">
         <div>
           <p className="s33-eyebrow">The Bennie Studio library</p>
-          <h1>{cmsPage?.heroTitle || "Better website decisions start with better questions."}</h1>
+          <h1>{cmsPage?.heroTitle || "Make better decisions about your website."}</h1>
           <p className="s33-lead">{cmsPage?.heroDescription || "Practical guides on clear messaging, credible design, enquiry journeys and what it takes to launch and maintain a useful business website."}</p>
           <div className="s33-actions">
             <a href="#resource-library" className="s33-primary">Explore the guides <ArrowRight size={18} aria-hidden="true" /></a>
@@ -364,7 +364,7 @@ export function ContactStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         <div className="brand-shell s33-contact-grid">
           <div className="s33-contact-intro">
             <p className="s33-eyebrow">Tell us about your project</p>
-            <h1>{cmsPage?.heroTitle || "A useful website starts with a clear conversation."}</h1>
+            <h1>{cmsPage?.heroTitle || "Get a clear next step for your website."}</h1>
             <p className="s33-lead">{cmsPage?.heroDescription || "Share what you offer, what you want to improve and how customers should reach you. We will use your brief to establish the next practical step."}</p>
             <div className="s33-contact-choices">
               <div><span>01</span><div><strong>Send a project brief</strong><p>Give us the essentials. After submitting, you can continue into a website preview using the same details.</p></div></div>

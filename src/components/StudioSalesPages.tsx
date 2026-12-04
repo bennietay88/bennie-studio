@@ -43,7 +43,7 @@ export function ServicesSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
     <div className="s28-services-copy">
      <p className="s31-eyebrow">Website design, launch & ongoing care</p>
      
-     <h1 id="s28-services-title">{cmsPage?.heroTitle || <>A website that makes <em>choosing you</em> easier.</>}</h1>
+     <h1 id="s28-services-title">{cmsPage?.heroTitle || <>A professional website, without the technical workload.</>}</h1>
      <p className="s28-large-copy">{cmsPage?.heroDescription || "Strategy, design, build and ongoing care—so the right customers understand your offer and know what to do next."}</p>
      <div className="s28-hero-actions">
       <Link to={cmsPage?.primaryCtaHref || "/generate-preview"} onClick={salesLink("Services hero free preview",cmsPage?.primaryCtaHref || "/generate-preview")} className="s28-button">{cmsPage?.primaryCtaLabel || "Get your free website preview"} <ArrowUpRight size={19}/></Link>
@@ -124,7 +124,7 @@ export function PricingSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
   <section className="s28-pricing-hero">
    <div className="brand-shell">
     <div className="s28-pricing-hero-grid"><div className="s28-pricing-hero-content"><p className="s31-eyebrow">Transparent website plans</p>
-     <h1>{cmsPage?.heroTitle || <>Choose a plan with clarity, not guesswork.</>}</h1>
+     <h1>{cmsPage?.heroTitle || <>Know exactly what your website will cost.</>}</h1>
      <p>{cmsPage?.heroDescription || "Choose the level of support you need. Compare the monthly fee, one-time setup, what's included and the cancellation terms before you buy."}</p>
      <div className="s28-pricing-hero-links"><a href="#plans" className="s28-button" onClick={salesLink("Pricing hero compare","/pricing#plans")}>Compare the plans <ArrowRight size={18}/></a><Link to="/generate-preview" className="s28-text-link" onClick={salesLink("Pricing hero preview","/generate-preview")}>Try a free website preview <ArrowUpRight size={17}/></Link></div>
     </div>

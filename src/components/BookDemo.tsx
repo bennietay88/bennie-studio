@@ -270,7 +270,7 @@ export default function BookDemo() {
   return (
     <div className="brand-public min-h-screen bg-[#f6f7fb] text-[#141821]">
       <Helmet>
-        <title>{isGrowthPartner ? "Book a Website Growth Partner Consultation | Bennie Studio" : "Discuss Your Website | Bennie Studio"}</title>
+        <title>{isGrowthPartner ? "Book a Website Growth Partner Consultation | Bennie Studio" : "Book a Website Consultation | Bennie Studio"}</title>
         <meta name="description" content={isGrowthPartner ? "Book a Website Growth Partner consultation to scope conversion priorities, landing pages, local SEO expansion, traffic, and ongoing growth work." : "Book a focused review of your website, offer and enquiry path with Bennie Studio."} />
         <link rel="canonical" href="https://app.bennietay.com/book-demo" />
       </Helmet>
@@ -283,7 +283,7 @@ export default function BookDemo() {
               
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#1741ed]">Start with a conversation · Bennie Studio</p>
                <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-[1.08] tracking-tight text-[#15191f] sm:text-5xl">
-                {pilot? "Discuss "+pilot.name+".":solution?solution.name:isGrowthPartner ? "Plan the next stage of your website growth." : "Let’s discuss the website your business needs."}
+                {pilot? "Discuss "+pilot.name+".":solution?solution.name:isGrowthPartner ? "Plan the next stage of your website growth." : "Get clarity on your website, scope and costs."}
               </h1>
               <p className="mt-6 max-w-2xl text-lg font-semibold leading-8 text-[#526071]">
                 {isGrowthPartner ? "Bring your current website, traffic sources, enquiry baseline and growth priorities. We’ll scope conversion work, landing pages, local SEO expansion, experiments, implementation priorities and commercial fit." : "Tell us a little about your business and website needs. We’ll discuss the scope, what we can manage for you, and the costs before you decide. No payment and no account are required to enquire."}

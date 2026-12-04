@@ -136,11 +136,11 @@ export default function BrandLedLandingPage() {
     <div className={"brand-public min-h-screen overflow-x-hidden bg-[#f6f7fb] text-[#10131c]" + (showCookieBanner ? " c27-cookie-present" : "")}>
       <Helmet>
         <title>{HOME_SEO_TITLE}</title>
-        <meta name="description" content={"Professional managed websites for businesses. Website design, hosting and ongoing care with transparent pricing. See your free website preview."} />
+        <meta name="description" content={"Build trust and make customer enquiries easier with a professional managed business website. Design, hosting and ongoing care. Start with a free preview."} />
         {pageCms?.noIndex && <meta name="robots" content="noindex,nofollow" />}
         <link rel="canonical" href={pageCms?.canonicalUrl || "https://app.bennietay.com/"} />
         <meta property="og:title" content={HOME_SEO_TITLE} />
-        <meta property="og:description" content={"Professional managed websites for businesses. Website design, hosting and ongoing care with transparent pricing. See your free website preview."} />
+        <meta property="og:description" content={"Build trust and make customer enquiries easier with a professional managed business website. Design, hosting and ongoing care. Start with a free preview."} />
         <meta property="og:type" content="website" />
         <meta property="og:image" content={pageCms?.ogImage || "https://app.bennietay.com/og-preview.svg"} />
         <meta name="twitter:card" content="summary_large_image" />
@@ -177,7 +177,7 @@ export default function BrandLedLandingPage() {
               <div className="grid gap-10 lg:grid-cols-12">
                 <div className="lg:col-span-4">
                   <p className="brand-kicker !text-[#1D4ED8]">Verified customer proof</p>
-                  <h2 className="mt-4 !text-[#0F172A]">Approved testimonials</h2>
+                  <h2 className="mt-4 !text-[#0F172A]">What our customers say</h2>
                 </div>
                 <div className="grid gap-4 lg:col-span-8">
                   {verifiedProof.map((proof) => (
@@ -199,7 +199,7 @@ export default function BrandLedLandingPage() {
             <div className="c27-pricing-header">
               <div>
                 <p className="brand-kicker">Simple, transparent pricing</p>
-                <h2 className="mt-4">Choose the right level of website care.</h2>
+                <h2 className="mt-4">Know what your website will cost.</h2>
               </div>
               <p className="max-w-lg text-sm leading-6 text-[#526071]">One setup fee plus a monthly plan. Compare full scope on the pricing page.</p>
             </div>

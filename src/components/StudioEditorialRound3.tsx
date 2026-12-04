@@ -44,7 +44,7 @@ export function ProcessStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       <div className="brand-shell s32-process-hero-grid">
         <div>
           <p className="s32-eyebrow">From a free direction to a managed website</p>
-          <h1 id="s32-process-title">{cmsPage?.heroTitle || "Know what happens before you commit."}</h1>
+          <h1 id="s32-process-title">{cmsPage?.heroTitle || "See your website before you commit."}</h1>
           <p className="s32-lead">{cmsPage?.heroDescription || "See the initial idea for free. Understand the scope and costs before a paid build. Review the website before launch, then receive the care included in your plan."}</p>
           <div className="s32-actions">
             <Link className="s32-primary" to={cmsPage?.primaryCtaHref || previewPath}>{cmsPage?.primaryCtaLabel || "Get your free website preview"} <ArrowRight size={18} aria-hidden="true"/></Link>
@@ -112,7 +112,7 @@ export function WorkStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       <div className="brand-shell s32-work-hero-grid">
         <div className="s32-work-hero-copy">
           <p className="s32-eyebrow">Website examples</p>
-          <h1 id="s32-work-title">Website examples</h1>
+          <h1 id="s32-work-title">See what a better website could look like.</h1>
           <p className="s32-lead">{cmsPage?.heroDescription || "Explore how a website's structure, visual language and enquiry path can change for the business it represents—not just the colours."}</p>
           <div className="s32-actions">
             <a className="s32-primary" href="#industry-examples">Explore the collection <ArrowRight size={18} aria-hidden="true"/></a>
@@ -155,7 +155,7 @@ export function AboutStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       <div className="brand-shell s32-about-hero-grid">
         <div>
           <p className="s32-eyebrow">A studio with a name behind it</p>
-          <h1 id="s32-about-title">{cmsPage?.heroTitle || "A more personal way to build a better website."}</h1>
+          <h1 id="s32-about-title">{cmsPage?.heroTitle || "A website partner who handles the details."}</h1>
           <p className="s32-lead">{cmsPage?.heroDescription || "Bennie Studio combines practical business thinking, considered design and a managed delivery process. The aim is a website people can understand, trust and use."}</p>
           <div className="s32-actions">
             <Link to={cmsPage?.primaryCtaHref || previewPath} className="s32-primary">{cmsPage?.primaryCtaLabel || "Get your free website preview"} <ArrowRight size={18} aria-hidden="true"/></Link>

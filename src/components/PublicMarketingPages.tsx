@@ -88,50 +88,44 @@ const PublicWebsiteRenderer = React.lazy(() =>
 
 const pageMeta: Record<PublicPageKind, { title: string; description: string }> = {
   services: {
-    title: "Managed Website Design, Build & Support | Bennie Studio",
-    description: "Bennie Studio designs, builds and manages distinctive websites for service businesses. Explore the work, see how it works and start with a free website preview.",
+    title: "Website Design, Hosting & Support | Bennie Studio",
+    description: "Get a professional business website designed, built, hosted and maintained under one managed plan.",
   },
   about: {
-    title: "About Bennie Studio | Managed Website Studio",
-    description: "Learn how Bennie Studio plans, designs, reviews, launches and manages websites for service businesses.",
+    title: "Your Managed Website Partner | Bennie Studio",
+    description: "Meet Bennie Studio and learn how we design, launch and manage websites with clear scope and ongoing support.",
   },
   resources: {
-    title: "Website Resources | Bennie Studio",
-    description: "Practical website resources, audits, examples and planning tools for businesses improving their online presence.",
+    title: "Website Growth Guides for Businesses | Bennie Studio",
+    description: "Practical guides to improve website clarity, mobile usability, trust and customer enquiry paths.",
   },
   contact: {
-    title: "Contact Bennie Studio | Talk About Your Website",
-    description: "Start with a free website preview or book a focused review call with Bennie Studio.",
+    title: "Discuss Your Business Website | Bennie Studio",
+    description: "Discuss your business goals, website requirements, managed service options and costs before deciding.",
   },
   templates: {
-    title: "Website Templates by Industry | Bennie Studio",
-    description:
-      "Browse focused website templates for clinics, wellness providers, renovation companies, home service businesses, beauty salons, and aesthetic services.",
+    title: "Website Design Ideas by Industry | Bennie Studio",
+    description: "Explore sample website design directions across industries and see how different customer journeys can work.",
   },
   pricing: {
-    title: "Managed Website Pricing, Setup & Monthly Plans | Bennie Studio",
-    description:
-      "Compare transparent monthly website plans, one-time setup fees, month-to-month billing and delivery scope. Free website preview before you buy.",
+    title: "Website Pricing: Setup & Monthly Plans | Bennie Studio",
+    description: "Compare one-time setup fees, monthly website management, included services and minimum terms before you commit.",
   },
   "how-it-works": {
-    title: "How It Works | Bennie Studio",
-    description:
-      "See how Bennie Studio takes you from signup and business brief to website build, review, launch, and ongoing support.",
+    title: "From Free Preview to Website Launch | Bennie Studio",
+    description: "Learn how your free preview becomes a reviewed, approved and professionally managed business website.",
   },
   "case-studies": {
-    title: "Website Examples | Bennie Studio",
-    description:
-      "Browse sample websites and interactive demos for renovation contractors and other service businesses.",
+    title: "Business Website Examples & Demos | Bennie Studio",
+    description: "Explore clearly labelled website samples across industries, with design ideas for customer enquiries, bookings and consultations.",
   },
   "website-audit": {
-    title: "Free Website Growth Audit | Bennie Studio",
-    description:
-      "Request a free website audit to identify design, mobile, SEO, enquiry, speed, content, and trust issues on your current website.",
+    title: "Free Website Audit: Find What to Improve | Bennie Studio",
+    description: "Review website clarity, mobile usability, search foundations and contact paths before investing in changes.",
   },
   "generate-preview": {
-    title: "Free Website Preview | Bennie Studio",
-    description:
-      "See a tailored managed website direction from your existing website URL or a short business brief.",
+    title: "Free Business Website Preview | Bennie Studio",
+    description: "Share your business details or existing website and explore a free preliminary website design direction before choosing a plan.",
   },
   "preview-order": {
     title: "Launch Your Website | Bennie Studio",
@@ -514,7 +508,7 @@ function TemplatesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   return (
     <>
       <Hero
-        title={cmsPage?.heroTitle || "A clearer direction for your website."}
+        title={cmsPage?.heroTitle || "Find a website design that fits your business."}
         copy={cmsPage?.heroDescription || "Explore website concepts built around real buying decisions: what visitors need to understand, what proof they should see and which action they should take next."}
         icon={LayoutTemplate}
         primaryLabel={cmsPage?.primaryCtaLabel || "Create my free website preview"}
@@ -1800,7 +1794,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
           <div className="s33-preview-hero-copy">
             {salesMode && <p className="s33-preview-internal">Internal studio preview · Staff mode</p>}
             <p className="s33-eyebrow">Free preliminary website direction</p>
-            <h1 id="s33-preview-title">{cmsPage?.heroTitle || "See a direction for your business before you decide."}</h1>
+            <h1 id="s33-preview-title">{cmsPage?.heroTitle || "See your new website before you pay."}</h1>
             <p className="s33-lead">{cmsPage?.heroDescription || "Already have a website? Start with its URL. Building from scratch? Tell us the basics. Explore an initial design concept without choosing a paid plan."}</p>
             <div className="s33-actions">
               {cmsPage?.primaryCtaHref ? <Link className="s33-primary" to={cmsPage.primaryCtaHref}>{cmsPage.primaryCtaLabel || "Start your free website preview"} <ArrowRight size={18} aria-hidden="true" /></Link> : <a className="s33-primary" href="#preview-brief">Start your free website preview <ArrowRight size={18} aria-hidden="true"/></a>}
@@ -2887,7 +2881,7 @@ function WebsiteAuditPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     <>
       {(linkedJobId || shortReviewRoute) && <Helmet><meta name="robots" content="noindex,nofollow" /><meta name="referrer" content="no-referrer" /></Helmet>}
       <Hero
-        title={cmsPage?.heroTitle || "Find out what your website could improve."}
+        title={cmsPage?.heroTitle || "Find out what may be costing you enquiries."}
         variant="audit"
         copy={cmsPage?.heroDescription || "Start with your website address. Get an automated, evidence-based review of your messaging, trust signals and enquiry journey — then see practical next steps."}
         icon={FileSearch}
