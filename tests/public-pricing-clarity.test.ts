@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-test("homepage displays all three business plans with verified fees, terms and one primary action", () => {
+test("homepage restores two featured plans and two compact plans with transparent fees and terms", () => {
   const homepage = readFileSync("src/components/BrandLedLandingPage.tsx", "utf8");
   const from = homepage.indexOf('<section id="plans"');
-  const to = homepage.indexOf('How it works', from);
+  const to = homepage.indexOf('What you keep', from);
   assert.ok(from >= 0 && to > from);
   const section = homepage.slice(from, to);
-  assert.match(homepage, /const priced = \[managed, growth, partner\]/);
+  assert.match(homepage, /const priced = \[managed, growth\]/);
+  assert.match(homepage, /const secondaryPlans = \[profilePlan, partner\]/);
+  assert.match(section, /md:grid-cols-2/);
+  assert.match(section, /formatCommercialMoney\(price.setupFee, price.currency\)/);
   assert.match(section, /planHighlights\[index\]/);
   assert.match(section, /formatCommercialMoney\(price\?\.monthlyPrice/);
   assert.match(section, /formatCommercialMoney\(price\?\.setupFee/);
@@ -16,8 +19,9 @@ test("homepage displays all three business plans with verified fees, terms and o
   assert.match(section, /!pricingLoading && !pricingError && Boolean\(price\)/);
   assert.match(section, /Compare full plan scope/);
   assert.match(section, /No leads, rankings or sales are guaranteed/);
-  assert.doesNotMatch(section, /personal-profile|secondaryPlans|Standard initial term total|planComparisonRows/);
-  assert.equal((section.match(/<Link\b/g) || []).length, 1);
+  assert.doesNotMatch(section, /Standard initial term total|planComparisonRows/);
+  assert.match(section, /personal-profile/);
+  assert.match(section, /plan-growth-partner/);
 });
 
 test("Personal Profile is its own focused page with live-priced product instead of the full pricing catalogue", () => {
@@ -31,9 +35,11 @@ test("Personal Profile is its own focused page with live-priced product instead 
   assert.match(page, /PublicSiteFooter/);
 });
 
-test("simplified homepage moves contractual detail to terms and pricing", () => {
+test("restored homepage retains accessible FAQs and ownership terms", () => {
   const home = readFileSync("src/components/BrandLedLandingPage.tsx", "utf8");
-  assert.doesNotMatch(home, /c26-faq-section/);
+  assert.match(home, /c26-faq-section/);
+  assert.match(home, /px-5 py-5 sm:px-8/);
+  assert.match(home, /focus-visible:ring-2/);
   assert.match(home, /What you keep/);
   assert.match(home, /subject to third-party rights/);
   assert.match(home, /before your service ends/);

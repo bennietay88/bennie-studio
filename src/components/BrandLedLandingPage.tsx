@@ -33,6 +33,18 @@ import {
 
 type Consent = SalesTrackingConsent;
 
+const faqs = [
+  ["What do I pay to get started?", "The first payment is setup plus the first month of service. The pricing step shows your selected plan, market currency, due-today amount and billing terms before checkout."],
+  ["What happens after launch?", "Your plan continues to cover managed hosting, maintenance and its stated update allowance. Higher tiers include additional conversion, local SEO and growth work."],
+  ["Who approves the website before it goes live?", "Bennie Studio reviews the build, then you review and approve it before publication. Your plan covers hosting, maintenance and the stated update allowance after launch."],
+  ["What if I cancel or move my website?", "Your domain and supplied business assets remain yours, subject to third-party rights. A portable static export is available before service ends; platform code is not included. Review the written terms for cancellation and handover."],
+  ["Can I see a direction before buying?", "Yes. The free preview is an illustrative starting direction, not the finished paid website. No card is required."],
+];
+
+
+
+
+
 
 
 
@@ -105,17 +117,18 @@ export default function BrandLedLandingPage() {
   const managed = products.find((product) => product.slug === "managed-website") || COMMERCIAL_FALLBACK_PRODUCTS[0];
   const growth = products.find((product) => product.slug === "website-growth") || COMMERCIAL_FALLBACK_PRODUCTS[1];
   const partner = products.find((product) => product.slug === "growth-partner") || COMMERCIAL_FALLBACK_PRODUCTS[2];
-  const priced = [managed, growth, partner].map((product) => ({
+  const priced = [managed, growth].map((product) => ({
     product,
     price: getCommercialPrice(product, market),
   }));
-  const planBestFor = ["A clear business presence", "Conversion and local SEO", "Expanded growth support"];
+  const profilePlan = products.find(product => product.slug === "personal-profile") || COMMERCIAL_FALLBACK_PRODUCTS.find(product => product.slug === "personal-profile")!;
+  const secondaryPlans = [profilePlan, partner].map(product => ({product, price: getCommercialPrice(product, market)}));
+  const planBestFor = ["A clear business presence", "Conversion and local SEO"];
   // Three differentiators per plan, rather than repeating the same comparison
   // labels and terms in every card. Full contractual scope stays on /pricing.
   const planHighlights = [
     ["Up to 5 core pages", "Clear enquiry paths", "Routine managed updates"],
     ["Conversion improvements", "Local SEO expansion", "Monthly growth support"],
-    ["Expanded page options", "Performance reporting", "Consultant-led guidance"],
   ] as const;
 
   const go = (path: string, label: string) => {
@@ -199,12 +212,12 @@ export default function BrandLedLandingPage() {
             <div className="c27-pricing-header">
               <div>
                 <p className="brand-kicker">Simple, transparent pricing</p>
-                <h2 className="mt-4">Know what your website will cost.</h2>
+                <h2 className="mt-4">Choose the right level of website care.</h2>
               </div>
-              <p className="max-w-lg text-sm leading-6 text-[#526071]">One setup fee plus a monthly plan. Compare full scope on the pricing page.</p>
+              <p className="max-w-lg text-sm leading-6 text-[#526071]">Start with a professionally managed website or add ongoing growth support. One setup fee plus a monthly plan. See all four plans below.</p>
             </div>
             {pricingError && <p role="status" className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">Live USD prices are temporarily unavailable. Explore the plan differences and request confirmed pricing before payment.</p>}
-            <div className="c26-pricing-featured c27-pricing-featured mt-7 grid gap-5 md:grid-cols-3">
+            <div className="c26-pricing-featured c27-pricing-featured mt-7 grid gap-5 md:grid-cols-2">
                   {priced.map(({ product, price }, index) => {
                     const isRecommended = product.slug === "website-growth";
                     const priceReady = !pricingLoading && !pricingError && Boolean(price);
@@ -228,27 +241,62 @@ export default function BrandLedLandingPage() {
                             ))}
                           </ul>
                         </div>
-
+                        <button onClick={() => go(isRecommended ? "/generate-preview" : "/pricing#plan-" + product.slug, isRecommended ? "Recommended plan free preview" : "Explore " + product.name)} className={isRecommended ? "c27-plan-cta c27-plan-cta-featured mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#1D4ED8] px-5 font-semibold text-white hover:bg-[#2563EB]" : "c27-plan-cta mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#1D4ED8] px-5 font-semibold text-white hover:bg-[#2563EB]"}>
+                           {isRecommended ? "Get a free website preview" : "View Managed Website plan"} <ArrowRight className="ml-2 h-4 w-4" />
+                         </button>
+                         {isRecommended ? <Link to={"/pricing#plan-" + product.slug} className="c27-plan-more">Review Website Growth plan details</Link> : null}
                       </article>
                     );
                   })}
             </div>
+            <div className="c26-pricing-alternatives c27-pricing-alternatives mt-6">
+               <div className="c27-alternative-heading"><strong>Other ways to work with us</strong><span>Different needs, same transparent scope before payment.</span></div>
+               <div className="c27-alternative-grid">
+                 {secondaryPlans.map(({ product, price }) => (
+                   <Link key={product.slug} to={product.slug === "personal-profile" ? "/personal-profile" : "/pricing#plan-growth-partner"} className="c27-alternative-option">
+                     <span>{product.name}</span>
+                     <strong>{!pricingLoading && !pricingError && price ? formatCommercialMoney(price.monthlyPrice, price.currency || "USD") : "See current rate"}{!pricingLoading && !pricingError && price ? <small> /month</small> : null}</strong>
+                     <span>{!pricingLoading && !pricingError && price ? `+ ${formatCommercialMoney(price.setupFee, price.currency)} one-time setup · ${formatCommitmentLabel(getMinimumTermMonths(price))}` : "Setup and term need confirmation"}</span>
+                     <span>{product.slug === "personal-profile" ? "For individuals and professional identities" : "For businesses needing deeper ongoing support"}</span>
+                     <span className="c27-alternative-action">See details <ArrowRight size={16} aria-hidden="true"/></span>
+                   </Link>
+                 ))}
+               </div>
+               <p className="c27-alternative-disclaimer">Prices in USD, before tax.</p>
+             </div>
              <p className="mt-5 text-center text-sm leading-6 text-[#475569]">
-              Prices in USD, before tax. No leads, rankings or sales are guaranteed.
+              No leads, rankings or sales are guaranteed. Prices in USD, before tax.
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm font-semibold">
               <Link to="/pricing" className="text-[#1D4ED8] underline underline-offset-4 hover:text-[#1741ed]">Compare full plan scope</Link>
-
+              <Link to="/generate-preview" onClick={() => trackPublicEvent({ eventType: "sales_cta_clicked", label: "Pricing section free preview", target: "/generate-preview" })} className="text-[#1D4ED8] underline underline-offset-4 hover:text-[#1741ed]">See my free website preview</Link>
             </div>
           </div>
         </section>
 
 
-        <section className="brand-shell py-12"><h2 className="text-2xl font-semibold">How it works</h2><div className="mt-5 grid gap-4 sm:grid-cols-3">{[["1. Share your business","Tell us about your business and what you want your website to achieve."],["2. Review your free preview","Choose your plan and confirm the scope."],["3. Approve and launch","We build, host and maintain the agreed website."]].map(([title,copy])=><div key={title} className="rounded-lg border border-slate-200 bg-white p-5"><h3 className="font-semibold">{title}</h3><p className="mt-2 text-sm text-slate-600">{copy}</p></div>)}</div></section>
         <section className="brand-shell py-12"><div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8"><h2 className="text-2xl font-semibold">What you keep</h2><ul className="mt-4 space-y-2 text-slate-700"><li>Your domain</li><li>Your supplied content, logos and images, subject to third-party rights</li><li>A portable static website export available in your account before your service ends</li></ul><p className="mt-4 text-sm text-slate-600">Platform code and proprietary tools are not included. Dynamic features must be reconnected when moving. <Link to="/terms" className="underline">Read the terms</Link>.</p></div></section>
-        <section className="brand-shell py-6"><p className="text-sm text-slate-600">For small businesses, professional practices, growing companies and independent professionals. <Link to="/services" className="underline">Explore our website services.</Link></p></section>
+        
+        <section className="brand-shell brand-section c26-faq-section">
+          <div className="grid gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-4">
+              <p className="brand-kicker">Common questions</p>
+              <h2 className="mt-4">Questions serious buyers ask.</h2>
+            </div>
+            <div className="border-t border-[#dfe2ea] lg:col-span-8">
+              {faqs.map(([question, answer]) => (
+                <details key={question} className="group border-b border-[#dfe2ea] px-5 py-5 sm:px-8">
+                  <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-6 rounded-sm text-base font-semibold text-[#0F172A] outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-4 sm:text-lg">
+                    {question}<span aria-hidden="true" className="shrink-0 text-xl text-[#1D4ED8] transition-transform group-open:rotate-45">+</span>
+                  </summary>
+                  <p className="max-w-2xl pb-2 pt-3 leading-7 text-[#526071]">{answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
 
-        <section className="c26-close"><div className="brand-shell"><div><h2>See your new website before you commit.</h2></div><div><button type="button" onClick={()=>go("/generate-preview","Homepage closing preview")}>See my free website preview <ArrowRight size={18}/></button></div></div></section>
+        <section className="c26-close" aria-labelledby="c26-close-title"><div className="brand-shell"><div><p className="!text-white/75 text-xs font-bold uppercase tracking-[.15em]">Ready when you are</p><h2 id="c26-close-title">Ready for a website that makes enquiries easier?</h2></div><div><p>See a free, preliminary direction for your business. No card required and no obligation to buy.</p><button type="button" onClick={() => go("/generate-preview", "Homepage closing free preview")}>See my free website preview <ArrowRight size={18} aria-hidden="true" /></button><Link to="/book-demo" className="mt-3 inline-block text-sm font-semibold text-white underline underline-offset-4">Prefer to talk first? Book a call</Link></div></div></section>
       </main>
 
       <PublicSiteFooter

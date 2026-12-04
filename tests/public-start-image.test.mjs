@@ -14,12 +14,12 @@ function runStartup({hostname="app.bennietay.com",pathname="/",maintenance=false
  vm.runInNewContext(startup,{document,location:{hostname,pathname},sessionStorage:{getItem:()=>JSON.stringify({maintenanceMode:maintenance})}});
  return {attributes,appended,images,shell};
 }
-test("all four homepage samples have reserved image size and no parser-discovered source",()=>{
- assert.equal(tags.length,4);
- assert.equal(new Set(tags.map(t=>t[1])).size,4);
- for(const [tag] of tags){assert.doesNotMatch(tag,/\ssrc=/i);assert.match(tag,/width="960"/);assert.match(tag,/height="600"/);}
+test("homepage featured sample has reserved image size and no parser-discovered source",()=>{
+ assert.equal(tags.length,1);
+ assert.equal(new Set(tags.map(t=>t[1])).size,1);
+ for(const [tag] of tags){assert.doesNotMatch(tag,/\ssrc=/i);assert.match(tag,/width="640"/);assert.match(tag,/height="480"/);}
 });
-test("platform homepage prioritizes only its first sample and defers others",()=>{
+test("platform homepage prioritizes its featured sample",()=>{
  const {attributes,appended,images,shell}=runStartup();
  assert.equal(shell.hidden,false);assert.equal(images[0].fetchPriority,"high");assert.deepEqual(images.map(i=>i.src),tags.map(t=>t[1]));
  for(const i of images.slice(1)){assert.equal(i.loading,"lazy");assert.equal(i.fetchPriority,"auto");}

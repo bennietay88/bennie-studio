@@ -164,7 +164,7 @@ export function StudioSelectedWork({studies}:{studies:readonly StudioShowcase[]}
         {curated.map((study,index)=>{
           const dir=workDirection[study.slug];
           return <article className={"sfn-work-card sfn-work-card-"+(index+1)} key={study.slug} style={{"--sfn-card-accent":study.colour} as React.CSSProperties}>
-            <div className="sfn-work-card-top"><span>{String(index+1).padStart(2,"0")} / {study.category}</span><span>STUDIO CONCEPT ↗</span></div>
+            <div className="sfn-work-card-top"><span>{String(index+1).padStart(2,"0")} / {study.category}</span><span>SAMPLE ↗</span></div>
             <Link to={"/case-studies/showcase/"+study.slug} className="sfn-work-art" aria-label={"Explore "+study.title+" design concept"} onClick={()=>trackPublicEvent({eventType:"case_study_clicked",label:study.title,target:"/case-studies/showcase/"+study.slug})}>
               <div className="sfn-work-art-inner c27-work-browser">
                 <div className="c27-work-browser-bar"><span className="c27-work-dots" aria-hidden="true"><i/><i/><i/></span><span>{study.category} · Website study</span></div>
@@ -176,7 +176,7 @@ export function StudioSelectedWork({studies}:{studies:readonly StudioShowcase[]}
           </article>;
         })}
       </div>
-      <p className="sfn-work-fineprint">These are illustrative design studies, not commissioned client projects or measured client outcomes.</p>
+      <p className="sfn-work-fineprint">Sample websites show our design approach. Client projects are listed separately.</p>
     </div>
   </section>;
 }
