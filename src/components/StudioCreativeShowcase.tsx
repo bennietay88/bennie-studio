@@ -90,7 +90,7 @@ export function StudioConceptCanvas({ slug, compact = false }: { slug: string; c
             : <div className="sfn-concept-finance-art" aria-hidden="true"><span>FINANCIAL OVERVIEW</span><i/><i/><i/><strong>Clarity in every detail.</strong></div>}
         </div>
       </div>
-      <div className="sfn-concept-footer"><span>{concept.detail}</span><span>DESIGN STUDY / NOT A LIVE CLIENT WEBSITE</span></div>
+      <div className="sfn-concept-footer"><span>{concept.detail}</span><span>SAMPLE</span></div>
     </div>
   );
 }
@@ -123,7 +123,7 @@ export function StudioSignatureStage({studies}: {studies: readonly StudioShowcas
       <div className="sfn-signature-orbit" aria-hidden="true"/>
       <div className="sfn-signature-backdrop" aria-hidden="true">{selected.number}</div>
       <div className="sfn-signature-window" key={selected.slug}>
-        <div className="sfn-signature-browser"><span className="sfn-browser-dots" aria-hidden="true"><i/><i/><i/></span><span>{study?.title ?? "Website concept"} / DESIGN STUDY</span><span>↗</span></div>
+        <div className="sfn-signature-browser"><span className="sfn-browser-dots" aria-hidden="true"><i/><i/><i/></span><span>{study?.title ?? "Website concept"} / SAMPLE</span><span>↗</span></div>
         {study && <StudioConceptCanvas slug={study.slug} />}
       </div>
       <div className="sfn-signature-stamp" aria-hidden="true">VISUAL<br/>DIRECTION<br/>STUDY ↗</div>
@@ -132,7 +132,7 @@ export function StudioSignatureStage({studies}: {studies: readonly StudioShowcas
       <div className="sfn-signature-story">
         <span className="sfn-signature-kicker">{selected.eyebrow}</span>
         <strong>{selected.heading}</strong>
-        <span className="sfn-signature-description">{selected.signature} · Illustrative studio work, not a commissioned client result.</span>
+        <span className="sfn-signature-description">{selected.signature}</span>
         <Link to={"/case-studies/showcase/"+selected.slug} onClick={()=>trackPublicEvent({eventType:"case_study_clicked",label:"Hero stage "+selected.slug,target:"/case-studies/showcase/"+selected.slug})}>Explore design decisions <ArrowUpRight size={16}/></Link>
       </div>
       <div className="sfn-signature-controls">
@@ -158,7 +158,7 @@ export function StudioSelectedWork({studies}:{studies:readonly StudioShowcase[]}
     <div className="brand-shell">
       <div className="sfn-work-heading">
         <div><p className="sfn-kicker">DESIGN IS NOT A TEMPLATE</p><h2 id="sfn-work-title">Different businesses. Different design directions.</h2></div>
-        <div><p>Every business deserves its own visual story. Three focused design studies show how different industries need different messages, structures and enquiry paths.</p><Link to="/case-studies">View all design studies <MoveUpRight size={17}/></Link></div>
+        <div><p>Every business deserves its own visual story. Explore sample websites by industry.</p><Link to="/examples">View all examples <MoveUpRight size={17}/></Link></div>
       </div>
       <div className="sfn-work-grid">
         {curated.map((study,index)=>{
@@ -172,7 +172,7 @@ export function StudioSelectedWork({studies}:{studies:readonly StudioShowcase[]}
               </div>
               <span className="sfn-work-open"><ArrowUpRight size={23}/></span>
             </Link>
-            <div className="sfn-work-card-foot"><div><span>{dir?.kind || "Industry design"}</span><h3>{study.title}</h3><p>{dir?.line || study.goal}</p></div><Link to={"/case-studies/showcase/"+study.slug} aria-label={"View "+study.title+" case study"}><ArrowRight size={24}/></Link></div>
+            <div className="sfn-work-card-foot"><div><span>Sample · {dir?.kind || "Industry design"}</span><h3>{study.title}</h3><p>{dir?.line || study.goal}</p></div><Link to={"/case-studies/showcase/"+study.slug} aria-label={"View "+study.title+" sample"}><ArrowRight size={24}/></Link></div>
           </article>;
         })}
       </div>

@@ -1,4 +1,5 @@
 import React from "react";
+import { ApprovedClientProjects } from "./ApprovedClientProjects";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Check, Globe2, MonitorSmartphone, ShieldCheck } from "lucide-react";
 import type { PlatformCmsPage } from "../lib/platformSiteCms";
@@ -18,7 +19,7 @@ function StudioBrowser({ slug, liveSlug, title, children }: { slug?: string; liv
     </div>
     <div className="s32-browser-visual">{children}</div>
   </div>;
-  return slug ? <Link className="s32-browser-link" to={liveSlug?`/case-studies/showcase/${liveSlug}/preview`:`/case-studies/showcase/${slug}`} aria-label={liveSlug?`Open ${title} live website`:`Explore ${title} website design study`}>{frame}</Link> : frame;
+  return slug ? <Link className="s32-browser-link" to={liveSlug?`/case-studies/showcase/${liveSlug}/preview`:`/case-studies/showcase/${slug}`} aria-label={liveSlug?`Open ${title} live website`:`Explore ${title} website sample`}>{frame}</Link> : frame;
 }
 
 const processSteps = [
@@ -103,46 +104,46 @@ export function WorkStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   const filtered = published.filter(item=>(industry==="all"||item.category===industry)
     &&(style==="all"||item.style===style)
     &&(!search.trim()||[item.title,item.category,item.style,item.headline].join(" ").toLowerCase().includes(search.trim().toLowerCase())));
-  const featured = published.find(item=>item.featured) || published[0] || null;
+  const featured = published.find(item=>item.slug==="renovation-contractor") || published.find(item=>item.featured) || published[0] || null;
   const hasFilter = industry!=="all"||style!=="all"||Boolean(search.trim());
   const clear = ()=>{setIndustry("all");setStyle("all");setSearch("");};
   return <div className="s32-page s32-work-page" data-testid="editorial-work-page">
     <section className="s32-work-hero" aria-labelledby="s32-work-title">
       <div className="brand-shell s32-work-hero-grid">
         <div className="s32-work-hero-copy">
-          <p className="s32-eyebrow">Website examples / studio-built design studies</p>
-          <h1 id="s32-work-title">{cmsPage?.heroTitle || "Different businesses. Different website directions."}</h1>
+          <p className="s32-eyebrow">Website examples</p>
+          <h1 id="s32-work-title">Website examples</h1>
           <p className="s32-lead">{cmsPage?.heroDescription || "Explore how a website's structure, visual language and enquiry path can change for the business it represents—not just the colours."}</p>
           <div className="s32-actions">
             <a className="s32-primary" href="#industry-examples">Explore the collection <ArrowRight size={18} aria-hidden="true"/></a>
             <Link className="s32-secondary" to={cmsPage?.primaryCtaHref || previewPath}>{cmsPage?.primaryCtaLabel || "Preview a site for my business"} <ArrowUpRight size={17} aria-hidden="true"/></Link>
           </div>
           <Link to="/design-lab" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold underline">Compare 30 live design directions <ArrowUpRight size={16} aria-hidden="true"/></Link>
-          <p className="s32-editorial-note">These are illustrative studio design studies—not client commissions or verified commercial results.</p>
         </div>
         <div className="s32-featured-work">
           {featured ? <>
             <StudioBrowser slug={featured.slug} liveSlug={portfolioDemoSlug(featured.slug,featured.livePreviewSlug)} title={featured.title}><PortfolioShowcaseVisual item={featured} priority /></StudioBrowser>
-            <div className="s32-featured-caption"><div><span>Featured direction</span><strong>{featured.title}</strong><p>{featured.category} · {featured.style}</p></div><Link to={`/case-studies/showcase/${featured.slug}`} aria-label={`Explore ${featured.title} design study`} className="text-sm font-semibold">Case study <ArrowUpRight size={18} aria-hidden="true"/></Link></div>
-          </> : <div className="s32-featured-empty"><Globe2 size={32} aria-hidden="true"/><p>Website design studies will appear here when published.</p></div>}
+            <div className="s32-featured-caption"><div><span>Sample</span><strong>{featured.title}</strong><p>{featured.category} · {featured.style}</p></div><Link to={`/case-studies/showcase/${featured.slug}`} aria-label={`Explore ${featured.title} sample`} className="text-sm font-semibold">View sample <ArrowUpRight size={18} aria-hidden="true"/></Link></div>
+          </> : <div className="s32-featured-empty"><Globe2 size={32} aria-hidden="true"/><p>Website samples will appear here when published.</p></div>}
         </div>
       </div>
     </section>
 
     <section id="industry-examples" className="s32-portfolio-section" aria-labelledby="s32-collection-title">
       <div className="brand-shell">
-        <div className="s32-collection-heading"><div><p className="s32-eyebrow">The collection</p><h2 id="s32-collection-title">Explore the work by business or style.</h2></div><p>Open a live website to navigate its pages and try its interactions. Read the case study to understand the design decisions.</p></div>
+        <div className="s32-collection-heading"><div><p className="s32-eyebrow">The collection</p><h2 id="s32-collection-title">Explore the work by business or style.</h2></div><p>Explore the pages and interactions of each sample.</p></div>
         <div className="s32-portfolio-toolbar" aria-label="Portfolio filters">
           <label>Industry<select aria-label="Filter by industry" value={industry} onChange={e=>setIndustry(e.target.value)}><option value="all">All industries</option>{industries.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
           <label>Visual style<select aria-label="Filter by visual style" value={style} onChange={e=>setStyle(e.target.value)}><option value="all">All styles</option>{styles.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
           <label>Search examples<input aria-label="Search portfolio" type="search" placeholder="Clinic, renovation, editorial..." value={search} onChange={e=>setSearch(e.target.value)}/></label>
         </div>
-        <div className="s32-filter-status"><p aria-live="polite">Showing <strong>{filtered.length}</strong> of {published.length} design studies</p>{hasFilter && <button type="button" onClick={clear}>Clear filters</button>}</div>
+        <div className="s32-filter-status"><p aria-live="polite">Showing <strong>{filtered.length}</strong> of {published.length} samples</p>{hasFilter && <button type="button" onClick={clear}>Clear filters</button>}</div>
         {filtered.length ? <div className="s32-portfolio-grid">{filtered.map(item=><PortfolioShowcaseCard key={item.slug} item={item}/>)}</div>
-          : <div className="s32-empty-state"><p>{published.length ? "No designs match these filters." : "No design studies are published yet."}</p>{hasFilter && <button type="button" onClick={clear}>Show all designs</button>}</div>}
-        <div className="s32-portfolio-disclosure"><ShieldCheck size={19} aria-hidden="true"/><p>Studio-built examples demonstrate visual approaches and user journeys. They are not presented as client projects, testimonials or proven revenue outcomes.</p></div>
+          : <div className="s32-empty-state"><p>{published.length ? "No designs match these filters." : "No samples are published yet."}</p>{hasFilter && <button type="button" onClick={clear}>Show all designs</button>}</div>}
+        <p className="mt-8 text-xs text-slate-600">Sample websites show our design approach. Client projects are listed separately.</p>
       </div>
     </section>
+    <ApprovedClientProjects/>
   </div>;
 }
 
@@ -183,14 +184,14 @@ export function AboutStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       <div className="brand-shell s32-evidence-grid">
         <div className="s32-evidence-visual">
           {featured ? <StudioBrowser slug={featured.slug} title={featured.title}><PortfolioShowcaseVisual item={featured}/></StudioBrowser> : <div className="s32-evidence-empty"><Globe2 size={36} aria-hidden="true"/>Studio demonstrations are visible in the website examples collection.</div>}
-          <p>Studio-built example · Illustrative design, not a client result</p>
+          <p>Sample</p>
         </div>
         <div className="s32-evidence-copy">
           <p className="s32-eyebrow">See what you can verify</p>
           <h2 id="s32-evidence-title">Show the work. Explain the terms. Avoid invented proof.</h2>
-          <p>The live platform and studio-built design studies are available to explore. Pricing, plan scope and the review-before-launch process are explained before you commit.</p>
+          <p>The live platform and studio-built samples are available to explore. Pricing, plan scope and the review-before-launch process are explained before you commit.</p>
           <div className="s32-evidence-links">
-            <Link to="/case-studies">Browse the website examples <ArrowUpRight size={17} aria-hidden="true"/></Link>
+            <Link to="/examples">Browse the website examples <ArrowUpRight size={17} aria-hidden="true"/></Link>
             <Link to="/pricing">Review plan scope and pricing <ArrowUpRight size={17} aria-hidden="true"/></Link>
             <Link to="/how-it-works">Understand delivery and approval <ArrowUpRight size={17} aria-hidden="true"/></Link>
           </div>

@@ -18,7 +18,7 @@ export function withPublicFirstPaint(html: string, pathname: string) {
   const description = html.match(/<meta\s+name="description"\s+content="([^"]*)"/i)?.[1] || "Explore managed website design and ongoing care.";
   const path = escapeHtml(pathname);
   const shell = '<div id="bt-public-start" data-bt-path="' + path + '" hidden>' +
-    '<header class="bt-start-nav"><a class="bt-start-brand" href="/"><b>B</b> Bennie Studio</a><nav aria-label="Main navigation"><a href="/services">Services</a><a href="/case-studies">Website Examples</a><a href="/pricing">Pricing</a></nav><a class="bt-start-cta" href="/generate-preview">Free website preview</a></header>' +
+    '<header class="bt-start-nav"><a class="bt-start-brand" href="/"><b>B</b> Bennie Studio</a><nav aria-label="Main navigation"><a href="/services">Services</a><a href="/examples">Website Examples</a><a href="/pricing">Pricing</a></nav><a class="bt-start-cta" href="/generate-preview">Free website preview</a></header>' +
     '<section class="bt-start-hero bt-start-interior" aria-label="Page introduction"><div><p class="bt-start-kicker">BENNIE STUDIO</p><div class="bt-start-title" role="heading" aria-level="1">' + title + '</div><p>' + description + '</p><div class="bt-start-actions"><a class="bt-start-cta" href="/generate-preview">Get a free website preview ↗</a><a href="/pricing">Explore pricing ↗</a></div></div></section></div>' +
     '<script src="/public-start.js"></script>';
   if (!/<div\s+id="root"\s*><\/div>/.test(html)) throw new Error("Missing public route root: " + pathname);
@@ -50,6 +50,8 @@ export function publicRouteHtml(): Plugin {
           .replace(/<link\s+rel="canonical"[^>]*>/gi, "")
           .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, ""));
         this.emitFile({ type: "asset", fileName: "app-shell.html", source: shell });
+        const examples = bundle["case-studies/index.html"];
+        if (examples?.type === "asset") this.emitFile({type:"asset",fileName:"examples/index.html",source:withPublicFirstPaint(String(examples.source),"/examples")});
         const template = bundle["resources/index.html"];
         if (!template || template.type !== "asset") throw Error("Missing built resources entry");
         const pages = [

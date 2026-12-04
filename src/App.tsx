@@ -642,7 +642,7 @@ export default function App() {
               <Route path="/website-subscription-service/:market" element={<Navigate to="/website-subscription-service" replace />} />
               <Route path="/managed-website-vs-diy" element={<ComparisonGuidePage kind="diy" />} />
               <Route path="/managed-website-vs-agency" element={<ComparisonGuidePage kind="agency" />} />
-              <Route path="/portfolio" element={<Navigate to="/case-studies" replace />} />
+              <Route path="/portfolio" element={<Navigate to="/examples" replace />} />
               <Route path="/services" element={<PublicMarketingPages />} />
               <Route path="/about" element={<PublicMarketingPages />} />
               <Route path="/resources" element={<PublicMarketingPages />} />
@@ -651,14 +651,14 @@ export default function App() {
               <Route path="/templates" element={<PublicMarketingPages />} />
               <Route path="/pricing" element={<PublicMarketingPages />} />
               <Route path="/how-it-works" element={<PublicMarketingPages />} />
-              <Route path="/case-studies" element={<PublicPortfolioPage />} />
+              <Route path="/case-studies" element={<Navigate to="/examples" replace />} />
               <Route path="/design-lab" element={<DesignLab />} />
               <Route path="/design-lab/preview/:briefId/:concept" element={<DesignStudyPreview />} />
               <Route path="/case-studies/showcase/:slug" element={<StudioCaseStudyDetail />} />
               <Route path="/case-studies/showcase/:slug/preview" element={<StudioShowcaseLivePreview />} />
               <Route path="/case-studies/showcase/:slug/preview/:page" element={<StudioShowcaseLivePreview />} />
               <Route path="/dental-clinics" element={<PublicMarketingPages />} />
-              <Route path="/examples" element={<Navigate to="/case-studies" replace />} />
+              <Route path="/examples" element={<PublicPortfolioPage />} />
               <Route path="/website-audit" element={<PublicMarketingPages />} />
               <Route path="/review/:code" element={<PublicMarketingPages />} />
               <Route path="/generate-preview" element={<PublicMarketingPages />} />

@@ -38,7 +38,7 @@ function PortfolioConceptFallback({item}:{item:PortfolioItem}) {
         <span className="portfolio-concept-art-caption">{item.style}</span>
       </div>
     </div>
-    <div className="portfolio-concept-footer"><span>EXPLORATORY WEBSITE DIRECTION</span><span>NOT A CLIENT SCREENSHOT</span></div>
+    <div className="portfolio-concept-footer"><span>EXPLORATORY WEBSITE DIRECTION</span><span>SAMPLE</span></div>
   </div>;
 }
 
@@ -60,14 +60,14 @@ export function PortfolioShowcaseVisual({ item, compact = false, priority = fals
       sizes={compact ? "(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 560px" : "(max-width: 768px) 100vw, 50vw"}
       width={960}
       height={600}
-      alt={item.imageAlt || `${item.title} illustrative website design study`}
+      alt={item.imageAlt || `${item.title} illustrative website sample`}
       loading={priority ? "eager" : "lazy"}
       decoding="async"
       fetchPriority={priority ? "high" : undefined}
       onError={() => setFailure({ signature, index: index + 1 })}
       className={`block w-full object-cover object-top ${compact ? "aspect-[8/5]" : "aspect-[8/5]"}`}
     /> : <PortfolioConceptFallback item={item}/>}
-    {item.featured && <span className="absolute left-3 top-3 rounded bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-900 shadow-sm">Featured concept</span>}
+    {<span className="absolute left-3 top-3 rounded bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-900 shadow-sm">Sample</span>}
   </div>;
 }
 
@@ -78,18 +78,18 @@ export function PortfolioShowcaseCard({ item }: { item: PortfolioItem }) {
   return <article className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#dce2e8] bg-white shadow-[0_12px_28px_-25px_rgba(20,24,33,.25)]" data-testid="portfolio-card">
     <header className="px-5 pb-4 pt-5 bg-white text-slate-900">
       <p className="text-xs font-semibold tracking-wide !text-[#526073]">{item.category} · {item.style}</p>
-      <h3 data-testid="portfolio-card-title" className="mt-2 !text-xl !font-bold !leading-tight !text-[#141821]"><Link to={detailPath} aria-label={`View ${item.title} design study`} className="!text-[#141821] hover:underline">{item.title}</Link></h3>
+      <h3 data-testid="portfolio-card-title" className="mt-2 !text-xl !font-bold !leading-tight !text-[#141821]"><Link to={detailPath} aria-label={`View ${item.title} sample`} className="!text-[#141821] hover:underline">{item.title}</Link></h3>
     </header>
     <Link to={livePath||detailPath} className="relative block" aria-label={livePath?`Open ${item.title} live website`:`Preview ${item.title} design`}>
       <PortfolioShowcaseVisual item={item} compact />
-      {livePath&&<span className="absolute bottom-3 right-3 inline-flex items-center gap-2 rounded-md bg-white px-3 py-2 text-xs font-bold !text-slate-900 shadow-md">Open live website <ArrowUpRight size={16} aria-hidden="true"/></span>}
+      {livePath&&<span className="absolute bottom-3 right-3 inline-flex items-center gap-2 rounded-md bg-white px-3 py-2 text-xs font-bold !text-slate-900 shadow-md">Open demo <ArrowUpRight size={16} aria-hidden="true"/></span>}
     </Link>
     <div className="flex flex-1 flex-col px-5 pb-5 pt-4">
       <p className="text-sm leading-6 !text-slate-600">{item.headline}</p>
-      <p className="mt-3 text-xs !text-slate-500">Illustrative design concept · {item.goal}</p>
+      <p className="mt-3 text-xs !text-slate-500">{item.goal}</p>
       <div className="mt-auto flex flex-wrap items-center gap-3 pt-5 text-sm font-semibold">
         {livePath&&<Link to={livePath} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#17334b] px-4 py-2 !text-white hover:bg-[#244967]">Live demo <ArrowUpRight size={16} aria-hidden="true"/></Link>}
-        <Link to={detailPath} className="inline-flex min-h-11 items-center !text-[#1741ed] hover:underline">Case study details →</Link>
+        <Link to={detailPath} className="inline-flex min-h-11 items-center !text-[#1741ed] hover:underline">View sample →</Link>
       </div>
     </div>
   </article>;

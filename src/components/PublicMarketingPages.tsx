@@ -119,9 +119,9 @@ const pageMeta: Record<PublicPageKind, { title: string; description: string }> =
       "See how Bennie Studio takes you from signup and business brief to website build, review, launch, and ongoing support.",
   },
   "case-studies": {
-    title: "Case Studies | In-House & Studio Website Showcases | Bennie Studio",
+    title: "Website Examples | Bennie Studio",
     description:
-      "Browse illustrated website design concepts across service industries. Explore image-led case studies, optional interactive demos and tailored managed website directions.",
+      "Browse sample websites and interactive demos for renovation contractors and other service businesses.",
   },
   "website-audit": {
     title: "Free Website Growth Audit | Bennie Studio",
@@ -491,7 +491,7 @@ function Hero({
         <p className="brand-copy mt-6">{copy}</p>
         <div className="mt-8 flex flex-wrap items-center gap-4">
           {primaryHref.startsWith("#")?<a href={primaryHref} onClick={track} className="c27-button">{content}</a>:<Link to={primaryHref} onClick={track} className="c27-button">{content}</Link>}
-          {secondaryLabel&&secondaryHref?<Link className="c27-quiet" to={secondaryHref}>{secondaryLabel} <ArrowRight size={16}/></Link>:<Link className="c27-quiet" to="/case-studies">View case studies <ArrowRight size={16}/></Link>}
+          {secondaryLabel&&secondaryHref?<Link className="c27-quiet" to={secondaryHref}>{secondaryLabel} <ArrowRight size={16}/></Link>:<Link className="c27-quiet" to="/examples">View examples <ArrowRight size={16}/></Link>}
         </div>
         <p className="mt-6 text-xs font-semibold text-[#697484]">Mobile-first layouts · Clear scope · Human review before launch</p>
       </div>
@@ -520,7 +520,7 @@ function TemplatesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         primaryLabel={cmsPage?.primaryCtaLabel || "Create my free website preview"}
         primaryHref={cmsPage?.primaryCtaHref || "/generate-preview"}
         secondaryLabel="See website examples"
-        secondaryHref="/case-studies"
+        secondaryHref="/examples"
       />
 
       <section id="design-families" className="brand-shell scroll-mt-24 py-14 sm:py-20">
@@ -3028,7 +3028,7 @@ function NicheLandingPage({ page, cmsPage }: { page: (typeof nichePages)[keyof t
         primaryLabel={cmsPage?.primaryCtaLabel || "See a free website direction"}
         primaryHref={cmsPage?.primaryCtaHref || previewHref}
         secondaryLabel="Browse website examples"
-        secondaryHref="/case-studies"
+        secondaryHref="/examples"
         templateIdOverride={page.templateId}
         templateNameOverride={page.label}
       />
@@ -3109,10 +3109,10 @@ export default function PublicMarketingPages() {
   const cms = usePublishedPlatformCms();
   const cmsStatus = usePublishedPlatformCmsStatus();
   const isPrivateReview = location.pathname.startsWith("/review/");
-  const pageKind = (isPrivateReview ? "website-audit" : location.pathname.split("/").filter(Boolean).join("/")) as PublicPageKind;
+  const pageKind = (isPrivateReview ? "website-audit" : location.pathname === "/examples" ? "case-studies" : location.pathname.split("/").filter(Boolean).join("/")) as PublicPageKind;
   const cmsPagePath = `/${pageKind}`;
-  const pageCms = cms.pages[cmsPagePath];
-  const waitingForReplacement = !isPrivateReview && CMS_REPLACEABLE_PATHS.has(cmsPagePath) && cmsStatus === "pending";
+  const pageCms = pageKind === "case-studies" ? undefined : cms.pages[cmsPagePath];
+  const waitingForReplacement = !isPrivateReview && pageKind !== "case-studies" && CMS_REPLACEABLE_PATHS.has(cmsPagePath) && cmsStatus === "pending";
   const meta = pageMeta[pageKind] || pageMeta.templates;
   const nichePage = nichePages[pageKind as keyof typeof nichePages];
 
@@ -3130,7 +3130,7 @@ export default function PublicMarketingPages() {
   const finalPrimary = pageKind === "contact"
     ? { label: "Book a website consultation", href: "/book-demo" }
     : { label: "Get my free website preview", href: "/generate-preview" };
-  const finalSecondary = { label: "See case studies", href: "/case-studies" };
+  const finalSecondary = { label: "See examples", href: "/examples" };
 
   const templatePageContent =
     nichePage
@@ -3186,7 +3186,7 @@ export default function PublicMarketingPages() {
       {!pageCms?.replacePageContent && (pageKind === "services" || pageKind === "pricing" || pageKind === "preview-order")
         ? pageContent
         : <main id="main-content">{pageContent}</main>}
-      {!pageCms?.replacePageContent && <PlatformCmsSections path={cmsPagePath} />}
+      {!pageCms?.replacePageContent && pageKind !== "case-studies" && <PlatformCmsSections path={cmsPagePath} />}
       {!nichePage && !["pricing","services","resources","contact","generate-preview","preview-order","templates","website-audit"].includes(pageKind) && <section className="c27-footer-cta relative overflow-hidden border-t border-white/10 bg-[#1741dd] text-white">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
         <div className="brand-shell relative grid gap-8 py-14 md:grid-cols-[1fr_auto] md:items-center">

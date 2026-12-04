@@ -14,7 +14,7 @@ import { usePublishedPlatformCms } from "../lib/platformSiteCms";
 
 const publicNavItems = [
   { label: "Services", href: "/services" },
-  { label: "Website Examples", href: "/case-studies" },
+  { label: "Website Examples", href: "/examples" },
   { label: "Pricing", href: "/pricing" },
   { label: "How it works", href: "/how-it-works" },
   { label: "About", href: "/about" },
@@ -23,7 +23,7 @@ const publicNavItems = [
 const footerGroups = [
   ["Explore", [
     { label: "Website Services", href: "/services" },
-    { label: "Website Examples", href: "/case-studies" },
+    { label: "Website Examples", href: "/examples" },
     { label: "Pricing", href: "/pricing" },
     { label: "How it works", href: "/how-it-works" },
   ]],
@@ -55,8 +55,9 @@ export function PublicSiteHeader() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   // The marketing shell is intentionally invariant across routes.
   const primaryHref = user ? "/dashboard" : "/generate-preview";
-  const primaryLabel = user ? "Open Studio" : "Get a free website preview";
+  const primaryLabel = user ? "Open Studio" : "See my free website preview";
   const navigation = publicNavItems;
+  React.useEffect(()=>{const handle=(event:MouseEvent)=>{const anchor=event.target instanceof Element ? event.target.closest("a[href]") : null;if(!anchor)return;const url=new URL(anchor.getAttribute("href") || "",window.location.href);if(url.origin!==window.location.origin)return;const type:Record<string,string>={"/generate-preview":"preview_cta_clicked","/pricing":"pricing_cta_clicked","/book-demo":"book_demo_cta_clicked"};if(type[url.pathname])trackPublicEvent({eventType:type[url.pathname],label:anchor.textContent?.trim()||url.pathname,target:url.pathname+url.search});};document.addEventListener("click",handle,true);return()=>document.removeEventListener("click",handle,true);},[]);
   const primaryExternal = /^https?:\/\//i.test(primaryHref);
   const mobileTriggerRef = React.useRef<HTMLButtonElement>(null);
   const mobileDialogRef = React.useRef<HTMLDivElement>(null);

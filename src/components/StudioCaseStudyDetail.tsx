@@ -30,7 +30,7 @@ function LiveStudyPreview({path,title}:{path:string;title:string}) {
     <div className="p-2 sm:p-4">
       <iframe data-testid="study-live-frame" title={title+" — interactive website demo"} src={path} className="mx-auto block h-[680px] w-full rounded-md border border-slate-300 bg-white sm:h-[760px]" style={{maxWidth:device==="mobile"?390:"100%"}} loading="lazy" referrerPolicy="strict-origin-when-cross-origin"/>
     </div>
-    <p className="px-4 pb-4 text-xs leading-5 !text-slate-600">Live illustrative website. Navigate pages and try the demo interactions. No actual customer bookings or transactions.</p>
+    <p className="px-4 pb-4 text-xs leading-5 !text-slate-600">Demo interactions do not submit bookings or transactions.</p>
   </section>;
 }
 export default function StudioCaseStudyDetail() {
@@ -38,8 +38,8 @@ export default function StudioCaseStudyDetail() {
   const catalog = useStudioPortfolioCatalog();
   const contentStatus = useStudioPortfolioStatus();
   const study = catalog.find((item) => item.slug === slug && item.published);
-  if (!study && contentStatus !== "ready") return <div className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><main className="brand-shell py-24" aria-live="polite"><h1 className="c27-section-title">{contentStatus === "pending" ? "Design study" : "Design study temporarily unavailable."}</h1><p className="mt-4 text-slate-600">{contentStatus === "pending" ? "Retrieving the published design details…" : "The catalogue could not be reached. Please retry."}</p>{contentStatus === "unavailable" && <button type="button" onClick={()=>window.location.reload()} className="c27-button mt-6">Retry</button>}<Link to="/case-studies" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
-  if (!study) return <div className="brand-public min-h-screen bg-[#f8f8f5]"><Helmet><title>Design Study Not Found | Bennie Studio</title><meta name="robots" content="noindex,nofollow" /></Helmet><PublicSiteHeader/><main className="brand-shell py-24"><h1 className="c27-section-title">Design study not found.</h1><p className="mt-4 text-slate-600">This design may be unpublished or no longer available.</p><Link to="/case-studies" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
+  if (!study && contentStatus !== "ready") return <div className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><main className="brand-shell py-24" aria-live="polite"><h1 className="c27-section-title">{contentStatus === "pending" ? "Website sample" : "Website sample temporarily unavailable."}</h1><p className="mt-4 text-slate-600">{contentStatus === "pending" ? "Retrieving the published design details…" : "The catalogue could not be reached. Please retry."}</p>{contentStatus === "unavailable" && <button type="button" onClick={()=>window.location.reload()} className="c27-button mt-6">Retry</button>}<Link to="/examples" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
+  if (!study) return <div className="brand-public min-h-screen bg-[#f8f8f5]"><Helmet><title>Sample Not Found | Bennie Studio</title><meta name="robots" content="noindex,nofollow" /></Helmet><PublicSiteHeader/><main className="brand-shell py-24"><h1 className="c27-section-title">Website sample not found.</h1><p className="mt-4 text-slate-600">This design may be unpublished or no longer available.</p><Link to="/examples" className="c27-quiet mt-6">Browse the portfolio →</Link></main><PublicSiteFooter/></div>;
   const activeDemoSlug = portfolioDemoSlug(study.slug,study.livePreviewSlug);
   const previewPath = activeDemoSlug ? "/case-studies/showcase/" + activeDemoSlug + "/preview" : "";
   return <div className="brand-public c27-public sfn-study-page min-h-screen bg-[#f8f8f5]" data-study-layout={demoDesign(study.slug).layout} style={{"--sfn-study-accent":study.category === "Healthcare" ? "#4e877c" : study.category === "Home services" ? "#bd7e4b" : study.category === "Beauty & wellness" ? "#aa788b" : "#7776ab"} as React.CSSProperties}>
@@ -53,14 +53,14 @@ export default function StudioCaseStudyDetail() {
     <main>
       <section className="c27-editorial sfn-study-intro">
         <div className="brand-shell py-12 sm:py-20">
-          <Link to="/case-studies" className="c27-quiet"><ArrowLeft size={16}/> All design studies</Link>
+          <Link to="/examples" className="c27-quiet"><ArrowLeft size={16}/> All examples</Link>
           <div className="mt-10 max-w-4xl">
             <div>
-              <p className="sfn-study-kicker">{study.category} / {study.style} / STUDIO CONCEPT</p>
+              <p className="sfn-study-kicker">{study.category} / {study.style} / SAMPLE</p>
               <h1 data-testid="study-title" className="c27-major mt-5">{study.title}</h1>
               {study.headline&&study.headline!==study.title&&<p data-testid="study-subtitle" className="mt-4 text-xl font-semibold leading-snug sm:text-2xl">{study.headline}</p>}
               <p className="mt-6 text-base leading-8 text-[#525b66]">{study.challenge}</p>
-              <p className="mt-3 text-sm font-medium text-[#566273]">Illustrative design concept, not a claimed client commission or business result.</p>
+              <p className="mt-3 text-sm font-medium text-[#566273]">Sample</p>
               <div className="mt-8 flex flex-wrap gap-4">
                 {previewPath && <Link to={previewPath} className="c27-button" onClick={() => trackPublicEvent({eventType:"showcase_live_preview_clicked",label:study.title,target:previewPath,metadata:{showcase:study.slug}})}>Explore interactive demo <ArrowUpRight size={18}/></Link>}
                 <Link to={"/generate-preview?industry=" + encodeURIComponent(study.industry)} className={previewPath ? "c27-quiet" : "c27-button"}>Get a preview for my business <ArrowRight size={16}/></Link>
@@ -72,8 +72,8 @@ export default function StudioCaseStudyDetail() {
       <section className="border-y border-slate-200 bg-white">
         <div className="brand-shell py-10 sm:py-16">
           <p className="text-xs font-bold uppercase tracking-[.18em] !text-[#1741ed]">Website experience</p>
-          <h2 className="c27-section-title mt-3">{previewPath?"Try the live website.":"Website design preview."}</h2>
-          <div className="mt-6">{previewPath?<LiveStudyPreview key={previewPath} title={study.title} path={previewPath}/>:<><PortfolioShowcaseVisual item={study} priority/><p className="mt-3 text-sm text-slate-600">A live demo has not been published for this design study.</p></>}</div>
+          <h2 className="c27-section-title mt-3">{previewPath?"Try the interactive demo.":"Website design preview."}</h2>
+          <div className="mt-6">{previewPath?<LiveStudyPreview key={previewPath} title={study.title} path={previewPath}/>:<><PortfolioShowcaseVisual item={study} priority/><p className="mt-3 text-sm text-slate-600">A live demo has not been published for this sample.</p></>}</div>
         </div>
       </section>
       <section className="brand-shell py-20 sfn-study-decisions">

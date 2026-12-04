@@ -549,7 +549,7 @@ export default function StudioShowcaseLivePreview() {
   const currentPage = pages.includes((page || "home") as typeof pages[number]) ? ((page || "home") as typeof pages[number]) : "home";
 
   if (!study || !content || !niche || !catalog.some(item=>item.slug===slug&&item.published)) {
-    return <main className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><div className="brand-shell py-24"><h1>Page not found.</h1><Link target="_top" to="/case-studies">Browse case studies <ArrowRight className="ml-2 inline" size={16}/></Link></div><PublicSiteFooter/></main>;
+    return <main className="brand-public min-h-screen bg-[#f8f8f5]"><PublicSiteHeader/><div className="brand-shell py-24"><h1>Page not found.</h1><Link target="_top" to="/examples">Browse examples <ArrowRight className="ml-2 inline" size={16}/></Link></div><PublicSiteFooter/></main>;
   }
 
   const previewPath = "/case-studies/showcase/" + study.slug + "/preview";
@@ -573,7 +573,7 @@ export default function StudioShowcaseLivePreview() {
       <meta name="robots" content="noindex, follow"/>
     </Helmet>
 
-    <div className="bg-slate-900 px-4 py-2 text-center text-xs !text-white">Interactive design study · Fictional business · Not an active service</div>
+    <div className="bg-slate-900 px-4 py-2 text-center text-xs !text-white">Sample · Demo only</div>
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8 lg:px-12">
         <Link to={previewPath} className="max-w-[13rem]"><span className="block text-lg font-bold tracking-tight" style={{color:theme}}>{content.brand}</span><span className="mt-0.5 block text-[11px] text-slate-500">{content.tagline}</span></Link>
@@ -616,6 +616,6 @@ export default function StudioShowcaseLivePreview() {
       <section className="mx-auto max-w-4xl px-5 py-16 sm:px-8 sm:py-20"><h2 className="text-3xl font-semibold tracking-tight text-slate-950">Questions before you get in touch?</h2><div className="mt-8 divide-y divide-slate-200 border-y border-slate-200">{niche.contact.questions.map((item)=><details key={item.question} className="py-5"><summary className="cursor-pointer list-none font-semibold text-slate-900">{item.question}<span className="float-right text-xl" style={{color:theme}}>+</span></summary><p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">{item.answer}</p></details>)}</div></section>
     </main> : null}
 
-    <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-xs text-slate-500 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12"><span>{content.brand}</span><div className="flex flex-wrap gap-5"><Link target="_top" to={detailPath} className="font-semibold text-slate-700 hover:text-slate-950">Case study details</Link><Link target="_top" to="/case-studies" className="font-semibold text-slate-700 hover:text-slate-950">All case studies</Link></div></div></footer>
+    <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-xs text-slate-500 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12"><span>{content.brand}</span><div className="flex flex-wrap gap-5"><Link target="_top" to={detailPath} className="font-semibold text-slate-700 hover:text-slate-950">Sample details</Link><Link target="_top" to="/examples" className="font-semibold text-slate-700 hover:text-slate-950">All examples</Link></div></div></footer>
   </div>;
 }
