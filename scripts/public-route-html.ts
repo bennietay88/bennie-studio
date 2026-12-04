@@ -30,12 +30,12 @@ export function withPublicFirstPaint(html: string, pathname: string) {
 // Refresh crawler-visible prices using the same public catalogue consumed by checkout.
 // If the catalogue is unavailable or malformed, fail closed rather than advertise stale rates.
 const htmlPriceSection = /<section id="public-html-pricing"[^>]*>[\s\S]*?<\/section>/;
-async function currentPublicPricingHtml() {
+async function currentPublicPricingHtml(fetcher: typeof fetch) {
   const names = ["Managed Website", "Website Growth", "Growth Partner"];
   const slugs = ["managed-website", "website-growth", "growth-partner"];
   const wrapper = (body: string) => '<section id="public-html-pricing" style="max-width:1080px;margin:32px auto;padding:24px;font:16px/1.6 system-ui,sans-serif;color:#172033"><h2>Managed website plans</h2>' + body + '</section>';
   try {
-    const response = await fetch("https://app.bennietay.com/api/public/pricing?market=INTL", { signal: AbortSignal.timeout(8000), cache: "no-store" });
+    const response = await fetcher("https://app.bennietay.com/api/public/pricing?market=INTL", { signal: AbortSignal.timeout(8000), cache: "no-store" });
     if (!response.ok) throw new Error("Pricing unavailable");
     const data = await response.json();
     const cards = slugs.map((slug, index) => {
@@ -51,7 +51,7 @@ async function currentPublicPricingHtml() {
   }
 }
 
-export function publicRouteHtml(): Plugin {
+export function publicRouteHtml(fetcher: typeof fetch = fetch): Plugin {
   return {
     name: "public-route-html",
     apply: "build",
@@ -67,7 +67,7 @@ export function publicRouteHtml(): Plugin {
           home.source = String(home.source).replace('src="/public-start.js"', 'src="/public-start.js" data-bt-home-module="/' + homeModule.fileName + '"');
         }
         if (!home || home.type !== "asset") throw Error("Missing built homepage");
-        const pricingHtml = await currentPublicPricingHtml();
+        const pricingHtml = await currentPublicPricingHtml(fetcher);
         home.source = String(home.source).replace(htmlPriceSection, () => pricingHtml);
         const pricingPage = bundle["pricing/index.html"];
         if (pricingPage?.type === "asset") pricingPage.source = String(pricingPage.source).replace(htmlPriceSection, () => pricingHtml);

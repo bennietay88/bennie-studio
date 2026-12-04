@@ -2,20 +2,22 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-test("homepage pricing displays two primary plans and links to the wider catalogue", () => {
+test("homepage displays all three business plans with verified fees, terms and one primary action", () => {
   const homepage = readFileSync("src/components/BrandLedLandingPage.tsx", "utf8");
   const from = homepage.indexOf('<section id="plans"');
-  const to = homepage.indexOf('<section className="brand-shell brand-section c26-faq-section">', from);
+  const to = homepage.indexOf('How it works', from);
   assert.ok(from >= 0 && to > from);
   const section = homepage.slice(from, to);
+  assert.match(homepage, /const priced = \[managed, growth, partner\]/);
   assert.match(section, /planHighlights\[index\]/);
-  assert.match(homepage, /const priced = \[managed, growth\]/);
-  assert.doesNotMatch(section, /Standard initial term total|planComparisonRows|Compare SiteFoundry packages/);
-  assert.equal((section.match(/<Link\b/g) || []).length, 4);
-  assert.match(section, /personal-profile/);
-  assert.match(section, /growth-partner/);
+  assert.match(section, /formatCommercialMoney\(price\?\.monthlyPrice/);
+  assert.match(section, /formatCommercialMoney\(price\?\.setupFee/);
+  assert.match(section, /formatCommitmentLabel\(getMinimumTermMonths\(price\)\)/);
+  assert.match(section, /!pricingLoading && !pricingError && Boolean\(price\)/);
   assert.match(section, /Compare full plan scope/);
-  assert.match(section, /Get a free website direction/);
+  assert.match(section, /No leads, rankings or sales are guaranteed/);
+  assert.doesNotMatch(section, /personal-profile|secondaryPlans|Standard initial term total|planComparisonRows/);
+  assert.equal((section.match(/<Link\b/g) || []).length, 1);
 });
 
 test("Personal Profile is its own focused page with live-priced product instead of the full pricing catalogue", () => {
@@ -29,14 +31,16 @@ test("Personal Profile is its own focused page with live-priced product instead 
   assert.match(page, /PublicSiteFooter/);
 });
 
-test("homepage FAQs have consistent horizontal inset and visible focus styles", () => {
+test("simplified homepage moves contractual detail to terms and pricing", () => {
   const home = readFileSync("src/components/BrandLedLandingPage.tsx", "utf8");
-  const faqStart = home.indexOf("Common questions");
-  const faqEnd = home.indexOf("c26-close", faqStart);
-  const faq = home.slice(faqStart, faqEnd);
-  assert.match(faq, /px-5 py-5 sm:px-8/);
-  assert.match(faq, /focus-visible:ring-2/);
-  assert.match(faq, /max-w-2xl pb-2 pt-3/);
+  assert.doesNotMatch(home, /c26-faq-section/);
+  assert.match(home, /What you keep/);
+  assert.match(home, /subject to third-party rights/);
+  assert.match(home, /before your service ends/);
+  assert.match(home, /Platform code and proprietary tools are not included/);
+  assert.match(home, /<Link to="\/terms"/);
+  assert.match(home, /<Link to="\/pricing"/);
+  assert.match(home, /See my free website preview/);
 });
 
 test("Personal Profile Concept 2 uses real catalogue pricing, a focused offer and interactive examples", () => {

@@ -18,16 +18,16 @@ test("oversized CMS titles keep complete words and brand", () => {
 import { readFileSync } from "node:fs";
 import { publicRouteHtml } from "../scripts/public-route-html";
 import { DENTAL_SAMPLE_SEO } from "../src/lib/publicSeoTitles";
-test("dental sample has crawler-visible metadata and explicit routing", () => {
+test("dental sample has crawler-visible metadata and explicit routing", async () => {
   const source = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const bundle = {
     "index.html": { type: "asset", source: source("index.html") },
     "resources/index.html": { type: "asset", source: source("resources/index.html") },
   };
   const emitted = new Map<string, string>();
-  const hook = publicRouteHtml().generateBundle;
+  const hook = publicRouteHtml(async () => new Response(null, {status:503})).generateBundle;
   if (!hook || typeof hook === "function") throw Error("Missing ordered HTML generation hook");
-  Reflect.apply(hook.handler, { emitFile: (asset: {fileName: string; source: string}) => emitted.set(asset.fileName, asset.source) }, [{}, bundle, false]);
+  await Reflect.apply(hook.handler, { emitFile: (asset: {fileName: string; source: string}) => emitted.set(asset.fileName, asset.source) }, [{}, bundle, false]);
   const html = emitted.get("portfolio/sample/dental/index.html");
   assert.ok(html);
   assert.equal((html.match(/<meta name="description"/g) || []).length, 1);
@@ -38,4 +38,42 @@ test("dental sample has crawler-visible metadata and explicit routing", () => {
   const route = routes.find((item: {src?: string}) => item.src && new RegExp(item.src).test(DENTAL_SAMPLE_SEO.path));
   assert.equal(route?.dest, "/portfolio/sample/dental/index.html");
   assert.ok(!emitted.get("app-shell.html")?.includes(DENTAL_SAMPLE_SEO.description));
+});
+
+test("homepage and pricing HTML use verified checkout catalogue and fail closed on errors", async () => {
+  const source = (path:string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  const products = [
+    {slug:"managed-website",monthly:59,setup:99,term:0},
+    {slug:"website-growth",monthly:99,setup:149,term:0},
+    {slug:"growth-partner",monthly:199,setup:249,term:3},
+  ].map(p => ({slug:p.slug,price:{currency:"USD",recurringConfigStatus:"live",monthlyConfigured:true,monthlyPrice:p.monthly,setupFee:p.setup,minimumTermMonths:p.term}}));
+  for (const ok of [true,false]) {
+    const bundle = {
+      "index.html":{type:"asset",source:source("index.html")},
+      "pricing/index.html":{type:"asset",source:source("pricing/index.html")},
+      "resources/index.html":{type:"asset",source:source("resources/index.html")},
+      "case-studies/index.html":{type:"asset",source:source("case-studies/index.html")},
+    };
+    const emitted = new Map<string,string>();
+    const hook = publicRouteHtml(async () => ok ? new Response(JSON.stringify({products}),{status:200}) : new Response(null,{status:503})).generateBundle;
+    if (!hook || typeof hook === "function") throw Error("Missing HTML hook");
+    await Reflect.apply(hook.handler,{emitFile:(asset:{fileName:string;source:string})=>emitted.set(asset.fileName,asset.source)},[{},bundle,false]);
+    for (const key of ["index.html","pricing/index.html"] as const) {
+      const pricing = bundle[key].source.match(/<section id="public-html-pricing"[^>]*>[\s\S]*?<\/section>/)?.[0];
+      assert.ok(pricing);
+      if(ok) {
+        assert.match(pricing,/USD \$59\.00\/month/);
+        assert.match(pricing,/USD \$99\.00 setup/);
+        assert.match(pricing,/USD \$149\.00 setup/);
+        assert.match(pricing,/USD \$249\.00 setup/);
+        assert.match(pricing,/3-month initial term/);
+        assert.match(pricing,/no minimum initial term/);
+      } else {
+        assert.match(pricing,/Current prices could not be verified/);
+        assert.doesNotMatch(pricing,/USD \$\d/);
+      }
+    }
+    assert.ok(!emitted.get("app-shell.html")?.includes('id="public-html-pricing"'));
+    assert.match(emitted.get("examples/index.html") || "", /https:\/\/app\.bennietay\.com\/examples/);
+  }
 });

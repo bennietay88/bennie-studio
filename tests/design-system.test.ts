@@ -56,12 +56,16 @@ test("public brand uses product-led positioning guardrails", async () => {
   ]);
 
   assert.match(homepage, /<ConversionHomepage onCta=\{go\}/);
-  assert.match(conversionHomepage, /get more enquiries/);
+  assert.match(conversionHomepage, /Managed websites for renovation contractors/);
+  assert.match(conversionHomepage, /make quote requests easy/);
+  assert.match(conversionHomepage, /renovation-contractor/);
+  assert.doesNotMatch(conversionHomepage, /guaranteed (leads|rankings|sales)/i);
   assert.match(conversionHomepage, /No card required/);
   assert.match(homepage, /id="plans"/);
-  assert.match(conversionHomepage, /Review your preview/);
+  assert.match(homepage, /Review your free preview/);
   assert.doesNotMatch(homepage, /Or preview a free website direction/);
-  assert.match(homepage, /\/book-demo/);
+  assert.match(homepage, /<Link to="\/pricing"/);
+  assert.match(homepage, /See my free website preview/);
   assert.doesNotMatch(chrome, /Website Design Orchard|Website Design Petaling Jaya|Website Design London/);
   assert.doesNotMatch(pricing, /hidden overflow-x-auto md:block/);
   // Price verification must fail closed before a customer can choose a plan.

@@ -12,7 +12,7 @@ test("interactive client sections use the existing feature section contract with
   assert.equal(timeline.content.interaction, "process_timeline");
   assert.ok(Array.isArray(timeline.content.items));
 });
-test("shared interactions are accessible, editable, and integrated into both site renderers", () => {
+test("shared interactions remain accessible, editable, and available to generated sites", () => {
   const component = readFileSync("src/components/InteractiveSiteSections.tsx","utf8");
   const editor = readFileSync("src/components/WebsiteEditor.tsx","utf8");
   const renderer = readFileSync("src/components/WebsiteRenderer.tsx","utf8");
@@ -25,6 +25,7 @@ test("shared interactions are accessible, editable, and integrated into both sit
   assert.match(editor,/afterImageUrl:url/);
   assert.match(renderer,/!beforeImageUrl \|\| !afterImageUrl/);
   assert.match(renderer,/<InteractiveProcessTimeline/);
-  assert.match(home,/<StudioComparisonDemo/);
+  assert.match(component,/export function StudioComparisonDemo\(/);
+  assert.doesNotMatch(home,/<StudioComparisonDemo/); // intentionally removed from the simplified sales homepage
   assert.match(layer,/Math.min\(5, Math.max\(-5,value\)\)/);
 });
