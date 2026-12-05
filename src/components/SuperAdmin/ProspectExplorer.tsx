@@ -58,6 +58,7 @@ import { renderProspectEmailTemplate, PORTFOLIO_URL, renderProspectIntroduction 
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../../lib/prospectOutreachTemplates";
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, isStagedFollowUpTemplate } from "../../lib/prospectFollowUpComposer";
 import { applyProspectStageEvidence, filterProspectStage, prospectStageLabel, PROSPECT_STAGE_SELECT } from "../../lib/prospectOutreachLifecycle";
+import { PROSPECT_EMAIL_FILTERS, applyProspectEmailEvidence, matchesProspectEmailIssue, normalizeProspectEmail, readMatchingProspectPage, readProspectSuppressions, type ProspectEmailFilter } from "../../lib/prospectEmailHealth";
 import { MAX_MANUAL_BULK_FOLLOW_UP } from "../../lib/manualBulkProspectFollowUps";
 import { ManualBulkProspectFollowUps } from "./ManualBulkProspectFollowUps";
 import { MAX_MANUAL_BULK_INTRO } from "../../lib/manualBulkProspectIntros";
@@ -119,6 +120,7 @@ export function ProspectExplorer() {
   const [searchQuery, setSearchQuery] = useState("");
   const [industryFilter, setIndustryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [emailFilter, setEmailFilter] = useState<ProspectEmailFilter>("all");
   const [quickFilter, setQuickFilter] = useState("all");
   const [selectedProspect, setSelectedProspect] = useState<any | null>(null);
   const [sortMode, setSortMode] = useState("newest");
@@ -335,20 +337,22 @@ export function ProspectExplorer() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [debouncedSearchQuery, industryFilter, statusFilter, quickFilter, sortMode]);
+  }, [debouncedSearchQuery, industryFilter, statusFilter, emailFilter, quickFilter, sortMode]);
 
   // Keep a bulk operation scoped to the current 25-row page. Changing pages,
   // filters or sort order cannot silently carry recipients into the next send.
   useEffect(() => {
     setSelectedIds([]);
-  }, [currentPage, debouncedSearchQuery, industryFilter, statusFilter, quickFilter, sortMode]);
+  }, [currentPage, debouncedSearchQuery, industryFilter, statusFilter, emailFilter, quickFilter, sortMode]);
 
   const fetchProspects = useCallback(async () => {
     const requestId = ++prospectFetchRequest.current;
     try {
       setLoading(true);
-      let query = applyProspectStageEvidence(supabase.from("prospects").select(PROSPECT_STAGE_SELECT, { count: "exact" }));
-      query = filterProspectStage(query, quickFilter);
+      const crossTableFilter = emailFilter === "issues" || emailFilter === "suppressed";
+      const emailSelect = emailFilter !== "all" && emailFilter !== "suppressed" ? ",emailIssue:sales_messages!sales_messages_prospect_id_fkey(id)" : "";
+      let query = applyProspectStageEvidence(supabase.from("prospects").select(PROSPECT_STAGE_SELECT + emailSelect, crossTableFilter ? {} : { count: "exact" }));
+      query = applyProspectEmailEvidence(filterProspectStage(query, quickFilter), emailFilter);
       const safeSearch = debouncedSearchQuery.replace(/[,%()]/g, " ").trim();
       if (safeSearch) {
         const pattern = `%${safeSearch}%`;
@@ -396,18 +400,27 @@ export function ProspectExplorer() {
       // Load only the data required to safely render the current page. Summary
       // counts, delivery history, and the inbox are secondary enrichment and
       // must not hold the prospect rows behind a chain of network requests.
-      const [{ data, error, count }, suppressionResult] = await Promise.all([
-        query.order(ordering.column, { ascending: ordering.ascending, nullsFirst: false }).order("id", { ascending: false }).range(offset, offset + PROSPECT_PAGE_SIZE - 1),
-        supabase.from("sales_suppressions").select("email").not("email", "is", null),
-      ]);
+      const ordered = query.order(ordering.column, { ascending: ordering.ascending, nullsFirst: false }).order("id", { ascending: false });
+      const suppressionPromise = readProspectSuppressions(supabase);
+      const pagePromise = crossTableFilter
+        ? suppressionPromise.then(({ emails, error }) => {
+            if (error) throw error;
+            return readMatchingProspectPage<any>(
+              (start, end) => ordered.range(start, end),
+              (row) => matchesProspectEmailIssue(row, emails, emailFilter as "issues" | "suppressed"),
+              offset, PROSPECT_PAGE_SIZE, () => requestId !== prospectFetchRequest.current,
+            );
+          })
+        : ordered.range(offset, offset + PROSPECT_PAGE_SIZE - 1);
+      const [{ data, error, count }, suppressionResult] = await Promise.all([pagePromise, suppressionPromise]);
       if (requestId !== prospectFetchRequest.current) return;
       if (error) throw error;
       setProspectTotal(count || 0);
-      const blocked = new Set((suppressionResult.data || []).map((record) => String(record.email || "").toLowerCase().trim()));
+      const blocked = suppressionResult.emails;
       const rows = (data || []).map((prospect) => ({
         ...prospect,
         _score: scoreProspect(prospect),
-        _suppressed: blocked.has(String(prospect.contact_email || "").toLowerCase().trim()),
+        _suppressed: blocked.has(normalizeProspectEmail(prospect.contact_email)),
         _contactSafetyUnknown: Boolean(suppressionResult.error),
         _latestDelivery: null,
       }));
@@ -431,7 +444,7 @@ export function ProspectExplorer() {
       ]);
       const sessionPromise = supabase.auth.getSession();
       const deliveryPromise = prospectIds.length
-          ? supabase.from("sales_messages").select("prospect_id,status,sent_at,created_at,error,provider_message_id")
+          ? supabase.from("sales_messages").select("prospect_id,status,delivery_state,sent_at,created_at,error,provider_message_id")
               .in("prospect_id", prospectIds).eq("direction", "outbound").eq("channel", "email")
               .order("created_at", { ascending: false }).limit(PROSPECT_PAGE_SIZE * 10)
           : Promise.resolve({ data: [], error: null });
@@ -440,7 +453,7 @@ export function ProspectExplorer() {
       const { data: deliveryRows, error: deliveryError } = deliveryResult;
       if (deliveryError) console.warn("Email delivery status unavailable", deliveryError);
       const deliveryByProspect = new Map<string, any>();
-      for (const message of deliveryRows || []) if (message.prospect_id && !deliveryByProspect.has(message.prospect_id)) deliveryByProspect.set(message.prospect_id, message);
+      for (const message of deliveryRows || []) if (message.prospect_id && !deliveryByProspect.has(message.prospect_id)) deliveryByProspect.set(message.prospect_id, { ...message, status: ["bounced", "complained", "rejected", "failed"].includes(message.delivery_state) ? message.delivery_state : message.status });
       const deliveryByProspectId = new Map(rows.map((prospect) => [prospect.id, { ...prospect, _latestDelivery: deliveryByProspect.get(prospect.id) || null }]));
       setProspects((current) => requestId === prospectFetchRequest.current
         ? current.map((prospect) => deliveryByProspectId.get(prospect.id) || prospect)
@@ -472,12 +485,15 @@ export function ProspectExplorer() {
       }
     } catch (error: any) {
       if (requestId !== prospectFetchRequest.current) return;
+      setProspects([]);
+      setProspectTotal(0);
+      setSelectedIds([]);
       console.error("Error fetching prospects:", error);
       toast.error("Could not load the prospect list. Check your Sales permission and retry.");
     } finally {
       if (requestId === prospectFetchRequest.current) setLoading(false);
     }
-  }, [currentPage, debouncedSearchQuery, industryFilter, statusFilter, quickFilter, sortMode]);
+  }, [currentPage, debouncedSearchQuery, industryFilter, statusFilter, emailFilter, quickFilter, sortMode]);
 
   useEffect(() => { void fetchProspects(); }, [fetchProspects]);
   // A CRM-wide task may link to a prospect outside the current paginated list.
@@ -891,7 +907,7 @@ export function ProspectExplorer() {
       setQuickFilter("all");
       setSearchQuery("");
       setIndustryFilter("all");
-      setStatusFilter("all");
+      setStatusFilter("all"); setEmailFilter("all");
       setSortMode("newest");
       await fetchProspects();
 
@@ -966,7 +982,7 @@ export function ProspectExplorer() {
   const selectSummaryFilter = (filter: string) => {
     setSearchQuery("");
     setIndustryFilter("all");
-    setStatusFilter("all");
+    setStatusFilter("all"); setEmailFilter("all");
     setQuickFilter(filter);
   };
 
@@ -1693,7 +1709,7 @@ export function ProspectExplorer() {
         <div className="flex flex-wrap gap-2 border-b border-slate-100 bg-white p-4">
           {[["all","Active prospects"],["new_prospects","New"],["introduction_sent","Introduction sent"],["day3_completed","Day 3 completed"],["day5_completed","Day 5 completed"],["day8_completed","Day 8 completed"],["follow_up_due","Follow-up due"],["high","High opportunity"],["contacted","Contacted"],["not_contacted","Not contacted"],["audit_not_sent","Audit not prepared"],["preview","Preview generated"],["replied","Replied"],["call_booked","Call booked"],["ready","Ready to convert"],["archived","Completed · no reply"]].map(([id,label]) => <Button key={id} size="sm" variant={quickFilter === id ? "default" : "outline"} onClick={() => setQuickFilter(id)} className="rounded-xl text-xs">{label}</Button>)}
         </div>
-        <div className="grid gap-3 border-b border-slate-100 bg-slate-50 p-4 xl:grid-cols-[1fr_190px_190px_220px_auto]">
+        <div className="grid gap-3 border-b border-slate-100 bg-slate-50 p-4 lg:grid-cols-3 2xl:grid-cols-[minmax(200px,1fr)_150px_150px_190px_190px_auto]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <Input
@@ -1717,6 +1733,12 @@ export function ProspectExplorer() {
               {OUTREACH_STATUSES.map((status) => <SelectItem key={status} value={status}>{toTitle(status)}</SelectItem>)}
             </SelectContent>
           </Select>
+          <Select value={emailFilter} onValueChange={(value) => setEmailFilter(value as ProspectEmailFilter)}>
+            <SelectTrigger aria-label="Filter by email status" className="rounded-xl bg-white"><SelectValue placeholder="Email status" /></SelectTrigger>
+            <SelectContent>
+              {PROSPECT_EMAIL_FILTERS.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <Select value={sortMode} onValueChange={setSortMode}>
             <SelectTrigger className="rounded-xl bg-white"><SelectValue placeholder="Sort" /></SelectTrigger>
             <SelectContent>
@@ -1738,7 +1760,7 @@ export function ProspectExplorer() {
               <SelectItem value="followup_desc">Latest follow-up first</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="outline" className="rounded-xl px-6" onClick={() => { setSearchQuery(""); setIndustryFilter("all"); setStatusFilter("all"); setQuickFilter("all"); setSortMode("newest"); }}>
+          <Button variant="outline" className="rounded-xl px-6" onClick={() => { setSearchQuery(""); setIndustryFilter("all"); setStatusFilter("all"); setEmailFilter("all"); setQuickFilter("all"); setSortMode("newest"); }}>
             <Filter className="h-4 w-4 mr-2 text-slate-400" /> Reset
           </Button>
         </div>
@@ -1933,7 +1955,7 @@ export function ProspectExplorer() {
                         )}
                         {prospect._latestDelivery && (
                           <div className="mt-2 text-xs font-semibold">
-                            <span className={["bounced","failed","complained"].includes(prospect._latestDelivery.status) ? "text-rose-700" : prospect._latestDelivery.status === "delivered" ? "text-emerald-700" : "text-slate-500"}>
+                            <span className={["bounced","failed","complained","rejected","suppressed"].includes(prospect._latestDelivery.status) ? "text-rose-700" : prospect._latestDelivery.status === "delivered" ? "text-emerald-700" : "text-slate-500"}>
                               Email: {toTitle(prospect._latestDelivery.status)}
                             </span>
                             {prospect._latestDelivery.sent_at && <span className="ml-2 text-slate-400">{format(new Date(prospect._latestDelivery.sent_at), "MMM dd")}</span>}
