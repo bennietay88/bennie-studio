@@ -54,6 +54,10 @@ const profiles = [
 ] as const;
 export function previewLedProfile(industry:unknown) {
   const label=String(industry||"").slice(0,250);
+  if (/training|vocational|apprenticeship|professional development|course provider/i.test(label)) return {
+    angle: "Clear course information and simple enrolment or employer enquiry options can help learners and employers find the right training programme.",
+    portfolioUrl: "https://app.bennietay.com/portfolio", demoSlug: null,
+  };
   const match=profiles.find(([pattern])=>pattern.test(label));
   return { angle:match?.[2] || "A clear website can help customers understand your services and find the right way to enquire.",
     portfolioUrl:match ? "https://app.bennietay.com/case-studies/showcase/"+match[1]+"/preview" : "https://app.bennietay.com/portfolio",

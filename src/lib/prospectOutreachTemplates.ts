@@ -4,7 +4,7 @@
  * and verified review-asset selection are enforced by the delivery engine.
  */
 import { previewLedProfile, LEGACY_PREVIEW_LED_TEMPLATES, safeContactGreeting } from "./previewLedOutreach.js";
-import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, SEGMENTED_PROSPECT_EMAIL_TEMPLATES, PRE_SET_AB_NEUTRAL_INTRO } from "./conciseProspectEmailTemplates.js";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, SEGMENTED_PROSPECT_EMAIL_TEMPLATES, PRE_SET_AB_NEUTRAL_INTRO, PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
 
 import { hasWebsiteProof } from "./outreachSegmentation.js";
 
@@ -294,7 +294,7 @@ function effectiveProspectTemplate(key: ProspectEmailTemplateKey, template: Pros
   if (!template || validateProspectEmailTemplate(key,template)) return fallback;
   const legacy=(LEGACY_PREVIEW_LED_TEMPLATES as ProspectEmailOverrides)[key];
   const prior=(PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key];
-  return [legacy,prior,key === "intro" ? PRE_SET_AB_NEUTRAL_INTRO : undefined].some(t=>t && template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
+  return [legacy,prior,PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES[key],key === "intro" ? PRE_SET_AB_NEUTRAL_INTRO : undefined].some(t=>t && template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
 }
 /** Only a source actually recorded in the verified research may be named. */
 export function prospectSourceName(value: unknown): string {

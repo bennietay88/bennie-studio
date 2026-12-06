@@ -1,7 +1,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, PRE_SET_AB_NEUTRAL_INTRO } from "../src/lib/conciseProspectEmailTemplates.ts";
+import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, PRE_SET_AB_NEUTRAL_INTRO, PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES } from "../src/lib/conciseProspectEmailTemplates.ts";
 import { PROSPECT_EMAIL_TEMPLATE_DEFINITIONS, validateProspectEmailTemplate, getEditableProspectTemplate, renderProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.ts";
 import { LEGACY_PREVIEW_LED_TEMPLATES, PREVIEW_LED_TEMPLATES } from "../src/lib/previewLedOutreach.ts";
 test("concise sales copy covers every existing template and preserves required evidence and asset tokens",()=>{
@@ -35,7 +35,26 @@ test("all first-contact subjects are distinct and the immediately prior pack upg
 
 test("previous generic introduction is upgraded without changing custom neutral edits",()=>{
   assert.deepEqual(getEditableProspectTemplate("intro",{intro:PRE_SET_AB_NEUTRAL_INTRO}),CONCISE_PROSPECT_EMAIL_TEMPLATES.intro);
-  assert.equal(getEditableProspectTemplate("intro").subject,"Quick question about {{business_name}}");
+  assert.equal(getEditableProspectTemplate("intro").subject,"A website idea for {{business_name}}");
   const custom={...PRE_SET_AB_NEUTRAL_INTRO,subject:"My neutral subject"};
   assert.deepEqual(getEditableProspectTemplate("intro",{intro:custom}),custom);
+});
+
+ test("managed outreach upgrades shipped defaults but preserves custom copy and evidence",()=>{
+  for(const key of ["intro","preview_existing_intro","preview_no_site_intro","preview_existing_design","preview_no_site_design"] as const){
+    const old=PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES[key];
+    assert.deepEqual(getEditableProspectTemplate(key,{[key]:old}),CONCISE_PROSPECT_EMAIL_TEMPLATES[key]);
+    const custom={...old,subject:"Custom subject"};
+    assert.deepEqual(getEditableProspectTemplate(key,{[key]:custom}),custom);
+  }
+  const context={first_name:"Qdos Training team",business_name:"Qdos Training",industry:"Vocational training provider"};
+  const result=renderProspectEmailTemplate("intro",context,{intro:PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES.intro});
+  assert.match(result.body_text,/course information/i);
+  assert.match(result.body_text,/build and manage websites/);
+  assert.match(result.body_text,/employer enquiry/);
+  assert.doesNotMatch(result.body_text,/past work|request a quote|I was looking|\{\{/);
+  const missing=renderProspectEmailTemplate("preview_existing_intro",context);
+  assert.equal(missing.subject,result.subject);
+  const verified=renderProspectEmailTemplate("preview_existing_intro",{...context,specific_observation:"Course dates are listed on a separate page."});
+  assert.match(verified.body_text,/Course dates are listed on a separate page/);
 });

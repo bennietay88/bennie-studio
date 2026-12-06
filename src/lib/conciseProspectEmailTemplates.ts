@@ -26,7 +26,7 @@ export const PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<LegacyProspectEmailTe
 };
 
 /** Operator-supplied, website-status-specific three-message copy. */
-export const SEGMENTED_PROSPECT_EMAIL_TEMPLATES: Record<SegmentedProspectEmailTemplateKey, ProspectEmailTemplate> = {
+const PREVIOUS_SEGMENTED_PROSPECT_EMAIL_TEMPLATES: Record<SegmentedProspectEmailTemplateKey, ProspectEmailTemplate> = {
   "preview_existing_intro": {
     "subject": "Quick question about {{business_name}}'s homepage",
     "body": "Hi {{first_name}},\n\nI was looking at {{business_name}}'s website. {{specific_observation}}\n\nFor {{industry_name}} businesses, showing past work and a short quote form near the top usually means better-prepared enquiries.\n\nWould it be useful if I mocked up a clickable version of your homepage? I'd send it as a link, no cost, nothing to prepare.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."
@@ -60,8 +60,8 @@ export const PRE_SET_AB_NEUTRAL_INTRO: ProspectEmailTemplate = {
   };
 
 /** Customer-first copy. One concrete benefit and a single reply CTA per message. */
-export const CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<ProspectEmailTemplateKey,ProspectEmailTemplate>={
-  ...SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
+export const PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<ProspectEmailTemplateKey,ProspectEmailTemplate>={
+  ...PREVIOUS_SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
   "intro": {"subject":"Quick question about {{business_name}}","body":"Hi {{first_name}},\n\nWould it be useful if I mocked up a clickable homepage showing your services, past work and a simple way for customers to request a quote?\n\nI'd send it as a link, no cost, nothing to prepare.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."},
   "verified_no_site_intro": {
     "subject": "Where should customers go next?",
@@ -127,4 +127,19 @@ export const CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<ProspectEmailTemplateKey,Pr
     "subject": "Should I leave this here?",
     "body": "Hi {{first_name}},\n\nI'll leave it here for now. If a website or a fresh design becomes useful, you're welcome to reply whenever the timing is right.\n\nBennie\nBennie Studio"
   }
+};
+
+/** Managed-service outreach refresh. Previous shipped values remain available for exact-match migration. */
+export const SEGMENTED_PROSPECT_EMAIL_TEMPLATES: Record<SegmentedProspectEmailTemplateKey, ProspectEmailTemplate> = {
+  ...PREVIOUS_SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
+  preview_existing_intro: {"subject":"Quick question about {{business_name}}'s homepage","body":"Hi {{first_name}},\n\nI was looking at {{business_name}}'s website. {{specific_observation}}\n\n{{industry_angle}}\n\nAt Bennie Studio, we build and manage websites so businesses don't have to handle the technical side themselves.\n\nWould you be open to seeing a free, clickable homepage concept tailored to {{business_name}}?\n\nNo cost, no obligation — I'll simply send you a link.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."},
+  preview_no_site_intro: {"subject":"Finding {{business_name}} online","body":"Hi {{first_name}},\n\nI found {{business_name}} on {{source_name}}. {{specific_observation}}\n\n{{industry_angle}}\n\nAt Bennie Studio, we build and manage websites so businesses don't have to handle the technical side themselves.\n\nWould you be open to seeing a free, clickable homepage concept tailored to {{business_name}}?\n\nNo cost, no obligation — I'll simply send you a link.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."},
+  preview_existing_design: {"subject":"Re: Quick question about {{business_name}}'s homepage","body":"Hi {{first_name}},\n\nI put together a clickable homepage concept for {{business_name}}: {{asset_url}}\n\nIt's a design preview, not a live website. If the direction works for you, we can discuss building and managing it for you.\n\nWhat would you change?\n\nBennie"},
+  preview_no_site_design: {"subject":"Re: Finding {{business_name}} online","body":"Hi {{first_name}},\n\nI put together a clickable homepage concept for {{business_name}}: {{asset_url}}\n\nIt's a design preview, not a live website. If the direction works for you, we can discuss building and managing it for you.\n\nWhat would you change?\n\nBennie"},
+};
+
+export const CONCISE_PROSPECT_EMAIL_TEMPLATES: Record<ProspectEmailTemplateKey, ProspectEmailTemplate> = {
+  ...PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES,
+  ...SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
+  intro: {"subject":"A website idea for {{business_name}}","body":"Hi {{first_name}},\n\n{{industry_angle}}\n\nAt Bennie Studio, we build and manage websites so businesses don't have to handle the technical side themselves.\n\nWould you be open to seeing a free, clickable homepage concept tailored to {{business_name}}?\n\nNo cost, no obligation — I'll simply send you a link.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."},
 };
