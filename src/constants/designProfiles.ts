@@ -1,4 +1,4 @@
-import type { AssetReadiness, BrandPersonality, BusinessMaturity, IndustryCategory, Website, WebsiteGenerationMode } from "../types";
+import type { AssetReadiness, BrandPersonality, BusinessMaturity, IndustryCategory, Website, WebsiteGenerationMode } from "../types.js";
 
 export type DesignProfileId =
   | "editorial_luxury"

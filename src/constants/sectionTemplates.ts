@@ -1,4 +1,4 @@
-import { WebsiteSection, FeatureId } from "../types";
+import type { WebsiteSection, FeatureId } from "../types.js";
 import { generateId } from "../lib/utils.js";
 
 export interface SectionTemplate extends Omit<WebsiteSection, "id"> {

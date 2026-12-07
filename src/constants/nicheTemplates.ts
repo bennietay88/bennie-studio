@@ -1,5 +1,5 @@
-import { WebsitePage, WebsiteSection, NicheTemplate as BaseNicheTemplate } from "../types";
-import { SECTION_TEMPLATES } from "./sectionTemplates";
+import type { WebsitePage, WebsiteSection, NicheTemplate as BaseNicheTemplate } from "../types.js";
+import { SECTION_TEMPLATES } from "./sectionTemplates.js";
 
 export interface NicheSection extends Omit<WebsiteSection, "id"> {}
 

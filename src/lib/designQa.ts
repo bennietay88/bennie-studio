@@ -1,4 +1,4 @@
-import type { Website } from "../types";
+import type { Website } from "../types.js";
 
 export type DesignQaCheck = { key: string; label: string; pass: boolean; severity: "high" | "medium" | "low"; note: string };
 

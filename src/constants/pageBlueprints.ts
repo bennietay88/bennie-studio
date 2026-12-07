@@ -1,9 +1,9 @@
-import { SECTION_TEMPLATES } from "./sectionTemplates";
-import { NICHE_TEMPLATES } from "./nicheTemplates";
-import { PLANS } from "./plans";
-import { generateId } from "../lib/utils";
-import { AssetReadiness, BrandPersonality, BusinessMaturity, Website, WebsiteGenerationMode, WebsitePage, WebsiteSection } from "../types";
-import { getVariantForMode, resolveDesignProfileForMode } from "./designProfiles";
+import { SECTION_TEMPLATES } from "./sectionTemplates.js";
+import { NICHE_TEMPLATES } from "./nicheTemplates.js";
+import { PLANS } from "./plans.js";
+import { generateId } from "../lib/utils.js";
+import type { AssetReadiness, BrandPersonality, BusinessMaturity, Website, WebsiteGenerationMode, WebsitePage, WebsiteSection } from "../types.js";
+import { getVariantForMode, resolveDesignProfileForMode } from "./designProfiles.js";
 
 export type BlueprintPlanId = "starter" | "business" | "growth";
 export type WebsitePlanId = string;
