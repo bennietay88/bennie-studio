@@ -10,7 +10,6 @@ const samples = [
   { route: "/", selector: ".c26-value .c26-value-description", surface: ".c26-value", label: "dark benefits copy" },
   { route: "/", selector: ".sfn-work-heading p:not(.sfn-kicker)", surface: ".sfn-work-section", label: "work intro" },
   { route: "/services", selector: ".s28-services-copy h1", surface: ".s28-services-hero", label: "services headline" },
-  { route: "/services", selector: ".s28-services-copy h1 em", surface: ".s28-services-hero", label: "services heading emphasis" },
   { route: "/services", selector: ".s28-services-copy .s28-large-copy", surface: ".s28-services-hero", label: "services body" },
   { route: "/services", selector: ".s28-services-copy .s28-text-link", surface: ".s28-services-hero", label: "services text CTA" },
   { route: "/services", selector: ".s28-services-showcase-art .s28-art-caption", surface: ".s28-services-showcase-art", label: "services art caption" },

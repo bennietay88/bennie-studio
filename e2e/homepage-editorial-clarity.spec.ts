@@ -78,7 +78,7 @@ test("process is singular, with a real founder byline and a visual proof section
 test("pricing has distinct calls to action and prominent secondary plans", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const pricing = page.locator("#plans");
-  await expect(pricing.getByRole("button", { name: /Get a free website preview/i })).toBeVisible();
+  await expect(pricing.getByRole("button", { name: /See my free website preview/i })).toBeVisible();
   await expect(pricing.getByRole("button", { name: /View Managed Website plan/i })).toBeVisible();
   await expect(pricing.locator(".c27-alternative-option")).toHaveCount(2);
 });

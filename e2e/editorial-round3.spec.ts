@@ -36,7 +36,7 @@ test("portfolio filters work, clear and open real study pages", async ({ page })
   expect(reduced).toBeLessThanOrEqual(initial);
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.locator("[data-testid=portfolio-card]")).toHaveCount(initial);
-  await page.locator("[data-testid=portfolio-card]").first().getByRole("link", { name: /View .* design study/i }).click();
+  await page.locator("[data-testid=portfolio-card]").first().getByRole("link", { name: /View .* sample/i }).click();
   await expect(page).toHaveURL(/\/case-studies\/showcase\/[^/]+$/);
 });
 

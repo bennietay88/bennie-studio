@@ -1,7 +1,8 @@
+import { HOME_SEO_TITLE, portfolioSeoTitle } from "../src/lib/publicSeoTitles";
 import { test, expect } from "@playwright/test";
 
 const cases = [
-  ["/", /managed business websites/i],
+  ["/", HOME_SEO_TITLE],
   ["/pricing", /pricing/i],
   ["/services", /website/i],
   ["/generate-preview", /preview|direction/i],
@@ -41,7 +42,7 @@ test("client navigation replaces rather than appends the document title", async 
   await expect(page.locator("head > title")).toHaveCount(1);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page).toHaveTitle(/managed business websites/i);
+  await expect(page).toHaveTitle(HOME_SEO_TITLE);
   await expect(page.locator("head > title")).toHaveCount(1);
 });
 
@@ -64,7 +65,7 @@ test("route navigation replaces description and canonical without leaking privat
 
 // The expanded catalog must not inherit homepage metadata before or after hydration.
 import { DEFAULT_PORTFOLIO_ITEMS } from "../src/lib/portfolioCatalog";
-import { portfolioSeoTitle } from "../src/lib/publicSeoTitles";
+
 for (const item of DEFAULT_PORTFOLIO_ITEMS.filter(item => item.published)) {
   test("portfolio title budget: " + item.slug, async ({ page }) => {
     await page.goto("/case-studies/showcase/" + item.slug);

@@ -2380,7 +2380,7 @@ export function ProspectExplorer() {
           <DialogHeader className="shrink-0 border-b border-slate-200 px-5 py-5 pr-14 sm:px-7">
             <DialogTitle className="text-xl font-black tracking-tight">{outreachReplyToMessageId ? "Review email reply" : isStagedFollowUpTemplate(outreachTemplateId) ? ("Review Day " + outreachTemplateId.slice(3).split("_")[0] + " follow-up") : outreachTemplateId === "audit-follow-up" ? "Review website audit follow-up" : "Review first email"}</DialogTitle>
             {!outreachReplyToMessageId && <button type="button" className="mt-2 w-fit text-xs font-semibold text-indigo-700 underline"
-              onClick={() => window.open("/admin/sales_home?templates=1", "_blank", "noopener,noreferrer")}>View or edit saved email templates</button>}
+              onClick={() => window.open("/admin/email_templates", "_blank", "noopener,noreferrer")}>View or edit saved email templates</button>}
             <DialogDescription>
               {outreachTemplateId === "general-introduction"
                 ? "This introduction contains no website findings because the site could not be reviewed."

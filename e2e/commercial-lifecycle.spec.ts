@@ -1,3 +1,4 @@
+import { REPLY_FIRST_TEMPLATES } from "../src/lib/replyFirstOutreachTemplates";
 import { expect, Page, Route, test } from "@playwright/test";
 import { salesEmailPermissionBlockReason } from "../src/lib/salesAutomation";
 
@@ -262,7 +263,7 @@ test("commercial lifecycle covers conversion, customer access and fresh launch Q
   const engagementMessages: any[] = [];
 
   await page.route("**/api/admin/sales-automation/templates", (route) => json(route, {
-    sequenceId: "00000000-0000-4000-8000-000000001130", status: "paused", updatedAt: new Date().toISOString(), overrides: {},
+    sequenceId: "00000000-0000-4000-8000-000000001130", status: "paused", updatedAt: new Date().toISOString(), overrides: { intro: REPLY_FIRST_TEMPLATES.intro },
   }));
   await page.route("**/api/admin/sales-inbox", (route) => json(route, { conversations: [] }));
   await page.route(`**/api/admin/prospects/${prospectId}/engagement`, (route) =>
@@ -407,11 +408,11 @@ test("commercial lifecycle covers conversion, customer access and fresh launch Q
   await page.getByRole("button", { name: "Prepare & Email", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Review first email" })).toBeVisible();
   await expect(page.getByText(/A simple introduction first/i)).toBeVisible();
-  await expect(page.locator("textarea").last()).toHaveValue(/Would it be useful if I mocked up a clickable homepage/);
-  await expect(page.locator("textarea").last()).toHaveValue(/Bennie Studio \| https:\/\/app\.bennietay\.com\/portfolio/);
-  await expect(page.locator("textarea").last()).toHaveValue(/If this isn't relevant, just tell me and I won't email again/);
+  await expect(page.locator("textarea").last()).toHaveValue(/Would you like me to send a free clickable homepage concept/);
+  await expect(page.locator("textarea").last()).toHaveValue(/Bennie Studio/);
+  await expect(page.locator("textarea").last()).toHaveValue(/If this isn't relevant, just let me know and I won't follow up/);
   await expect(page.locator("textarea").last()).not.toHaveValue(/I was looking at|couldn't find a website|Before customers call/);
-  await expect(page.locator("textarea").last()).not.toHaveValue(/Primary enquiry action is not prominent|\/website-audit\?/);
+  await expect(page.locator("textarea").last()).not.toHaveValue(/Primary enquiry action is not prominent|https?:\/\//);
   await expect(page.getByText("View or edit saved email templates")).toBeVisible();
   await expect(page.getByText("Review the recipient and message before sending. Suppressed addresses and duplicate sends remain blocked.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send email", exact: true })).toBeEnabled();

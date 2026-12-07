@@ -244,7 +244,7 @@ export default function BrandLedLandingPage() {
                         <button onClick={() => go(isRecommended ? "/generate-preview" : "/pricing#plan-" + product.slug, isRecommended ? "Recommended plan free preview" : "Explore " + product.name)} className={isRecommended ? "c27-plan-cta c27-plan-cta-featured mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#1D4ED8] px-5 font-semibold text-white hover:bg-[#2563EB]" : "c27-plan-cta mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#1D4ED8] px-5 font-semibold text-white hover:bg-[#2563EB]"}>
                            {isRecommended ? "See my free website preview" : "View Managed Website plan"} <ArrowRight className="ml-2 h-4 w-4" />
                          </button>
-                         {isRecommended ? <Link to={"/pricing#plan-" + product.slug} className="c27-plan-more">View plan details</Link> : null}
+                         {isRecommended ? <Link to={"/pricing#plan-" + product.slug} className="c27-plan-more">Review {product.name} plan details</Link> : null}
                       </article>
                     );
                   })}

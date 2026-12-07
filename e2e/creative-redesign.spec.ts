@@ -12,7 +12,7 @@ test.describe("Bennie Studio expressive public redesign", () => {
     await expect(stage.getByText("A calmer first impression.")).toBeVisible();
     await stage.getByRole("button", { name: "Next design" }).click();
     await expect(stage.getByRole("tabpanel")).toHaveAttribute("aria-label", /PROFESSIONAL/);
-    await expect(stage.getByRole("link", { name: /Explore design decisions/i })).toHaveAttribute("href", /professional-advisory/);
+    await expect(stage.getByRole("link", { name: "View sample" })).toHaveAttribute("href", /professional-advisory/);
     await expect(page.getByRole("heading", { name: /Different businesses/i })).toBeVisible();
     await expect(page.locator(".sfn-work-card")).toHaveCount(3);
   });

@@ -140,7 +140,7 @@ export function WorkStudioPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         <div className="s32-filter-status"><p aria-live="polite">Showing <strong>{filtered.length}</strong> of {published.length} samples</p>{hasFilter && <button type="button" onClick={clear}>Clear filters</button>}</div>
         {filtered.length ? <div className="s32-portfolio-grid">{filtered.map(item=><PortfolioShowcaseCard key={item.slug} item={item}/>)}</div>
           : <div className="s32-empty-state"><p>{published.length ? "No designs match these filters." : "No samples are published yet."}</p>{hasFilter && <button type="button" onClick={clear}>Show all designs</button>}</div>}
-        <p className="mt-8 text-xs text-slate-600">Sample websites show our design approach. Client projects are listed separately.</p>
+        <p className="s32-portfolio-disclosure mt-8 text-xs text-slate-600">Illustrative samples are not presented as client projects or measured outcomes. Approved client projects are listed separately.</p>
       </div>
     </section>
     <ApprovedClientProjects/>

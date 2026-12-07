@@ -17,7 +17,7 @@ test("mobile menu is a body-level dialog with trapped focus and restored scrolli
 
   // Shift+Tab from the first focusable control wraps to the final CTA.
   await page.keyboard.press("Shift+Tab");
-  await expect(dialog.getByRole("link", { name: /Get a free website preview/i })).toBeFocused();
+  await expect(dialog.getByRole("link", { name: /See my free website preview/i })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("button", { name: "Close navigation menu" })).toBeFocused();
 
@@ -47,7 +47,7 @@ test("short-screen navigation keeps the bottom action reachable and route change
   await expect(page.getByRole("button", { name: "Necessary only", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Open navigation menu" }).click();
   const dialog = page.getByRole("dialog", { name: "Navigation menu" });
-  const action = dialog.getByRole("link", { name: /Get a free website preview/i });
+  const action = dialog.getByRole("link", { name: /See my free website preview/i });
   await action.scrollIntoViewIfNeeded();
   await expect(action).toBeInViewport();
   await action.click();

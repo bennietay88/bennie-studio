@@ -508,7 +508,7 @@ function TemplatesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   return (
     <>
       <Hero
-        title={cmsPage?.heroTitle || "Find a website design that fits your business."}
+        title={cmsPage?.heroTitle || "Find your website design."}
         copy={cmsPage?.heroDescription || "Explore website concepts built around real buying decisions: what visitors need to understand, what proof they should see and which action they should take next."}
         icon={LayoutTemplate}
         primaryLabel={cmsPage?.primaryCtaLabel || "Create my free website preview"}

@@ -440,8 +440,8 @@ test("homepage presents a free preview and two featured plans", async ({ page })
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Websites that earn trust/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Get your free website preview/i }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /Explore website examples/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /See my free website preview/i }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Explore more examples/i })).toBeVisible();
   const plans = page.locator("#plans");
   await expect(plans).toBeVisible();
   await expect(plans.locator("article")).toHaveCount(2);
@@ -449,7 +449,7 @@ test("homepage presents a free preview and two featured plans", async ({ page })
   await expect(plans.getByRole("heading", { name: "Website Growth", exact: true })).toBeVisible();
   await expect(plans.getByRole("link", { name: "Personal Profile" })).toBeVisible();
   await expect(plans.getByRole("link", { name: "Growth Partner" })).toBeVisible();
-  await page.getByRole("button", { name: /Get your free website preview/i }).first().click();
+  await page.getByRole("button", { name: /See my free website preview/i }).first().click();
   await expect(page).toHaveURL(/\/generate-preview$/);
   await expect(page.getByLabel("Main service")).toBeVisible();
 });

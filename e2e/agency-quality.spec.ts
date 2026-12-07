@@ -300,7 +300,7 @@ test("generated customer site mobile navigation is accessible", async ({ page })
 test("sales journey exposes delivery safeguards and defined scope", async ({ page }) => {
   await mockAnonymousPublicDependencies(page);
   await page.goto("/how-it-works", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: "Know what happens before you commit." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "See your website before you commit." })).toBeVisible();
   await expect(page.getByText(/Your approval is required to launch/i)).toBeVisible();
 
   await page.goto("/pricing", { waitUntil: "networkidle" });

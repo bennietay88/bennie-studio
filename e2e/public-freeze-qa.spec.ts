@@ -99,7 +99,7 @@ test.describe("Public site freeze QA",()=>{
   });
   test("case study gallery opens a labelled studio project",async({page})=>{
     await page.goto("/case-studies");
-    await expect(page.getByRole("heading",{name:/different businesses\. different website directions/i})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"See what a better website could look like."})).toBeVisible();
     const links=page.locator('a[href^="/case-studies/showcase/"]:not([href*="/preview"])');
     expect(await links.count()).toBeGreaterThanOrEqual(6);
     await links.first().click();

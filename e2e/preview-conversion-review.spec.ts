@@ -54,7 +54,7 @@ test("homepage does not display the newsletter signup while free preview remains
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".c26-footer-newsletter")).toHaveCount(0);
   await expect(page.getByRole("form", { name: "Website tips email signup" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Get your free website preview/i }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /See my free website preview/i }).first()).toBeVisible();
 });
 
 test("pricing illustration accurately represents four plans and USD billing", async ({ page }) => {

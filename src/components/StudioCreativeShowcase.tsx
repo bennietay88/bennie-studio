@@ -176,7 +176,7 @@ export function StudioSelectedWork({studies}:{studies:readonly StudioShowcase[]}
           </article>;
         })}
       </div>
-      <p className="sfn-work-fineprint">Sample websites show our design approach. Client projects are listed separately.</p>
+      <p className="sfn-work-fineprint">These sample websites are not commissioned client projects or measured client outcomes. Client projects are listed separately.</p>
     </div>
   </section>;
 }
