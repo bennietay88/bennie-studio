@@ -148,5 +148,9 @@ export function createWebsiteAuditService(supabaseAdmin:SupabaseClient){
     });
   };
 
-  return {assertPublicAuditUrl,fetchAuditResource,safeStatus,runWebsiteAudit,buildPreviewProfileFromWebsite};
+  const captureProspectProfile=async(input:{websiteUrl:string;businessName?:string|null})=>{
+    const {html,finalUrl}=await getDocument(input.websiteUrl);
+    return buildPublicPreviewProfile({html,finalUrl,fallbackBusinessName:input.businessName});
+  };
+  return {assertPublicAuditUrl,fetchAuditResource,safeStatus,runWebsiteAudit,buildPreviewProfileFromWebsite,captureProspectProfile};
 }

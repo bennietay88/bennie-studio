@@ -1,3 +1,4 @@
+import { queueProspectAssets } from "./prospectAssetJobs.js";
 import type { Application } from "express";
 
 type AsyncJobRouteDependencies = {
@@ -152,9 +153,10 @@ export function registerAsyncJobCronRoutes(
         }
       }
 
+      const prospectAssets = await queueProspectAssets(supabaseAdmin,process.env.APP_PUBLIC_URL||process.env.PUBLIC_APP_URL||"https://app.bennietay.com").catch(error=>{captureServerError(error,{phase:"prospect_asset_queue"});return {error:"Preparation deferred"};});
       const { data: queued, error: pendingError } = await supabaseAdmin.from("async_jobs")
         .select("id").eq("job_type", "website_audit").eq("status", "queued")
-        .lte("run_after", now).order("created_at", { ascending: true }).limit(4);
+        .lte("run_after", now).order("priority",{ascending:true}).order("created_at", { ascending: true }).limit(50);
       if (pendingError) throw pendingError;
       const { data: queuedSeo, error: queuedSeoError } = await supabaseAdmin.from("async_jobs")
         .select("id").eq("job_type", "seo_audit").eq("status", "queued")
@@ -172,7 +174,10 @@ export function registerAsyncJobCronRoutes(
         : process.env.VERCEL_URL
           ? `https://${process.env.VERCEL_URL}${workerPath}`
           : `http://127.0.0.1:${port}${workerPath}`;
-      const outcomes = await Promise.allSettled((queued || []).map(async (job: any) => {
+      // QStash dispatches each bounded job separately; fall back to the existing worker when unavailable.
+      const dispatched = await Promise.allSettled((queued || []).map((job:any)=>publishJobToQstash(job.id)));
+      const fallback = (queued || []).filter((_job:any,i:number)=>dispatched[i].status!=="fulfilled"||!(dispatched[i] as PromiseFulfilledResult<any>).value.published).slice(0,12);
+      const outcomes = await Promise.allSettled(fallback.map(async (job: any) => {
         const response = await fetch(workerUrl, {
           method: "POST",
           headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
@@ -204,7 +209,7 @@ export function registerAsyncJobCronRoutes(
         }
       }
       res.setHeader("Cache-Control", "no-store");
-      return res.json({ customerAiRecovery, recoveredStaleJobs, exhaustedStaleJobs, dispatched: (queued || []).length, dispatchedSeo, failedSeoDispatches, completed, failedAttempts, unconfirmed, monthlyReportDrafts, checkedEnquiryRoutes });
+      return res.json({ prospectAssets, qstashAuditDispatches:dispatched.filter(r=>r.status==="fulfilled"&&r.value.published).length, customerAiRecovery, recoveredStaleJobs, exhaustedStaleJobs, dispatched: (queued || []).length, dispatchedSeo, failedSeoDispatches, completed, failedAttempts, unconfirmed, monthlyReportDrafts, checkedEnquiryRoutes });
     } catch (err: any) {
       captureServerError(err, { phase: "website_audit_cron" });
       return res.status(503).json({ error: "Website audit recovery temporarily unavailable." });

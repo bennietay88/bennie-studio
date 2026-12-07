@@ -1304,7 +1304,7 @@ async function startServer() {
       campaignId: message.campaign_id || message.provider_payload?.campaignId || null };
   };
 
-  const { assertPublicAuditUrl, fetchAuditResource, safeStatus, runWebsiteAudit, buildPreviewProfileFromWebsite } = createWebsiteAuditService(supabaseAdmin);
+  const { assertPublicAuditUrl, fetchAuditResource, safeStatus, runWebsiteAudit, buildPreviewProfileFromWebsite, captureProspectProfile } = createWebsiteAuditService(supabaseAdmin);
 
   registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,validateBody,getClientIp,getProfileForUser,publicAppUrl,PUBLIC_URL_SCHEMA,buildPreviewProfileFromWebsite});
 
@@ -1322,7 +1322,7 @@ async function startServer() {
     publicAppUrl,
   });
 
-  const { processQueuedJob } = createAuditJobService({supabaseAdmin,fetchAuditResource,safeStatus,runWebsiteAudit,getPlatformSettings:()=>platformSettings,publicAppUrl,loadHostingerSettings,getResendProvider,escapeHtml,sendConfiguredEmail,safeErrorMessage});
+  const { processQueuedJob } = createAuditJobService({supabaseAdmin,fetchAuditResource,safeStatus,runWebsiteAudit,buildPreviewProfileFromWebsite,captureProspectProfile,getPlatformSettings:()=>platformSettings,publicAppUrl,loadHostingerSettings,getResendProvider,escapeHtml,sendConfiguredEmail,safeErrorMessage});
 
   registerAsyncJobProcessRoutes(app, {
     supabaseAdmin, authenticate, rateLimit, validateBody, z, uuidSchema: UUID_SCHEMA, safeErrorMessage,

@@ -1,3 +1,4 @@
+import { generateProspectDesign } from "./prospectAssetJobs.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { finalizeSeoAuditCompletion } from "../server/seo/auditCompletion.js";
 import crypto from "crypto";
@@ -10,8 +11,8 @@ import { captureServerError } from "../server/observability.js";
 import { analyzeTechnicalSeo } from "../server/seo/auditEngine.js";
 import type { createWebsiteAuditService } from "./websiteAuditService.js";
 type AuditService=ReturnType<typeof createWebsiteAuditService>;
-type Deps={supabaseAdmin:SupabaseClient;fetchAuditResource:AuditService["fetchAuditResource"];safeStatus:AuditService["safeStatus"];runWebsiteAudit:AuditService["runWebsiteAudit"];getPlatformSettings:()=>any;publicAppUrl:()=>string;loadHostingerSettings:()=>Promise<NodeJS.ProcessEnv>;getResendProvider:(purpose?:"sales"|"transactional")=>Promise<any>;escapeHtml:(value:any)=>string;sendConfiguredEmail:(purpose:"sales"|"transactional",input:any,idempotencyKey?:string)=>Promise<any>;safeErrorMessage:(error:any)=>string};
-export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStatus,runWebsiteAudit,getPlatformSettings,publicAppUrl,loadHostingerSettings,getResendProvider,escapeHtml,sendConfiguredEmail,safeErrorMessage}:Deps){
+type Deps={supabaseAdmin:SupabaseClient;fetchAuditResource:AuditService["fetchAuditResource"];safeStatus:AuditService["safeStatus"];runWebsiteAudit:AuditService["runWebsiteAudit"];buildPreviewProfileFromWebsite?:AuditService["buildPreviewProfileFromWebsite"];captureProspectProfile?:AuditService["captureProspectProfile"];getPlatformSettings:()=>any;publicAppUrl:()=>string;loadHostingerSettings:()=>Promise<NodeJS.ProcessEnv>;getResendProvider:(purpose?:"sales"|"transactional")=>Promise<any>;escapeHtml:(value:any)=>string;sendConfiguredEmail:(purpose:"sales"|"transactional",input:any,idempotencyKey?:string)=>Promise<any>;safeErrorMessage:(error:any)=>string};
+export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStatus,runWebsiteAudit,buildPreviewProfileFromWebsite,captureProspectProfile,getPlatformSettings,publicAppUrl,loadHostingerSettings,getResendProvider,escapeHtml,sendConfiguredEmail,safeErrorMessage}:Deps){
   const runSeoAudit = async (payload: {
     auditRunId: string;
     projectId: string;
@@ -213,6 +214,10 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
 
   const runAsyncJob = async (job: AsyncJobRecord) => {
     if (job.job_type === "website_audit") {
+      if(job.payload?.outreachAssetKind==="design"){
+        if(!buildPreviewProfileFromWebsite)throw new Error("PROSPECT_PROFILE_GENERATOR_UNAVAILABLE");
+        return generateProspectDesign(supabaseAdmin,job,publicAppUrl(),buildPreviewProfileFromWebsite);
+      }
       const report = await runWebsiteAudit({
         url: String(job.payload?.url || ""),
         businessName: job.payload?.businessName || null,
@@ -287,13 +292,18 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         if (reportError) console.warn(`[ProspectAudit:${job.id}] Audit history insert failed:`, reportError.message);
         const { error: prospectUpdateError } = await supabaseAdmin.from("prospects").update({
           preview_url: reportUrl,
+          audit_report_url: reportUrl,
           preview_generated_at: completedAt,
           last_audit_at: completedAt,
           opportunity_level: opportunityLevel,
         }).eq("id", prospectId);
         if (prospectUpdateError) throw prospectUpdateError;
       }
-      return { success: true, report, deliveryStatus: delivery, completedAt: new Date().toISOString() };
+      let sourceProfile;
+      if(job.payload?.prospectId&&!job.payload?.leadId&&captureProspectProfile){
+        try{sourceProfile=await captureProspectProfile({websiteUrl:String(job.payload.url),businessName:job.payload.businessName});}catch{/* optional source cache; audit remains valid */}
+      }
+      return { success: true, report, deliveryStatus: delivery, completedAt: new Date().toISOString(), ...(sourceProfile?{sourceProfile}:{}), aiCreditsUsed:0 };
     }
 
     if (job.job_type === "seo_audit") {
