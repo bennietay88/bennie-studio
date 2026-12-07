@@ -84,7 +84,7 @@
 .bt-managed-card .bt-managed-row{display:flex;gap:12px;align-items:flex-start;border-top:1px solid #d4dfe9;padding-top:.85rem}
 .bt-managed-card .bt-managed-row>span{font-size:12px;font-weight:800;color:#1946c3;min-width:24px}
 .bt-managed-card .bt-managed-row strong{display:block;font-size:15px;color:#152f49}
-.bt-managed-card .bt-managed-row p{font-size:13px!important;line-height:1.45!important;margin:.2rem 0 0!important;color:#395770!important}
+.bt-managed-card .bt-managed-row p{font-size:14px!important;line-height:1.45!important;margin:.2rem 0 0!important;color:#395770!important}
 .bt-managed-card .bt-managed-bottom{display:grid;gap:.25rem;padding:1rem 1.2rem;color:#e4eef9}
-.bt-managed-card .bt-managed-bottom strong{font-size:18px;color:#fff}.bt-managed-card .bt-managed-bottom span{font-size:13px;color:#d6e3f2}
+.bt-managed-card .bt-managed-bottom strong{font-size:18px;color:#fff}.bt-managed-card .bt-managed-bottom span{font-size:14px;color:#d6e3f2}
 @media(max-width:800px){.bt-managed-card{margin:0 0 1.5rem}.bt-managed-card .bt-managed-inner{margin:0 .75rem}}
