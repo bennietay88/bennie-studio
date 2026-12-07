@@ -153,7 +153,7 @@
       "dest": "/case-studies/showcase/$1/index.html"
     },
     {
-      "src": "^/(managed-website-vs-diy|managed-website-vs-agency|pay-monthly-websites|website-subscription-service|personal-profile)/?$",
+      "src": "^/(managed-website-vs-diy|managed-website-vs-agency|pay-monthly-websites|website-subscription-service|personal-profile|design-lab)/?$",
       "dest": "/$1/index.html"
     },
     {

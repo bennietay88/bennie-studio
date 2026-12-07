@@ -1,3 +1,4 @@
+import { publicAuditDescription } from "../lib/publicAuditDescriptions";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -161,7 +162,7 @@ export function PolicyPage({ type }: PolicyPageProps) {
     <div className="brand-public min-h-screen bg-[#f8f8f5] text-[#141821]">
       <Helmet>
         <title>{policy.title} | Bennie Studio</title>
-        <meta name="description" content={`${policy.title} for Bennie Studio managed website customers and visitors.`} />
+        <meta name="description" content={publicAuditDescription(window.location.pathname, `${policy.title} for Bennie Studio managed website customers and visitors.`)} />
         <link rel="canonical" href={`${window.location.origin}${window.location.pathname}`} />
       </Helmet>
       <PublicSiteHeader />

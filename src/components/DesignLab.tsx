@@ -1,3 +1,4 @@
+import { publicAuditDescription } from "../lib/publicAuditDescriptions";
 import React from "react";
 import { Link, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -25,7 +26,7 @@ export default function DesignLab() {
   const comparison = React.useMemo(()=>compareDesigns(brief.packs.map((_,i)=>createDemoConcept(brief,i))),[brief]);
   const url = "/design-lab/preview/"+brief.id+"/"+index;
   return <main className="min-h-screen bg-[#f5f3ee] text-[#18242b]">
-    <Helmet><title>Website Design Studies | Bennie Studio</title></Helmet>
+    <Helmet><title>Website Design Studies | Bennie Studio</title><meta name="description" content={publicAuditDescription("/design-lab", "")}/><link rel="canonical" href="https://app.bennietay.com/design-lab"/><meta property="og:url" content="https://app.bennietay.com/design-lab"/><meta property="og:image" content="https://app.bennietay.com/og-preview.svg"/></Helmet>
     <div className="mx-auto max-w-7xl px-5 py-10 sm:px-10">
       <nav className="flex flex-wrap items-center justify-between gap-3 text-sm"><Link to="/" className="font-bold">Bennie Studio</Link><Link to="/case-studies" className="underline">Case studies</Link></nav>
       <header className="my-12 max-w-3xl"><p className="text-xs font-bold uppercase tracking-widest">Design studies / 30 live concepts</p><h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-6xl">One business brief. Three design directions.</h1><p className="mt-4 text-lg leading-relaxed text-slate-600">Explore real renderer outputs across ten industries. These are illustrative concepts, not commissioned client projects or proof of commercial results.</p></header>

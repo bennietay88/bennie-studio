@@ -1,3 +1,4 @@
+import { publicAuditDescription } from "../lib/publicAuditDescriptions";
 import React from "react";
 import { demoDesign } from "../lib/demoDesignProfiles";
 import "../styles/demoDesigns.css";
@@ -45,7 +46,7 @@ export default function StudioCaseStudyDetail() {
   return <div className="brand-public c27-public sfn-study-page min-h-screen bg-[#f8f8f5]" data-study-layout={demoDesign(study.slug).layout} style={{"--sfn-study-accent":study.category === "Healthcare" ? "#4e877c" : study.category === "Home services" ? "#bd7e4b" : study.category === "Beauty & wellness" ? "#aa788b" : "#7776ab"} as React.CSSProperties}>
     <Helmet>
       <title>{portfolioSeoTitle(study.slug, study.title)}</title>
-      <meta name="description" content={study.slug==="tuition-centre"?"Explore a sample tuition centre website by Bennie Studio, designed to present classes, build parent trust and make trial class enquiries easier.":study.challenge || study.headline}/>
+      <meta name="description" content={study.slug==="tuition-centre"?"Explore a sample tuition centre website by Bennie Studio, designed to present classes, build parent trust and make trial class enquiries easier.":publicAuditDescription("/case-studies/showcase/" + study.slug, study.challenge || study.headline)}/>
       <link rel="canonical" href={"https://app.bennietay.com/case-studies/showcase/" + study.slug}/>
       {(study.coverImage || study.desktopImage) && <meta property="og:image" content={study.coverImage || study.desktopImage}/>}
     </Helmet>

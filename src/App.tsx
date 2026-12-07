@@ -396,13 +396,13 @@ function RouteRobotsMeta() {
   const privateRoute =
     /^\/(admin|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile)(\/|$)/.test(pathname) ||
     /^\/(manage-call|proposal|preview\/(?:template|prospect)|w)(\/|$)/.test(pathname) ||
-    /^\/affiliate\/(login|signup)(\/|$)/.test(pathname) ||
-    /^\/case-studies\/showcase\/[^/]+\/preview(?:\/|$)/.test(pathname);
+    /^\/affiliate\/(login|signup)(\/|$)/.test(pathname);
+  const illustrativePreview = /^\/case-studies\/showcase\/[^/]+\/preview(?:\/|$)/.test(pathname);
   const host = window.location.hostname.toLowerCase();
   const isVercelPreview = host.endsWith(".vercel.app");
   const robots = privateRoute
     ? "noindex,nofollow"
-    : isVercelPreview
+    : (illustrativePreview || isVercelPreview)
       ? "noindex,follow"
       : "index,follow";
   // The managed Helmet adapter handles robots without emitting any title.

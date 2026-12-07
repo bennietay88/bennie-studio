@@ -1,3 +1,4 @@
+import { publicAuditDescription } from "../src/lib/publicAuditDescriptions";
 import type { Plugin } from "vite";
 import { RESOURCE_ARTICLES } from "../src/content/resources";
 import { findOwnSalesSeoPage } from "../src/constants/ownSalesSeoPages";
@@ -26,6 +27,32 @@ export function withPublicFirstPaint(html: string, pathname: string) {
     .replace(/<div\s+id="root"\s*><\/div>/, shell + '<div id="root"></div>');
 }
 
+
+
+/** Serve real article and catalogue content in ordinary HTML, not a noscript
+ * duplicate. RouteReady removes the summary once the React route commits. */
+export function publicDocumentSummary(html: string, pathname: string) {
+  const article = RESOURCE_ARTICLES.find(item => pathname === "/resources/" + item.slug);
+  const study = DEFAULT_PORTFOLIO_ITEMS.find(item => item.published && pathname === "/case-studies/showcase/" + item.slug);
+  const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s*\|\s*Bennie Studio\s*$/i, "") || "Bennie Studio";
+  const paragraph = (value: string) => "<p>" + escapeHtml(value) + "</p>";
+  const section = (heading: string, value: string) => "<h2>" + escapeHtml(heading) + "</h2>" + paragraph(value);
+  let body = "";
+  if (article) body = "<h1>" + escapeHtml(article.title) + "</h1>" + paragraph(article.excerpt) + paragraph(article.intro) + article.sections.map(item => section(item.heading,item.body)).join("") + '<p><a href="/resources">More website guides</a></p>';
+  if (study) body = "<h1>" + escapeHtml(study.headline) + "</h1>" + paragraph("Illustrative website design concept by Bennie Studio, not a commissioned customer project.") + section("The business challenge",study.challenge) + section("Our design approach",study.approach) + section("Primary enquiry goal",study.goal) + "<h2>Website sections</h2><ul>" + study.sections.map(item => "<li>" + escapeHtml(item) + "</li>").join("") + '</ul><p><a href="/examples">Browse website examples</a></p>';
+  if (pathname === "/resources") body = "<h1>Make better decisions about your website.</h1>" + RESOURCE_ARTICLES.map(item => '<h2><a href="/resources/' + escapeHtml(item.slug) + '">' + escapeHtml(item.title) + "</a></h2>" + paragraph(item.excerpt)).join("");
+  if (pathname === "/design-lab") body = "<h1>One business brief. Three design directions.</h1>" + paragraph("Explore real renderer outputs across ten industries. These are illustrative concepts, not commissioned client projects or proof of commercial results.") + '<p><a href="/examples">Browse website examples</a> · <a href="/generate-preview">Request a free website preview</a></p>';
+  const fallback = /<noscript\b[^>]*>([\s\S]*?)<\/noscript>/i;
+  if (!body) body = html.match(fallback)?.[1]?.replace(/<\/?main\b[^>]*>/gi,"") || "<h1>" + title + "</h1>";
+  const summary = '<section id="server-page-summary" style="max-width:960px;margin:auto;padding:32px 24px;font:16px/1.65 system-ui,sans-serif;color:#0f172a">' + body + '</section>';
+  return fallback.test(html) ? html.replace(fallback, () => summary) : html.replace("</body>", () => summary + "</body>");
+}
+
+function applyAuditDescription(html: string, pathname: string) {
+  const description = publicAuditDescription(pathname, "");
+  if (!description) return html;
+  return html.replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g, (_,prefix) => prefix + escapeHtml(description) + '"');
+}
 
 // Refresh crawler-visible prices using the same public catalogue consumed by checkout.
 // If the catalogue is unavailable or malformed, fail closed rather than advertise stale rates.
@@ -73,18 +100,20 @@ export function publicRouteHtml(fetcher: typeof fetch = fetch): Plugin {
         if (pricingPage?.type === "asset") pricingPage.source = String(pricingPage.source).replace(htmlPriceSection, () => pricingHtml);
         // Preserve the hidden startup markup for existing private-route loading
         // behavior, but never send homepage-specific SEO to unrelated routes.
-        const shell = String(home.source).replace(htmlPriceSection, "").replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, head => head
+        const shell = String(home.source).replace(htmlPriceSection, "").replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, "").replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, head => head
           .replace(/<title>[\s\S]*?<\/title>/i, "<title>Bennie Studio</title>")
           .replace(/<meta\s+(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi, "")
           .replace(/<link\s+rel="canonical"[^>]*>/gi, "")
           .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, ""));
         this.emitFile({ type: "asset", fileName: "app-shell.html", source: shell });
+        home.source = publicDocumentSummary(String(home.source), "/");
         const examples = bundle["case-studies/index.html"];
-        if (examples?.type === "asset") this.emitFile({type:"asset",fileName:"examples/index.html",source:withPublicFirstPaint(String(examples.source),"/examples")});
+        if (examples?.type === "asset") this.emitFile({type:"asset",fileName:"examples/index.html",source:publicDocumentSummary(withPublicFirstPaint(String(examples.source),"/examples"),"/examples")});
         const template = bundle["resources/index.html"];
         if (!template || template.type !== "asset") throw Error("Missing built resources entry");
         const pages = [
           DENTAL_SAMPLE_SEO,
+          { path: "/design-lab", title: "Website Design Studies | Bennie Studio", description: publicAuditDescription("/design-lab", "") },
           { path: "/personal-profile", title: PERSONAL_PROFILE_SEO_TITLE, description: PERSONAL_PROFILE_SEO_DESCRIPTION },
           ...DEFAULT_PORTFOLIO_ITEMS.filter(item => item.published).map(item => ({
             path: "/case-studies/showcase/" + item.slug,
@@ -103,7 +132,7 @@ export function publicRouteHtml(fetcher: typeof fetch = fetch): Plugin {
         ];
         for (const page of pages) {
           const title = escapeHtml(page.title);
-          const description = escapeHtml(page.description);
+          const description = escapeHtml(publicAuditDescription(page.path, page.description));
           const url = "https://app.bennietay.com" + page.path;
           const fileName = page.path.slice(1) + "/index.html";
           const existing = bundle[fileName];
@@ -119,12 +148,13 @@ export function publicRouteHtml(fetcher: typeof fetch = fetch): Plugin {
             .replace(/(<meta property="og:title" content=")[^"]*"/, (_, prefix) => prefix + title + '"')
             .replaceAll("https://app.bennietay.com/resources", url)
             .replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript><main><h1>${title}</h1><p>${description}</p></main></noscript>`);
-          this.emitFile({ type: "asset", fileName, source: withPublicFirstPaint(html, page.path) });
+          this.emitFile({ type: "asset", fileName, source: publicDocumentSummary(applyAuditDescription(withPublicFirstPaint(html, page.path), page.path), page.path) });
         }
         for (const [filename, asset] of Object.entries(bundle)) {
           if (asset.type !== "asset" || !filename.endsWith("/index.html")) continue;
           const pathname = "/" + filename.slice(0, -"/index.html".length);
-          asset.source = withPublicFirstPaint(String(asset.source), pathname);
+          const html = applyAuditDescription(withPublicFirstPaint(String(asset.source), pathname), pathname);
+          asset.source = html.includes('id="server-page-summary"') ? html : publicDocumentSummary(html, pathname);
         }
       },
     },

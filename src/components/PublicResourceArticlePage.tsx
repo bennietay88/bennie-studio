@@ -1,3 +1,4 @@
+import { publicAuditDescription } from "../lib/publicAuditDescriptions";
 import "react";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft, ArrowRight, CalendarDays, Clock3 } from "lucide-react";
@@ -15,7 +16,7 @@ export default function PublicResourceArticlePage() {
 
   return (
     <div className="brand-public min-h-screen bg-[#f8f8f5] text-[#141821]">
-      <Helmet><title>{article.title} | Bennie Studio</title><meta name="description" content={article.excerpt} /><link rel="canonical" href={`https://app.bennietay.com/resources/${article.slug}`} /></Helmet>
+      <Helmet><title>{article.title} | Bennie Studio</title><meta name="description" content={publicAuditDescription("/resources/" + article.slug, article.excerpt)} /><link rel="canonical" href={`https://app.bennietay.com/resources/${article.slug}`} /></Helmet>
       <PublicSiteHeader />
       <main id="main-content">
         <section className="border-b border-[#dce2e8] bg-[#f8f8f5]">
