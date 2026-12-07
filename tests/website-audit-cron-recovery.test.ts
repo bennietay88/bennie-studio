@@ -13,7 +13,13 @@ test("audit cron dispatches bounded independent workers and never runs inline Pr
   const end = routes.indexOf("\n  });\n}", start);
   assert.ok(start > 0 && end > start);
   const cron = routes.slice(start, end);
-  assert.match(cron, /\.limit\(4\)/);
+  // A maximum of 50 independently dispatched jobs; at most 12 direct
+  // HTTP worker invocations when the queue provider is unavailable.
+  assert.match(cron, /\.eq\("job_type", "website_audit"\)\.eq\("status", "queued"\)\s*\.lte\("run_after", now\)\.order\("priority",\s*\{ascending:true\}\)\.order\("created_at", \{ ascending: true \}\)\.limit\(50\)/);
+  assert.match(cron, /const dispatched = await Promise\.allSettled\(\(queued \|\| \[\]\)\.map\(\(job:any\)=>publishJobToQstash\(job\.id\)\)\)/);
+  assert.match(cron, /const fallback = \(queued \|\| \[\]\)\.filter\([^\n]+\.slice\(0,12\)/);
+  assert.match(cron, /const outcomes = await Promise\.allSettled\(fallback\.map/);
+  assert.match(cron, /await queueProspectAssets\(/);
   assert.match(cron, /Promise\.allSettled/);
   assert.match(cron, /AbortSignal\.timeout\(40_000\)/);
   assert.doesNotMatch(cron, /await processQueuedJob\(/);
