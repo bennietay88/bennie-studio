@@ -5,7 +5,7 @@ import InternalRoleTester from "./InternalRoleTester";
  */
 
 import React from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/src/lib/utils";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
@@ -367,7 +367,17 @@ export function Sidebar({
   const reducedMotion=useReducedMotion();
   const layoutId=React.useId();
   const paletteInput=React.useRef<HTMLInputElement>(null);
-  const results=allLinks.filter(link=>(link.label+" "+link.group+" "+link.to).toLowerCase().includes(query.trim().toLowerCase()));
+  const paletteResults=React.useRef<HTMLDivElement>(null);
+  const matches=(label:string)=>label.toLowerCase().includes(query.trim().toLowerCase());
+  const results=allLinks.filter(link=>matches(link.label+" "+link.group+" "+link.to));
+  const actions=[
+    ...(activePath?[{id:"pin-current",label:preferences.favorites.includes(activePath)?"Unpin current page":"Pin current page",run:()=>toggleFavorite(activePath)}]:[]),
+    {id:"reset-width",label:"Reset sidebar width",run:()=>updatePreferences(p=>({...p,width:288}))},
+  ].filter(action=>matches(action.label));
+  const resultCount=results.length+actions.length;
+  const runAction=(run:()=>void)=>{run();setPaletteOpen(false);};
+  const chooseResult=(index:number)=>{if(index<results.length){const link=results[index];if(link)visit(link.to);}else{const action=actions[index-results.length];if(action)runAction(action.run);}};
+  React.useEffect(()=>{if(paletteOpen)paletteResults.current?.querySelector('[data-selected="true"]')?.scrollIntoView({block:"nearest"});},[paletteOpen,selection]);
   const badgeFor=(path:string)=>path==="/admin/prospect_explorer"?{count:salesCounts.due,label:"Due follow-up tasks"}:path==="/admin/outreach_lab"?{count:salesCounts.replies,label:"Unread reply tasks"}:null;
   const openPalette=React.useCallback(()=>{setQuery("");setSelection(0);setPaletteOpen(true);},[]);
   React.useEffect(()=>{
@@ -385,12 +395,12 @@ export function Sidebar({
     const active=activePath===link.to;
     const starred=preferences.favorites.includes(link.to);
     return <div key={link.to} className="group/nav flex min-w-0 items-center gap-0.5">
-      <NavLink end={link.to==="/admin"||link.to==="/dashboard"} to={link.to} onClick={onClose} aria-current={active?"page":undefined}
+      <Link to={link.to} onClick={onClose} aria-current={active?"page":undefined}
         className={cn("relative flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-150",active?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300":"text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800",("className" in link?link.className:undefined))}>
         {active&&<motion.span layoutId={layoutId} transition={reducedMotion?{duration:0}:{duration:.18}} className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-indigo-600 dark:bg-indigo-400"/>}
         <link.icon className={cn("h-[18px] w-[18px] shrink-0",active?"text-indigo-600 dark:text-indigo-400":"text-slate-400")}/>
         <span className="min-w-0 flex-1 truncate" title={link.label}>{link.label}</span>{displayBadge(link.to)}
-      </NavLink>
+      </Link>
       <button type="button" aria-label={(starred?"Unpin ":"Pin ")+link.label} aria-pressed={starred} title={(starred?"Unpin ":"Pin ")+link.label} onClick={()=>toggleFavorite(link.to)}
         className={cn("shrink-0 rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 focus-visible:opacity-100 dark:hover:bg-slate-800",starred?"text-indigo-600":"opacity-60 group-hover/nav:opacity-100")}><Star className={cn("h-3.5 w-3.5",starred&&"fill-current")}/></button>
     </div>;
@@ -464,14 +474,16 @@ export function Sidebar({
       <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
         <DialogContent className="z-[90] max-w-lg gap-2" initialFocus={paletteInput}>
           <DialogTitle>Search workspace</DialogTitle>
-          <DialogDescription>Find and open modules available to your account.</DialogDescription>
+          <DialogDescription>Find modules and navigation actions available to your account.</DialogDescription>
           <input ref={paletteInput} aria-label="Search modules" value={query} onChange={event=>{setQuery(event.target.value);setSelection(0);}} placeholder="Search by page or section..." className="w-full rounded-lg border border-slate-200 bg-transparent p-3 text-sm dark:border-slate-700" onKeyDown={event=>{
-            if(event.key==="ArrowDown"){event.preventDefault();setSelection(i=>Math.min(i+1,Math.max(0,results.length-1)));}
+            if(event.key==="ArrowDown"){event.preventDefault();setSelection(i=>Math.min(i+1,Math.max(0,resultCount-1)));}
             if(event.key==="ArrowUp"){event.preventDefault();setSelection(i=>Math.max(0,i-1));}
-            if(event.key==="Enter"&&results[selection]){event.preventDefault();visit(results[selection].to);}
+            if(event.key==="Enter"&&resultCount){event.preventDefault();chooseResult(selection);}
           }}/>
-          <div className="max-h-[55vh] overflow-y-auto space-y-1" aria-label="Matching modules">
-            {results.length?results.map((link,i)=><button type="button" key={link.to} onClick={()=>visit(link.to)} className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm",i===selection?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200":"hover:bg-slate-100 dark:hover:bg-slate-800")}><link.icon className="h-4 w-4 shrink-0"/><span className="flex-1">{link.label}<span className="block text-xs text-slate-500">{link.group}</span></span>{displayBadge(link.to)}</button>):<p className="p-4 text-sm text-slate-500">No matching modules.</p>}
+          <div ref={paletteResults} className="max-h-[55vh] overflow-y-auto space-y-1" aria-label="Matching modules and actions">
+            {results.map((link,i)=><button type="button" key={link.to} data-selected={i===selection} onClick={()=>visit(link.to)} className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm",i===selection?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200":"hover:bg-slate-100 dark:hover:bg-slate-800")}><link.icon className="h-4 w-4 shrink-0"/><span className="flex-1">{link.label}<span className="block text-xs text-slate-500">{link.group}</span></span>{displayBadge(link.to)}</button>)}
+            {actions.map((action,i)=><button key={action.id} data-selected={selection===results.length+i} type="button" onClick={()=>runAction(action.run)} className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm",selection===results.length+i?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200":"hover:bg-slate-100 dark:hover:bg-slate-800")}><Zap className="h-4 w-4 shrink-0"/><span>{action.label}<span className="block text-xs text-slate-500">Action</span></span></button>)}
+            {!resultCount&&<p className="p-4 text-sm text-slate-500">No matching modules.</p>}
           </div>
           <p className="text-xs text-slate-500">↑ ↓ Navigate · Enter Open · Esc Close</p>
         </DialogContent>

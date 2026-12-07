@@ -327,6 +327,9 @@ test("workspace mobile sidebar is hidden until opened and closes with Escape",as
  await trigger.click();
  await expect(trigger).toHaveAttribute("aria-expanded","true");
  await expect(page.locator("#workspace-sidebar")).toBeVisible();
+ const drawer=page.getByRole("dialog",{name:"Workspace sidebar"});
+ await expect(drawer).toBeVisible();
+ await expect(page.locator("#workspace-main").locator("xpath=..")).toHaveAttribute("inert","");
  await page.keyboard.press("Escape");
  await expect(trigger).toHaveAttribute("aria-expanded","false");
  await expect(page.locator("#workspace-sidebar")).toBeHidden();
@@ -340,6 +343,9 @@ test("workspace navigation saves desktop size, collapse and authorized favourite
  await expect(resize).toBeVisible();
  await resize.focus();await page.keyboard.press("End");await expect(resize).toHaveAttribute("aria-valuenow","380");
  await sidebar.getByRole("button",{name:"Pin Overview",exact:true}).click();
+ await sidebar.getByRole("button",{name:"Pin My Websites",exact:true}).click();
+ await sidebar.getByRole("button",{name:"Move My Websites up",exact:true}).click();
+ await expect(sidebar.getByRole("region",{name:"Favourites"}).getByRole("button",{name:/Open favourite/}).first()).toHaveAccessibleName("Open favourite My Websites");
  await expect(sidebar.getByRole("button",{name:"Open favourite Overview"})).toBeVisible();
  await sidebar.getByRole("button",{name:"Collapse sidebar"}).click();
  await expect(sidebar.getByRole("button",{name:"Expand sidebar"})).toBeVisible();
@@ -354,7 +360,7 @@ test("workspace navigation saves desktop size, collapse and authorized favourite
  await page.keyboard.press("Control+k");
  await expect(page.getByRole("dialog",{name:"Search workspace"})).toBeVisible();
  await page.getByRole("textbox",{name:"Search modules"}).fill("support");
- await expect(page.getByRole("button",{name:/Support Service/})).toBeVisible();
+ await expect(page.getByRole("dialog",{name:"Search workspace"}).getByRole("button",{name:/Support/})).toBeVisible();
  await page.keyboard.press("Escape");
  await expect(page.getByRole("dialog",{name:"Search workspace"})).toBeHidden();
 });

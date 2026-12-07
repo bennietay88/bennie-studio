@@ -88,7 +88,7 @@ export function DashboardLayout({
     focusable()[0]?.focus();
     const onKey=(event:KeyboardEvent)=>{
       if(event.defaultPrevented)return;
-      if(event.key==="Escape"){setIsSidebarOpen(false);return;}
+      if(event.key==="Escape"){if(document.querySelector('[data-slot="dialog-content"][data-open]'))return;setIsSidebarOpen(false);return;}
       if(event.key==="Tab"&&!document.querySelector('[data-slot="dialog-content"][data-open]')){
         const nodes=focusable(),first=nodes[0],last=nodes[nodes.length-1];
         if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
@@ -96,7 +96,7 @@ export function DashboardLayout({
       }
     };
     window.addEventListener("keydown",onKey);
-    return()=>{window.removeEventListener("keydown",onKey);openerRef.current?.focus();};
+    return()=>{window.removeEventListener("keydown",onKey);if(openerRef.current?.isConnected)openerRef.current.focus();};
   },[drawerOpen]);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
