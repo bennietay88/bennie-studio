@@ -70,3 +70,48 @@ test("invalid public preview identifiers return not found before database access
  const {handler,queries}=setup({id:"lead",business_id:"business",preview_id:"legacy-id",raw_fields:{previewShareToken:token,previewPublishedAt:new Date(Date.now()-8*86400000).toISOString(),previewShareExpiresAt:new Date(Date.now()+86400000).toISOString(),previewBusinessId:"business",previewWebsiteId:"website",salesPreviewSummary:{}}});
  const res=response();await handler({params:{previewId:token}},res);assert.equal(res.statusCode,410);assert.equal(queries.length,1);
 });
+
+test("undated, invalid-dated, and revoked previews cannot disclose website content", async () => {
+  const token = "s_" + "c".repeat(20);
+  const base = {previewShareToken:token,previewBusinessId:"business",previewWebsiteId:"website",salesPreviewSummary:{}};
+  for (const [dates,expected] of [
+    [{},410],
+    [{previewShareIssuedAt:"invalid"},410],
+    [{previewShareIssuedAt:new Date().toISOString(),previewShareExpiresAt:"invalid"},410],
+    [{previewShareIssuedAt:new Date().toISOString(),previewShareRevokedAt:new Date().toISOString()},404],
+  ] as const) {
+    const {handler,queries}=setup({id:"lead",business_id:"business",raw_fields:{...base,...dates}});
+    const res=response();await handler({params:{previewId:token}},res);
+    assert.equal(res.statusCode,expected);
+    assert.equal(queries.length,1);
+  }
+});
+
+test("renewal requests create a deduplicated review task without renewing a token", async () => {
+  const token="s_"+"d".repeat(20);
+  const prospectId="00000000-0000-4000-8000-000000000001";
+  let renewal:any;
+  const tasks:any[]=[];
+  const tables:string[]=[];
+  let revoked=false;
+  const db={from(table:string){
+    tables.push(table);
+    const q:any={select(){return q;},eq(){return q;},contains(){return q;},
+      async maybeSingle(){return {error:null,data:table==="leads"?{id:"lead",business_id:"business",raw_fields:{previewShareToken:token,prospectId,...(revoked?{previewShareRevokedAt:"2026-01-01"}:{})}}:{id:prospectId,deleted_at:null,converted_business_id:null}};},
+      async upsert(task:any,options:any){tasks.push({task,options});return {error:null};}
+    };return q;
+  }};
+  registerPublicProspectPreviewRoutes({app:{get(){},post(_path:string,_limit:any,callback:any){renewal=callback;}},rateLimit:()=>()=>{},supabaseAdmin:db,publicAppUrl:()=>"https://app.example"});
+  const request={params:{previewId:token},body:{email:"Customer@Example.com",kind:"new_link"}};
+  const first=response();await renewal(request,first);assert.equal(first.statusCode,200);
+  const second=response();await renewal(request,second);assert.equal(second.statusCode,200);
+  assert.equal(tasks[0].task.id,tasks[1].task.id);
+  assert.equal(tasks[0].options.ignoreDuplicates,true);
+  assert.equal(tasks[0].task.task_type,"preview_renewal");
+  assert.equal(tasks[0].task.metadata.requesterEmail,"customer@example.com");
+  assert.deepEqual([...new Set(tables)],["leads","prospects","sales_tasks"]);
+  revoked=true;const denied=response();await renewal(request,denied);assert.equal(denied.statusCode,404);
+  assert.equal(tasks.length,2);
+  const invalid=response();await renewal({...request,body:{email:"invalid",kind:"new_link"}},invalid);assert.equal(invalid.statusCode,400);
+  assert.equal(tasks.length,2);
+});

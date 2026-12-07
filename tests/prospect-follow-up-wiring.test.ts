@@ -21,7 +21,10 @@ test("backend verifies stage history and preserves each campaign cadence", () =>
   assert.match(server, /OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
   assert.match(server, /if \(followUpStage \|\| input.channel !== "email"/);
   assert.match(server, /outreachPolicy\s*=\s*next\.policy/);
-  assert.match(server, /const gaps\s*=\s*outreachGaps\(outreachPolicy\)/);
+  assert.match(server, /campaignOffsets\s*=\s*next\.offsets/);
+  assert.match(server, /const gaps\s*=\s*outreachGaps\(outreachPolicy,\s*campaignOffsets\)/);
+  assert.match(server, /await verifiedStageAsset\(db,prospect,required,/);
+  assert.match(server, /!asset\|\|!input\.bodyText\.includes\(asset\.url\)/);
   assert.match(server, /const finalFollowUp\s*=\s*followUpStage\s*===\s*gaps\.length/);
   assert.match(server, /finalFollowUp \|\| replyToMessageId \? null : new Date\(new Date\(now\)\.getTime\(\) \+ gaps\[followUpStage\|\|0\] \* 86400000\)/);
   assert.match(server, /Superseded by manually sent follow-up/);

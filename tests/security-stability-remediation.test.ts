@@ -34,7 +34,7 @@ test("sensitive integration and AI rate limits fail closed without shared backen
 });
 
 test("sales preview cannot resolve unrelated, converted, revoked or expired websites", async () => {
-  const lead = {business_id:"biz", preview_id:"preview-original", name:"Fixture", raw_fields:{previewBusinessId:"biz",previewWebsiteId:"site",salesPreviewSummary:{headline:"Preview"}}};
+  const lead = {business_id:"biz", preview_id:"preview-original", name:"Fixture", raw_fields:{previewPublishedAt:new Date().toISOString(),previewBusinessId:"biz",previewWebsiteId:"site",salesPreviewSummary:{headline:"Preview"}}};
   let row: any = lead;
   let business: any = {id:"biz",owner_id:null};
   let website: any = {id:"site",business_id:"biz",status:"published",pages:[]};
@@ -44,14 +44,14 @@ test("sales preview cannot resolve unrelated, converted, revoked or expired webs
     select() {return this;}, eq(key:string,value:unknown){filters.push([table,key,value]);return this;},
     contains(){return this;}, async maybeSingle(){return {data:table==="leads"?row:table==="businesses"?business:website,error:null};}
   }; }};
-  registerPublicProspectPreviewRoutes({app:{get(...args:any[]){handler=args.at(-1);}},rateLimit:()=>()=>{},supabaseAdmin:db,publicAppUrl:()=>"https://example.com"});
+  registerPublicProspectPreviewRoutes({app:{get(...args:any[]){handler=args.at(-1);},post(..._args:any[]){}},rateLimit:()=>()=>{},supabaseAdmin:db,publicAppUrl:()=>"https://example.com"});
   async function request(){const res=response();await handler({params:{previewId:"preview-original"}},res);return res;}
   assert.equal((await request()).code,200);
   assert.ok(filters.some(([table,key,value])=>table==="websites"&&key==="id"&&value==="site"));
   row={...lead,raw_fields:{...lead.raw_fields,previewWebsiteId:undefined}};
   assert.equal((await request()).code,404);
   row={...lead,raw_fields:{...lead.raw_fields,previewShareExpiresAt:"2020-01-01T00:00:00Z"}};
-  assert.equal((await request()).code,404);
+  assert.equal((await request()).code,410);
   row={...lead,raw_fields:{...lead.raw_fields,previewShareRevokedAt:"2026-01-01T00:00:00Z"}};
   assert.equal((await request()).code,404);
   row={...lead,raw_fields:{...lead.raw_fields,previewShareToken:"s_"+"a".repeat(20)}};
