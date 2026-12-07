@@ -59,3 +59,12 @@ test("generic app shell does not inherit homepage SEO metadata", () => {
   assert.ok(routing.routes.some(route => route.src === "^/$" && route.dest === "/index.html"));
   assert.equal(routing.routes.at(-1)?.dest, "/app-shell.html");
 });
+
+
+test("December crawl's 18 Bennie Studio canonical pages appear in the sitemap", () => {
+  const xml=readFileSync("public/sitemap.xml","utf8");
+  const locations=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
+  assert.equal(new Set(locations).size,locations.length);
+  for(const path of ["/","/generate-preview","/pricing","/services","/book-demo","/examples","/contact","/portfolio/sample/dental","/privacy","/terms","/how-it-works","/case-studies/showcase/renovation-contractor","/about","/case-studies/showcase/tuition-centre","/case-studies/showcase/dental-clinic","/case-studies/showcase/professional-advisory","/website-audit","/personal-profile"]) assert.ok(locations.includes("https://app.bennietay.com"+path),path);
+  assert.ok(locations.every(url=>!new URL(url).search && !/^\/(p|preview\/prospect|review)(\/|$)/.test(new URL(url).pathname)));
+});

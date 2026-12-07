@@ -246,4 +246,6 @@
   <url><loc>https://app.bennietay.com/case-studies/showcase/tuition-centre</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://app.bennietay.com/case-studies/showcase/beauty-wellness</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://app.bennietay.com/case-studies/showcase/accounting-firm</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://app.bennietay.com/portfolio/sample/dental</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://app.bennietay.com/personal-profile</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
 </urlset>

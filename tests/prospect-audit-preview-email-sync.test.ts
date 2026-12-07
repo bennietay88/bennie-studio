@@ -92,8 +92,9 @@ test("prospect composer keeps the introduction simple and schedules policy-speci
   assert.doesNotMatch(ui, /outreachRecommendation/);
   const operations = readFileSync("server/salesOperations.ts", "utf8");
   assert.match(operations, /directProspectFollowUp: true/);
-  assert.match(operations, /const offsets\s*=\s*policy\s*===\s*PREVIEW_LED_POLICY\s*\?\s*PREVIEW_LED_OFFSETS\s*:\s*\[3,\s*5,\s*8\]/);
-  assert.match(operations, /const gaps\s*=\s*outreachGaps\(policy\)/);
+  assert.match(operations, /const savedOffsets\s*=\s*firstMessage\.provider_payload\?\.outreachOffsets/);
+  assert.match(operations, /const offsets\s*=\s*configuredOutreachOffsets\(policy,\s*savedOffsets\)/);
+  assert.match(operations, /const gaps\s*=\s*outreachGaps\(policy,\s*savedOffsets\)/);
   assert.match(operations, /delayHours:\s*gaps\[i\]\s*\*\s*24/);
   assert.match(operations, /followUpStage: "FOLLOW_UP_" \+ \(i \+ 1\) \+ "_OF_" \+ gaps.length/);
   assert.match(operations, /autoSendEligible: false/);
