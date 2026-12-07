@@ -260,6 +260,7 @@ test("commercial lifecycle covers conversion, customer access and fresh launch Q
   let converted = false;
   let inviteResent = false;
   let outreachSent = false;
+  let reviewedBody: string | undefined;
   const engagementMessages: any[] = [];
 
   await page.route("**/api/admin/sales-automation/templates", (route) => json(route, {
@@ -300,11 +301,14 @@ test("commercial lifecycle covers conversion, customer access and fresh launch Q
     expect(salesEmailPermissionBlockReason(prospect)).toBeNull();
     expect(payload.requestId).toMatch(/[0-9a-f-]{36}/i);
     expect(String(payload.bodyText)).toContain("Bennie Studio");
-    expect(payload.subject).toBe("Quick question about Example Dental");
-    expect(String(payload.bodyText)).toContain("Would it be useful if I mocked up a clickable homepage showing your services, past work and a simple way for customers to request a quote?");
-    expect(String(payload.bodyText)).toContain("I'd send it as a link, no cost, nothing to prepare.");
-    expect(String(payload.bodyText)).toContain("Bennie Studio | https://app.bennietay.com/portfolio");
-    expect(String(payload.bodyText)).toContain("If this isn't relevant, just tell me and I won't email again.");
+    expect(payload.subject).toBe(REPLY_FIRST_TEMPLATES.intro.subject.replace("{{business_name}}", prospect.name));
+    expect(reviewedBody).toBeDefined();
+    expect(payload.bodyText).toBe(reviewedBody);
+    expect(String(payload.bodyText)).toContain("Clear treatment information and appointment enquiry options");
+    expect(String(payload.bodyText)).toContain("I build and manage websites through Bennie Studio.");
+    expect(String(payload.bodyText)).toContain("Would you like me to send a free clickable homepage concept for Example Dental?");
+    expect(String(payload.bodyText)).toContain("If this isn't relevant, just let me know and I won't follow up.");
+    expect(String(payload.bodyText)).not.toMatch(/https?:\/\/|\{\{/);
     expect(String(payload.bodyText)).not.toMatch(/I was looking at|couldn't find a website|Before customers call/);
     expect(payload.observation).toBe("");
     expect(String(payload.bodyText)).not.toContain("Primary enquiry action is not prominent");
@@ -416,6 +420,7 @@ test("commercial lifecycle covers conversion, customer access and fresh launch Q
   await expect(page.getByText("View or edit saved email templates")).toBeVisible();
   await expect(page.getByText("Review the recipient and message before sending. Suppressed addresses and duplicate sends remain blocked.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send email", exact: true })).toBeEnabled();
+  reviewedBody = await page.locator("textarea").last().inputValue();
   await page.getByRole("button", { name: "Send email", exact: true }).click();
   await expect.poll(() => outreachSent).toBe(true);
   await expect.poll(() => prospect.outreach_status).toBe("contacted");
