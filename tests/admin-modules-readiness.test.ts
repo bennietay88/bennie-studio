@@ -22,3 +22,15 @@ test("formerly deferred modules are visible by default once built", () => {
     assert.equal(DEFAULT_ADMIN_MODULE_VISIBILITY[moduleId], true, `${moduleId} should be visible by default`);
   }
 });
+
+
+test("email templates has its own sales route with access control and sidebar entry", async () => {
+  const {readFileSync} = await import("node:fs");
+  const {ADMIN_TAB_PERMISSIONS} = await import("../src/constants/staffPermissions");
+  const sidebar=readFileSync("src/components/Sidebar.tsx","utf8");
+  const dashboard=readFileSync("src/components/SuperAdminDashboard.tsx","utf8");
+  assert.equal(ADMIN_TAB_PERMISSIONS.email_templates,"sales");
+  assert.ok(sidebar.includes('to: "/admin/email_templates", icon: Mail, label: "Email Templates"'));
+  assert.ok(dashboard.includes('activeTab === "email_templates"'));
+  assert.ok(dashboard.includes('if (last === "email_templates") return "email_templates"'));
+});

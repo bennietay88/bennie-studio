@@ -1,6 +1,7 @@
 import React from "react";
 import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES } from "../../lib/previewLedOutreach";
 import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "../../lib/conciseProspectEmailTemplates";
+import { REPLY_FIRST_TEMPLATES } from "../../lib/replyFirstOutreachTemplates";
 import { Check, Copy, Eye, RefreshCw, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
@@ -33,6 +34,7 @@ async function requestTemplates(method: "GET" | "PATCH", payload?: unknown) {
   if (!session?.access_token) throw new Error("Admin session expired. Sign in again.");
   const response = await fetch("/api/admin/sales-automation/templates", {
     method,
+    cache: "no-store",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
     ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
   });
@@ -52,6 +54,15 @@ export function ProspectEmailTemplateEditor() {
   const [policy,setPolicy]=React.useState("");
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
+  const [exampleIndustry, setExampleIndustry] = React.useState("training");
+  const examples: Record<string, { industry: string; business_name: string; specific_observation: string }> = {
+    training: { industry: "Vocational training provider", business_name: "Example Training", specific_observation: "Course dates are listed on a separate page." },
+    landscaping: { industry: "Landscaping", business_name: "Example Landscapes", specific_observation: "Your project photos are easy to find." },
+    dental: { industry: "Dental clinic", business_name: "Example Dental", specific_observation: "Your treatment pages list appointment contact details." },
+    accounting: { industry: "Accounting", business_name: "Example Accounting", specific_observation: "Your service pages describe tax and bookkeeping support." },
+    general: { industry: "", business_name: "Example Business", specific_observation: "Your business directory entry lists several services." },
+  };
+  const example = { ...EXAMPLE, ...examples[exampleIndustry] };
 
   const definition = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find((item) => item.id === selected)!;
   const saved = getEditableProspectTemplate(selected, overrides);
@@ -59,10 +70,10 @@ export function ProspectEmailTemplateEditor() {
   const problem = validateProspectEmailTemplate(selected, draft);
   const isCustomized = Boolean(overrides[selected]);
 
-  const preview = React.useMemo(() => renderProspectEmailTemplate(selected, EXAMPLE, {
+  const preview = React.useMemo(() => renderProspectEmailTemplate(selected, example, {
     ...overrides,
     [selected]: draft,
-  }), [selected, draft, overrides]);
+  }), [selected, draft, overrides, exampleIndustry]);
 
   const refresh = React.useCallback(async () => {
     setLoading(true);
@@ -90,7 +101,7 @@ export function ProspectEmailTemplateEditor() {
 
   const save = async () => {
     if (problem) return toast.error(problem);
-    if (!modified) return;
+    if (!modified || !updatedAt) return;
     setSaving(true);
     try {
       const next = { ...overrides };
@@ -101,6 +112,7 @@ export function ProspectEmailTemplateEditor() {
       const result = await requestTemplates("PATCH", { expectedUpdatedAt: updatedAt, overrides: next });
       setOverrides(result.overrides || next);
       setUpdatedAt(result.updatedAt);
+      setDraft(getEditableProspectTemplate(selected, result.overrides || next));
       toast.success("Template saved. Future drafts and due emails will use this text.");
     } catch (error: any) {
       toast.error(error.message || "Unable to save template.");
@@ -109,6 +121,22 @@ export function ProspectEmailTemplateEditor() {
     }
   };
 
+  const applyReplyFirstPack = async () => {
+    if (!updatedAt || saving) return;
+    if (!window.confirm("Replace the 23 current template variants with the reply-first copy? This changes email text only, not cadence, policy or send eligibility. Existing custom copy will be replaced. No email is sent by this action.")) return;
+    setSaving(true);
+    try {
+      for (const [id, template] of Object.entries(REPLY_FIRST_TEMPLATES)) {
+        const error = validateProspectEmailTemplate(id as ProspectEmailTemplateKey, template);
+        if (error) throw new Error(id + ": " + error);
+      }
+      const result = await requestTemplates("PATCH", { expectedUpdatedAt: updatedAt, overrides: REPLY_FIRST_TEMPLATES });
+      setOverrides(result.overrides); setUpdatedAt(result.updatedAt); setPolicy(result.outreachPolicy || "");
+      setDraft(getEditableProspectTemplate(selected, result.overrides));
+      toast.success("Reply-first templates saved. No deployment or cadence change.");
+    } catch (error: any) { toast.error(error.message || "Could not save reply-first templates."); }
+    finally { setSaving(false); }
+  };
   const applyConcisePack=async()=>{
     if(!window.confirm("Replace all saved prospect templates with the Hook → Epiphany → Offer copy? This does not change cadence, outreach policy, or send any email."))return;
     setSaving(true);
@@ -131,7 +159,7 @@ export function ProspectEmailTemplateEditor() {
             <CardTitle className="text-2xl">Prospect email templates</CardTitle>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
               Edit the actual subjects and messages sent by Bennie Studio. Choose a variant, change the copy,
-              check its preview, then save. A prospect-specific design or verified review is selected automatically.
+              check its preview, then save directly to the database. No GitHub commit, build or deployment is needed. A prospect-specific design or verified review is selected automatically.
             </p>
           </div>
           <Button variant="outline" onClick={() => {
@@ -144,12 +172,13 @@ export function ProspectEmailTemplateEditor() {
         <div className="flex flex-wrap gap-2">
           <Badge variant="outline">{policy===PREVIEW_LED_POLICY?"New direct outreach: Day 0 · Day 4 · Day 10":"Legacy: Day 0 · Day 3 · Day 5 · Day 8"}</Badge>
           <Badge variant="outline">{PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.length} editable variants</Badge>
-          <Badge variant="outline">Hook → Epiphany → Offer</Badge>
+          <Badge variant="outline">Live database configuration</Badge>
           <Button type="button" variant="outline" disabled={loading||saving||!["paused","draft"].includes(sequenceStatus)} onClick={()=>void applyPack()}>Apply Day 0 / 4 / 10 sequence</Button>
           <Button type="button" variant="outline" disabled={loading||saving} onClick={()=>setDraft({...CONCISE_PROSPECT_EMAIL_TEMPLATES[selected]})}>Use Hook → Epiphany → Offer copy</Button>
           <Button type="button" variant="outline" disabled={loading||saving||!updatedAt} onClick={()=>void applyConcisePack()}>Apply revised sequence to all</Button>
           <Badge variant="outline">Sequence: {sequenceStatus || "Loading"}</Badge>
         </div>
+        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3"><h3 className="font-semibold text-slate-900">Reply-first outreach</h3><p className="text-sm text-slate-600">Lead with a relevant benefit and one low-friction question; share a real preview or clearly labelled example; then invite the prospect to discuss a managed monthly plan. Test performance against positive replies, qualified conversations and paid subscriptions.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={loading || saving || !updatedAt} onClick={() => setDraft({...REPLY_FIRST_TEMPLATES[selected]})}>Load recommended copy for this template</Button><Button type="button" disabled={loading || saving || !updatedAt} onClick={() => void applyReplyFirstPack()}>Apply reply-first pack (23 variants)</Button></div><p className="text-xs text-slate-500">Load is a draft only. Apply replaces saved copy after confirmation; it does not send emails or alter the schedule.</p></div>
         <p className="text-xs leading-5 text-slate-500">
           Changes affect future first-email drafts and emails when they become due. Previously sent messages stay unchanged.
           This editor never starts, pauses or schedules outreach.
@@ -160,7 +189,7 @@ export function ProspectEmailTemplateEditor() {
           <div className="grid gap-5 xl:grid-cols-[minmax(220px,0.65fr)_minmax(0,1.45fr)]">
             <div className="space-y-2" aria-label="Email template variants">
               {PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map((item) => (
-                <button key={item.id} type="button" onClick={() => selectTemplate(item.id)}
+                <button key={item.id} type="button" disabled={saving} onClick={() => selectTemplate(item.id)}
                   className={"w-full rounded-2xl border px-4 py-3 text-left transition-colors " +
                     (selected === item.id ? "border-indigo-400 bg-indigo-50" : "border-slate-200 hover:bg-slate-50")}>
                   <span className="block text-[11px] font-bold uppercase tracking-wide text-indigo-600">{item.stage}</span>
@@ -197,7 +226,7 @@ export function ProspectEmailTemplateEditor() {
                 {problem && <p className="text-sm font-semibold text-rose-700">{problem}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => void save()} disabled={saving || !modified || Boolean(problem)} className="rounded-xl bg-indigo-600 text-white">
+                <Button onClick={() => void save()} disabled={saving || !updatedAt || !modified || Boolean(problem)} className="rounded-xl bg-indigo-600 text-white">
                   {saving ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                   Save template
                 </Button>
@@ -217,7 +246,11 @@ export function ProspectEmailTemplateEditor() {
                   <Eye className="h-4 w-4" /> Recipient preview (example data only)
                   {!problem && <Check className="ml-auto h-4 w-4 text-emerald-600" />}
                 </div>
-                <p className="mt-4 text-sm font-semibold text-slate-500">To: Alex · Example Service Company</p>
+                <label className="mt-4 block text-xs font-semibold text-slate-600" htmlFor="outreach-preview-industry">Preview industry (fictional example)</label>
+                <select id="outreach-preview-industry" className="mt-1 rounded-lg border border-slate-300 bg-white p-2 text-sm" value={exampleIndustry} onChange={event => setExampleIndustry(event.target.value)}>
+                  <option value="training">Training provider</option><option value="landscaping">Landscaping</option><option value="dental">Dental clinic</option><option value="accounting">Accounting</option><option value="general">General business</option>
+                </select>
+                <p className="mt-4 text-sm font-semibold text-slate-500">To: Alex · {example.business_name}</p>
                 <p className="mt-1 break-words text-sm font-black text-slate-950">Subject: {preview.subject}</p>
                 <div className="mt-4 whitespace-pre-wrap break-words rounded-xl bg-white p-4 text-sm leading-7 text-slate-800">
                   {preview.body_text}

@@ -25,6 +25,7 @@ export const DEFAULT_PLATFORM_STAFF_PERMISSIONS: StaffPermissionId[] = [
 export const ADMIN_TAB_PERMISSIONS: Record<string, StaffPermissionId> = {
   inbound_leads: "sales",
   sales_home: "sales",
+  email_templates: "sales",
   prospect_explorer: "prospects",
   website_reviews: "prospects",
   neural_auditor: "prospects", // legacy route alias

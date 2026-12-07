@@ -30,6 +30,7 @@ import {
   Calendar as CalendarIcon,
   Lock,
   MessageSquare,
+  Mail,
   Zap,
   Headphones,
   Sparkles,
@@ -150,6 +151,7 @@ export function Sidebar({
             { to: "/admin/prospect_explorer", icon: Users, label: "Prospects", moduleId: "prospects" },
             { to: "/admin/website_reviews", icon: Globe, label: "Website Reviews", moduleId: "website_reviews" },
             { to: "/admin/outreach_lab", icon: MessageSquare, label: "Outreach", moduleId: "outreach" },
+            { to: "/admin/email_templates", icon: Mail, label: "Email Templates" },
             { to: "/admin/sales_automation", icon: Zap, label: "Sales Automation", moduleId: "outreach" },
             { to: "/admin/proposals_deals", icon: FileText, label: "Sales Pipeline", moduleId: "sales_pipeline" },
           ]
@@ -219,6 +221,7 @@ export function Sidebar({
             { to: "/admin/prospect_explorer", icon: Users, label: "Prospecting", permission: "prospects" },
             { to: "/admin/website_reviews", icon: Globe, label: "Website Audits", permission: "prospects" },
             { to: "/admin/outreach_lab", icon: MessageSquare, label: "Outreach Hub", permission: "prospects" },
+            { to: "/admin/email_templates", icon: Mail, label: "Email Templates", permission: "sales" },
             { to: "/admin/proposals_deals", icon: FileText, label: "Sales Pipeline", permission: "sales" },
           ],
         },

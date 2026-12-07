@@ -121,6 +121,7 @@ import { EmailProviderSettings } from "./SuperAdmin/EmailProviderSettings";
 const TransactionalEmailTemplateEditor = React.lazy(() => import("./SuperAdmin/TransactionalEmailTemplateEditor"));
 const RevenueCommand = React.lazy(() => import("./SuperAdmin/RevenueCommand").then((module) => ({ default: module.RevenueCommand })));
 const FinanceDashboard = React.lazy(() => import("./SuperAdmin/FinanceDashboard").then((module) => ({ default: module.FinanceDashboard })));
+const ProspectEmailTemplateEditor = React.lazy(() => import("./SuperAdmin/ProspectEmailTemplateEditor").then((module) => ({ default: module.ProspectEmailTemplateEditor })));
 const SalesHome = React.lazy(() => import("./SuperAdmin/SalesHome").then((module) => ({ default: module.SalesHome })));
 const SalesAutomation = React.lazy(() => import("./SuperAdmin/SalesAutomation").then((module) => ({ default: module.SalesAutomation })));
 const GrowthOperationsCenter = React.lazy(() => import("./SuperAdmin/GrowthOperationsCenter").then((module) => ({ default: module.GrowthOperationsCenter })));
@@ -208,6 +209,7 @@ export default function SuperAdminDashboard() {
     if (location.pathname.includes("/admin/templates")) return "templates";
     if (last === "admin" || last === "overview") return "overview";
     if (last === "sales_home") return "sales_home";
+    if (last === "email_templates") return "email_templates";
     if (last === "overdue_followups") return "overdue_followups";
     if (last === "inbound_leads") return "inbound_leads";
     if (last === "daily_operations") return "daily_operations";
@@ -1431,6 +1433,7 @@ export default function SuperAdminDashboard() {
       {activeTab === "finance" && <FinanceDashboard />}
 
       {activeTab === "sales_home" && <SalesHome />}
+      {activeTab === "email_templates" && <div className="space-y-6 pt-4"><div><p className="text-sm font-semibold text-indigo-600">Sales &amp; Leads</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Email Templates</h1><p className="mt-2 text-sm text-slate-500">Manage outreach copy directly. Saved changes need no code release or deployment.</p></div><ProspectEmailTemplateEditor /></div>}
       {activeTab === "sales_automation" && <SalesAutomation />}
        {activeTab === "overdue_followups" && <OverdueSalesTasks />}
       {activeTab === "growth_operations" && <GrowthOperationsCenter />}
@@ -2304,7 +2307,7 @@ export default function SuperAdminDashboard() {
           {activeTab === "update_requests" && <MonthlyUpdateQueue />}
 
           {/* Catch-all for tabs that might not have specialized rendering yet or are in development */}
-          {!['overview', 'revenue_command', 'sales_home', 'sales_automation', 'growth_operations', 'daily_operations', 'operations_control', 'website_operations', 'website_reviews', 'inbound_leads', 'prospect_explorer', 'neural_auditor', 'outreach_lab', 'proposals_deals', 'projects', 'client_onboarding', 'seo_management', 'local_seo', 'blog', 'studio_showcases', 'platform_site_cms', 'funnels', 'businesses', 'users', 'affiliates', 'growth_os_config', 'revenue', 'templates', 'plans', 'status', 'ecosystem_architect', 'traffic', 'settings', 'support', 'update_requests', 'policies', 'admin'].includes(activeTab) && (
+          {!['overview', 'revenue_command', 'sales_home', 'email_templates', 'sales_automation', 'growth_operations', 'daily_operations', 'operations_control', 'website_operations', 'website_reviews', 'inbound_leads', 'prospect_explorer', 'neural_auditor', 'outreach_lab', 'proposals_deals', 'projects', 'client_onboarding', 'seo_management', 'local_seo', 'blog', 'studio_showcases', 'platform_site_cms', 'funnels', 'businesses', 'users', 'affiliates', 'growth_os_config', 'revenue', 'templates', 'plans', 'status', 'ecosystem_architect', 'traffic', 'settings', 'support', 'update_requests', 'policies', 'admin'].includes(activeTab) && (
             <div className="h-full flex items-center justify-center p-12">
                <Card className="p-24 flex flex-col items-center justify-center text-center rounded-[3rem] border-slate-100 bg-slate-50/50 max-w-2xl">
                   <div className="h-20 w-20 rounded-[2rem] bg-white shadow-xl shadow-slate-200 flex items-center justify-center text-indigo-600 mb-6">
