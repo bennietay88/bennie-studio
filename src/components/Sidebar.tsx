@@ -20,7 +20,6 @@ import {
   FileText,
   Settings,
   BarChart3,
-  PlusCircle,
   LogOut,
   CreditCard,
   Rocket,
@@ -28,7 +27,6 @@ import {
   ChevronRight,
   ChevronDown,
   Calendar as CalendarIcon,
-  Lock,
   MessageSquare,
   Mail,
   Zap,
@@ -47,9 +45,13 @@ import {
   Megaphone,
   Waypoints,
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
+import { Star, GripVertical, ChevronUp, X, History } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem } from "./ui/dropdown-menu";
+import { activeNavigationPath, visibleShortcuts, moveFavorite, rememberRecent, type NavigationPreferences } from "../lib/workspaceNavigation";
+import { useWorkspaceSalesCounts } from "../hooks/useWorkspaceSalesCounts";
 
-import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { getEcosystemLink } from "../constants/businessEcosystem";
 import { DEFAULT_ADMIN_MODULE_VISIBILITY } from "../constants/adminModules";
@@ -60,6 +62,8 @@ interface SidebarProps {
   onClose?: () => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  preferences: NavigationPreferences;
+  updatePreferences: (fn:(p:NavigationPreferences)=>NavigationPreferences)=>void;
 }
 
 export function Sidebar({
@@ -68,6 +72,8 @@ export function Sidebar({
   onClose,
   isCollapsed,
   onToggleCollapse,
+  preferences,
+  updatePreferences,
 }: SidebarProps) {
   const { profile } = useAuth();
   const { isFeatureEnabled, isFeatureVisible } = useFeatures();
@@ -76,7 +82,7 @@ export function Sidebar({
   const [adminModuleVisibility, setAdminModuleVisibility] = React.useState<Record<string, boolean>>(
     DEFAULT_ADMIN_MODULE_VISIBILITY,
   );
-  const [expandedSections, setExpandedSections] = React.useState<Record<string, boolean>>({
+  const expandedSections:Record<string,boolean> = {
     "Sales & Leads": true,
     "Daily Operations": true,
     "Daily": true,
@@ -98,10 +104,11 @@ export function Sidebar({
     "Core Settings": false,
     "Finance": false,
     "Support": false,
-  });
+    ...preferences.expanded,
+  };
 
   const toggleSection = (label: string) => {
-    setExpandedSections(prev => ({ ...prev, [label]: !prev[label] }));
+    updatePreferences(p=>({...p,expanded:{...p.expanded,[label]:!expandedSections[label]}}));
   };
 
   React.useEffect(() => {
@@ -269,7 +276,6 @@ export function Sidebar({
         ]},
         { label: "Growth", items: [
           { to: "/dashboard/funnels", icon: Waypoints, label: "Sales Funnels", featureId: "sales_funnels" },
-          { to: "/dashboard/funnels/plans", icon: PlusCircle, label: "Funnel Plans", featureId: "sales_funnels" },
           ...(import.meta.env.VITE_UNIFIED_FUNNEL_TIERS_ENABLED === "true"
             ? [{ to: "/dashboard/funnels/plans", icon: CreditCard, label: "Funnel Plans" }]
             : []),
@@ -343,19 +349,60 @@ export function Sidebar({
               return false;
             }
             return true;
-          }),
+          }).filter((link,index,items)=>items.findIndex(item=>item.to===link.to)===index),
         }))
         .filter((group) => group.items.length > 0),
     [adminModuleVisibility, isCustomerRole, isFeatureEnabled, isFeatureVisible, navGroups, profile?.staffPermissions, role],
   );
+
+  const allLinks=React.useMemo(()=>visibleNavGroups.flatMap(group=>group.items.map(link=>({...link,group:group.label}))),[visibleNavGroups]);
+  const activePath=activeNavigationPath(location.pathname,allLinks.map(link=>link.to));
+  const favorites=visibleShortcuts(preferences.favorites,allLinks);
+  const recent=visibleShortcuts(preferences.recent,allLinks).filter(link=>link.to!==activePath);
+  const [paletteOpen,setPaletteOpen]=React.useState(false);
+  const [query,setQuery]=React.useState("");
+  const [selection,setSelection]=React.useState(0);
+  const [dragged,setDragged]=React.useState("");
+  const salesCounts=useWorkspaceSalesCounts(role==="super_admin"||role==="platform_staff"&&Boolean(profile?.staffPermissions?.includes("sales")),profile?.uid||"");
+  const reducedMotion=useReducedMotion();
+  const layoutId=React.useId();
+  const paletteInput=React.useRef<HTMLInputElement>(null);
+  const results=allLinks.filter(link=>(link.label+" "+link.group+" "+link.to).toLowerCase().includes(query.trim().toLowerCase()));
+  const badgeFor=(path:string)=>path==="/admin/prospect_explorer"?{count:salesCounts.due,label:"Due follow-up tasks"}:path==="/admin/outreach_lab"?{count:salesCounts.replies,label:"Unread reply tasks"}:null;
+  const openPalette=React.useCallback(()=>{setQuery("");setSelection(0);setPaletteOpen(true);},[]);
+  React.useEffect(()=>{
+    const listener=(event:KeyboardEvent)=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"&&!event.altKey){event.preventDefault();openPalette();}};
+    window.addEventListener("keydown",listener);
+    window.addEventListener("workspace:search",openPalette);
+    return()=>{window.removeEventListener("keydown",listener);window.removeEventListener("workspace:search",openPalette);};
+  },[openPalette]);
+  React.useEffect(()=>{if(activePath)updatePreferences(p=>p.recent[0]===activePath?p:{...p,recent:rememberRecent(p.recent,activePath)});},[activePath,updatePreferences]);
+  React.useEffect(()=>{setPaletteOpen(false);},[location.pathname]);
+  const toggleFavorite=(to:string)=>updatePreferences(p=>({...p,favorites:p.favorites.includes(to)?p.favorites.filter(path=>path!==to):[...p.favorites,to].slice(0,12)}));
+  const visit=(to:string)=>{if(!allLinks.some(link=>link.to===to))return;setPaletteOpen(false);onClose?.();navigate(to);};
+  const displayBadge=(to:string)=>{const badge=badgeFor(to);return badge?.count!=null&&badge.count>0?<span aria-label={badge.label+": "+badge.count} title={badge.label+": "+badge.count} className="shrink-0 rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200">{badge.count>999?"999+":badge.count}</span>:null;};
+  const renderLink=(link:typeof allLinks[number])=>{
+    const active=activePath===link.to;
+    const starred=preferences.favorites.includes(link.to);
+    return <div key={link.to} className="group/nav flex min-w-0 items-center gap-0.5">
+      <NavLink end={link.to==="/admin"||link.to==="/dashboard"} to={link.to} onClick={onClose} aria-current={active?"page":undefined}
+        className={cn("relative flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-150",active?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300":"text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800",("className" in link?link.className:undefined))}>
+        {active&&<motion.span layoutId={layoutId} transition={reducedMotion?{duration:0}:{duration:.18}} className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-indigo-600 dark:bg-indigo-400"/>}
+        <link.icon className={cn("h-[18px] w-[18px] shrink-0",active?"text-indigo-600 dark:text-indigo-400":"text-slate-400")}/>
+        <span className="min-w-0 flex-1 truncate" title={link.label}>{link.label}</span>{displayBadge(link.to)}
+      </NavLink>
+      <button type="button" aria-label={(starred?"Unpin ":"Pin ")+link.label} aria-pressed={starred} title={(starred?"Unpin ":"Pin ")+link.label} onClick={()=>toggleFavorite(link.to)}
+        className={cn("shrink-0 rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 focus-visible:opacity-100 dark:hover:bg-slate-800",starred?"text-indigo-600":"opacity-60 group-hover/nav:opacity-100")}><Star className={cn("h-3.5 w-3.5",starred&&"fill-current")}/></button>
+    </div>;
+  };
+
   const mainWebsiteLink = getEcosystemLink("main");
   const portfolioLink = getEcosystemLink("portfolio");
 
   return (
     <div
       className={cn(
-        "flex h-full flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-all duration-500 ease-in-out relative",
-        isCollapsed ? "w-20" : "w-72",
+        "flex h-full w-full flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 relative",
       )}
     >
       <button
@@ -367,7 +414,8 @@ export function Sidebar({
         {isCollapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
       </button>
 
-      <div className="flex h-20 items-center justify-between px-6">
+      <div className={cn("flex h-20 shrink-0 items-center justify-between",isCollapsed?"px-4":"px-5")}>
+        <button type="button" aria-label="Close sidebar navigation" onClick={onClose} className="absolute right-2 top-2 rounded-lg p-2 text-slate-500 xl:hidden"><X className="h-5 w-5"/></button>
         <div className="flex items-center gap-3 font-bold text-slate-900 dark:text-white overflow-hidden">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-indigo-900/20">
             <Globe className="h-6 w-6" />
@@ -381,96 +429,53 @@ export function Sidebar({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-6 scrollbar-hide">
-        <nav className="space-y-6">
-          {visibleNavGroups.map((group) => {
-            const groupHasActiveRoute = group.items.some((link: any) =>
-              location.pathname === link.to ||
-              ((link.to !== "/admin" && link.to !== "/dashboard") && location.pathname.startsWith(`${link.to}/`)),
-            );
-            const isExpanded = Boolean(expandedSections[group.label] || groupHasActiveRoute);
-            
-            return (
-              <div key={group.label} className="space-y-1">
-                {!isCollapsed && (
-                  <button 
-                    onClick={() => toggleSection(group.label)}
-                    className="flex items-center justify-between w-full px-3 mb-2 group/header"
-                  >
-                    <span className="text-xs font-semibold tracking-wide text-slate-500 transition-colors group-hover/header:text-indigo-600">
-                      {group.label}
-                    </span>
-                    <ChevronDown className={cn(
-                      "h-3 w-3 text-slate-300 transition-transform duration-300",
-                      isExpanded ? "rotate-0" : "-rotate-90"
-                    )} />
-                  </button>
-                )}
 
-                <AnimatePresence initial={false}>
-                  {(isExpanded || isCollapsed) && (
-                    <motion.div
-                      initial={isCollapsed ? false : { height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      className="space-y-1 overflow-hidden"
-                    >
-                      {group.items.map((link: any) => {
-                        if (!link) return null;
-                        if (link.featureId && !isFeatureVisible(link.featureId)) return null;
-                        const isEnabled = !link.featureId || isFeatureEnabled(link.featureId);
-                        if (link.roles && !link.roles.includes(role)) return null;
-
-                        const isActive =
-                          location.pathname === link.to ||
-                          ((link.to !== "/admin" && link.to !== "/dashboard") && location.pathname.startsWith(`${link.to}/`));
-
-                        return (
-                          <NavLink
-                            key={link.to}
-                            to={isEnabled ? link.to : "/dashboard/billing"}
-                            onClick={isEnabled ? onClose : (e) => {
-                              e.preventDefault();
-                              toast("Upgrade Required", {
-                                description: `The ${link.label} feature is available on higher plans.`,
-                                action: {
-                                  label: "Upgrade",
-                                  onClick: () => navigate("/dashboard/billing")
-                                }
-                              });
-                            }}
-                            className={cn(
-                              "group relative flex items-center rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200",
-                              isActive
-                                ? "text-indigo-700 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-900/10"
-                                : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-100",
-                              !isEnabled && "opacity-60 grayscale-[0.5]",
-                              link.className
-                            )}
-                          >
-                            <link.icon className={cn(
-                              "h-5 w-5 flex-shrink-0 transition-all duration-200",
-                              isActive ? "text-indigo-600" : "text-slate-400 group-hover:text-slate-500",
-                              isCollapsed ? "mx-auto" : "mr-3"
-                            )} />
-                            {!isCollapsed && (
-                              <span className="whitespace-nowrap flex-1">{link.label}</span>
-                            )}
-                            {!isEnabled && !isCollapsed && (
-                              <Lock className="h-3 w-3 text-slate-300" />
-                            )}
-                          </NavLink>
-                        );
-                      })}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            );
+      <div className={cn("flex-1 overflow-y-auto py-3 scrollbar-hide",isCollapsed?"px-2":"px-3")}>
+        <nav aria-label="Workspace navigation" className="space-y-4">
+          <button type="button" aria-label="Search workspace" title="Search workspace (Ctrl/⌘ + K)" onClick={openPalette} className={cn("flex w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-sm text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800",isCollapsed&&"justify-center")}>
+            <Search className="h-4 w-4 shrink-0"/>{!isCollapsed&&<><span className="flex-1 text-left">Search workspace</span><kbd className="rounded border px-1 text-[10px]">⌘ K</kbd></>}
+          </button>
+          {favorites.length>0&&(isCollapsed?<DropdownMenu><DropdownMenuTrigger aria-label="Favourites" title="Favourites" className="flex w-full justify-center rounded-lg p-3 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800"><Star className="h-5 w-5"/></DropdownMenuTrigger><DropdownMenuContent side="right" align="start" className="w-64 min-w-56"><DropdownMenuLabel>Favourites</DropdownMenuLabel>{favorites.map(link=><DropdownMenuItem key={link.to} onClick={()=>visit(link.to)}><link.icon/>{link.label}{displayBadge(link.to)}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>:<section aria-label="Favourites" className="space-y-1">
+            <p className="px-2 text-xs font-semibold text-slate-500">Favourites</p>
+            {favorites.map((link,index)=><div key={link.to} draggable onDragStart={event=>{setDragged(link.to);event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",link.to);}} onDragEnd={()=>setDragged("")} onDragOver={event=>{if(dragged){event.preventDefault();event.dataTransfer.dropEffect="move";}}} onDrop={event=>{event.preventDefault();if(dragged)updatePreferences(p=>({...p,favorites:moveFavorite(p.favorites,dragged,link.to)}));setDragged("");}} className="flex min-w-0 items-center gap-1 rounded-lg px-1 hover:bg-slate-50 dark:hover:bg-slate-800">
+              <GripVertical aria-hidden="true" className="h-3.5 w-3.5 shrink-0 cursor-grab text-slate-400"/>
+              <button type="button" aria-label={"Open favourite "+link.label} onClick={()=>visit(link.to)} className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-2 text-left text-xs"><link.icon className="h-4 w-4 shrink-0"/><span className="truncate">{link.label}</span></button>
+              <button type="button" aria-label={"Move "+link.label+" up"} disabled={index===0} onClick={()=>updatePreferences(p=>({...p,favorites:moveFavorite(p.favorites,link.to,favorites[index-1].to)}))} className="rounded p-1 text-slate-500 disabled:opacity-25"><ChevronUp className="h-3.5 w-3.5"/></button>
+              <button type="button" aria-label={"Move "+link.label+" down"} disabled={index===favorites.length-1} onClick={()=>updatePreferences(p=>({...p,favorites:moveFavorite(p.favorites,link.to,favorites[index+1].to)}))} className="rounded p-1 text-slate-500 disabled:opacity-25"><ChevronDown className="h-3.5 w-3.5"/></button>
+              <button type="button" aria-label={"Remove favourite "+link.label} onClick={()=>toggleFavorite(link.to)} className="rounded p-1 text-slate-500"><X className="h-3.5 w-3.5"/></button>
+            </div>)}
+          </section>)}
+          {visibleNavGroups.map((group,index)=>{
+            const active=group.items.some(link=>link.to===activePath);
+            const expanded=Boolean(active||expandedSections[group.label]);
+            const Icon=group.items[0].icon;
+            const id=layoutId+"-section-"+index;
+            if(isCollapsed)return <DropdownMenu key={group.label}><DropdownMenuTrigger aria-label={group.label} title={group.label} className={cn("relative flex w-full items-center justify-center rounded-lg p-3 transition-colors",active?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300":"text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800")}>{active&&<span className="absolute inset-y-1 left-0 w-[3px] rounded-full bg-indigo-600"/>}<Icon className="h-5 w-5"/><ChevronRight className="absolute right-0.5 h-3 w-3"/></DropdownMenuTrigger><DropdownMenuContent side="right" align="start" sideOffset={8} className="w-64 min-w-56"><DropdownMenuLabel>{group.label}</DropdownMenuLabel>{allLinks.filter(link=>link.group===group.label).map(link=><DropdownMenuItem key={link.to} onClick={()=>visit(link.to)} className={cn("gap-2 py-2",link.to===activePath&&"font-semibold text-indigo-600")}><link.icon/><span className="flex-1">{link.label}</span>{displayBadge(link.to)}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>;
+            return <section key={group.label} className="space-y-1">
+              <button type="button" aria-expanded={expanded} aria-controls={id} onClick={()=>toggleSection(group.label)} disabled={active} title={active?"Current section stays expanded":undefined} className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs font-semibold text-slate-500 hover:text-indigo-600 disabled:cursor-default">
+                <span className="truncate">{group.label}</span><ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform duration-150",!expanded&&"-rotate-90")}/>
+              </button>
+              <div id={id} hidden={!expanded} className="space-y-0.5">{expanded&&allLinks.filter(link=>link.group===group.label).map(renderLink)}</div>
+            </section>;
           })}
+          {!isCollapsed&&recent.length>0&&<section aria-label="Recently visited" className="space-y-1"><p className="px-2 text-xs font-semibold text-slate-500">Recently visited</p>{recent.map(link=><button type="button" key={link.to} aria-label={"Open recent "+link.label} onClick={()=>visit(link.to)} className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><History className="h-3.5 w-3.5 shrink-0"/><span className="truncate">{link.label}</span></button>)}</section>}
         </nav>
       </div>
-
+      <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
+        <DialogContent className="z-[90] max-w-lg gap-2" initialFocus={paletteInput}>
+          <DialogTitle>Search workspace</DialogTitle>
+          <DialogDescription>Find and open modules available to your account.</DialogDescription>
+          <input ref={paletteInput} aria-label="Search modules" value={query} onChange={event=>{setQuery(event.target.value);setSelection(0);}} placeholder="Search by page or section..." className="w-full rounded-lg border border-slate-200 bg-transparent p-3 text-sm dark:border-slate-700" onKeyDown={event=>{
+            if(event.key==="ArrowDown"){event.preventDefault();setSelection(i=>Math.min(i+1,Math.max(0,results.length-1)));}
+            if(event.key==="ArrowUp"){event.preventDefault();setSelection(i=>Math.max(0,i-1));}
+            if(event.key==="Enter"&&results[selection]){event.preventDefault();visit(results[selection].to);}
+          }}/>
+          <div className="max-h-[55vh] overflow-y-auto space-y-1" aria-label="Matching modules">
+            {results.length?results.map((link,i)=><button type="button" key={link.to} onClick={()=>visit(link.to)} className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm",i===selection?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200":"hover:bg-slate-100 dark:hover:bg-slate-800")}><link.icon className="h-4 w-4 shrink-0"/><span className="flex-1">{link.label}<span className="block text-xs text-slate-500">{link.group}</span></span>{displayBadge(link.to)}</button>):<p className="p-4 text-sm text-slate-500">No matching modules.</p>}
+          </div>
+          <p className="text-xs text-slate-500">↑ ↓ Navigate · Enter Open · Esc Close</p>
+        </DialogContent>
+      </Dialog>
       <div className="mt-auto border-t border-slate-200 dark:border-slate-800 p-4">
         <div
           className={cn(
@@ -526,6 +531,7 @@ export function Sidebar({
           </div>
         )}
         <button
+          aria-label="Sign Out"
           onClick={onLogout}
           className={cn(
             "flex w-full items-center rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-700 dark:hover:text-red-400 transition-all duration-200",

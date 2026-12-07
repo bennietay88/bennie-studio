@@ -4,6 +4,9 @@
  */
 
 import React, { useState, useEffect } from "react";
+import { useAuth } from "../contexts/AuthContext";
+import { useNavigationPreferences } from "../hooks/useNavigationPreferences";
+import { clampSidebarWidth, navigationStorageKey, SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT } from "../lib/workspaceNavigation";
 import { motion, useReducedMotion } from "motion/react";
 import "../styles/workspaceUi.css";
 import { Sidebar } from "./Sidebar";
@@ -26,6 +29,7 @@ import {
   Inbox,
   Users,
   MoreHorizontal,
+  Search,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -52,38 +56,48 @@ export function DashboardLayout({
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [business, setBusiness] = useState<Business | null>(null);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const {profile}=useAuth();
+  const [preferences,updatePreferences]=useNavigationPreferences(navigationStorageKey(profile?.uid||"anonymous",role||"unknown",profile?.businessId));
+  const [desktop,setDesktop]=useState(()=>typeof window!=="undefined"&&window.matchMedia("(min-width: 1280px)").matches);
+  const isCollapsed=desktop&&preferences.collapsed;
+  const drawerOpen=!desktop&&isSidebarOpen;
+  const drag=React.useRef<{x:number;width:number}|null>(null);
+  const sidebarRef=React.useRef<HTMLDivElement>(null);
+  const openerRef=React.useRef<HTMLElement|null>(null);
   const prefersReducedMotion = useReducedMotion();
 
-  useEffect(() => {
-    let timeoutId: number;
-    const handleResize = () => {
-      clearTimeout(timeoutId);
-      timeoutId = window.setTimeout(() => {
-        if (window.innerWidth < 1280) {
-          setIsSidebarOpen(false);
-          setIsCollapsed(false);
-        }
-      }, 150);
-    };
-    window.addEventListener("resize", handleResize);
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      clearTimeout(timeoutId);
-    };
-  }, []);
+  useEffect(()=>{
+    const media=window.matchMedia("(min-width: 1280px)");
+    const sync=()=>{setDesktop(media.matches);setIsSidebarOpen(false);};
+    media.addEventListener("change",sync);
+    return()=>media.removeEventListener("change",sync);
+  },[]);
+  useEffect(()=>{setIsSidebarOpen(false);},[location.pathname]);
+  const openDrawer=()=>{openerRef.current=document.activeElement as HTMLElement;setIsSidebarOpen(true);};
+  const resizeTo=(width:number)=>updatePreferences(p=>({...p,width:clampSidebarWidth(width)}));
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     if (typeof window !== "undefined") {
       return (localStorage.getItem("theme") as "light" | "dark") || "light";
     }
     return "light";
   });
-  useEffect(() => {
-    if (!isSidebarOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setIsSidebarOpen(false); };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [isSidebarOpen]);
+  useEffect(()=>{
+    if(!drawerOpen)return;
+    const sidebar=sidebarRef.current;
+    const focusable=()=>Array.from(sidebar?.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]')||[]).filter(el=>el.getClientRects().length>0);
+    focusable()[0]?.focus();
+    const onKey=(event:KeyboardEvent)=>{
+      if(event.defaultPrevented)return;
+      if(event.key==="Escape"){setIsSidebarOpen(false);return;}
+      if(event.key==="Tab"&&!document.querySelector('[data-slot="dialog-content"][data-open]')){
+        const nodes=focusable(),first=nodes[0],last=nodes[nodes.length-1];
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+      }
+    };
+    window.addEventListener("keydown",onKey);
+    return()=>{window.removeEventListener("keydown",onKey);openerRef.current?.focus();};
+  },[drawerOpen]);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
   useEffect(() => {
@@ -220,7 +234,7 @@ export function DashboardLayout({
       {business && <TrialReminder business={business} />}
       <div className="flex flex-1 overflow-hidden">
         {/* Mobile Overlay */}
-        {isSidebarOpen && (
+        {drawerOpen && (
           <div
             className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 xl:hidden"
             onClick={() => setIsSidebarOpen(false)}
@@ -228,11 +242,12 @@ export function DashboardLayout({
         )}
 
         {/* Sidebar Container */}
-        <div id="workspace-sidebar"
+        <div id="workspace-sidebar" ref={sidebarRef} role={drawerOpen?"dialog":undefined} aria-modal={drawerOpen?true:undefined} aria-label={drawerOpen?"Workspace sidebar":undefined}
+          style={{"--workspace-sidebar-width":(isCollapsed?72:preferences.width)+"px"} as React.CSSProperties}
           className={cn(
             "fixed inset-y-0 left-0 z-50 transform transition-transform duration-200 ease-out motion-reduce:transition-none xl:visible xl:relative xl:translate-x-0 flex-shrink-0",
             isSidebarOpen ? "visible translate-x-0" : "invisible -translate-x-full",
-            isCollapsed ? "w-20" : "w-72",
+            "bt-workspace-sidebar-frame",
           )}
         >
           <Sidebar
@@ -240,18 +255,21 @@ export function DashboardLayout({
             onLogout={onLogout}
             onClose={() => setIsSidebarOpen(false)}
             isCollapsed={isCollapsed}
-            onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
+            onToggleCollapse={() => updatePreferences(p=>({...p,collapsed:!p.collapsed}))}
+            preferences={preferences}
+            updatePreferences={updatePreferences}
           />
+          {!isCollapsed&&desktop&&<div role="separator" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin={SIDEBAR_MIN} aria-valuemax={SIDEBAR_MAX} aria-valuenow={preferences.width} tabIndex={0} className="bt-workspace-resize" title="Drag or use arrow keys to resize; double-click to reset" onDoubleClick={()=>resizeTo(SIDEBAR_DEFAULT)} onKeyDown={event=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(event.key)){event.preventDefault();resizeTo(event.key==="Home"?SIDEBAR_MIN:event.key==="End"?SIDEBAR_MAX:preferences.width+(event.key==="ArrowRight"?12:-12));}}} onPointerDown={event=>{if(event.button!==0)return;drag.current={x:event.clientX,width:preferences.width};event.currentTarget.setPointerCapture(event.pointerId);event.preventDefault();}} onPointerMove={event=>{if(drag.current)resizeTo(drag.current.width+event.clientX-drag.current.x);}} onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}/>}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div inert={drawerOpen} className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {/* Header */}
           <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-3 backdrop-blur-md transition-colors duration-300 dark:border-slate-800 dark:bg-slate-900/95 sm:h-20 sm:px-10">
             <div className="flex items-center gap-4">
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setIsSidebarOpen(true)}
+                onClick={openDrawer}
                 aria-label="Open sidebar navigation"
                 aria-expanded={isSidebarOpen}
                 aria-controls="workspace-sidebar"
@@ -279,6 +297,7 @@ export function DashboardLayout({
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
+              <Button type="button" variant="ghost" size="sm" aria-label="Open workspace search" title="Search workspace (Ctrl/⌘ + K)" onClick={()=>window.dispatchEvent(new Event("workspace:search"))} className="h-9 w-9 p-0 rounded-xl"><Search className="h-4 w-4"/></Button>
               <div className="hidden lg:flex items-center gap-2">
                 {mainWebsiteLink && (
                   <a
@@ -392,7 +411,7 @@ export function DashboardLayout({
           </main>
         </div>
         {isAdminRole && (
-          <nav aria-label="Mobile admin navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[calc(env(safe-area-inset-bottom)+0.35rem)] pt-2 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 xl:hidden">
+          <nav inert={drawerOpen} aria-label="Mobile admin navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[calc(env(safe-area-inset-bottom)+0.35rem)] pt-2 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 xl:hidden">
             <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
               {mobileAdminLinks.map(({ label, path, icon: Icon }) => {
                 const active = path === "/admin" ? location.pathname === "/admin" : location.pathname.startsWith(path);
@@ -403,7 +422,7 @@ export function DashboardLayout({
                   </button>
                 );
               })}
-              <button type="button" aria-controls="workspace-sidebar" aria-expanded={isSidebarOpen} onClick={() => setIsSidebarOpen(true)} className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs font-bold text-slate-500 transition-colors hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800">
+              <button type="button" aria-controls="workspace-sidebar" aria-expanded={isSidebarOpen} onClick={openDrawer} className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs font-bold text-slate-500 transition-colors hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800">
                 <MoreHorizontal className="h-4 w-4" />
                 <span>More</span>
               </button>
