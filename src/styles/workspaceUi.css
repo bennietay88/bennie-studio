@@ -20,3 +20,10 @@
 .bt-portfolio select { max-width:100%; }
 @media(max-width:639px) { .bt-workspace-main { scrollbar-gutter:auto; } .bt-portfolio :is(input,select) { min-height:44px; font-size:16px; } }
 @media(prefers-reduced-motion:reduce) { .bt-workspace :where(button,a):not(.bt-website-renderer *, .bt-builder-canvas *) { transition:none; } }
+
+/* Shared navigation layout. On mobile the drawer is always expanded, independent of desktop preference. */
+.bt-workspace-sidebar-frame{width:min(288px,calc(100vw - 24px));}
+@media(min-width:1280px){.bt-workspace-sidebar-frame{width:var(--workspace-sidebar-width,288px);transition:width 160ms ease-out;}.bt-workspace-sidebar-frame:has(.bt-workspace-resize:active){transition:none;}}
+.bt-workspace-resize{position:absolute;right:-4px;top:0;bottom:0;width:8px;z-index:45;cursor:col-resize;touch-action:none;outline:none;}
+.bt-workspace-resize:hover,.bt-workspace-resize:focus-visible,.bt-workspace-resize:active{background:#6366f1;opacity:.65;}
+@media(prefers-reduced-motion:reduce){.bt-workspace-sidebar-frame{transition:none!important;}}
