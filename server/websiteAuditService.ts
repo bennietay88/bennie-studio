@@ -36,6 +36,31 @@ export function createWebsiteAuditService(supabaseAdmin:SupabaseClient){
     throw new Error("TOO_MANY_REDIRECTS");
   };
 
+  // Cache only successfully retrieved bounded public HTML, never credentials or failed responses.
+  // This is a best-effort per-worker cache, not a persistent cross-instance cache.
+  const documents = new Map<string, {html:string;finalUrl:string;status:number;capturedAt:number;responseTimeMs:number}>();
+  const getDocument = async (url:string) => {
+    const cached=documents.get(url);
+    if(cached && Date.now()-cached.capturedAt<30*60_000)return cached;
+    documents.delete(url);
+    const started=Date.now();
+    const {response,finalUrl}=await fetchAuditResource(url);
+    if(!response.ok){
+      const error=new Error(`The website returned HTTP ${response.status} and could not be analysed.`);
+      (error as any).statusCode=response.status===429||response.status>=500?503:422;
+      throw error;
+    }
+    const type=response.headers.get("content-type")||"";
+    if(!type.includes("text/html")&&!type.includes("application/xhtml+xml"))throw Object.assign(new Error("The submitted URL did not return a website page."),{statusCode:422});
+    if(Number(response.headers.get("content-length")||0)>2_000_000)throw Object.assign(new Error("The website page is too large to analyse safely."),{statusCode:422});
+    const html=await response.text();
+    if(!html.trim()||new TextEncoder().encode(html).length>2_000_000)throw Object.assign(new Error("The website returned no analysable HTML or exceeded the audit limit."),{statusCode:422});
+    const item={html,finalUrl,status:response.status,capturedAt:Date.now(),responseTimeMs:Date.now()-started};
+    while(documents.size>=16)documents.delete(documents.keys().next().value!);
+    documents.set(url,item);
+    return item;
+  };
+
   const safeStatus = async (resourceUrl: string) => {
     try {
       const result = await fetchAuditResource(resourceUrl, "HEAD");
@@ -51,33 +76,7 @@ export function createWebsiteAuditService(supabaseAdmin:SupabaseClient){
     leadEmail?: string | null;
     requestId: string;
   }) => {
-    const startedAt = Date.now();
-    const { response, finalUrl } = await fetchAuditResource(payload.url);
-    // Classify target-server errors before parsing HTML: a WAF 403 is permanent,
-    // while rate limiting and upstream 5xx may justify bounded retries.
-    if (!response.ok) {
-      const error = new Error(`The website returned HTTP ${response.status} and could not be analysed.`);
-      (error as any).statusCode = response.status === 429 || response.status >= 500 ? 503 : 422;
-      throw error;
-    }
-    const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
-      const error = new Error("The submitted URL did not return a website page.");
-      (error as any).statusCode = 422;
-      throw error;
-    }
-    const declaredLength = Number(response.headers.get("content-length") || 0);
-    if (declaredLength > 2_000_000) {
-      const error = new Error("The website page is too large to analyse safely.");
-      (error as any).statusCode = 422;
-      throw error;
-    }
-    const html = await response.text();
-    if (!html.trim() || new TextEncoder().encode(html).length > 2_000_000) {
-      const error = new Error("The website returned no analysable HTML or exceeded the audit limit.");
-      (error as any).statusCode = 422;
-      throw error;
-    }
+    const { html, finalUrl, status, responseTimeMs } = await getDocument(payload.url);
     const origin = new URL(finalUrl).origin;
 
     const anchorTargets = [...html.matchAll(/<a\b[^>]+href=["']([^"'#]+)["']/gi)]
@@ -93,8 +92,8 @@ export function createWebsiteAuditService(supabaseAdmin:SupabaseClient){
     const report = analyzeWebsiteHtml({
       url: finalUrl,
       html,
-      statusCode: response.status,
-      responseTimeMs: Date.now() - startedAt,
+      statusCode: status,
+      responseTimeMs,
       businessName: payload.businessName || undefined,
       industry: payload.industry || undefined,
       robotsFound,
@@ -121,17 +120,8 @@ export function createWebsiteAuditService(supabaseAdmin:SupabaseClient){
     location?: string | null;
     mainService?: string | null;
   }) => {
-    const { response, finalUrl } = await fetchAuditResource(input.websiteUrl);
-    const contentType = response.headers.get("content-type") || "";
-    if (!response.ok || (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml"))) {
-      throw new Error("PREVIEW_NOT_HTML");
-    }
-    const declaredLength = Number(response.headers.get("content-length") || 0);
-    if (declaredLength > 1_500_000) throw new Error("PREVIEW_TOO_LARGE");
-    const homeHtml = await response.text();
-    if (!homeHtml.trim() || new TextEncoder().encode(homeHtml).length > 1_500_000) {
-      throw new Error("PREVIEW_EMPTY");
-    }
+    const {html:homeHtml,finalUrl}=await getDocument(input.websiteUrl);
+    if(new TextEncoder().encode(homeHtml).length>1_500_000)throw new Error("PREVIEW_TOO_LARGE");
 
     const evidenceHtml: string[] = [homeHtml];
     const evidenceUrls = extractPreviewEvidenceUrls(homeHtml, finalUrl, 6);

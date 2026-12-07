@@ -7,4 +7,4 @@ export function salesPreviewExpiresAt(raw: Record<string, any>): number {
   return Math.min(issued + SALES_PREVIEW_TTL_MS, stated);
 }
 export const salesPreviewActive = (raw: Record<string, any>, now = Date.now()) =>
-  salesPreviewExpiresAt(raw) > now;
+  Date.parse(String(raw.previewShareIssuedAt || raw.previewPublishedAt || "")) <= now && salesPreviewExpiresAt(raw) > now;
