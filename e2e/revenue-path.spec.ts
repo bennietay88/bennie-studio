@@ -435,11 +435,27 @@ test("records a Growth Partner consultation through the public booking flow", as
   await expect(page.getByRole("heading", { name: "Call confirmed" })).toBeVisible();
 });
 
+test("homepage first paint exposes one hero heading even before React loads", async ({ page }) => {
+  await mockAnonymousPublicDependencies(page);
+  // Keep the public startup script available while blocking the compiled app.
+  await page.route("**/assets/*.js", route => route.abort());
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#bt-public-start")).toBeVisible();
+  await expect(page.locator("#server-page-summary")).toHaveCount(1);
+  await expect(page.locator("#server-page-summary")).toBeHidden();
+  await expect(page.getByRole("heading", { name: /Websites that earn trust/i })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: /Websites that earn trust/i })).toBeVisible();
+});
+
 test("homepage presents a free preview and two featured plans", async ({ page }) => {
   await mockAnonymousPublicDependencies(page);
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Websites that earn trust/i })).toBeVisible();
+  const heroHeading = page.getByRole("heading", { name: /Websites that earn trust/i });
+  await expect(heroHeading).toHaveCount(1);
+  await expect(heroHeading).toBeVisible();
+  await expect(page.locator("#root").getByRole("heading", { name: /Websites that earn trust/i })).toBeVisible();
+  await expect(heroHeading).toHaveCount(1);
   await expect(page.getByRole("button", { name: /See my free website preview/i }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Explore more examples/i })).toBeVisible();
   const plans = page.locator("#plans");

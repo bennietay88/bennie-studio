@@ -945,7 +945,7 @@ export async function sendDirectProspectOutreach(
           followUpForMessageId: firstMessage.id, directCampaignId: input.requestId,
           directStage: i + 1, followUpStage: "FOLLOW_UP_" + (i + 1) + "_OF_" + gaps.length,
           ...(policy ? {outreachPolicy:policy}:{}),
-          ...(policy===REVIEW_FIRST_POLICY?{outreachOffsets:[...offsets]}:{}),
+          ...(policy===REVIEW_FIRST_POLICY||Array.isArray(savedOffsets)?{outreachOffsets:[...offsets]}:{}),
           delayHours: stage.delayHours, reviewUrl: reviewUrl || null,
           reviewAssetKind: i === 0 ? asset?.kind || "portfolio" : null,
           autoSendEligible: false, awaitingPriorStage: i > 0,

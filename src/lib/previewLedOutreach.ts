@@ -12,7 +12,9 @@ export function validReviewFirstOffsets(value:unknown): value is [number,number,
   return Array.isArray(value)&&value.length===3&&value.every((n)=>Number.isInteger(n)&&n>=1&&n<=30)&&value[0]<value[1]&&value[1]<value[2];
 }
 export function outreachOffsets(policy:unknown, offsets?:unknown):readonly number[] {
-  if(policy===REVIEW_FIRST_POLICY)return validReviewFirstOffsets(offsets)?offsets:REVIEW_FIRST_OFFSETS;
+  // An explicit persisted schedule override applies without changing the historical template family.
+  if(validReviewFirstOffsets(offsets))return offsets;
+  if(policy===REVIEW_FIRST_POLICY)return REVIEW_FIRST_OFFSETS;
   return policy===PREVIEW_LED_POLICY?PREVIEW_LED_OFFSETS:[3,5,8];
 }
 export const outreachGaps = (policy:unknown,offsets?:unknown):readonly number[] => {

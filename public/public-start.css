@@ -1,4 +1,9 @@
 #bt-public-start[hidden]{display:none!important}
+/* The first-paint shell and crawler summary represent the same page. Only
+   one can be visible/accessibility-exposed during boot; without JavaScript
+   the shell stays hidden and the semantic crawler summary remains visible. */
+html[data-bt-public-start] #server-page-summary{display:none!important}
+body:has(#root h1) #bt-public-start,body:has(#root h1) #server-page-summary{display:none!important}
 #bt-public-start{color:#12151c;background:#f8f8f5;font-family:Arial,sans-serif;min-height:100vh}
 #bt-public-start *{box-sizing:border-box}
 #bt-public-start a{color:inherit;text-decoration:none}

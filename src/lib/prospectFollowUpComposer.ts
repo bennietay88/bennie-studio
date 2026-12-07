@@ -43,7 +43,7 @@ export function chooseProspectFollowUp(
   const originalPolicy=sent[0].provider_payload?.outreachPolicy;
   const policy=originalPolicy===PREVIEW_LED_POLICY||originalPolicy===REVIEW_FIRST_POLICY?originalPolicy:undefined;
   const rawOffsets=sent[0].provider_payload?.outreachOffsets;
-  const offsets=policy===REVIEW_FIRST_POLICY&&validReviewFirstOffsets(rawOffsets)?rawOffsets:undefined;
+  const offsets=validReviewFirstOffsets(rawOffsets)?rawOffsets:undefined;
   const gaps=outreachGaps(policy,offsets);
   if (sent.length > gaps.length) return { kind: "stop", reason: "The outreach sequence is complete." };
   const stage = sent.length as 1 | 2 | 3;
