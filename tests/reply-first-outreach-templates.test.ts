@@ -11,13 +11,14 @@ test("neutral training intro asks one question without an invented review or con
   const result=renderProspectEmailTemplate("intro",{first_name:"Qdos Training team",business_name:"Qdos Training",industry:"Vocational training provider"},REPLY_FIRST_TEMPLATES);
   assert.match(result.body_text,/course information/i);
   assert.match(result.body_text,/build and manage websites/);
-  assert.equal((result.body_text.match(/\\?/g)||[]).length,1);
-  assert.doesNotMatch(result.body_text,/I reviewed|past work|request a quote|\\{\\{/);
+  assert.equal(result.body_text.split("?").length-1,1);
+  assert.doesNotMatch(result.body_text,/I reviewed|past work|request a quote/);
+  assert.ok(!result.body_text.includes("{{"));
 });
 test("preview follow-up offers recurring plan and does not invent a preview when missing",()=>{
   const context={first_name:"Alex",business_name:"Example Training",industry:"training",asset_url:"https://example.com/preview"};
   const result=renderProspectEmailTemplate("preview_existing_design",context,REPLY_FIRST_TEMPLATES);
   assert.match(result.body_text,/monthly costs/);
-  assert.match(result.body_text,/https:\\/\\/example.com\\/preview/);
+  assert.ok(result.body_text.includes(context.asset_url));
   assert.doesNotMatch(renderProspectEmailTemplate("preview_existing_design",{...context,asset_url:undefined},REPLY_FIRST_TEMPLATES).body_text,/Here's a clickable concept/);
 });
