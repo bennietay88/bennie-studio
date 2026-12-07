@@ -5,7 +5,7 @@
     "sin1"
   ],
   "installCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR && npm install",
-  "buildCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR && npm run production-build",
+  "buildCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR && npm run production-build:vercel",
   "functions": {
     "api/index.ts": {
       "maxDuration": 60,

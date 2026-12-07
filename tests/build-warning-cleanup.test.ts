@@ -17,3 +17,16 @@ test("Node runtime is pinned consistently with the lockfile and server output is
   assert.equal(lock.packages[""].engines.node, pkg.engines.node);
   assert.match(pkg.scripts.build, /--minify --sourcemap/);
 });
+
+test("Vercel builds only the browser output and independently traces the API entry", () => {
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
+  assert.match(vercel.buildCommand, /npm run production-build:vercel$/);
+  assert.ok(vercel.functions["api/index.ts"]);
+  assert.ok(vercel.routes.some((route: { dest?: string }) => route.dest === "/api/index.ts"));
+  const build = pkg.scripts["production-build:vercel"];
+  for (const gate of ["tsc --noEmit", "vite build", "node scripts/audit-bundle-budget.mjs", "npm run test:release:vercel", "npm audit --audit-level=high"]) assert.ok(build.includes(gate), gate);
+  assert.doesNotMatch(build, /server\.cjs|esbuild/);
+  assert.match(pkg.scripts["production-build"], /--outfile=dist\/server\.cjs/);
+  assert.equal(pkg.scripts["test:release:vercel"].replace(" --test-reporter=dot", ""), pkg.scripts["test:release"]);
+});
