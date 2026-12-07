@@ -7,9 +7,9 @@ test("outreach label derives from confirmed stage evidence rather than elapsed d
   const sent = [{id:"sent"}];
   assert.equal(prospectStageLabel(base), "New");
   assert.equal(prospectStageLabel({...base, cold:sent}), "Introduction sent");
-  assert.equal(prospectStageLabel({...base, cold:sent, stage1:sent}), "Day 3 completed");
+  assert.equal(prospectStageLabel({...base, cold:sent, stage1:sent}), "Day 2 completed");
   assert.equal(prospectStageLabel({...base, cold:sent, stage1:sent, stage2:sent}), "Day 5 completed");
-  assert.equal(prospectStageLabel({...base, cold:sent, stage1:sent, stage2:sent, stage3:sent}), "Day 8 completed");
+  assert.equal(prospectStageLabel({...base, cold:sent, stage1:sent, stage2:sent, stage3:sent}), "Day 7 completed");
   assert.equal(prospectStageLabel({...base, outreach_status:"contacted"}), "History unavailable");
   assert.equal(noReplyArchiveDeadline("2026-11-08T10:00:00Z"), "2026-11-11T10:00:00.000Z");
 });

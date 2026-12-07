@@ -162,7 +162,7 @@ export function ProspectExplorer() {
   const [saving, setSaving] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [scheduleProspect, setScheduleProspect] = useState<any | null>(null);
-  const [followUpDays, setFollowUpDays] = useState("3,5,8");
+  const [followUpDays, setFollowUpDays] = useState("2,5,7");
   const [followUpStartDate, setFollowUpStartDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
   const [scheduleSaving, setScheduleSaving] = useState(false);
   const [bulkAction, setBulkAction] = useState<"stop_follow_up" | "delete" | null>(null);
@@ -367,12 +367,12 @@ export function ProspectExplorer() {
         ].join(","));
       }
       if (quickFilter === "archived") query = query.not("outreach_exhausted_at", "is", null);
-      else if (quickFilter !== "day8_completed") query = query.is("outreach_exhausted_at", null);
+      else if (quickFilter !== "day7_completed") query = query.is("outreach_exhausted_at", null);
       if (industryFilter !== "all") query = query.ilike("industry", `%${industryFilter.trim()}%`);
       if (statusFilter !== "all") query = query.eq("outreach_status", statusFilter);
       switch (quickFilter) {
         case "follow_up_due":
-          query = query.is("stage3", null).lte("next_follow_up_at", new Date().toISOString()).not("outreach_status", "in", "(\"won\",\"lost\")");
+          query = query.is("stage3", null).lte("next_follow_up_at", new Date().toISOString()).eq("outreach_status", "contacted").is("converted_business_id", null);
           break;
         case "new_prospects": break; // Filtered by actual send evidence above.
         case "high": query = query.eq("opportunity_level", "high"); break;
@@ -439,7 +439,7 @@ export function ProspectExplorer() {
         supabase.from("prospects").select("id", { count: "exact", head: true }).is("outreach_exhausted_at", null).eq("opportunity_level", "high"),
         supabase.from("prospects").select("id", { count: "exact", head: true }).is("outreach_exhausted_at", null).in("outreach_status", CONTACTED_OUTREACH_STATUSES),
         supabase.from("prospects").select("id", { count: "exact", head: true }).is("outreach_exhausted_at", null).eq("outreach_status", "call_booked"),
-        supabase.from("prospects").select("id", { count: "exact", head: true }).is("outreach_exhausted_at", null).lte("next_follow_up_at", new Date().toISOString()).not("outreach_status", "in", "(\"won\",\"lost\")"),
+        supabase.from("prospects").select("id", { count: "exact", head: true }).is("outreach_exhausted_at", null).lte("next_follow_up_at", new Date().toISOString()).eq("outreach_status", "contacted").is("converted_business_id", null),
         supabase.from("prospects").select("id", { count: "exact", head: true }).is("outreach_exhausted_at", null).in("outreach_status", NOT_CONTACTED_OUTREACH_STATUSES),
       ]);
       const sessionPromise = supabase.auth.getSession();
@@ -623,7 +623,7 @@ export function ProspectExplorer() {
 
   const openFollowUpPlan = (prospect: any) => {
     setScheduleProspect(prospect);
-    setFollowUpDays("3,5,8");
+    setFollowUpDays("2,5,7");
     setFollowUpStartDate(format(new Date(), "yyyy-MM-dd"));
   };
 
@@ -631,7 +631,7 @@ export function ProspectExplorer() {
     if (!scheduleProspect || scheduleSaving) return;
     const parts = followUpDays.split(",").map((value) => value.trim()).filter(Boolean);
     if (!parts.length || parts.length > 3 || parts.some((value) => !/^\d+$/.test(value))) {
-      toast.error("Enter up to 3 day offsets (for example: 3,5,8).");
+      toast.error("Enter up to 3 day offsets (for example: 2,5,7).");
       return;
     }
     const days = [...new Set(parts.map(Number))].sort((a, b) => a - b);
@@ -1711,7 +1711,7 @@ export function ProspectExplorer() {
 
       <Card className="rounded-[2rem] border-slate-100 shadow-sm overflow-hidden">
         <div className="flex flex-wrap gap-2 border-b border-slate-100 bg-white p-4">
-          {[["all","Active prospects"],["new_prospects","New"],["introduction_sent","Introduction sent"],["day3_completed","Day 3 completed"],["day5_completed","Day 5 completed"],["day8_completed","Day 8 completed"],["follow_up_due","Follow-up due"],["high","High opportunity"],["contacted","Contacted"],["not_contacted","Not contacted"],["audit_not_sent","Audit not prepared"],["preview","Preview generated"],["replied","Replied"],["call_booked","Call booked"],["ready","Ready to convert"],["archived","Completed · no reply"]].map(([id,label]) => <Button key={id} size="sm" variant={quickFilter === id ? "default" : "outline"} onClick={() => setQuickFilter(id)} className="rounded-xl text-xs">{label}</Button>)}
+          {[["all","Active prospects"],["new_prospects","New"],["introduction_sent","Introduction sent"],["day2_completed","Day 2 completed"],["day5_completed","Day 5 completed"],["day7_completed","Day 7 completed"],["follow_up_due","Follow-up due"],["high","High opportunity"],["contacted","Contacted"],["not_contacted","Not contacted"],["audit_not_sent","Audit not prepared"],["preview","Preview generated"],["replied","Replied"],["call_booked","Call booked"],["ready","Ready to convert"],["archived","Completed · no reply"]].map(([id,label]) => <Button key={id} size="sm" variant={quickFilter === id ? "default" : "outline"} onClick={() => setQuickFilter(id)} className="rounded-xl text-xs">{label}</Button>)}
         </div>
         <div className="grid gap-3 border-b border-slate-100 bg-slate-50 p-4 lg:grid-cols-3 2xl:grid-cols-[minmax(200px,1fr)_150px_150px_190px_190px_auto]">
           <div className="relative">
@@ -2068,13 +2068,13 @@ export function ProspectExplorer() {
           </DialogHeader>
           <div className="space-y-5 py-2">
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" type="button" variant={followUpDays === "3,5,8" ? "default" : "outline"} onClick={() => setFollowUpDays("3,5,8")} className="rounded-xl">Day 3, 5 & 8 (3, 2 & 3 days apart)</Button>
+              <Button size="sm" type="button" variant={followUpDays === "2,5,7" ? "default" : "outline"} onClick={() => setFollowUpDays("2,5,7")} className="rounded-xl">Day 2, 5 & 7 (2, 3 & 2 days apart)</Button>
             </div>
             <Field label="Start date">
               <Input type="date" className="rounded-xl" value={followUpStartDate} onChange={(event) => setFollowUpStartDate(event.target.value)} />
             </Field>
             <Field label="Days after start date (comma-separated)">
-              <Input inputMode="numeric" className="rounded-xl" value={followUpDays} onChange={(event) => setFollowUpDays(event.target.value)} placeholder="3,5,8" />
+              <Input inputMode="numeric" className="rounded-xl" value={followUpDays} onChange={(event) => setFollowUpDays(event.target.value)} placeholder="2,5,7" />
             </Field>
             <p className="text-xs leading-5 text-slate-500">Maximum 3 reminders; default days 3, 5, 8 (3/2/3-day intervals). Due at 9:00 AM in your local time. Review each due item in Sales Automation / Today before sending any outreach. Replies and opt-outs must be respected.</p>
           </div>

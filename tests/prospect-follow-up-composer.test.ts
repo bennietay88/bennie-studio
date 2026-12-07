@@ -36,3 +36,19 @@ test("replies, closed records and queued stage sends cannot cause duplicate outr
   assert.equal(isStagedFollowUpTemplate("day3_portfolio_no_site"), true);
   assert.equal(isStagedFollowUpTemplate("general-introduction"), false);
 });
+
+
+test("explicit migrated cadence applies to legacy and preview campaigns without rewriting history", () => {
+  for (const policy of [undefined, "preview_led_v1", "review_first_v2"]) {
+    const intro = {...first, sent_at: "2026-12-01T00:00:00Z", provider_payload: {outreachPolicy: policy, outreachOffsets: [2,5,7]}};
+    const f1 = {...first, sent_at: "2026-12-04T00:00:00Z"};
+    const f2 = {...first, sent_at: "2026-12-09T00:00:00Z"};
+    assert.equal(chooseProspectFollowUp(prospect,[intro],new Date("2026-12-02")).kind,"wait");
+    assert.equal(chooseProspectFollowUp(prospect,[intro],new Date("2026-12-03")).dueAt,"2026-12-03T00:00:00.000Z");
+    assert.equal(chooseProspectFollowUp(prospect,[intro,f1],new Date("2026-12-07")).dueAt,"2026-12-07T00:00:00.000Z");
+    const final=chooseProspectFollowUp(prospect,[intro,f1,f2],new Date("2026-12-11"));
+    assert.equal(final.stage,3); assert.equal(final.dueAt,"2026-12-11T00:00:00.000Z");
+    assert.equal(final.policy,policy);
+    assert.equal(chooseProspectFollowUp(prospect,[intro,{direction:"inbound"}],new Date("2026-12-11")).kind,"stop");
+  }
+});
