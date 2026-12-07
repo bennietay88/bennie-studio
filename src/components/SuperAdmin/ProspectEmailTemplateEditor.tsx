@@ -1,5 +1,5 @@
 import React from "react";
-import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES } from "../../lib/previewLedOutreach";
+import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES, REVIEW_FIRST_POLICY, validReviewFirstOffsets } from "../../lib/previewLedOutreach";
 import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "../../lib/conciseProspectEmailTemplates";
 import { REPLY_FIRST_TEMPLATES } from "../../lib/replyFirstOutreachTemplates";
 import { Check, Copy, Eye, RefreshCw, RotateCcw, Save } from "lucide-react";
@@ -52,6 +52,7 @@ export function ProspectEmailTemplateEditor() {
   const [updatedAt, setUpdatedAt] = React.useState("");
   const [sequenceStatus, setSequenceStatus] = React.useState("");
   const [policy,setPolicy]=React.useState("");
+  const [reviewDays,setReviewDays]=React.useState<number[]>([2,5,7]);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [exampleIndustry, setExampleIndustry] = React.useState("training");
@@ -83,6 +84,7 @@ export function ProspectEmailTemplateEditor() {
       setUpdatedAt(data.updatedAt || "");
       setSequenceStatus(data.status || "");
       setPolicy(data.outreachPolicy||"");
+      setReviewDays(data.reviewFirstOffsets||[2,5,7]);
       setDraft(getEditableProspectTemplate(selected, data.overrides || {}));
     } catch (error: any) {
       toast.error(error.message || "Unable to load templates.");
@@ -123,7 +125,7 @@ export function ProspectEmailTemplateEditor() {
 
   const applyReplyFirstPack = async () => {
     if (!updatedAt || saving) return;
-    if (!window.confirm("Replace the 23 current template variants with the reply-first copy? This changes email text only, not cadence, policy or send eligibility. Existing custom copy will be replaced. No email is sent by this action.")) return;
+    if (!window.confirm("Replace the current template variants with the reply-first copy? This changes email text only, not cadence, policy or send eligibility. Existing custom copy will be replaced. No email is sent by this action.")) return;
     setSaving(true);
     try {
       for (const [id, template] of Object.entries(REPLY_FIRST_TEMPLATES)) {
@@ -137,6 +139,17 @@ export function ProspectEmailTemplateEditor() {
     } catch (error: any) { toast.error(error.message || "Could not save reply-first templates."); }
     finally { setSaving(false); }
   };
+  const saveReviewCadence=async()=>{
+    if(!updatedAt||saving||!validReviewFirstOffsets(reviewDays))return;
+    const activate=policy!==REVIEW_FIRST_POLICY;
+    if(activate&&!window.confirm("Use review → preview → managed offer for new direct outreach? Existing sequences and sending permissions are unchanged."))return;
+    setSaving(true);
+    try{
+      const result=await requestTemplates("PATCH",{expectedUpdatedAt:updatedAt,overrides,reviewFirstOffsets:reviewDays,activateReviewFirst:activate});
+      setOverrides(result.overrides||{});setUpdatedAt(result.updatedAt);setPolicy(result.outreachPolicy||"");setReviewDays(result.reviewFirstOffsets||[2,5,7]);
+      toast.success("Outreach cadence saved for new direct campaigns.");
+    }catch(error:any){toast.error(error.message||"Could not save cadence.");}finally{setSaving(false);}
+  };
   const applyConcisePack=async()=>{
     if(!window.confirm("Replace all saved prospect templates with the Hook → Epiphany → Offer copy? This does not change cadence, outreach policy, or send any email."))return;
     setSaving(true);
@@ -147,7 +160,7 @@ export function ProspectEmailTemplateEditor() {
     }catch(error:any){toast.error(error.message||"Could not save concise templates.");}finally{setSaving(false);}
   };
   const applyPack=async()=>{
-    if(!window.confirm("Replace all 23 saved templates and enable the shorter cadence for new direct outreach? Existing sent history is retained. No emails are sent."))return;
+    if(!window.confirm("Replace all saved templates and enable the shorter cadence for new direct outreach? Existing sent history is retained. No emails are sent."))return;
     setSaving(true);
     try{const result=await requestTemplates("PATCH",{expectedUpdatedAt:updatedAt,overrides:PREVIEW_LED_TEMPLATES,activatePreviewLed:true});setOverrides(result.overrides);setUpdatedAt(result.updatedAt);setPolicy(result.outreachPolicy||"");setDraft(getEditableProspectTemplate(selected,result.overrides));toast.success("Preview-led pack applied. No emails sent.");}catch(error:any){toast.error(error.message||"Could not apply pack.");}finally{setSaving(false);}
   };
@@ -170,7 +183,7 @@ export function ProspectEmailTemplateEditor() {
           </Button>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Badge variant="outline">{policy===PREVIEW_LED_POLICY?"New direct outreach: Day 0 · Day 4 · Day 10":"Legacy: Day 0 · Day 3 · Day 5 · Day 8"}</Badge>
+          <Badge variant="outline">{policy===REVIEW_FIRST_POLICY?"Review-first: Day 0 · "+reviewDays.map(d=>"Day "+d).join(" · "):policy===PREVIEW_LED_POLICY?"New direct outreach: Day 0 · Day 4 · Day 10":"Legacy: Day 0 · Day 3 · Day 5 · Day 8"}</Badge>
           <Badge variant="outline">{PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.length} editable variants</Badge>
           <Badge variant="outline">Live database configuration</Badge>
           <Button type="button" variant="outline" disabled={loading||saving||!["paused","draft"].includes(sequenceStatus)} onClick={()=>void applyPack()}>Apply Day 0 / 4 / 10 sequence</Button>
@@ -178,7 +191,8 @@ export function ProspectEmailTemplateEditor() {
           <Button type="button" variant="outline" disabled={loading||saving||!updatedAt} onClick={()=>void applyConcisePack()}>Apply revised sequence to all</Button>
           <Badge variant="outline">Sequence: {sequenceStatus || "Loading"}</Badge>
         </div>
-        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3"><h3 className="font-semibold text-slate-900">Reply-first outreach</h3><p className="text-sm text-slate-600">Lead with a relevant benefit and one low-friction question; share a real preview or clearly labelled example; then invite the prospect to discuss a managed monthly plan. Test performance against positive replies, qualified conversations and paid subscriptions.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={loading || saving || !updatedAt} onClick={() => setDraft({...REPLY_FIRST_TEMPLATES[selected]})}>Load recommended copy for this template</Button><Button type="button" disabled={loading || saving || !updatedAt} onClick={() => void applyReplyFirstPack()}>Apply reply-first pack (23 variants)</Button></div><p className="text-xs text-slate-500">Load is a draft only. Apply replaces saved copy after confirmation; it does not send emails or alter the schedule.</p></div>
+        <div className="rounded-2xl border border-slate-200 p-4 space-y-3"><h3 className="font-semibold">Review-first cadence for new direct campaigns</h3><p className="text-sm text-slate-500">Day 0 introduction. Real review and current design are required for the next two stages. Drafts remain subject to approval and existing eligibility checks.</p><div className="grid gap-2 sm:grid-cols-3">{["Review report","Website preview","Managed offer"].map((label,i)=><label key={label} className="text-sm">{label}<Input type="number" min={1} max={30} value={reviewDays[i]} onChange={e=>setReviewDays(old=>old.map((d,j)=>i===j?Number(e.target.value):d))}/></label>)}</div><Button disabled={loading||saving||!updatedAt||!validReviewFirstOffsets(reviewDays)||(policy!==REVIEW_FIRST_POLICY&&!["paused","draft"].includes(sequenceStatus))} onClick={()=>void saveReviewCadence()}>{policy===REVIEW_FIRST_POLICY?"Save cadence":"Activate review-first cadence"}</Button></div>
+        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3"><h3 className="font-semibold text-slate-900">Reply-first outreach</h3><p className="text-sm text-slate-600">Lead with a relevant benefit and one low-friction question; share a real preview or clearly labelled example; then invite the prospect to discuss a managed monthly plan. Test performance against positive replies, qualified conversations and paid subscriptions.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={loading || saving || !updatedAt} onClick={() => setDraft({...REPLY_FIRST_TEMPLATES[selected]})}>Load recommended copy for this template</Button><Button type="button" disabled={loading || saving || !updatedAt} onClick={() => void applyReplyFirstPack()}>Apply reply-first copy pack</Button></div><p className="text-xs text-slate-500">Load is a draft only. Apply replaces saved copy after confirmation; it does not send emails or alter the schedule.</p></div>
         <p className="text-xs leading-5 text-slate-500">
           Changes affect future first-email drafts and emails when they become due. Previously sent messages stay unchanged.
           This editor never starts, pauses or schedules outreach.

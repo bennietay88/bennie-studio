@@ -56,7 +56,7 @@ import { hasWebsiteProof } from "../../lib/outreachSegmentation";
 import { safeContactGreeting } from "../../lib/previewLedOutreach";
 import { renderProspectEmailTemplate, PORTFOLIO_URL, renderProspectIntroduction } from "../../lib/prospectOutreachTemplates";
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../../lib/prospectOutreachTemplates";
-import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, isStagedFollowUpTemplate } from "../../lib/prospectFollowUpComposer";
+import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, isStagedFollowUpTemplate, requiredFollowUpAssetKind } from "../../lib/prospectFollowUpComposer";
 import { applyProspectStageEvidence, filterProspectStage, prospectStageLabel, PROSPECT_STAGE_SELECT } from "../../lib/prospectOutreachLifecycle";
 import { PROSPECT_EMAIL_FILTERS, applyProspectEmailEvidence, matchesProspectEmailIssue, normalizeProspectEmail, readMatchingProspectPage, readProspectSuppressions, type ProspectEmailFilter } from "../../lib/prospectEmailHealth";
 import { MAX_MANUAL_BULK_FOLLOW_UP } from "../../lib/manualBulkProspectFollowUps";
@@ -1285,15 +1285,19 @@ export function ProspectExplorer() {
             { url: prospect.audit_report_url, kind: "audit" as const },
             { url: prospect.preview_url, kind: "audit" as const },
           ];
+          const required=requiredFollowUpAssetKind(next.policy,next.stage);
           const asset = assets.find(({ url, kind }) => {
+            if(required&&kind!==required)return false;
             try {
               const parsed = new URL(String(url || ""), window.location.origin);
               if (parsed.origin !== window.location.origin || parsed.hash) return false;
-              if (kind === "design") return /^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(parsed.pathname);
+              if (kind === "design") return /^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(parsed.pathname)||/^\/p\/s_[A-Za-z0-9_-]{20}$/.test(parsed.pathname);
               return /^\/review\/[A-Za-z0-9_-]{22}$/.test(parsed.pathname)
                 || (parsed.pathname === "/website-audit" && Boolean(parsed.searchParams.get("report") && parsed.searchParams.get("key")));
             } catch { return false; }
           });
+          if(required&&!asset){toast.info("Prepare the required "+required+" before sending this follow-up.");return;}
+          if(required==="design"&&asset){const parsed=new URL(String(asset.url),window.location.origin);const check=await fetch("/api/public/prospect-preview/"+encodeURIComponent(parsed.pathname.split("/").pop()||""),{cache:"no-store"});if(!check.ok){toast.info("This preview is unavailable or expired. Generate a new concept first.");return;}}
           const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding||"").trim() : "";
           const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind, next.policy) as ProspectEmailTemplateKey;
           const name = String(prospect.name || "your business");

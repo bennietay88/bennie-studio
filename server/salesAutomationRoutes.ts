@@ -6,7 +6,7 @@ import { structuredLog } from "../server/observability.js";
 import { archiveDueNoReplyProspects } from "../server/prospectLifecycle.js";
 import { reconcileSalesReply, exactEmailPattern, canManageSalesOperations, isSalesSuppressed, normalizeSalesEmail, renderProspectFollowUpStage, renderProspectInitialEmail, resolveProspectFollowUpAsset, saveManualOutreach, saveSalesCallOutcome, sendDirectProspectOutreach } from "../server/salesOperations.js";
 import { manualRecipientEvidenceSchema } from "../src/lib/manualRecipientEvidence.js";
-import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES } from "../src/lib/previewLedOutreach.js";
+import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES, REVIEW_FIRST_POLICY, REVIEW_FIRST_OFFSETS, validReviewFirstOffsets } from "../src/lib/previewLedOutreach.js";
 import { PROSPECT_TEMPLATE_KEYS, validateProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.js";
 import type { ProspectEmailTemplateKey, ProspectEmailOverrides } from "../src/lib/prospectOutreachTemplates.js";
 import { processDueFunnelWorkflowRuns } from "../server/funnelAutomation.js";
@@ -362,6 +362,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
         updatedAt: data.updated_at,
         overrides: data.settings?.emailTemplateOverrides || {},
         outreachPolicy: data.settings?.outreachPolicy || null,
+        reviewFirstOffsets: validReviewFirstOffsets(data.settings?.reviewFirstOffsets)?data.settings.reviewFirstOffsets:REVIEW_FIRST_OFFSETS,
       });
     } catch (error) {
       return res.status(503).json({ error: "Sales templates could not be loaded." });
@@ -375,12 +376,15 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       const body = validateBody(z.object({
         expectedUpdatedAt: z.string().min(10).max(100),
         activatePreviewLed: z.boolean().optional(),
+        reviewFirstOffsets: z.array(z.number().int().min(1).max(30)).length(3).optional(),
+        activateReviewFirst: z.boolean().optional(),
         overrides: z.record(z.string(), z.object({
           subject: z.string().min(1).max(160),
           body: z.string().min(1).max(8000),
         }).strict()),
       }).strict(), req, res);
       if (!body) return;
+      if((body.reviewFirstOffsets&&!validReviewFirstOffsets(body.reviewFirstOffsets))||(body.activateReviewFirst&&body.activatePreviewLed))return res.status(422).json({error:"Choose three strictly increasing follow-up days, and only one policy."});
       const next: ProspectEmailOverrides = {};
       for (const [id, template] of Object.entries(body.activatePreviewLed ? PREVIEW_LED_TEMPLATES : body.overrides)) {
         if (!PROSPECT_TEMPLATE_KEYS.includes(id as ProspectEmailTemplateKey)) {
@@ -397,21 +401,21 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       if (existing.updated_at !== body.expectedUpdatedAt) return res.status(409).json({
         error: "Templates have changed since you opened the editor. Reload before saving."
       });
-      if(body.activatePreviewLed && !["paused","draft"].includes(existing.status)) return res.status(409).json({error:"Pause the prospect sequence before applying the new pack."});
-      if(body.activatePreviewLed){
+      if((body.activatePreviewLed||body.activateReviewFirst) && !["paused","draft"].includes(existing.status)) return res.status(409).json({error:"Pause the prospect sequence before applying the new pack."});
+      if(body.activatePreviewLed||body.activateReviewFirst){
         const {data:active,error:activeError}=await supabaseAdmin.from("outreach_enrollments").select("id").eq("sequence_id",existing.id).in("status",["pending","active","paused"]).limit(1).maybeSingle();
         if(activeError)throw activeError;
         if(active)return res.status(409).json({error:"Resolve existing managed enrollments before changing the outreach policy."});
       }
       const updatedAt = new Date().toISOString();
       const { data: saved, error: saveError } = await supabaseAdmin.from("outreach_sequences").update({
-        settings: { ...(existing.settings || {}), ...(body.activatePreviewLed ? {outreachPolicy:PREVIEW_LED_POLICY, previousEmailTemplateOverrides:existing.settings?.previousEmailTemplateOverrides||existing.settings?.emailTemplateOverrides||{},previewLedActivatedAt:updatedAt}:{}), emailTemplateOverrides: next, templateUpdatedAt: updatedAt, templateUpdatedBy: req.user.id },
+        settings: { ...(existing.settings || {}), ...(body.activatePreviewLed ? {outreachPolicy:PREVIEW_LED_POLICY, previousEmailTemplateOverrides:existing.settings?.previousEmailTemplateOverrides||existing.settings?.emailTemplateOverrides||{},previewLedActivatedAt:updatedAt}:{}), ...(body.activateReviewFirst?{outreachPolicy:REVIEW_FIRST_POLICY}:{}), ...(body.reviewFirstOffsets?{reviewFirstOffsets:body.reviewFirstOffsets}:{}), emailTemplateOverrides: next, templateUpdatedAt: updatedAt, templateUpdatedBy: req.user.id },
         updated_at: updatedAt,
       }).eq("id", existing.id).eq("updated_at", existing.updated_at).select("updated_at,settings").maybeSingle();
       if (saveError) throw saveError;
       if (!saved) return res.status(409).json({ error: "Templates changed during save. Reload and try again." });
       return res.json({ success: true, updatedAt: saved.updated_at,
-        overrides: saved.settings?.emailTemplateOverrides || {}, outreachPolicy:saved.settings?.outreachPolicy||null });
+        overrides: saved.settings?.emailTemplateOverrides || {}, outreachPolicy:saved.settings?.outreachPolicy||null,reviewFirstOffsets:validReviewFirstOffsets(saved.settings?.reviewFirstOffsets)?saved.settings.reviewFirstOffsets:REVIEW_FIRST_OFFSETS });
     } catch (error) {
       return res.status(503).json({ error: "Could not save email templates." });
     }

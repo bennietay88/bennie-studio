@@ -1,6 +1,7 @@
 import type { Express, RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import crypto from "crypto";
+import { SALES_PREVIEW_TTL_MS, salesPreviewActive, salesPreviewExpiresAt } from "../src/lib/prospectPreviewLifetime.js";
 import { z } from "zod";
 import { canManageSalesOperations } from "../server/salesOperations.js";
 import type { createWebsiteAuditService } from "./websiteAuditService.js";
@@ -360,7 +361,7 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
           theme: body.website.theme,
           pages: body.website.pages,
           seo: body.website.seo,
-          status: "published",
+          status: "draft", // Token-only preview, never a public customer website.
           slug: `prospect-${body.previewId.replace(/[^a-zA-Z0-9_-]/g, "").slice(-48)}`,
           generation_status: "complete",
           preview_status: "ready",
@@ -394,16 +395,18 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
         }
 
         const existingShareToken = String(raw.previewShareToken || "");
-        const shareToken = /^s_[A-Za-z0-9_-]{20}$/.test(existingShareToken)
-          ? existingShareToken
-          : `s_${crypto.randomBytes(15).toString("base64url")}`;
+        const keepToken = /^s_[A-Za-z0-9_-]{20}$/.test(existingShareToken) && salesPreviewActive(raw);
+        const shareToken = keepToken ? existingShareToken : `s_${crypto.randomBytes(15).toString("base64url")}`;
+        const issuedAt = keepToken ? String(raw.previewShareIssuedAt || raw.previewPublishedAt) : new Date().toISOString();
+        const expiresAt = new Date(keepToken ? salesPreviewExpiresAt(raw) : Date.parse(issuedAt) + SALES_PREVIEW_TTL_MS).toISOString();
         const shareUrl = `${publicAppUrl()}/p/${encodeURIComponent(shareToken)}`;
         const { error: leadUpdateError } = await supabaseAdmin.from("leads").update({
           business_id: businessId,
           raw_fields: {
             ...raw,
             previewShareToken: shareToken,
-            previewShareExpiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
+            previewShareIssuedAt: issuedAt,
+            previewShareExpiresAt: expiresAt,
             previewShareRevokedAt: null,
             salesPreviewSummary: body.summary,
             previewBusinessId: businessId,
@@ -422,7 +425,7 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
           if (prospectLinkError) throw prospectLinkError;
         }
 
-        return res.json({ success: true, businessId, websiteId, shareUrl, noindex: true });
+        return res.json({ success: true, businessId, websiteId, shareUrl, expiresAt, aiCreditsUsed: 0, noindex: true });
       } catch (error: any) {
         console.error("Sales preview persistence failed", error?.message || error);
         return res.status(500).json({ error: "The prospect preview could not be saved." });

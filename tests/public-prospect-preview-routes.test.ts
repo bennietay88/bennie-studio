@@ -5,7 +5,7 @@ import { registerPublicProspectPreviewRoutes } from "../server/publicProspectPre
 function setup(lead: any = null, website: any = null) {
   const queries: any[] = [];
   let handler: ((req: any, res: any) => Promise<any>) | undefined;
-  const app: any = { get: (_path: string, _limit: any, callback: any) => { handler = callback; } };
+  const app: any = { get: (_path: string, _limit: any, callback: any) => { handler = callback; }, post:()=>undefined };
   const supabaseAdmin = {
     from(table: string) {
       const query: any = { table, filters: [], selected: "" };
@@ -33,7 +33,7 @@ test("public sales preview reads by short share token and returns a bounded, ten
   const { handler, queries } = setup({
     id: "lead-1", name: "Studio", business_id: "business-1", preview_id: "preview-long-id", source: "sales_preview",
     raw_fields: {
-      previewBusinessId: "business-1", previewWebsiteId: "website-1", businessName: longText, websiteUrl: "https://source.example", industry: "retail",
+      previewShareToken:token, previewShareIssuedAt:new Date().toISOString(), previewBusinessId: "business-1", previewWebsiteId: "website-1", businessName: longText, websiteUrl: "https://source.example", industry: "retail",
       salesPreviewSummary: { headline: longText, opportunitySummary: longText, proposedStructure: [1, 2, 3, 4, 5, 6], proofSignals: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
     },
   }, { id: "website-1", business_id: "business-1", theme: {}, pages: [1, 2, 3, 4, 5, 6], seo: {}, status: "published", updated_at: "2026-01-01T00:00:00Z" });
@@ -50,7 +50,9 @@ test("public sales preview reads by short share token and returns a bounded, ten
   assert.deepEqual(queries[0].filters.find((filter: any[]) => filter[0] === "contains"), ["contains", "raw_fields", { previewShareToken: token }]);
   assert.ok(queries[2].filters.some((filter: any[]) => filter[1] === "business_id" && filter[2] === "business-1"));
   assert.ok(queries[2].filters.some((filter: any[]) => filter[1] === "id" && filter[2] === "website-1"));
-  assert.ok(queries[2].filters.some((filter: any[]) => filter[1] === "status" && filter[2] === "published"));
+  assert.ok(["published","draft"].includes(preview.website.status));
+  assert.ok(preview.expiresAt);
+  assert.equal(preview.websiteOnlyUrl,undefined);
   assert.equal(queries[2].ordering, undefined, "no latest-site fallback");
 });
 
@@ -61,4 +63,10 @@ test("invalid public preview identifiers return not found before database access
   assert.equal(res.statusCode, 404);
   assert.deepEqual((res as any).body, { error: "Preview not found." });
   assert.deepEqual(queries, []);
+});
+
+ test("expired and invalid-date sales previews return 410 without fetching website content",async()=>{
+ const token="s_"+"b".repeat(20);
+ const {handler,queries}=setup({id:"lead",business_id:"business",preview_id:"legacy-id",raw_fields:{previewShareToken:token,previewPublishedAt:new Date(Date.now()-8*86400000).toISOString(),previewShareExpiresAt:new Date(Date.now()+86400000).toISOString(),previewBusinessId:"business",previewWebsiteId:"website",salesPreviewSummary:{}}});
+ const res=response();await handler({params:{previewId:token}},res);assert.equal(res.statusCode,410);assert.equal(queries.length,1);
 });

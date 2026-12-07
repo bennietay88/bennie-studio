@@ -3,12 +3,13 @@ import { createHash } from "node:crypto";
 import { resolveManualRecipientEvidence, type ManualRecipientEvidence } from "../src/lib/manualRecipientEvidence.js";
 import { z } from "zod";
 import { classifyReply, salesEmailPermissionBlockReason, saveOutreachObservation } from "../src/lib/salesAutomation.js";
-import { inboundThreadReferences, safeContactGreeting, previewPreparationPath, previewLedProfile, PREVIEW_LED_POLICY, PREVIEW_LED_OFFSETS, outreachGaps } from "../src/lib/previewLedOutreach.js";
+import { inboundThreadReferences, safeContactGreeting, previewPreparationPath, previewLedProfile, PREVIEW_LED_POLICY, REVIEW_FIRST_POLICY, outreachOffsets as configuredOutreachOffsets, outreachGaps } from "../src/lib/previewLedOutreach.js";
 import { PORTFOLIO_URL, renderProspectEmailTemplate, getEditableProspectTemplate, chooseProspectIntroTemplate, renderProspectIntroduction } from "../src/lib/prospectOutreachTemplates.js";
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../src/lib/prospectOutreachTemplates.js";
-import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, FOLLOW_UP_TEMPLATE_STAGES } from "../src/lib/prospectFollowUpComposer.js";
+import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, FOLLOW_UP_TEMPLATE_STAGES, requiredFollowUpAssetKind } from "../src/lib/prospectFollowUpComposer.js";
 import { scheduleNoReplyArchive } from "./prospectLifecycle.js";
 import { segmentIntroEvidenceError, hasWebsiteProof } from "../src/lib/outreachSegmentation.js";
+import { salesPreviewActive } from "../src/lib/prospectPreviewLifetime.js";
 import { prepareExperimentCopy } from "../src/lib/outreachExperiments.js";
 
 type Db = Pick<SupabaseClient, "from">;
@@ -46,7 +47,7 @@ function safeAuditReviewUrl(value: unknown): string {
 /** Prefer a persisted, prospect-specific design concept; fall back to an authenticated review.
  * Generic /preview/template links are deliberately excluded: they are not a checked redesign.
  */
-export function resolveProspectFollowUpAsset(contact: Row | null | undefined): { kind: "design" | "audit"; url: string } | null {
+export function resolveProspectFollowUpAsset(contact: Row | null | undefined, preferred?: "audit" | "design"): { kind: "design" | "audit"; url: string } | null {
   if (!contact) return null;
   let appOrigin: string;
   try { appOrigin = new URL(process.env.APP_PUBLIC_URL || process.env.PUBLIC_APP_URL || "https://app.bennietay.com").origin; }
@@ -61,11 +62,35 @@ export function resolveProspectFollowUpAsset(contact: Row | null | undefined): {
       return { kind, url: url.toString() };
     } catch { return null; }
   };
-  return check(contact.design_preview_url, "design")
-    || check(contact.audit_report_url, "audit")
-    || check(contact.preview_url, "audit");
+  const design=check(contact.design_preview_url,"design");
+  const audit=check(contact.audit_report_url,"audit")||check(contact.preview_url,"audit");
+  return preferred==="audit"?audit:preferred==="design"?design:design||audit;
 }
 
+/** Verify the selected report/preview against its persisted, prospect-bound record. */
+export async function verifiedStageAsset(db:Db,contact:Row,kind:"audit"|"design",now=Date.now()):Promise<ProspectReviewAsset|null>{
+  const asset=resolveProspectFollowUpAsset(contact,kind);
+  if(!asset||!contact.id)return null;
+  const uri=new URL(asset.url);
+  if(kind==="design"){
+    const token=uri.pathname.split("/").pop()||"";
+    let query=db.from("leads").select("business_id,raw_fields").eq("source","sales_preview");
+    query=/^s_[A-Za-z0-9_-]{20}$/.test(token)?query.contains("raw_fields",{previewShareToken:token}):query.eq("preview_id",token);
+    const {data:lead}=checked(await query.maybeSingle());
+    const raw=lead?.raw_fields||{};
+    if(!lead||raw.prospectId!==contact.id||raw.previewBusinessId!==lead.business_id||!raw.previewWebsiteId
+      ||(raw.previewShareToken&&raw.previewShareToken!==token)||!salesPreviewActive(raw,now))return null;
+    const {data:owner}=checked(await db.from("businesses").select("id,owner_id").eq("id",lead.business_id).maybeSingle());
+    if(!owner||owner.owner_id)return null;
+    const {data:site}=checked(await db.from("websites").select("id,status,business_id,preview_status").eq("id",raw.previewWebsiteId).eq("business_id",lead.business_id).maybeSingle());
+    return site&&["published","draft"].includes(site.status)&&site.preview_status==="ready"?asset:null;
+  }
+  let q=db.from("async_jobs").select("status,payload,result").eq("job_type","website_audit");
+  if(uri.pathname.startsWith("/review/"))q=q.contains("payload",{shareCode:uri.pathname.split("/").pop(),prospectId:contact.id});
+  else q=q.eq("id",uri.searchParams.get("report")||"").contains("payload",{reportAccessKey:uri.searchParams.get("key"),prospectId:contact.id});
+  const {data:job}=checked(await q.maybeSingle());
+  return job?.status==="completed"&&job.result?.report?asset:null;
+}
 export const BENNIE_STUDIO_PORTFOLIO_URL = PORTFOLIO_URL;
 
 function prospectEmailIdentity(contact: Row) {
@@ -88,7 +113,7 @@ export function renderProspectFollowUpStage(
 ) {
   const { company, firstName, websiteStatus } = prospectEmailIdentity(contact);
   const specificObservation = hasWebsiteProof(contact) ? String(contact.website_finding || "").trim() : "";
-  const id = chooseProspectFollowUpTemplate(stage, websiteStatus, asset?.kind === "audit" && !specificObservation ? null : asset?.kind, policy) as ProspectEmailTemplateKey;
+  const id = chooseProspectFollowUpTemplate(stage, websiteStatus, policy===REVIEW_FIRST_POLICY?asset?.kind:asset?.kind === "audit" && !specificObservation ? null : asset?.kind, policy) as ProspectEmailTemplateKey;
   const isClose = id === "preview_existing_close" || id === "preview_no_site_close";
   return renderProspectEmailTemplate(id, {
     first_name: firstName, business_name: company, industry: contact.industry,
@@ -266,7 +291,7 @@ export async function runSalesDelivery(input: {
             continue;
           }
           const stage = Number(message.provider_payload?.directStage || 1);
-          if (!Number.isInteger(stage) || stage < 1 || stage > outreachGaps(message.provider_payload?.outreachPolicy).length) {
+          if (!Number.isInteger(stage) || stage < 1 || stage > outreachGaps(message.provider_payload?.outreachPolicy,message.provider_payload?.outreachOffsets).length) {
             await release({ status: "cancelled", error: "Invalid direct follow-up stage" });
             result.deferred++;
             continue;
@@ -282,7 +307,7 @@ export async function runSalesDelivery(input: {
               result.deliveryBlocked++;
               continue;
             }
-            const nextAt = new Date(preceding.sent_at).getTime() + outreachGaps(message.provider_payload?.outreachPolicy)[stage-1] * 86_400_000;
+            const nextAt = new Date(preceding.sent_at).getTime() + outreachGaps(message.provider_payload?.outreachPolicy,message.provider_payload?.outreachOffsets)[stage-1] * 86_400_000;
             if (nextAt > new Date(now).getTime()) {
               await release({ status: candidate.status, scheduled_at: new Date(nextAt).toISOString() });
               result.deferred++;
@@ -291,17 +316,21 @@ export async function runSalesDelivery(input: {
           }
           // Prepare stage-specific copy at the moment of delivery: a later saved
           // concept/review replaces the portfolio fallback without inventing audit findings.
-          const asset = resolveProspectFollowUpAsset(contact);
+          const directPolicy=message.provider_payload?.outreachPolicy;
+          const required=requiredFollowUpAssetKind(directPolicy,stage as 1|2|3);
+          const asset=required?await verifiedStageAsset(db,contact,required,new Date(now).getTime()):directPolicy===REVIEW_FIRST_POLICY?null:resolveProspectFollowUpAsset(contact);
+          if(required&&!asset){await release({status:"draft",error:"Required "+required+" is missing, expired or unverified. Prepare it before approving this follow-up."});result.deliveryBlocked++;continue;}
           const overrides = await loadProspectEmailOverrides(db);
-          const prepared = renderProspectFollowUpStage(contact, stage as 1 | 2 | 3, asset, overrides);
+          const prepared = renderProspectFollowUpStage(contact, stage as 1 | 2 | 3, asset, overrides,directPolicy);
+          if(required&&asset&&!prepared.body_text.includes(asset.url)){await release({status:"draft",error:"Required asset link missing from template."});result.deliveryBlocked++;continue;}
           checked(await db.from("sales_messages").update({
             ...prepared,
-            provider_payload: { ...message.provider_payload, reviewAssetKind: stage === 1 ? asset?.kind || "portfolio" : null,
-              reviewAssetUrl: stage === 1 ? asset?.url || previewLedProfile(contact.industry).portfolioUrl : null }, updated_at: now,
+            provider_payload: { ...message.provider_payload, reviewAssetKind: asset?.kind || (stage === 1 && directPolicy!==REVIEW_FIRST_POLICY ? "portfolio" : null),
+              reviewAssetUrl: asset?.url || (stage === 1 && directPolicy!==REVIEW_FIRST_POLICY ? previewLedProfile(contact.industry).portfolioUrl : null) }, updated_at: now,
           }).eq("id", message.id).eq("status", "sending"));
           Object.assign(message, prepared, { provider_payload: {
-            ...message.provider_payload, reviewAssetKind: stage === 1 ? asset?.kind || "portfolio" : null,
-            reviewAssetUrl: stage === 1 ? asset?.url || BENNIE_STUDIO_PORTFOLIO_URL : null,
+            ...message.provider_payload, reviewAssetKind: asset?.kind || (stage === 1 && directPolicy!==REVIEW_FIRST_POLICY ? "portfolio" : null),
+            reviewAssetUrl: asset?.url || (stage === 1 && directPolicy!==REVIEW_FIRST_POLICY ? BENNIE_STUDIO_PORTFOLIO_URL : null),
           } });
         }
       }
@@ -402,7 +431,7 @@ export async function runSalesDelivery(input: {
         const campaign = String(message.provider_payload.directCampaignId || "");
         const { data: siblings } = checked(await db.from("sales_messages").select("*")
           .eq("prospect_id", message.prospect_id).eq("direction", "outbound"));
-        const gaps=outreachGaps(message.provider_payload?.outreachPolicy);
+        const gaps=outreachGaps(message.provider_payload?.outreachPolicy,message.provider_payload?.outreachOffsets);
         if (stage < gaps.length) {
           const following = (siblings || []).find((row: Row) => row.provider_payload?.directCampaignId === campaign
             && Number(row.provider_payload?.directStage) === stage + 1);
@@ -752,14 +781,16 @@ export async function sendDirectProspectOutreach(
   const bulkIntro = input.templateId === "bulk-introduction";
   // Only authenticated, manually selected introduction and staged follow-up sends.
   let outreachPolicy: string | undefined;
+  let campaignOffsets: number[] | undefined;
   if(input.channel==="email" && !input.replyToMessageId && !followUpStage){
     const {data: configuration}=checked(await db.from("outreach_sequences").select("settings").eq("name","Permissioned website review").limit(1).maybeSingle());
     if(configuration?.settings?.outreachPolicy===PREVIEW_LED_POLICY)outreachPolicy=PREVIEW_LED_POLICY;
+    if(configuration?.settings?.outreachPolicy===REVIEW_FIRST_POLICY){outreachPolicy=REVIEW_FIRST_POLICY;campaignOffsets=[...configuredOutreachOffsets(outreachPolicy,configuration.settings.reviewFirstOffsets)];}
   }
   const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["introduction", "general-introduction"].includes(String(input.templateId || "")));
   const isDesignFollowUp = ["day3_design", "preview_existing_design", "preview_no_site_design"].includes(String(input.templateId));
   if(input.templateId==="day3_audit" || isDesignFollowUp){
-    const savedAsset=resolveProspectFollowUpAsset(prospect);
+    const savedAsset=resolveProspectFollowUpAsset(prospect,input.templateId==="day3_audit"?"audit":"design");
     if(input.templateId==="day3_audit" && (!savedAsset || savedAsset.kind!=="audit" || !hasWebsiteProof(prospect,new Date(now))
       || !input.bodyText.includes(savedAsset.url) || !input.bodyText.includes(String(prospect.website_finding||"").trim())))throw new Error("OUTREACH_AUDIT_FINDING_REQUIRED");
     if(isDesignFollowUp && (!savedAsset || savedAsset.kind!=="design" || !input.bodyText.includes(savedAsset.url)))throw new Error("OUTREACH_DESIGN_ASSET_REQUIRED");
@@ -842,7 +873,13 @@ export async function sendDirectProspectOutreach(
       .eq("prospect_id", prospect.id).order("created_at", { ascending: true }).limit(100));
     const next = chooseProspectFollowUp(prospect, history || [], new Date(now));
     if (next.kind !== "follow_up" || next.stage !== followUpStage) throw new Error("OUTREACH_FOLLOW_UP_STAGE_NOT_DUE");
-    outreachPolicy=next.policy;
+    outreachPolicy=next.policy;campaignOffsets=next.offsets;
+    if(outreachPolicy===REVIEW_FIRST_POLICY){
+      const expected=chooseProspectFollowUpTemplate(followUpStage,"unknown",null,outreachPolicy);
+      if(input.templateId!==expected)throw new Error("OUTREACH_FOLLOW_UP_INVALID");
+      const required=requiredFollowUpAssetKind(outreachPolicy,followUpStage);
+      if(required){const asset=await verifiedStageAsset(db,prospect,required,new Date(now).getTime());if(!asset||!input.bodyText.includes(asset.url))throw new Error(required==="audit"?"OUTREACH_AUDIT_FINDING_REQUIRED":"OUTREACH_DESIGN_ASSET_REQUIRED");}
+    }else if(String(input.templateId).startsWith("preview_review_first_"))throw new Error("OUTREACH_FOLLOW_UP_INVALID");
     // A due manual follow-up retains the historical eligibility; cadence is not consent.
     const { data: enrollment } = checked(await db.from("outreach_enrollments").select("id")
       .eq("prospect_id", prospect.id).in("status", ["pending", "active", "paused"])
@@ -884,12 +921,13 @@ export async function sendDirectProspectOutreach(
     const asset = resolveProspectFollowUpAsset(contact);
     const overrides = await loadProspectEmailOverrides(db);
     const policy=firstMessage.provider_payload?.outreachPolicy;
-    const offsets=policy===PREVIEW_LED_POLICY?PREVIEW_LED_OFFSETS:[3,5,8];
-    const gaps=outreachGaps(policy);
+    const savedOffsets=firstMessage.provider_payload?.outreachOffsets;
+    const offsets=configuredOutreachOffsets(policy,savedOffsets);
+    const gaps=outreachGaps(policy,savedOffsets);
     const stages = offsets.map((day, i) => ({
       day,
       delayHours: gaps[i]*24,
-      ...renderProspectFollowUpStage(contact, (i + 1) as 1 | 2 | 3, asset, overrides, policy),
+      ...renderProspectFollowUpStage(contact, (i + 1) as 1 | 2 | 3, policy===REVIEW_FIRST_POLICY?resolveProspectFollowUpAsset(contact,requiredFollowUpAssetKind(policy,(i+1) as 1|2|3)):asset, overrides, policy),
     }));
     for (let i = 0; i < stages.length; i++) {
       const stage = stages[i];
@@ -907,6 +945,7 @@ export async function sendDirectProspectOutreach(
           followUpForMessageId: firstMessage.id, directCampaignId: input.requestId,
           directStage: i + 1, followUpStage: "FOLLOW_UP_" + (i + 1) + "_OF_" + gaps.length,
           ...(policy ? {outreachPolicy:policy}:{}),
+          ...(policy===REVIEW_FIRST_POLICY?{outreachOffsets:[...offsets]}:{}),
           delayHours: stage.delayHours, reviewUrl: reviewUrl || null,
           reviewAssetKind: i === 0 ? asset?.kind || "portfolio" : null,
           autoSendEligible: false, awaitingPriorStage: i > 0,
@@ -1002,20 +1041,20 @@ export async function sendDirectProspectOutreach(
   // Stable unrendered template fingerprint is separate from the provider's
   // exact rendered message hash. Edited messages are not credited to a preset.
   let templateRevision: string | null=null;
-  if(outreachPolicy===PREVIEW_LED_POLICY && !input.replyToMessageId && !input.experimentId){
+  if((outreachPolicy===PREVIEW_LED_POLICY||outreachPolicy===REVIEW_FIRST_POLICY) && !input.replyToMessageId && !input.experimentId){
     const overrides=await loadProspectEmailOverrides(db);
     const isIntroduction=["introduction","general-introduction","bulk-introduction"].includes(String(input.templateId));
     const templateKey=(isIntroduction ? chooseProspectIntroTemplate(prospect, hasWebsiteProof(prospect), overrides) : input.templateId) as ProspectEmailTemplateKey;
     try{
       const raw=getEditableProspectTemplate(templateKey,overrides);
-      const expected=followUpStage ? renderProspectFollowUpStage(prospect,followUpStage,resolveProspectFollowUpAsset(prospect),overrides,outreachPolicy)
+      const expected=followUpStage ? renderProspectFollowUpStage(prospect,followUpStage,resolveProspectFollowUpAsset(prospect,requiredFollowUpAssetKind(outreachPolicy,followUpStage)),overrides,outreachPolicy)
         : isIntroduction ? renderProspectInitialEmail(prospect,overrides) : null;
       templateRevision=expected && expected.subject===input.subject && expected.body_text===input.bodyText
         ? createHash("sha256").update(raw.subject+"\n"+raw.body).digest("hex").slice(0,16) : "operator-edited";
     }catch{templateRevision="operator-edited";}
   }
   const previewAsset=resolveProspectFollowUpAsset(prospect);
-  const previewShared=Boolean(input.channel==="email" && (replyToMessageId || ["day3_design","preview_existing_design","preview_no_site_design"].includes(String(input.templateId))) && previewAsset?.kind==="design" && input.bodyText.includes(previewAsset.url));
+  const previewShared=Boolean(input.channel==="email" && (replyToMessageId || ["day3_design","preview_existing_design","preview_no_site_design","preview_review_first_design"].includes(String(input.templateId))) && previewAsset?.kind==="design" && input.bodyText.includes(previewAsset.url));
   const messagePayload = {
     prospect_id: prospect.id,
     direction: "outbound",
@@ -1051,8 +1090,9 @@ export async function sendDirectProspectOutreach(
       templateId: input.templateId || null,
       experimentId: experimentIdentity?.id || null,
       experimentVariant: experimentIdentity?.variant || null,
+      ...(campaignOffsets?{outreachOffsets:campaignOffsets}:{}),
       ...(outreachPolicy ? {outreachPolicy,templateFamily:outreachPolicy+":"+String(input.templateId||"intro"),templateRevision} : {}),
-      ...(followUpStage ? { directStage: followUpStage, followUpStage: "FOLLOW_UP_" + followUpStage + "_OF_" + outreachGaps(outreachPolicy).length } : {}),
+      ...(followUpStage ? { directStage: followUpStage, followUpStage: "FOLLOW_UP_" + followUpStage + "_OF_" + outreachGaps(outreachPolicy,campaignOffsets).length } : {}),
       reviewUrl: reviewUrl || null,
       replyToMessageId,
     },
@@ -1131,7 +1171,7 @@ export async function sendDirectProspectOutreach(
       .single(),
   );
 
-  const gaps=outreachGaps(outreachPolicy);
+  const gaps=outreachGaps(outreachPolicy,campaignOffsets);
   const finalFollowUp=followUpStage===gaps.length;
   const followUpAt = finalFollowUp || replyToMessageId ? null : new Date(new Date(now).getTime() + gaps[followUpStage||0] * 86400000).toISOString();
   const existingFollowUp =

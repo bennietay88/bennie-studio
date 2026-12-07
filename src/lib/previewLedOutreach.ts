@@ -6,7 +6,19 @@ export const PREVIEW_LED_POLICY = "preview_led_v1";
 export const PREVIEW_LED_OFFSETS = [4, 10] as const;
 export const PREVIEW_LED_GAPS = [4, 6] as const;
 export const LEGACY_GAPS = [3, 2, 3] as const;
-export const outreachGaps = (policy: unknown): readonly number[] => policy === PREVIEW_LED_POLICY ? PREVIEW_LED_GAPS : LEGACY_GAPS;
+export const REVIEW_FIRST_POLICY = "review_first_v2";
+export const REVIEW_FIRST_OFFSETS = [2,5,7] as const;
+export function validReviewFirstOffsets(value:unknown): value is [number,number,number] {
+  return Array.isArray(value)&&value.length===3&&value.every((n)=>Number.isInteger(n)&&n>=1&&n<=30)&&value[0]<value[1]&&value[1]<value[2];
+}
+export function outreachOffsets(policy:unknown, offsets?:unknown):readonly number[] {
+  if(policy===REVIEW_FIRST_POLICY)return validReviewFirstOffsets(offsets)?offsets:REVIEW_FIRST_OFFSETS;
+  return policy===PREVIEW_LED_POLICY?PREVIEW_LED_OFFSETS:[3,5,8];
+}
+export const outreachGaps = (policy:unknown,offsets?:unknown):readonly number[] => {
+  const days=outreachOffsets(policy,offsets);
+  return days.map((day,i)=>day-(i?days[i-1]:0));
+};
 
 const sign = "Bennie\nBennie Studio\nhttps://app.bennietay.com";
 const optOut = "If this isn't relevant, reply and I'll stop following up.";

@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { salesPreviewActive, salesPreviewExpiresAt } from "../src/lib/prospectPreviewLifetime.js";
+
 type Dependencies = {
   app: any;
   rateLimit: (options: any) => any;
@@ -10,6 +13,9 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
     "/api/public/prospect-preview/:previewId",
     rateLimit({ windowMs: 60 * 60 * 1000, max: 120, keyPrefix: "prospect-preview-read" }),
     async (req: any, res: any) => {
+      res.setHeader?.("Cache-Control", "private, no-store");
+      res.setHeader?.("Referrer-Policy", "no-referrer");
+      res.setHeader?.("X-Robots-Tag", "noindex, nofollow");
       const requestedId = String(req.params.previewId || "").trim();
       const isShortShareToken = /^s_[A-Za-z0-9_-]{20}$/.test(requestedId);
       if ((!isShortShareToken && (requestedId.length < 8 || requestedId.length > 160))) {
@@ -41,10 +47,9 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
         }
         // Newly issued share links have a bounded lifetime. An explicit revocation
         // or invalid expiry must never fall through to the legacy path.
-        if (raw.previewShareRevokedAt || (raw.previewShareExpiresAt != null &&
-          (!Number.isFinite(Date.parse(String(raw.previewShareExpiresAt))) ||
-          Date.parse(String(raw.previewShareExpiresAt)) <= Date.now()))) {
-          return res.status(404).json({ error: "Preview not found." });
+        if (raw.previewShareRevokedAt) return res.status(404).json({ error: "Preview not found." });
+        if (!salesPreviewActive(raw)) {
+          return res.status(410).json({ error: "This seven-day website preview has expired.", code: "PREVIEW_EXPIRED" });
         }
         const { data: business, error: businessError } = await supabaseAdmin.from("businesses")
           .select("id,owner_id").eq("id", lead.business_id).maybeSingle();
@@ -54,10 +59,10 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
         const { data: website, error: websiteError } = await supabaseAdmin.from("websites")
           .select("id,business_id,theme,pages,seo,status,updated_at")
           .eq("business_id", lead.business_id).eq("id", raw.previewWebsiteId)
-          .eq("status", "published").maybeSingle();
+          .maybeSingle();
         if (websiteError) throw websiteError;
         if (!website || website.business_id !== lead.business_id || website.id !== raw.previewWebsiteId
-          || website.status !== "published") return res.status(404).json({ error: "Preview not found." });
+          || !["published", "draft"].includes(website.status)) return res.status(404).json({ error: "Preview not found." });
 
         return res.json({
           preview: {
@@ -65,7 +70,8 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
             businessName: String(raw.previewProfile?.businessName || raw.businessName || lead.name || "Your business").slice(0, 160),
             businessType: String(raw.industry || raw.businessTypeId || "").slice(0, 160),
             sourceUrl: String(raw.previewProfile?.sourceUrl || raw.websiteUrl || "").slice(0, 500),
-            websiteOnlyUrl: `${publicAppUrl()}/w/${lead.business_id}`,
+            expiresAt: new Date(salesPreviewExpiresAt(raw)).toISOString(),
+            // Do not expose the /w business route as an alternative to the token gate.
             headline: String(summary.headline || "").slice(0, 220),
             opportunitySummary: String(summary.opportunitySummary || "").slice(0, 700),
             proposedStructure: Array.isArray(summary.proposedStructure) ? summary.proposedStructure.slice(0, 5) : [],
@@ -89,4 +95,39 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
       }
     },
   );
+  // Request only: never issue a new token or send an email on a public request.
+  app.post("/api/public/prospect-preview/:previewId/renewal-request",
+    rateLimit({ windowMs: 60 * 60 * 1000, max: 8, keyPrefix: "prospect-preview-renewal" }),
+    async (req: any, res: any) => {
+      res.setHeader?.("Cache-Control", "private, no-store");
+      const token = String(req.params.previewId || "").trim();
+      const email = String(req.body?.email || "").trim().toLowerCase();
+      const kind = String(req.body?.kind || "");
+      if (!/^s_[A-Za-z0-9_-]{20}$/.test(token) || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+        || !["new_link","new_preview"].includes(kind)) return res.status(400).json({ error: "Enter a valid email and request type." });
+      try {
+        const {data:lead,error} = await supabaseAdmin.from("leads").select("id,business_id,raw_fields,source")
+          .eq("source","sales_preview").contains("raw_fields",{previewShareToken:token}).maybeSingle();
+        if(error) throw error;
+        const raw = lead?.raw_fields || {};
+        if(!lead || raw.previewShareToken !== token || raw.previewShareRevokedAt) return res.status(404).json({error:"Preview not found. Contact Bennie Studio to request another concept."});
+        const prospectId=String(raw.prospectId||"");
+        if(!/^[0-9a-f-]{36}$/i.test(prospectId)) return res.status(404).json({error:"Contact Bennie Studio to request another concept."});
+        const {data:prospect,error:prospectError}=await supabaseAdmin.from("prospects").select("id,converted_business_id,deleted_at")
+          .eq("id",prospectId).maybeSingle();
+        if(prospectError)throw prospectError;
+        if(!prospect || prospect.deleted_at || prospect.converted_business_id) return res.status(404).json({error:"Contact Bennie Studio to request another concept."});
+        const digest=createHash("sha256").update("preview-renewal:"+lead.id+":"+token+":"+email+":"+kind).digest("hex");
+        const id=digest.slice(0,8)+"-"+digest.slice(8,12)+"-5"+digest.slice(13,16)+"-a"+digest.slice(17,20)+"-"+digest.slice(20,32);
+        const now=new Date().toISOString();
+        const {error:taskError}=await supabaseAdmin.from("sales_tasks").upsert({
+          id, prospect_id:prospectId, title:kind==="new_link"?"Requested a fresh preview link":"Requested a new website concept",
+          task_type:"preview_renewal", status:"open", priority:"high", due_at:now,
+          notes:"Requester email (unverified): "+email+". Verify identity and recipient preferences before sharing a new link. Do not automatically send or renew.",
+          metadata:{source:"preview_renewal_request",leadId:lead.id,requestKind:kind,requesterEmail:email},updated_at:now,
+        },{onConflict:"id",ignoreDuplicates:true});
+        if(taskError)throw taskError;
+        return res.json({success:true});
+      }catch{return res.status(503).json({error:"Request could not be recorded. Please contact Bennie Studio."});}
+    });
 }

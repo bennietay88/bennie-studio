@@ -20,6 +20,7 @@ type ProspectPreviewPayload = {
     businessType?: string;
     sourceUrl?: string;
     websiteOnlyUrl?: string;
+    expiresAt?: string;
     headline: string;
     opportunitySummary: string;
     proposedStructure: string[];
@@ -49,13 +50,20 @@ export default function ProspectPreviewPage() {
   const { previewId = "" } = useParams<{ previewId: string }>();
   const [payload, setPayload] = React.useState<ProspectPreviewPayload | null>(null);
   const [error, setError] = React.useState("");
+  const [expired,setExpired]=React.useState(false);
+  const [renewalEmail,setRenewalEmail]=React.useState("");
+  const [renewalKind,setRenewalKind]=React.useState<"new_link"|"new_preview">("new_link");
+  const [renewalState,setRenewalState]=React.useState<"idle"|"saving"|"done">("idle");
+  const [renewalError,setRenewalError]=React.useState("");
   const [device, setDevice] = React.useState<"desktop" | "tablet" | "mobile">("desktop");
 
   React.useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/public/prospect-preview/${encodeURIComponent(previewId)}`, { signal: controller.signal })
+    setPayload(null);setError("");setExpired(false);setRenewalState("idle");setRenewalError("");
+    fetch(`/api/public/prospect-preview/${encodeURIComponent(previewId)}`, { signal: controller.signal, cache:"no-store" })
       .then(async (response) => {
         const data = await response.json().catch(() => null);
+        if(response.status===410 && data?.code==="PREVIEW_EXPIRED"){setExpired(true);throw new Error(data.error);}
         if (!response.ok || !data?.preview) throw new Error(data?.error || "Preview not found.");
         setPayload(data);
       })
@@ -65,12 +73,41 @@ export default function ProspectPreviewPage() {
     return () => controller.abort();
   }, [previewId]);
 
+  React.useEffect(()=>{
+    const until=Date.parse(String(payload?.preview.expiresAt||""));
+    if(!Number.isFinite(until))return;
+    const timer=window.setTimeout(()=>{setPayload(null);setExpired(true);setError("This seven-day website preview has expired.");},Math.max(0,until-Date.now()));
+    return ()=>window.clearTimeout(timer);
+  },[payload?.preview.expiresAt]);
+  const requestRenewal=async(event:React.FormEvent)=>{
+    event.preventDefault();setRenewalState("saving");setRenewalError("");
+    try{
+      const response=await fetch(`/api/public/prospect-preview/${encodeURIComponent(previewId)}/renewal-request`,{
+        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:renewalEmail,kind:renewalKind})
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok||!result.success)throw Error(result.error||"Could not record your request.");
+      setRenewalState("done");
+    }catch(cause:any){setRenewalError(cause.message);setRenewalState("idle");}
+  };
   if (error) {
     return (
       <main className="brand-public grid min-h-screen place-items-center bg-[#f8f8f5] px-6">
         <div className="max-w-lg rounded-2xl border border-[#dbe1ea] bg-white p-6 text-center sm:p-9">
-          <h1 className="text-2xl font-semibold text-[#141821]">Preview unavailable</h1>
+          <Helmet><title>{expired?"Preview expired":"Preview unavailable"} | Bennie Studio</title><meta name="robots" content="noindex,nofollow"/></Helmet>
+          <h1 className="text-2xl font-semibold text-[#141821]">{expired?"Your website preview has expired":"Preview unavailable"}</h1>
           <p className="mt-3 text-[#526071]">{error}</p>
+          {expired && (renewalState==="done" ? <p role="status" className="mt-5 rounded-lg bg-emerald-50 p-3 text-emerald-800">Your request has been recorded. Bennie Studio will review it before issuing a new link.</p> : <form onSubmit={requestRenewal} className="mt-6 space-y-3 text-left">
+            <label className="block text-sm font-semibold" htmlFor="renewal-email">Your business email</label>
+            <input id="renewal-email" type="email" required maxLength={254} value={renewalEmail} onChange={e=>setRenewalEmail(e.target.value)} className="w-full rounded-lg border p-3" />
+            <label className="block text-sm font-semibold" htmlFor="renewal-kind">What would you like?</label>
+            <select id="renewal-kind" value={renewalKind} onChange={e=>setRenewalKind(e.target.value as "new_link"|"new_preview")} className="w-full rounded-lg border p-3">
+              <option value="new_link">A new link to my concept</option><option value="new_preview">A new website preview</option>
+            </select>
+            {renewalError&&<p role="alert" className="text-sm text-red-700">{renewalError}</p>}
+            <button disabled={renewalState==="saving"} type="submit" className="w-full rounded-lg bg-[#1741ed] px-4 py-3 font-bold text-white">{renewalState==="saving"?"Submitting…":"Request a fresh preview"}</button>
+          </form>)}
+          <Link className="mt-5 inline-block text-sm font-semibold text-[#1741ed]" to="/contact">Contact Bennie Studio</Link>
         </div>
       </main>
     );
@@ -114,7 +151,7 @@ export default function ProspectPreviewPage() {
               <span className="truncate text-sm font-semibold text-[#141821]">Website preview for {preview.businessName}</span>
             </div>
             <p className="mt-1 hidden text-xs text-[#687180] md:block">
-              A first-pass direction for review. Final content and scope are confirmed with you before launch.
+              Unofficial concept for review. Final content and scope are confirmed with you before launch.
             </p>
           </div>
 
@@ -180,7 +217,7 @@ export default function ProspectPreviewPage() {
           <div className="mb-3 flex items-center justify-between gap-3 px-1">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#687180]">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Interactive preview
+              Interactive preview · {preview.expiresAt ? "Available until "+new Date(preview.expiresAt).toLocaleString() : "Limited access"}
             </div>
             {cleanPreviewUrl ? (
               <a

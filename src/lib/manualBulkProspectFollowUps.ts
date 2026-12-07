@@ -1,6 +1,6 @@
 import { hasWebsiteProof } from "./outreachSegmentation.js";
 import { safeContactGreeting } from "./previewLedOutreach.js";
-import { chooseProspectFollowUp, chooseProspectFollowUpTemplate } from "./prospectFollowUpComposer";
+import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, requiredFollowUpAssetKind } from "./prospectFollowUpComposer";
 import { describeSalesEmailPermissionBlockReason, getOutreachObservation, salesEmailPermissionBlockReason } from "./salesAutomation";
 import type { ProspectSentMessage } from "./prospectFollowUpComposer";
 import { PORTFOLIO_URL, renderProspectEmailTemplate } from "./prospectOutreachTemplates";
@@ -46,13 +46,13 @@ type Prospect = NonNullable<Parameters<typeof salesEmailPermissionBlockReason>[0
 
 const APP_ORIGIN = "https://app.bennietay.com";
 
-export function safeProspectFollowUpAsset(prospect: Prospect): { kind: "design" | "audit"; url: string } | null {
+export function safeProspectFollowUpAsset(prospect: Prospect, preferred?: "audit"|"design"): { kind: "design" | "audit"; url: string } | null {
   for (const [kind, value] of [
     ["design", prospect.design_preview_url],
     ["audit", prospect.audit_report_url],
     ["audit", prospect.preview_url],
   ] as const) {
-    if (!value) continue;
+    if (!value || (preferred && preferred!==kind)) continue;
     try {
       const url = new URL(value, APP_ORIGIN);
       if (url.origin !== APP_ORIGIN || url.hash) continue;
@@ -95,7 +95,9 @@ export function prepareManualBulkFollowUp(
   const status = String(prospect.website_status || "").toLowerCase().trim();
   const websiteStatus = !verifiedWebsite ? "unknown" as const
     : status === "no_website" ? false : ["weak", "average", "strong"].includes(status) ? true : "unknown" as const;
-  const asset = safeProspectFollowUpAsset(prospect);
+  const required=requiredFollowUpAssetKind(next.policy,next.stage);
+  const asset = safeProspectFollowUpAsset(prospect,required);
+  if(required&&!asset)return skip("Prepare the required "+required+" before sending this stage.");
   const observation = hasWebsiteProof(prospect,now) ? String(prospect.website_finding||"").trim() : "";
   const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind, next.policy) as ProspectEmailTemplateKey;
   const contact = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);

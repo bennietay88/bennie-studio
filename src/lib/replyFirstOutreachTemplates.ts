@@ -1,7 +1,9 @@
+import { REVIEW_FIRST_STAGE_TEMPLATES } from "./reviewFirstStageTemplates.js";
 import type { ProspectEmailTemplate, ProspectEmailTemplateKey } from "./prospectOutreachTemplates.js";
 
 /** Optional copy-only pack. Applying it saves overrides through the existing API; never changes the sending policy. */
 export const REPLY_FIRST_TEMPLATES: Record<ProspectEmailTemplateKey, ProspectEmailTemplate> = {
+  ...REVIEW_FIRST_STAGE_TEMPLATES,
   "intro": {
     "subject": "An idea for {{business_name}}",
     "body": "Hi {{first_name}},\n\n{{industry_angle}}\n\nI build and manage websites through Bennie Studio.\n\nWould you like me to send a free clickable homepage concept for {{business_name}}?\n\nBennie\nBennie Studio\n\nIf this isn't relevant, just let me know and I won't follow up."

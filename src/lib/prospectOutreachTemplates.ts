@@ -7,6 +7,7 @@ import { previewLedProfile, LEGACY_PREVIEW_LED_TEMPLATES, safeContactGreeting } 
 import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, SEGMENTED_PROSPECT_EMAIL_TEMPLATES, PRE_SET_AB_NEUTRAL_INTRO, PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
 
 import { hasWebsiteProof } from "./outreachSegmentation.js";
+import { REVIEW_FIRST_STAGE_TEMPLATES, type ReviewFirstTemplateKey } from "./reviewFirstStageTemplates.js";
 
 export const PORTFOLIO_URL = "https://app.bennietay.com/portfolio";
 
@@ -33,10 +34,11 @@ export type ProspectEmailTemplateKey =
   | "preview_existing_design"
   | "preview_no_site_design"
   | "preview_existing_close"
-  | "preview_no_site_close";
+  | "preview_no_site_close"
+  | ReviewFirstTemplateKey;
 
 export type SegmentedProspectEmailTemplateKey = "preview_existing_intro" | "preview_no_site_intro" | "preview_existing_design" | "preview_no_site_design" | "preview_existing_close" | "preview_no_site_close";
-export type LegacyProspectEmailTemplateKey = Exclude<ProspectEmailTemplateKey, SegmentedProspectEmailTemplateKey>;
+export type LegacyProspectEmailTemplateKey = Exclude<ProspectEmailTemplateKey, SegmentedProspectEmailTemplateKey | ReviewFirstTemplateKey>;
 
 export type ProspectEmailTemplate = { subject: string; body: string };
 export type ProspectEmailOverrides = Partial<Record<ProspectEmailTemplateKey, ProspectEmailTemplate>>;
@@ -62,6 +64,9 @@ type TemplateDefinition = {
 const body = (...paragraphs: string[]) => paragraphs.join("\n\n");
 
 export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
+  { id:"preview_review_first_report",stage:"Day 2",label:"Review-first · share report",description:"Requires a saved, completed prospect-specific review.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_report },
+  { id:"preview_review_first_design",stage:"Day 5",label:"Review-first · share design",description:"Requires a current, saved, seven-day prospect preview.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_design },
+  { id:"preview_review_first_offer",stage:"Day 7",label:"Review-first · managed website offer",description:"After the review and design stages have been sent.",defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_offer },
   { id: "preview_existing_intro", stage: "Day 1", label: "Set A · existing website · introduction", description: "Requires a checked website finding and actual website status.", requiredTokens: ["specific_observation","portfolio_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_intro },
   { id: "preview_no_site_intro", stage: "Day 1", label: "Set B · no website · introduction", description: "Requires verified website absence, source and one true observation.", requiredTokens: ["specific_observation","source_name","portfolio_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_intro },
   { id: "preview_existing_design", stage: "Day 4", label: "Set A · existing website · share sketch", description: "Only use a real, prospect-specific design preview; verify described elements before sending.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_design },
@@ -294,7 +299,7 @@ function effectiveProspectTemplate(key: ProspectEmailTemplateKey, template: Pros
   if (!template || validateProspectEmailTemplate(key,template)) return fallback;
   const legacy=(LEGACY_PREVIEW_LED_TEMPLATES as ProspectEmailOverrides)[key];
   const prior=(PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key];
-  return [legacy,prior,PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES[key],key === "intro" ? PRE_SET_AB_NEUTRAL_INTRO : undefined].some(t=>t && template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
+  return [legacy,prior,(PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key],key === "intro" ? PRE_SET_AB_NEUTRAL_INTRO : undefined].some(t=>t && template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
 }
 /** Only a source actually recorded in the verified research may be named. */
 export function prospectSourceName(value: unknown): string {
