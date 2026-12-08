@@ -1,5 +1,7 @@
 import type { Application } from "express";
 import { aiSecretKeys } from "./runtimeAiSecrets.js";
+import { integrationKeys } from "./runtimeIntegrationSecrets.js";
+const vaultKeys:readonly string[]=[...aiSecretKeys,...integrationKeys];
 
 const runtimeKeys = ["SALES_REPLY_TO", "RESEND_FROM_EMAIL"] as const;
 type RuntimeKey = typeof runtimeKeys[number];
@@ -8,7 +10,7 @@ const bootstrap = ["VITE_SUPABASE_URL","VITE_SUPABASE_ANON_KEY","SUPABASE_SERVIC
 const build = ["VITE_ENABLE_TEST_ACCOUNT_BYPASS","VITE_UNIFIED_FUNNEL_TIERS_ENABLED","NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY","E2E_TEST","ENABLE_TEST_ACCOUNT_BYPASS","UNIFIED_FUNNEL_TIERS_ENABLED","STRIPE_TEST_DYNAMIC_PRICES"];
 const integrations = ["RESEND_WEBHOOK_SECRET","STRIPE_WEBHOOK_SECRET","STRIPE_SECRET_KEY","STRIPE_PUBLISHABLE_KEY","HOSTINGER_MAIL_WEBHOOK_SECRET","RESEND_API_KEY","OPENAI_API_KEY","SALES_ARCHIVE_EMAIL"];
 const flags = ["MULTI_SITE_DRAFT_LIFECYCLE","MULTI_SITE_DOMAINS","MULTI_SITE_PUBLICATION","MULTI_SITE_MEDIA_BACKUP","MULTI_SITE_ADDON_BILLING"];
-const names = [...new Set([...bootstrap,...build,...integrations,...flags,...runtimeKeys,...aiSecretKeys])].sort();
+const names = [...new Set([...bootstrap,...build,...integrations,...flags,...runtimeKeys,...vaultKeys])].sort();
 const secretName = /(?:SECRET|API_KEY|SERVICE_ROLE_KEY|PASSWORD|TOKEN)/;
 export function currentConfigProfile() {
   return process.env.VERCEL_ENV === "production" ? "production" : process.env.VERCEL_ENV === "preview" ? "preview" : "development";
@@ -22,7 +24,7 @@ export function validEmailConfig(value: unknown): value is string {
 export function inventoryRows(env: NodeJS.ProcessEnv, managed: Record<string,string> = {}, vaultEnabled: readonly string[] = []) {
   return names.map(key => ({
     key,
-    type: bootstrap.includes(key) ? "bootstrap" : build.includes(key) ? "build-time" : isManagedRuntimeKey(key) ? "runtime" : (aiSecretKeys as readonly string[]).includes(key) ? "vault" : "review",
+    type: bootstrap.includes(key) ? "bootstrap" : build.includes(key) ? "build-time" : isManagedRuntimeKey(key) ? "runtime" : vaultKeys.includes(key) ? "vault" : "review",
     secret: secretName.test(key),
     configured: Boolean(env[key]?.trim()),
     managed: (isManagedRuntimeKey(key) && Boolean(managed[key])) || vaultEnabled.includes(key),
@@ -49,7 +51,7 @@ export function registerEnvironmentManagerRoutes(app: Application, deps: {authen
     try { managed = await readOverrides(supabaseAdmin); } catch { storeReady = false; }
     let vaultEnabled: string[] = [];
     if (currentConfigProfile() === "production") {
-      try { const {data,error} = await supabaseAdmin.from("app_ai_secret_registry").select("key").eq("enabled",true); if(!error) vaultEnabled=(data??[]).map((r:any)=>r.key).filter((k:string)=>(aiSecretKeys as readonly string[]).includes(k)); } catch { /* Separate Vault status panel reports availability. */ }
+      for (const table of ["app_ai_secret_registry","app_integration_secret_registry"]) { try { const {data,error} = await supabaseAdmin.from(table).select("key").eq("enabled",true); if(!error) vaultEnabled.push(...(data??[]).map((r:any)=>r.key).filter((k:string)=>vaultKeys.includes(k))); } catch { /* Separate Vault status panel reports availability. */ } }
     }
     return res.json({ application:"bennie-studio", environment:currentConfigProfile(), storeReady, rows:inventoryRows(process.env,managed,vaultEnabled), managed });
   });

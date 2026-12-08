@@ -1,3 +1,4 @@
+import { registerIntegrationSecretRoutes, resolveIntegrationSecret } from "../server/runtimeIntegrationSecrets.js";
 import { registerRuntimeAiSecretRoutes, resolveAiSecret } from "../server/runtimeAiSecrets.js";
 import { registerVercelEnvironmentRoutes } from "../server/vercelEnvironmentRoutes.js";
 import { managedEmailConfig, registerEnvironmentManagerRoutes } from "../server/environmentManager.js";
@@ -280,6 +281,7 @@ refreshPlatformSettings().catch((error) => captureServerError(error, { phase: "p
 const distPath = path.resolve(process.cwd(), "dist");
 
 let stripeInstance: Stripe | null = null;
+let stripePlatformKeyFingerprint = "";
 const merchantStripeCache = new Map<
   string,
   { instance: Stripe; timestamp: number }
@@ -314,11 +316,17 @@ async function getStripe(merchantBusinessId?: string) {
   // ever changing the production/live credential. The flag is deliberately
   // explicit so production continues using the live key by default.
   const configuredPlatformKey =
-    process.env.NODE_ENV !== "production" &&
+    process.env.VERCEL_ENV !== "production" && process.env.NODE_ENV !== "production" &&
     process.env.STRIPE_TEST_DYNAMIC_PRICES === "true" &&
     process.env.STRIPE_TEST_SECRET_KEY
       ? process.env.STRIPE_TEST_SECRET_KEY
-      : process.env.STRIPE_SECRET_KEY;
+      : await resolveIntegrationSecret(supabaseAdmin, "STRIPE_SECRET_KEY");
+  const fingerprint = crypto.createHash("sha256").update(configuredPlatformKey || "").digest("hex");
+  if (stripePlatformKeyFingerprint !== fingerprint) {
+    stripePlatformKeyFingerprint = fingerprint;
+    stripeInstance = null;
+    merchantStripeCache.clear();
+  }
   let key = configuredPlatformKey;
 
   if (merchantBusinessId) {
@@ -879,6 +887,7 @@ async function startServer() {
   registerEnvironmentManagerRoutes(app, { authenticate, superAdminOnly, supabaseAdmin });
   registerVercelEnvironmentRoutes(app, { authenticate, superAdminOnly, rateLimit });
   registerRuntimeAiSecretRoutes(app, { authenticate, superAdminOnly, supabaseAdmin, rateLimit });
+  registerIntegrationSecretRoutes(app, { authenticate, superAdminOnly, supabaseAdmin, rateLimit });
   registerFinanceRoutes(app, supabaseAdmin, authenticate, getProfileForUser);
 
   const aiAccessGuard = createAiAccessGuard({ getProfileForUser, refreshLaunchFlags, supabaseAdmin });
@@ -2228,7 +2237,7 @@ async function startServer() {
   // Hostinger is the actual reply mailbox. Its webhook is separate from Resend's
   // provider-delivery webhook, which does not observe mail delivered to Hostinger.
   app.post("/api/webhooks/hostinger-mail", async (req: any, res: any) => {
-    const configuredSecret = String(process.env.HOSTINGER_MAIL_WEBHOOK_SECRET || "");
+    const configuredSecret = String(await resolveIntegrationSecret(supabaseAdmin, "HOSTINGER_MAIL_WEBHOOK_SECRET") || "");
     if (!configuredSecret) return res.status(503).json({ error: "Mail webhook is not configured" });
     const suppliedToken = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     const provided = Buffer.from(suppliedToken);
@@ -2274,7 +2283,7 @@ async function startServer() {
   });
 
   app.post("/api/webhooks/resend", express.raw({ type: "application/json", limit: "1mb" }), async (req: any, res) => {
-    const webhookSecret = process.env.RESEND_WEBHOOK_SECRET;
+    const webhookSecret = await resolveIntegrationSecret(supabaseAdmin, "RESEND_WEBHOOK_SECRET");
     if (!webhookSecret) return res.status(503).json({ error: "Webhook is not configured" });
     let event: any;
     try {
@@ -2295,7 +2304,8 @@ async function startServer() {
       if (event.type === "email.received") {
         event.provider = "resend";
         // Fetch the received message before correlation so RFC thread headers are available.
-        const receiver = process.env.RESEND_RECEIVING_API_KEY ? new Resend(process.env.RESEND_RECEIVING_API_KEY) : (await getResendProvider()).client;
+        const receivingKey = await resolveIntegrationSecret(supabaseAdmin, "RESEND_RECEIVING_API_KEY");
+        const receiver = receivingKey ? new Resend(receivingKey) : (await getResendProvider()).client;
         const received = await receiver.emails.receiving.get(event.data.email_id);
         const incoming = received.data as any;
         if (incoming) {
@@ -2847,7 +2857,7 @@ async function startServer() {
     authenticate,
     getStripe,
     getConnectClientId: () => platformSettings?.stripeConnectClientId?.trim() || process.env.STRIPE_CONNECT_CLIENT_ID?.trim() || "",
-    hasStripeSecret: () => Boolean(process.env.STRIPE_SECRET_KEY?.startsWith("sk_")),
+    hasStripeSecret: async () => Boolean((await resolveIntegrationSecret(supabaseAdmin, "STRIPE_SECRET_KEY"))?.startsWith("sk_")),
     publicAppUrl,
     signStatePayload,
     verifyStatePayload,

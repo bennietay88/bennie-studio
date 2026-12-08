@@ -1,0 +1,71 @@
+import type { Application } from "express";
+
+export const integrationKeys=["STRIPE_SECRET_KEY","STRIPE_WEBHOOK_SECRET","RESEND_WEBHOOK_SECRET","HOSTINGER_MAIL_WEBHOOK_SECRET","RESEND_RECEIVING_API_KEY"] as const;
+export type IntegrationKey=typeof integrationKeys[number];
+type Store={from:(table:string)=>any;rpc:(name:string,args:any)=>any};
+export function validIntegrationSecret(key:IntegrationKey,value:unknown):value is string {
+  if(typeof value!=="string"||value.length<10||value.length>4096||/\s|TODO|PLACEHOLDER|YOUR_/i.test(value))return false;
+  if(key==="STRIPE_SECRET_KEY")return /^(sk|rk)_live_/.test(value);
+  if(key==="STRIPE_WEBHOOK_SECRET"||key==="RESEND_WEBHOOK_SECRET")return value.startsWith("whsec_");
+  if(key==="RESEND_RECEIVING_API_KEY")return value.startsWith("re_");
+  return true;
+}
+export async function resolveIntegrationSecret(db:Store,key:IntegrationKey,env:NodeJS.ProcessEnv=process.env):Promise<string|undefined>{
+  const fallback=env[key]?.trim()||undefined;
+  if(env.VERCEL_ENV!=="production"||env.E2E_TEST==="true")return fallback;
+  try{
+    const {data,error}=await db.rpc("get_app_integration_secret",{p_key:key});
+    if(!error&&validIntegrationSecret(key,data))return data;
+  }catch{/* Existing deployment fallback; no secret logging. */}
+  return fallback;
+}
+export function sameStripeAccount(current:string,candidate:string){return /^acct_[A-Za-z0-9]+$/.test(current)&&current===candidate;}
+async function stripeAccount(key:string){
+  // Stripe GET /v1/account returns the account associated with the supplied key.
+  const response=await fetch("https://api.stripe.com/v1/account",{headers:{Authorization:"Bearer "+key},redirect:"error",signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw Error("Stripe account probe rejected");
+  const account=await response.json() as {id?:unknown;object?:unknown};
+  if(account.object!=="account"||typeof account.id!=="string"||!/^acct_[A-Za-z0-9]+$/.test(account.id))throw Error("Stripe account identity unavailable");
+  return account.id;
+}
+function hasMfa(req:any){
+  try{const token=String(req.headers.authorization).split(" ")[1];const c=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));return c.aal==="aal2"&&c.sub===req.user.id;}catch{return false;}
+}
+export function registerIntegrationSecretRoutes(app:Application,{authenticate,superAdminOnly,supabaseAdmin,rateLimit}:{authenticate:any;superAdminOnly:any;supabaseAdmin:Store;rateLimit:(o:{windowMs:number;max:number;keyPrefix:string})=>any}){
+  const prefix="/api/admin/environment-manager/integrations";
+  app.get(prefix,authenticate,superAdminOnly,async(_req:any,res:any)=>{
+    res.set("Cache-Control","private, no-store");
+    if(process.env.VERCEL_ENV!=="production")return res.json({production:false,rows:[]});
+    try{
+      const {data,error}=await supabaseAdmin.from("app_integration_secret_registry").select("key,enabled,updated_at");
+      if(error)throw Error("Registry unavailable");
+      return res.json({production:true,rows:integrationKeys.map(key=>{const r=(data??[]).find((v:any)=>v.key===key);return {key,enabled:r?.enabled===true,stored:Boolean(r),updatedAt:r?.updated_at??null,fallbackConfigured:validIntegrationSecret(key,process.env[key]?.trim())};})});
+    }catch{return res.status(503).json({error:"Integration registry unavailable."});}
+  });
+  app.put(prefix+"/:key",authenticate,superAdminOnly,rateLimit({windowMs:60000,max:6,keyPrefix:"integration-credential-write"}),async(req:any,res:any)=>{
+    res.set("Cache-Control","private, no-store");
+    if(process.env.VERCEL_ENV!=="production"||!hasMfa(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});
+    const key=String(req.params.key) as IntegrationKey;
+    if(!integrationKeys.includes(key)||req.body?.confirmKey!==key)return res.status(400).json({error:"Confirm the exact credential name."});
+    const action=req.body?.action;
+    if(!["adopt","rotate","reset"].includes(action))return res.status(400).json({error:"Invalid operation."});
+    // Webhook rotation changes a provider-side signing contract. Only adopt the
+    // existing working credential; coordinate rotation in the provider first.
+    if(action==="rotate"&&key!=="STRIPE_SECRET_KEY")return res.status(400).json({error:"Rotate this credential with its provider and Vercel first; then adopt the verified deployment value."});
+    const value=action==="reset"?null:action==="adopt"?process.env[key]?.trim():req.body?.secret;
+    if(action!=="reset"&&!validIntegrationSecret(key,value))return res.status(400).json({error:"A valid production credential is required."});
+    if(action==="reset"&&!validIntegrationSecret(key,process.env[key]?.trim()))return res.status(409).json({error:"No valid deployment fallback exists."});
+    try{
+      if(key==="STRIPE_SECRET_KEY"){
+        const current=await resolveIntegrationSecret(supabaseAdmin,key);
+        const candidate=action==="reset"?process.env[key]?.trim():value;
+        if(!validIntegrationSecret(key,current)||!validIntegrationSecret(key,candidate))return res.status(409).json({error:"A working live Stripe reference credential is required."});
+        const [a,b]=await Promise.all([stripeAccount(current),stripeAccount(candidate)]);
+        if(!sameStripeAccount(a,b))return res.status(409).json({error:"Stripe account mismatch. No change was made."});
+      }
+      const {error}=await supabaseAdmin.rpc("set_app_integration_secret",{p_key:key,p_secret:value,p_actor:req.user.id,p_enabled:action!=="reset"});
+      if(error)throw Error("Registry update failed");
+      return res.json({ok:true,accountVerified:key==="STRIPE_SECRET_KEY"});
+    }catch{return res.status(503).json({error:"Credential update or verification failed. Check the provider before retrying."});}
+  });
+}

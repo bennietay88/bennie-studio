@@ -1,3 +1,4 @@
+import { resolveIntegrationSecret } from "./runtimeIntegrationSecrets.js";
 import express, { type Express } from "express";
 import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -52,7 +53,7 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
       // isolated environment without weakening live webhook verification.
       const webhookSecrets = [
         getPlatformSettings()?.stripeWebhookSecret,
-        process.env.STRIPE_WEBHOOK_SECRET,
+        await resolveIntegrationSecret(supabaseAdmin, "STRIPE_WEBHOOK_SECRET"),
         process.env.STRIPE_TEST_WEBHOOK_SECRET,
       ].filter((secret): secret is string => Boolean(secret));
 
