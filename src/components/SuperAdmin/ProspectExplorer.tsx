@@ -1833,7 +1833,7 @@ export function ProspectExplorer() {
                       <Badge variant="outline">{prospectStageLabel(prospect)}</Badge>
                       {prospect.converted_business_id && <Badge className="bg-emerald-100 text-emerald-700">Customer</Badge>}
                     </div>
-                    {(prospect._latestDelivery || prospect._suppressed) && (
+                    {(prospect._latestDelivery || prospect._suppressed || prospect.outreach_last_bulk_remark) && (
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
                         {prospect._latestDelivery && <Badge variant="outline">Email: {toTitle(prospect._latestDelivery.status)}</Badge>}
                         {prospect._suppressed && <Badge className="bg-rose-100 text-rose-700">Suppressed · do not contact</Badge>}
