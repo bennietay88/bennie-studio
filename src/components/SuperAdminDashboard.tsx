@@ -106,6 +106,7 @@ import { ADMIN_TAB_PERMISSIONS } from "../constants/staffPermissions";
 
 // Keep each infrequently used admin module out of the dashboard entry chunk.
 // App.tsx provides a route-level Suspense fallback for these lazy modules.
+const EnvironmentManager = React.lazy(() => import("./SuperAdmin/EnvironmentManager"));
 const AdminTrafficChart = React.lazy(() => import("./SuperAdmin/AdminTrafficChart"));
 const AdminSupport = React.lazy(() => import("./AdminSupport").then((module) => ({ default: module.AdminSupport })));
 const MonthlyUpdateQueue = React.lazy(() => import("./SuperAdmin/MonthlyUpdateQueue").then((module) => ({ default: module.MonthlyUpdateQueue })));
@@ -1832,6 +1833,8 @@ export default function SuperAdminDashboard() {
                      Persist Configuration
                    </Button>
                 </div>
+
+                {activeTab === "settings" && <React.Suspense fallback={<p>Loading configuration manager…</p>}><EnvironmentManager /></React.Suspense>}
 
                 {activeTab === "growth_os_config" && (
                 <div className="space-y-8">

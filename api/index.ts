@@ -1,3 +1,4 @@
+import { managedEmailConfig, registerEnvironmentManagerRoutes } from "../server/environmentManager.js";
 import { createWebsiteAuditService } from "../server/websiteAuditService.js";
 import { createAuditJobService } from "../server/auditJobService.js";
 import { registerAsyncJobCronRoutes, registerAsyncJobProcessRoutes } from "../server/asyncJobRoutes.js";
@@ -296,7 +297,7 @@ async function getResendProvider(purpose: ResendPurpose = "transactional"): Prom
     }
     const portal = Array.isArray(data) ? data[0] : null;
     const key = String(portal?.api_key || process.env.RESEND_API_KEY || "").trim();
-    const from = String(portal?.from_address || process.env.RESEND_FROM_EMAIL || platformSettings?.emailFrom || "").trim();
+    const from = String(portal?.from_address || await managedEmailConfig(supabaseAdmin, "RESEND_FROM_EMAIL") || process.env.RESEND_FROM_EMAIL || platformSettings?.emailFrom || "").trim();
     if (!key.startsWith("re_") || key.includes("TODO") || !from) throw new Error("RESEND_CONFIG_ERROR");
     resendConfigCache.set(purpose, { expires: Date.now() + 15_000, key, from, client: new Resend(key) });
   }
@@ -873,6 +874,7 @@ async function startServer() {
     }
   };
 
+  registerEnvironmentManagerRoutes(app, { authenticate, superAdminOnly, supabaseAdmin });
   registerFinanceRoutes(app, supabaseAdmin, authenticate, getProfileForUser);
 
   const aiAccessGuard = createAiAccessGuard({ getProfileForUser, refreshLaunchFlags, supabaseAdmin });
@@ -1182,7 +1184,7 @@ async function startServer() {
       const receipt = await sendHostingerMail({
         to: input.email,
         ...invite,
-        replyTo: process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
+        replyTo: (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
       }, await loadHostingerSettings(), reserveHostingerEmailQuota);
       return {
         status: input.hasAccount ? "existing_user_notified" : "invite_sent",
@@ -1194,7 +1196,7 @@ async function startServer() {
       from: (await getResendProvider()).from,
       to: input.email,
       ...invite,
-      replyTo: process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
+      replyTo: (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
     }, { idempotencyKey: "customer-onboarding-" + input.businessId + "-" + input.requestId });
     if (error || !data?.id) throw new Error("CUSTOMER_INVITE_DELIVERY_FAILED");
     return {
@@ -1216,7 +1218,7 @@ async function startServer() {
       // Approved text is authoritative; a previous HTML draft must not override edits.
       const html = `<div style="font-family:Arial,sans-serif;line-height:1.65;color:#172033">${escapeHtml(message.body_text).replace(/\n/g, "<br>")}<p style="margin-top:24px;font-size:12px;color:#64748b"><a href="${unsubscribeUrl}">Stop receiving these emails</a></p></div>`;
       const provider = await getResendProvider("sales");
-      const replyTo = process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined;
+      const replyTo = (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined;
       const { data, error } = await provider.client.emails.send({
         from: provider.from,
         to: message.recipient,
@@ -1272,12 +1274,12 @@ async function startServer() {
         subject: message.subject || "A note from Bennie Studio",
         html,
         text: `${message.body_text}\n\nStop receiving these emails: ${unsubscribeUrl}`,
-        replyTo: process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
+        replyTo: (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
         headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       }, await loadHostingerSettings(), reserveHostingerEmailQuota);
     }
     const provider = await getResendProvider("sales");
-    const replyTo = process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined;
+    const replyTo = (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined;
     const { data, error } = await provider.client.emails.send({
       from: provider.from,
       to: message.recipient,
