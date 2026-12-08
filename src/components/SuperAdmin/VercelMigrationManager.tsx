@@ -42,6 +42,11 @@ export default function VercelMigrationManager() {
   const [secretText,setSecretText]=useState("");
   const [protect,setProtect]=useState(true);
   const [confirmProject,setConfirmProject]=useState("");
+  const [replaceIndex,setReplaceIndex]=useState("");
+  const [replacementSecret,setReplacementSecret]=useState("");
+  const [confirmKey,setConfirmKey]=useState("");
+  const replacement=replaceIndex===""?null:destinationManifest?.rows[Number(replaceIndex)]??null;
+  const replaceable=(row:Row)=>!row.branchSpecific&&!row.customEnvironment&&row.targets.length>0&&row.type!=="system"&&row.type!=="unknown"&&!/^VERCEL_(?:PROJECT_ID|TEAM_ID|ORG_ID|TOKEN|ENV|URL|GIT_)/.test(row.key);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
@@ -52,7 +57,7 @@ export default function VercelMigrationManager() {
     try {
       const data:Manifest=await request("scan",cleaned(connection));
       if(which==="source"){setSourceManifest(data);setSourceLabel(connection.projectId);}
-      else{setDestinationManifest(data);setDestLabel(connection.projectId);}
+      else{setDestinationManifest(data);setDestLabel(connection.projectId);setReplaceIndex("");setReplacementSecret("");setConfirmKey("");}
     }catch(e){setError(e instanceof Error?e.message:"Scan failed.");}
     finally{setBusy(false);if(which==="source")setSource(s=>({...s,token:""}));else setDestination(s=>({...s,token:""}));}
   }
@@ -73,6 +78,16 @@ export default function VercelMigrationManager() {
     }catch(e){setError(e instanceof Error?e.message:"Import failed. Rescan before retrying.");}
     finally{setBusy(false);setSecretText("");setDestination(d=>({...d,token:""}));setConfirmProject("");}
   }
+  async function submitReplacement() {
+    if(!replacement)return;
+    setBusy(true);setError("");setNotice("");
+    try {
+      const result=await request("replace",{connection:cleaned(destination),key:replacement.key,targets:replacement.targets,secretValue:replacementSecret,confirmProject,confirmKey});
+      setNotice(result.metadataVerified?"Vercel accepted the replacement; variable metadata verified. Redeploy separately to use the new value.":"Vercel accepted the request, but the scope could not be confirmed. Rescan before deploying.");
+      setDestinationManifest(null);setDestLabel("");
+    }catch(e){setError(e instanceof Error?e.message:"Replacement failed. Rescan before retrying.");}
+    finally{setBusy(false);setDestination(d=>({...d,token:""}));setReplacementSecret("");setConfirmProject("");setConfirmKey("");setReplaceIndex("");}
+  }
   return <Card className="space-y-4 p-6">
     <div><h2 className="text-xl font-semibold">Vercel cross-account migration</h2><p className="text-sm text-muted-foreground">Scan live variable names, compare two projects and import missing values. Access tokens remain only in the current request and are cleared after use. Existing values are never read or exported.</p></div>
     {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}
@@ -86,6 +101,16 @@ export default function VercelMigrationManager() {
     <Textarea aria-label="Environment variables to import" value={secretText} onChange={e=>setSecretText(e.target.value)} autoComplete="off" spellCheck={false} placeholder="KEY=value" rows={5} style={{WebkitTextSecurity:"disc"} as React.CSSProperties}/>
     <label className="block text-xs">Confirm destination by typing its project ID<Input value={confirmProject} onChange={e=>setConfirmProject(e.target.value)} /></label>
     <Button disabled={busy||!destination.token||!destinationManifest||destinationManifest.hiddenProductionEnvCount>0||!secretText||!confirmProject||confirmProject!==destination.projectId||(protect&&target==="development")} onClick={()=>void submitImport()}>Import missing variables</Button>
-    <Button variant="outline" disabled={busy} onClick={()=>{setSource(s=>({...s,token:""}));setDestination(d=>({...d,token:""}));setSecretText("");setConfirmProject("");}}>Clear entered credentials</Button></div>
+    <Button variant="outline" disabled={busy} onClick={()=>{setSource(s=>({...s,token:""}));setDestination(d=>({...d,token:""}));setSecretText("");setConfirmProject("");setReplacementSecret("");setConfirmKey("");}}>Clear entered credentials</Button></div>
+    {destinationManifest&&<div className="space-y-3 border-t pt-4">
+      <h3 className="font-semibold">Replace an existing variable</h3>
+      <p className="text-xs text-muted-foreground">The current value is never shown. A replacement affects every displayed target for that exact entry. Reserved and special-scope entries must be managed directly in Vercel.</p>
+      <label className="block text-sm">Destination variable <select className="rounded border bg-background p-2" value={replaceIndex} disabled={busy} onChange={e=>{setReplaceIndex(e.target.value);setReplacementSecret("");setConfirmKey("");}}><option value="">Choose variable</option>{destinationManifest.rows.map((row,i)=>replaceable(row)?<option key={i} value={i}>{row.key} · {row.targets.join(", ")} · {row.type}</option>:null)}</select></label>
+      {replacement&&replaceable(replacement)&&<>
+        <label className="block text-xs">New value<Input type="password" autoComplete="off" value={replacementSecret} onChange={e=>setReplacementSecret(e.target.value)} disabled={busy}/></label>
+        <label className="block text-xs">Confirm variable name<Input value={confirmKey} onChange={e=>setConfirmKey(e.target.value)} disabled={busy}/></label>
+        <Button variant="destructive" disabled={busy||!destination.token||destinationManifest.hiddenProductionEnvCount>0||!replacementSecret||confirmProject!==destination.projectId||confirmKey!==replacement.key} onClick={()=>void submitReplacement()}>Replace value in {replacement.targets.join(", ")}</Button>
+      </>}
+    </div>}
   </Card>;
 }
