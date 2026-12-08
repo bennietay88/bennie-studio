@@ -1,3 +1,4 @@
+import { resolveAiSecret } from "./runtimeAiSecrets.js";
 import type { Express, RequestHandler } from "express";
 import type Stripe from "stripe";
 import { z } from "zod";
@@ -457,13 +458,10 @@ export function registerPublicFunnelRoutes({app,supabaseAdmin,getStripe,UUID_SCH
           return res.status(403).json({ error: "Funnel strategy access is not enabled for this account." });
         }
 
-        const usableKey = (value: unknown) =>
-          typeof value === "string"
-          && value.trim().length >= 10
-          && !/TODO|PLACEHOLDER|YOUR_|^MY_|^GEMINI_/i.test(value.trim());
+        const [openai, deepseek] = await Promise.all([resolveAiSecret(supabaseAdmin, "OPENAI_API_KEY"), resolveAiSecret(supabaseAdmin, "DEEPSEEK_API_KEY")]);
         const providers: Array<{ name: "openai" | "deepseek"; key: string }> = [
-          { name: "openai", key: usableKey(process.env.OPENAI_API_KEY) ? String(process.env.OPENAI_API_KEY).trim() : "" },
-          { name: "deepseek", key: usableKey(process.env.DEEPSEEK_API_KEY) ? String(process.env.DEEPSEEK_API_KEY).trim() : "" },
+          { name: "openai", key: openai },
+          { name: "deepseek", key: deepseek },
         ].filter((item): item is { name: "openai" | "deepseek"; key: string } => Boolean(item.key));
         if (!providers.length) return res.status(503).json({ error: "No AI provider is configured for funnel strategy." });
 
