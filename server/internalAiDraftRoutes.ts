@@ -1,3 +1,4 @@
+import { resolveAiSecret } from "./runtimeAiSecrets.js";
 import type { Express } from "express";
 import { z } from "zod";
 import { callDeepSeek, callOpenAI } from "../src/lib/ai-providers.js";
@@ -34,10 +35,11 @@ const usableKey = (value: unknown) =>
   value.trim().length >= 10 &&
   !/TODO|PLACEHOLDER|YOUR_|^MY_|^GEMINI_/i.test(value.trim());
 
-function configuredProviders() {
+async function configuredProviders(supabaseAdmin: Dependencies["supabaseAdmin"]) {
+  const [openai, deepseek] = await Promise.all([resolveAiSecret(supabaseAdmin, "OPENAI_API_KEY"), resolveAiSecret(supabaseAdmin, "DEEPSEEK_API_KEY")]);
   return [
-    { name: "openai" as const, key: usableKey(process.env.OPENAI_API_KEY) ? String(process.env.OPENAI_API_KEY).trim() : "" },
-    { name: "deepseek" as const, key: usableKey(process.env.DEEPSEEK_API_KEY) ? String(process.env.DEEPSEEK_API_KEY).trim() : "" },
+    { name: "openai" as const, key: usableKey(openai) ? openai.trim() : "" },
+    { name: "deepseek" as const, key: usableKey(deepseek) ? deepseek.trim() : "" },
   ].filter((item): item is { name: "openai" | "deepseek"; key: string } => Boolean(item.key));
 }
 
@@ -79,7 +81,7 @@ export function registerInternalAiDraftRoutes({
       const brief = InternalContentBriefSchema.safeParse(body.brief);
       if (!brief.success) return res.status(400).json({ error: "A complete verified content brief is required" });
 
-      const providers = configuredProviders();
+      const providers = await configuredProviders(supabaseAdmin);
       if (!providers.length) return res.status(503).json({ error: "No internal AI provider is configured" });
       const provider = providers[0];
       const request = { prompt: buildInternalContentPrompt(brief.data), systemMessage: INTERNAL_CONTENT_SYSTEM_PROMPT, temperature: 0.2, maxTokens: 1800, isJson: true };
@@ -148,7 +150,7 @@ export function registerInternalAiDraftRoutes({
         }),
       }), req, res);
       if (!body) return;
-      const providers = configuredProviders();
+      const providers = await configuredProviders(supabaseAdmin);
       if (!providers.length) return res.status(503).json({ error: "No internal AI provider is configured" });
       const provider = providers[0];
       try {
@@ -198,7 +200,7 @@ export function registerInternalAiDraftRoutes({
         }),
       }), req, res);
       if (!body) return;
-      const providers = configuredProviders();
+      const providers = await configuredProviders(supabaseAdmin);
       if (!providers.length) return res.status(503).json({ error: "No internal AI provider is configured" });
       const provider = providers[0];
       try {
