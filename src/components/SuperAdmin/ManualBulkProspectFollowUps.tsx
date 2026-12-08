@@ -136,7 +136,8 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
       },row=>setRows(current=>current.map(item=>item.prospectId===row.prospectId?{...item,delivery:"sending"}:item)),record);
       try{await persistBulkRemarks(session.access_token,[...results.values()]);}
       catch(error){setLoadError(error instanceof Error?error.message:"Remarks could not be saved. Download the result report.");}
-      toast.info(sentIds.length+" of "+rows.length+" recipients submitted. Review remarks for failed and skipped recipients.");
+      if (sentIds.length) toast.info(sentIds.length+" of "+rows.length+" recipients submitted. Review remarks for failed and skipped recipients.");
+      else toast.warning("No emails submitted. Review the individual remarks.");
     } catch(error) {
       for(const row of ready)if(results.get(row.prospectId)?.delivery==="ready")record(row,{delivery:"skipped",code:"BATCH_INTERRUPTED",remark:"Not attempted — batch could not complete. Verify authorization or connectivity."});
       setLoadError("Batch processing was interrupted. Download the report and verify uncertain delivery before retrying.");
