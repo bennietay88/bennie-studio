@@ -105,7 +105,8 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
   const failed = rows.filter((row) => row.delivery === "failed");
 
   const sendSelected = async () => {
-    if (sending || finished || loading || !ready.length || loadError || dispatchLock.current) return;
+    if (sending || finished || loading || !ready.length || loadError) return;
+    if (dispatchLock.current) return;
     dispatchLock.current = true;
     setSending(true);
     const sentIds: string[] = [];
@@ -127,10 +128,10 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
       await executeBulkOutreach(ready,async row=>{
         if (!row.templateId || !row.subject || !row.bodyText) throw new BulkSendError("Draft is incomplete.",400,"OUTREACH_PLACEHOLDER_UNRESOLVED");
         await submitOutreachRequest("/api/admin/prospects/" + encodeURIComponent(row.prospectId) + "/outreach",session.access_token,{
-          action:"send",channel:"email",subject:row.subject,bodyText:row.bodyText,
+          action: "send", channel: "email", subject: row.subject, bodyText: row.bodyText,
           templateId:row.templateId,observation:"",
-          reviewUrl:null,replyToMessageId:null,requestId:row.requestId,
-          recipientEvidence:externalRecords[row.email.trim().toLowerCase()],
+          reviewUrl:null,replyToMessageId:null,requestId: row.requestId,
+          recipientEvidence: externalRecords[row.email.trim().toLowerCase()],
         });
       },row=>setRows(current=>current.map(item=>item.prospectId===row.prospectId?{...item,delivery:"sending"}:item)),record);
       try{await persistBulkRemarks(session.access_token,[...results.values()]);}
