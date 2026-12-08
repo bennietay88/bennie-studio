@@ -1,3 +1,4 @@
+import VercelMigrationManager from "./VercelMigrationManager";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { Card } from "../ui/card";
@@ -39,7 +40,7 @@ export default function EnvironmentManager() {
     catch(e){setError(e instanceof Error?e.message:"Save failed.");setBusy(false);}
   }
   const rows=data?.rows.filter(r=>r.key.toLowerCase().includes(search.toLowerCase()))??[];
-  return <Card className="space-y-5 p-6">
+  return <div className="space-y-5"><Card className="space-y-5 p-6">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-semibold">Environment &amp; Configuration Manager</h2><p className="text-sm text-muted-foreground">Known application variables and runtime overrides. Secret values are never displayed or exported.</p></div><Button variant="outline" disabled={busy} onClick={()=>void load()}>Refresh</Button></div>
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     {data && <>
@@ -50,5 +51,5 @@ export default function EnvironmentManager() {
       <div className="space-y-3"><h3 className="font-semibold">Runtime email configuration</h3><p className="text-sm text-muted-foreground">Existing Resend provider assignments take precedence. Manage Resend and Hostinger credentials in Email Provider Settings. Other variables are inventory-only until their runtime dependencies are migrated.</p>
       {["SALES_REPLY_TO","RESEND_FROM_EMAIL"].map(key=><div key={key} className="space-y-2"><label className="text-sm font-mono" htmlFor={key}>{key}</label><div className="flex flex-wrap gap-2"><Input id={key} className="max-w-sm" type="email" value={draft[key]||""} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))} placeholder="No override — use existing configuration"/><Button disabled={busy||!data.storeReady||data.environment!=="production"||!draft[key]} onClick={()=>void save(key,draft[key])}>Save override</Button><Button variant="outline" disabled={busy||!data.storeReady||data.environment!=="production"||!data.managed[key]} onClick={()=>void save(key,null)}>Reset</Button></div></div>)}</div>
     </>}
-  </Card>;
+  </Card><VercelMigrationManager /></div>;
 }

@@ -1,3 +1,4 @@
+import { registerVercelEnvironmentRoutes } from "../server/vercelEnvironmentRoutes.js";
 import { managedEmailConfig, registerEnvironmentManagerRoutes } from "../server/environmentManager.js";
 import { createWebsiteAuditService } from "../server/websiteAuditService.js";
 import { createAuditJobService } from "../server/auditJobService.js";
@@ -875,6 +876,7 @@ async function startServer() {
   };
 
   registerEnvironmentManagerRoutes(app, { authenticate, superAdminOnly, supabaseAdmin });
+  registerVercelEnvironmentRoutes(app, { authenticate, superAdminOnly, rateLimit });
   registerFinanceRoutes(app, supabaseAdmin, authenticate, getProfileForUser);
 
   const aiAccessGuard = createAiAccessGuard({ getProfileForUser, refreshLaunchFlags, supabaseAdmin });
