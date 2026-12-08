@@ -19,9 +19,11 @@ create table if not exists public.app_runtime_config_audit (
 alter table public.app_runtime_config enable row level security;
 alter table public.app_runtime_config_audit enable row level security;
 revoke all on public.app_runtime_config, public.app_runtime_config_audit from public, anon, authenticated, service_role;
-grant select on public.app_runtime_config, public.app_runtime_config_audit to service_role;
+grant select, insert, update, delete on public.app_runtime_config to service_role;
+grant select, insert on public.app_runtime_config_audit to service_role;
+grant usage on sequence public.app_runtime_config_audit_id_seq to service_role;
 create or replace function public.set_app_runtime_email_config(p_key text,p_value text,p_actor uuid)
-returns void language plpgsql security definer set search_path = '' as $$
+returns void language plpgsql security invoker set search_path = '' as $$
 begin
   if p_key is null or p_key not in ('SALES_REPLY_TO','RESEND_FROM_EMAIL') or p_actor is null then
     raise exception 'Invalid configuration request';
