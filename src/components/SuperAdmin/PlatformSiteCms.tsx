@@ -25,6 +25,7 @@ const emptyPage = (): PlatformCmsPage => ({ sections: [] });
 const emptySection = (type: PlatformCmsSection["type"] = "rich_text"): PlatformCmsSection => ({ id: crypto.randomUUID(), type, title: "", body: "", items: [] });
 
 const siteLinks = [
+  { label: "Portfolio website", href: "/admin/portfolio_cms", description: "Manage portfolio case studies, testimonials, demos, media and conversion reporting in the shared database." },
   { label: "Client websites", href: "/admin/businesses", description: "Edit a client site’s pages, sections, images, SEO, theme, footer and publishing settings." },
   { label: "Case studies", href: "/admin/studio_showcases", description: "Manage case study details and each niche website preview." },
   { label: "Blog", href: "/admin/blog", description: "Write, review and publish articles." },
