@@ -71,7 +71,12 @@ test("bulk send uses an explicit send action without separate permission managem
     assert.match(bulk, /Authorization: "Bearer " \+ session.access_token/);
     assert.doesNotMatch(bulk, /InlineRecipientPermission|Recipient Consent Import|recipientPermissionConfirmed|permissionConfirmed/);
     assert.match(bulk, /dispatchLock.current = true/);
-    assert.match(bulk, /CONTACT_PERMISSION_NOT_VERIFIED/);
+    assert.match(bulk, /executeBulkOutreach\(ready,/);
+    assert.match(bulk, /submitOutreachRequest\(/);
+    const bulkResults = readFileSync("src/lib/bulkOutreachResults.ts", "utf8");
+    assert.match(bulkResults, /CONTACT_PERMISSION_NOT_VERIFIED/);
+    assert.match(bulkResults, /Authorization:\s*"Bearer "\s*\+\s*token/);
+    assert.match(bulkResults, /eligibilityCodes\.has\(code\)/);
     assert.match(bulk, /onClick=\{\(\) => void sendSelected\(\)\}/);
   }
 });
