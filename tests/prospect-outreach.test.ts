@@ -82,7 +82,12 @@ test("manual introductions and follow-ups retain the historical draft flow, with
     assert.match(modal, /const ready = rows.filter/);
     assert.match(modal, /marketing_consent === false/);
     assert.match(modal, /recipientEvidence: externalRecords\[/);
-    assert.match(modal, /CONTACT_PERMISSION_NOT_VERIFIED/);
+    assert.match(modal, /executeBulkOutreach\(ready,/);
+    assert.match(modal, /submitOutreachRequest\(/);
+    const bulkResults = readFileSync("src/lib/bulkOutreachResults.ts", "utf8");
+    assert.match(bulkResults, /CONTACT_PERMISSION_NOT_VERIFIED/);
+    assert.match(bulkResults, /Authorization:\s*"Bearer "\s*\+\s*token/);
+    assert.match(bulkResults, /eligibilityCodes\.has\(code\)/);
     assert.match(modal, /No emails submitted/);
   }
   assert.match(salesRoutes, /error\?\.code === "P0001" && error\?\.message === "prospect is not eligible for outreach"/);
