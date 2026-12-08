@@ -99,9 +99,12 @@ test("manual intro preview distinguishes missing CRM evidence from known withdra
   assert.match(ui, /const ready = rows.filter/);
   assert.match(ui, /marketing_consent === false && history\.prospect\.consent_timestamp/);
   assert.match(ui, /recipientEvidence: externalRecords\[/);
-  assert.match(ui, /CONTACT_PERMISSION_NOT_VERIFIED/);
-  assert.match(ui, /No delivery attempted/);
-  assert.match(ui, /blockedByPermission/);
+  const processor = readFileSync("src/lib/bulkOutreachResults.ts", "utf8");
+  assert.match(ui, /executeBulkOutreach\(ready,/);
+  assert.match(processor, /CONTACT_PERMISSION_NOT_VERIFIED/);
+  assert.match(processor, /No delivery attempted/);
+  assert.match(processor, /eligibilityCodes\.has\(code\)/);
+  assert.match(processor, /delivery:skipped\?"skipped":"failed"/);
   assert.match(ui, /"Send " \+ ready.length \+ " introduction"/);
 });
 
