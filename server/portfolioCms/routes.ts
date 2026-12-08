@@ -1,6 +1,7 @@
 import type { Express,Request,Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { registerPortfolioSiteRoutes } from "./siteRoutes.js";
 import { kindSchema,recordId,validateRecord,publicContent,eventContract,type CmsRow,type Kind } from "./contract.js";
 type Dependencies={supabaseAdmin:any;authenticate:any;superAdminOnly:any;rateLimit:any};
 const TABLE="portfolio_cms_records",REVISIONS="portfolio_cms_revisions",ORIGIN="https://portfolio.bennietay.com",BUCKET="portfolio-showcase-media";
@@ -22,6 +23,7 @@ function imageType(buffer:Buffer){
  return null;
 }
 export function registerPortfolioCmsRoutes(app:Express,{supabaseAdmin:db,authenticate,superAdminOnly,rateLimit}:Dependencies){
+ registerPortfolioSiteRoutes(app,{supabaseAdmin:db,authenticate,superAdminOnly,rateLimit});
  const admin=[authenticate,superAdminOnly];
  const publicLimiter=rateLimit({windowMs:60000,max:120,keyPrefix:"portfolio-public-cms"});
  app.get("/api/public/portfolio-cms/health",publicLimiter,async(_req,res)=>{
@@ -43,7 +45,7 @@ export function registerPortfolioCmsRoutes(app:Express,{supabaseAdmin:db,authent
   }catch{noStore(res);return status(res,503,"Portfolio content is temporarily unavailable");}
  });
  app.get("/api/admin/portfolio-cms",...admin,async(_req,res)=>{
-  noStore(res);const {data,error}=await db.from(TABLE).select("*").order("kind").order("record_id").limit(1000);
+  noStore(res);const {data,error}=await db.from(TABLE).select("*").neq("record_id","site-layout").order("kind").order("record_id").limit(1000);
   return error?status(res,503,"Portfolio CMS unavailable"):res.json({records:data||[]});
  });
  app.get("/api/admin/portfolio-cms/revisions/:kind/:id",...admin,async(req,res)=>{
@@ -102,7 +104,7 @@ export function registerPortfolioCmsRoutes(app:Express,{supabaseAdmin:db,authent
   const events=["portfolio_view","project_view","template_viewed","portfolio_cta_click","portfolio_lead_submit","portfolio_lead_success","portfolio_lead_error"];
   const results=await Promise.all(events.map(event=>db.from("tracking_events").select("id",{count:"exact",head:true}).eq("source_platform","portfolio").eq("event_type",event).gte("created_at",since)));
   const leads=await db.from("leads").select("id",{count:"exact",head:true}).eq("source","portfolio").gte("created_at",since);
-  const recent=await db.from("tracking_events").select("event_type,metadata").eq("source_platform","portfolio").in("event_type",["project_view","template_viewed","template_card_clicked"]).gte("created_at",since).order("created_at",{ascending:false}).limit(1000);
+  const recent=await db.from("tracking_events").select("event_type,metadata").eq("source_platform","portfolio").in("event_type",["project_view","template_viewed","template_card_clicked","demo_engagement"]).gte("created_at",since).order("created_at",{ascending:false}).limit(1000);
   if(leads.error||recent.error||results.some(r=>r.error))return status(res,503,"Portfolio reporting unavailable");
   const projects:Record<string,number>={};for(const r of recent.data||[]){const id=r.metadata?.project||r.metadata?.template;if(typeof id==="string"&&/^[a-z0-9_-]{1,120}$/.test(id))projects[id]=(projects[id]||0)+1;}
   return res.json({since,leads:leads.count||0,events:Object.fromEntries(events.map((event,i)=>[event,results[i].count||0])),projectInteractions:projects,sampleSize:recent.data?.length||0});

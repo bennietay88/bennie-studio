@@ -38,11 +38,12 @@ export function publicContent(kind:Kind,rows:CmsRow[]):unknown{
   return {...settings,demoControls};
  }
  if(kind==="demo")return [];
- const published=rows.filter(r=>r.kind===kind&&r.data.approvedForPublication===true&&((kind!=="portfolio"&&kind!=="testimonials")||r.data.published===true));
+ const publicRows=rows.flatMap(r=>{if(r.data.editorVersion!==1)return [r];const published=r.data.published;return published&&typeof published==="object"&&!Array.isArray(published)?[{...r,data:published as Record<string,unknown>}]:[];});
+ const published=publicRows.filter(r=>r.kind===kind&&r.data.approvedForPublication===true&&((kind!=="portfolio"&&kind!=="testimonials")||r.data.published===true));
  if(kind==="portfolio")return published.map(r=>serializePublicPortfolioItem({...r.data,id:r.record_id})).filter(Boolean);
  if(kind==="testimonials")return published.flatMap(r=>{const p=testimonialSchema.safeParse({...r.data,id:r.record_id});if(!p.success)return [];const {id,clientName,company,role,quote,imageUrl,projectId,displayOrder}=p.data;return [{id,clientName,company,role,quote,imageUrl,projectId,displayOrder}];});
  return published.flatMap(r=>{const p=schemas[kind].safeParse({...r.data,id:r.record_id});return p.success?[p.data]:[]});
 }
-export const eventNames=["portfolio_view","industry_selected","template_card_clicked","template_viewed","desktop_preview_viewed","mobile_preview_viewed","project_image_composition_changed","full_preview_opened","template_selected","plan_page_clicked","preview_form_opened","preview_requested","app_start_clicked","portfolio_cta_click","project_view","filter_change","preview_handoff","portfolio_lead_submit","portfolio_lead_success","portfolio_lead_error"] as const;
+export const eventNames=["portfolio_view","industry_selected","template_card_clicked","template_viewed","desktop_preview_viewed","mobile_preview_viewed","project_image_composition_changed","full_preview_opened","template_selected","plan_page_clicked","preview_form_opened","preview_requested","app_start_clicked","portfolio_cta_click","project_view","filter_change","preview_handoff","portfolio_lead_submit","portfolio_lead_success","portfolio_lead_error","demo_engagement"] as const;
 const eventValue=z.string().max(120).regex(/^[\p{L}\p{N} _&.,:/–—-]+$/u);
-export const eventContract=z.object({event:z.enum(eventNames),path:z.string().max(220).regex(/^\/[a-zA-Z0-9/_-]*$/),metadata:z.object({page:eventValue.optional(),industry:eventValue.optional(),project:eventValue.optional(),service:eventValue.optional(),placement:eventValue.optional(),category:eventValue.optional(),type:eventValue.optional(),template:eventValue.optional()}).strict(),analyticsConsent:z.literal(true)}).strict();
+export const eventContract=z.object({event:z.enum(eventNames),path:z.string().max(220).regex(/^\/[a-zA-Z0-9/_-]*$/),metadata:z.object({page:eventValue.optional(),industry:eventValue.optional(),project:eventValue.optional(),service:eventValue.optional(),placement:eventValue.optional(),category:eventValue.optional(),type:eventValue.optional(),template:eventValue.optional(),action:eventValue.optional()}).strict(),analyticsConsent:z.literal(true)}).strict();
