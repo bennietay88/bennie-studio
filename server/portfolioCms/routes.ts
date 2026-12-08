@@ -104,7 +104,7 @@ export function registerPortfolioCmsRoutes(app:Express,{supabaseAdmin:db,authent
   const events=["portfolio_view","project_view","template_viewed","portfolio_cta_click","portfolio_lead_submit","portfolio_lead_success","portfolio_lead_error"];
   const results=await Promise.all(events.map(event=>db.from("tracking_events").select("id",{count:"exact",head:true}).eq("source_platform","portfolio").eq("event_type",event).gte("created_at",since)));
   const leads=await db.from("leads").select("id",{count:"exact",head:true}).eq("source","portfolio").gte("created_at",since);
-  const recent=await db.from("tracking_events").select("event_type,metadata").eq("source_platform","portfolio").in("event_type",["project_view","template_viewed","template_card_clicked"]).gte("created_at",since).order("created_at",{ascending:false}).limit(1000);
+  const recent=await db.from("tracking_events").select("event_type,metadata").eq("source_platform","portfolio").in("event_type",["project_view","template_viewed","template_card_clicked","demo_engagement"]).gte("created_at",since).order("created_at",{ascending:false}).limit(1000);
   if(leads.error||recent.error||results.some(r=>r.error))return status(res,503,"Portfolio reporting unavailable");
   const projects:Record<string,number>={};for(const r of recent.data||[]){const id=r.metadata?.project||r.metadata?.template;if(typeof id==="string"&&/^[a-z0-9_-]{1,120}$/.test(id))projects[id]=(projects[id]||0)+1;}
   return res.json({since,leads:leads.count||0,events:Object.fromEntries(events.map((event,i)=>[event,results[i].count||0])),projectInteractions:projects,sampleSize:recent.data?.length||0});

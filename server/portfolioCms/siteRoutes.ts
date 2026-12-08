@@ -6,7 +6,7 @@ const TABLE="portfolio_cms_records",REVISIONS="portfolio_cms_revisions",ID="site
 type Dependencies={supabaseAdmin:any;authenticate:any;superAdminOnly:any;rateLimit:any};
 const fail=(res:Response,code:number,error:string)=>res.status(code).json({error});
 const noStore=(res:Response)=>res.setHeader("Cache-Control","no-store");
-export function readRecordEnvelope(raw:Record<string,unknown>){return raw.editorVersion===1?{draft:raw.draft as Record<string,unknown>||{},published:raw.published as Record<string,unknown>|null||null}:{draft:raw,published:raw};}
+export function readRecordEnvelope(raw:Record<string,unknown>){return raw.editorVersion===1?{draft:raw.draft as Record<string,unknown>||{},published:raw.published as Record<string,unknown>|null||null}:{draft:raw,published:raw.published===true&&raw.approvedForPublication===true?raw:null};}
 export function registerPortfolioSiteRoutes(app:Express,{supabaseAdmin:db,authenticate,superAdminOnly,rateLimit}:Dependencies){
  const admin=[authenticate,superAdminOnly];
  const read=()=>db.from(TABLE).select("*").eq("kind","settings").eq("record_id",ID).maybeSingle();
