@@ -1,3 +1,5 @@
+import { registerPortableConfigRoutes } from "../server/portableConfigBackup.js";
+import { registerDeploymentProfileRoutes } from "../server/deploymentProfileRoutes.js";
 import { registerIntegrationSecretRoutes, resolveIntegrationSecret } from "../server/runtimeIntegrationSecrets.js";
 import { registerRuntimeAiSecretRoutes, resolveAiSecret } from "../server/runtimeAiSecrets.js";
 import { registerVercelEnvironmentRoutes } from "../server/vercelEnvironmentRoutes.js";
@@ -888,6 +890,8 @@ async function startServer() {
   registerVercelEnvironmentRoutes(app, { authenticate, superAdminOnly, rateLimit });
   registerRuntimeAiSecretRoutes(app, { authenticate, superAdminOnly, supabaseAdmin, rateLimit });
   registerIntegrationSecretRoutes(app, { authenticate, superAdminOnly, supabaseAdmin, rateLimit });
+  registerPortableConfigRoutes(app, { authenticate, superAdminOnly, supabaseAdmin, rateLimit });
+  registerDeploymentProfileRoutes(app, { authenticate, superAdminOnly, supabaseAdmin, rateLimit });
   registerFinanceRoutes(app, supabaseAdmin, authenticate, getProfileForUser);
 
   const aiAccessGuard = createAiAccessGuard({ getProfileForUser, refreshLaunchFlags, supabaseAdmin });
