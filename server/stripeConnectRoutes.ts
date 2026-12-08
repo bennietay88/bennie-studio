@@ -3,7 +3,7 @@ type Dependencies = {
   authenticate: any;
   getStripe: () => Promise<any>;
   getConnectClientId: () => string;
-  hasStripeSecret: () => boolean;
+  hasStripeSecret: () => boolean | Promise<boolean>;
   publicAppUrl: () => string;
   signStatePayload: (payload: Record<string, any>) => string;
   verifyStatePayload: (state: string) => any;
@@ -43,7 +43,7 @@ export function registerStripeConnectRoutes(deps: Dependencies) {
         isConfigError: true,
       });
     }
-    if (!hasStripeSecret()) {
+    if (!(await hasStripeSecret())) {
       return res.status(400).json({
         error: "Platform Stripe Secret Key is not configured. Connect integration requires a valid platform secret key.",
         isConfigError: true,
