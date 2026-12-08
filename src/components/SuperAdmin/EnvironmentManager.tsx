@@ -1,3 +1,5 @@
+import PortableConfigBackup from "./PortableConfigBackup";
+import BootstrapMigrationChecklist from "./BootstrapMigrationChecklist";
 import RuntimeIntegrationSecrets from "./RuntimeIntegrationSecrets";
 import RuntimeAiSecrets from "./RuntimeAiSecrets";
 import VercelMigrationManager from "./VercelMigrationManager";
@@ -53,5 +55,5 @@ export default function EnvironmentManager() {
       <div className="space-y-3"><h3 className="font-semibold">Runtime email configuration</h3><p className="text-sm text-muted-foreground">Existing Resend provider assignments take precedence. Manage Resend and Hostinger credentials in Email Provider Settings. AI provider keys are managed separately in the AI Secrets Vault. Other variables remain inventory-only until their runtime dependencies are migrated.</p>
       {["SALES_REPLY_TO","RESEND_FROM_EMAIL"].map(key=><div key={key} className="space-y-2"><label className="text-sm font-mono" htmlFor={key}>{key}</label><div className="flex flex-wrap gap-2"><Input id={key} className="max-w-sm" type="email" value={draft[key]||""} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))} placeholder="No override — use existing configuration"/><Button disabled={busy||!data.storeReady||data.environment!=="production"||!draft[key]} onClick={()=>void save(key,draft[key])}>Save override</Button><Button variant="outline" disabled={busy||!data.storeReady||data.environment!=="production"||!data.managed[key]} onClick={()=>void save(key,null)}>Reset</Button></div></div>)}</div>
     </>}
-  </Card><RuntimeAiSecrets /><RuntimeIntegrationSecrets /><VercelMigrationManager /></div>;
+  </Card><RuntimeAiSecrets /><RuntimeIntegrationSecrets /><PortableConfigBackup /><VercelMigrationManager /><BootstrapMigrationChecklist /></div>;
 }

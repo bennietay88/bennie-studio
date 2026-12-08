@@ -18,9 +18,9 @@ export default function RuntimeIntegrationSecrets(){
   async function load(){setBusy(true);setError("");try{setData(await request());}catch(e){setError(e instanceof Error?e.message:"Registry unavailable.");}finally{setBusy(false);}}
   useEffect(()=>{void load();},[]);
   const row=data?.rows.find(r=>r.key===key);
-  async function save(action:"adopt"|"rotate"|"reset"){
+  async function save(action:"adopt"|"rotate"|"reset"|"activate"|"verify"){
     setBusy(true);setError("");setNotice("");
-    try{await request("/"+encodeURIComponent(key),{method:"PUT",body:JSON.stringify({action,confirmKey:confirm,...(action==="rotate"?{secret}:{})})});setNotice("Configuration saved. Verify actual service connectivity before removing deployment fallbacks.");await load();}
+    try{await request("/"+encodeURIComponent(key),{method:"PUT",body:JSON.stringify({action,confirmKey:confirm,...(action==="rotate"?{secret}:{})})});setNotice(action==="verify"?"Stripe accepted the read-only account request. A full payment flow still requires separate verification.":"Configuration saved. Verify actual service connectivity before removing deployment fallbacks.");await load();}
     catch(e){setError(e instanceof Error?e.message:"Update failed.");}finally{setBusy(false);setSecret("");setConfirm("");}
   }
   return <Card className="space-y-4 p-6">
@@ -33,7 +33,7 @@ export default function RuntimeIntegrationSecrets(){
     {row&&<div className="space-y-2"><p className="text-xs text-muted-foreground">Production MFA required. Adopt copies the existing working value inside the server. For webhook and email credentials, coordinate rotation with the provider and verify the deployment before adopting again.</p>
     {key==="STRIPE_SECRET_KEY"&&<label className="block text-xs">New live Stripe key (same account)<Input type="password" autoComplete="off" disabled={busy} value={secret} onChange={e=>setSecret(e.target.value)}/></label>}
     <label className="block text-xs">Confirm exact credential name<Input value={confirm} disabled={busy} onChange={e=>setConfirm(e.target.value)}/></label>
-    <div className="flex flex-wrap gap-2"><Button disabled={busy||confirm!==key||!row.fallbackConfigured} onClick={()=>void save("adopt")}>Adopt Vercel value</Button>{key==="STRIPE_SECRET_KEY"&&<Button variant="outline" disabled={busy||confirm!==key||!secret} onClick={()=>void save("rotate")}>Verify account and rotate</Button>}<Button variant="outline" disabled={busy||confirm!==key||!row.enabled||!row.fallbackConfigured} onClick={()=>void save("reset")}>Use deployment fallback</Button></div>
+    <div className="flex flex-wrap gap-2"><Button disabled={busy||confirm!==key||!row.fallbackConfigured} onClick={()=>void save("adopt")}>Adopt Vercel value</Button>{key==="STRIPE_SECRET_KEY"&&<Button variant="outline" disabled={busy||confirm!==key||!secret} onClick={()=>void save("rotate")}>Verify account and rotate</Button>}<Button variant="outline" disabled={busy||confirm!==key||!row.enabled||!row.fallbackConfigured} onClick={()=>void save("reset")}>Use deployment fallback</Button><Button variant="outline" disabled={busy||confirm!==key||!row.stored||row.enabled} onClick={()=>void save("activate")}>Activate restored key</Button>{key==="STRIPE_SECRET_KEY"&&<Button variant="outline" disabled={busy||confirm!==key||(!row.enabled&&!row.fallbackConfigured)} onClick={()=>void save("verify")}>Test Stripe account access</Button>}</div>
     </div>}</>}
   </Card>;
 }

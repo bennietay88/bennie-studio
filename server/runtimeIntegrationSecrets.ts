@@ -48,11 +48,19 @@ export function registerIntegrationSecretRoutes(app:Application,{authenticate,su
     const key=String(req.params.key) as IntegrationKey;
     if(!integrationKeys.includes(key)||req.body?.confirmKey!==key)return res.status(400).json({error:"Confirm the exact credential name."});
     const action=req.body?.action;
-    if(!["adopt","rotate","reset"].includes(action))return res.status(400).json({error:"Invalid operation."});
+    if(!["adopt","rotate","reset","activate","verify"].includes(action))return res.status(400).json({error:"Invalid operation."});
     // Webhook rotation changes a provider-side signing contract. Only adopt the
     // existing working credential; coordinate rotation in the provider first.
     if(action==="rotate"&&key!=="STRIPE_SECRET_KEY")return res.status(400).json({error:"Rotate this credential with its provider and Vercel first; then adopt the verified deployment value."});
-    const value=action==="reset"?null:action==="adopt"?process.env[key]?.trim():req.body?.secret;
+    let value:unknown=action==="reset"?null:action==="adopt"?process.env[key]?.trim():action==="rotate"?req.body?.secret:null;
+    if(action==="verify"){
+      if(key!=="STRIPE_SECRET_KEY")return res.status(400).json({error:"Verify webhook delivery in the provider dashboard; no generic signature probe is available."});
+      try{const current=await resolveIntegrationSecret(supabaseAdmin,key);if(!validIntegrationSecret(key,current))return res.status(400).json({error:"No usable live Stripe credential."});await stripeAccount(current);return res.json({ok:true,accountVerified:true});}catch{return res.status(503).json({error:"Stripe account access could not be verified."});}
+    }
+    if(action==="activate"){
+      try{const {data,error}=await supabaseAdmin.rpc("get_stored_app_integration_secret",{p_key:key});if(error)throw Error("Unavailable");value=data;}catch{return res.status(503).json({error:"Stored credential is unavailable."});}
+      if(key!=="STRIPE_SECRET_KEY"&&(!validIntegrationSecret(key,value)||value!==process.env[key]?.trim()))return res.status(409).json({error:"For webhook and receiving credentials, configure and verify the same value in the destination deployment before enabling the restored record."});
+    }
     if(action!=="reset"&&!validIntegrationSecret(key,value))return res.status(400).json({error:"A valid production credential is required."});
     if(action==="reset"&&!validIntegrationSecret(key,process.env[key]?.trim()))return res.status(409).json({error:"No valid deployment fallback exists."});
     try{

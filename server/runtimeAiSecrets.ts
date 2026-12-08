@@ -39,8 +39,14 @@ export function registerRuntimeAiSecretRoutes(app:Application,deps:{authenticate
     const key=String(req.params.key) as AiSecretKey;
     if(!aiSecretKeys.includes(key)||req.body?.confirmKey!==key)return res.status(400).json({error:"Confirm an approved provider credential name."});
     const action=req.body?.action;
-    if(!["save","adopt","reset"].includes(action))return res.status(400).json({error:"Invalid action."});
-    const value=action==="adopt"?process.env[key]?.trim():action==="save"?req.body?.secret:null;
+    if(!["save","adopt","reset","activate","verify"].includes(action))return res.status(400).json({error:"Invalid action."});
+    let value:unknown=action==="adopt"?process.env[key]?.trim():action==="save"?req.body?.secret:null;
+    if(action==="activate"){try{const {data,error}=await supabaseAdmin.rpc("get_stored_app_ai_secret",{p_key:key});if(error)throw Error("Stored credential unavailable");value=data;}catch{return res.status(503).json({error:"Stored credential is unavailable."});}}
+    if(action==="verify"){value=await resolveAiSecret(supabaseAdmin,key);}
+    if(action==="activate"||action==="verify"){
+      if(!validAiSecret(value))return res.status(400).json({error:"No usable provider credential."});
+      try{const url=key==="OPENAI_API_KEY"?"https://api.openai.com/v1/models":"https://api.deepseek.com/v1/models";const probe=await fetch(url,{headers:{Authorization:"Bearer "+value},redirect:"error",signal:AbortSignal.timeout(8000)});if(!probe.ok)return res.status(422).json({error:"Provider did not accept the model-list request."});if(action==="verify")return res.json({ok:true,verified:true});}catch{return res.status(503).json({error:"Provider connectivity could not be verified."});}
+    }
     if(action!=="reset"&&!validAiSecret(value))return res.status(400).json({error:"No usable credential supplied or available in the deployment."});
     if(action==="reset"&&!validAiSecret(process.env[key]?.trim()))return res.status(409).json({error:"No deployment fallback is configured. Supply a replacement credential instead."});
     try{
