@@ -1255,6 +1255,7 @@ async function startServer() {
         throw new Error(kind.category === "quota" || kind.category === "throttled" ? "EMAIL_RATE_LIMITED"
         : kind.category === "authentication" ? "RESEND_AUTH_REJECTED"
         : kind.category === "sender" ? "RESEND_SENDER_REJECTED"
+        : kind.category === "recipient" ? "EMAIL_RECIPIENT_REJECTED"
         : "EMAIL_DELIVERY_FAILED");
       }
       if (!data?.id) throw new Error("EMAIL_DELIVERY_FAILED");
@@ -1316,6 +1317,7 @@ async function startServer() {
       throw new Error(kind.category === "quota" || kind.category === "throttled" ? "EMAIL_RATE_LIMITED"
         : kind.category === "authentication" ? "RESEND_AUTH_REJECTED"
         : kind.category === "sender" ? "RESEND_SENDER_REJECTED"
+        : kind.category === "recipient" ? "EMAIL_RECIPIENT_REJECTED"
         : "EMAIL_DELIVERY_FAILED");
     }
     if (!data?.id) throw new Error("EMAIL_DELIVERY_FAILED");
