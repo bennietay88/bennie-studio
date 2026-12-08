@@ -1,3 +1,4 @@
+import { executeBulkOutreach, submitOutreachRequest, persistBulkRemarks, downloadBulkResults, BulkSendError, type BulkOutcome } from "../../lib/bulkOutreachResults";
 import { useEffect, useRef, useState } from "react";
 import { ExternalOutreachEvidence, type ExternalEvidenceMap } from "./ExternalOutreachEvidence";
 import { AlertTriangle, Loader2, Mail, Send, ShieldCheck } from "lucide-react";
@@ -13,6 +14,8 @@ type PreviewRow = ManualBulkIntroPreview & {
   requestId: string;
   delivery: "ready" | "skipped" | "sending" | "submitted" | "failed";
   error?: string;
+  remark?: string;
+  code?: string;
 };
 
 type Props = {
@@ -103,75 +106,44 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
   const failed = rows.filter((row) => row.delivery === "failed");
 
   const sendSelected = async () => {
-    if (sending || finished || loading || !ready.length || loadError) return;
-    if (dispatchLock.current) return;
+    if (sending || finished || loading || !ready.length || loadError || dispatchLock.current) return;
     dispatchLock.current = true;
     setSending(true);
     const sentIds: string[] = [];
+    const results = new Map<string, PreviewRow>(rows.map(row => [row.prospectId,row]));
+    const record = (row:PreviewRow,outcome:BulkOutcome) => {
+      const updated:PreviewRow={...row,delivery:outcome.delivery,remark:outcome.remark,code:outcome.code,
+        ...(outcome.delivery==="skipped"?{kind:"skip" as const,reason:outcome.remark,error:undefined}:outcome.delivery==="failed"?{error:outcome.remark}:{error:undefined})};
+      results.set(row.prospectId,updated);
+      setRows(current=>current.map(item=>item.prospectId===row.prospectId?updated:item));
+      if(outcome.delivery==="submitted")sentIds.push(row.prospectId);
+    };
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) throw new Error("Admin session expired. Sign in and try again.");
-      // Sequential requests use the existing single-send endpoint. No bulk cron,
-      // automatic schedule, or automatic retry on an uncertain provider response.
-      for (const row of ready) {
-        if (!row.subject || !row.bodyText) continue;
-        setRows((current) => current.map((item) => item.prospectId === row.prospectId
-          ? { ...item, delivery: "sending" } : item));
-        try {
-          const response = await fetch("/api/admin/prospects/" + encodeURIComponent(row.prospectId) + "/outreach", {
-            method: "POST",
-            headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "send",
-              channel: "email",
-              subject: row.subject,
-              bodyText: row.bodyText,
-              templateId: "bulk-introduction",
-              observation: row.observation || "",
-              reviewUrl: null,
-              replyToMessageId: null,
-              requestId: row.requestId,
-              recipientEvidence: externalRecords[row.email.trim().toLowerCase()],
-            }),
-          });
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            const failure = new Error(payload.error || "Provider did not confirm the send.") as Error & { code?: string; status?: number };
-            failure.code = payload.code;
-            failure.status = response.status;
-            throw failure;
-          }
-          sentIds.push(row.prospectId);
-          setRows((current) => current.map((item) => item.prospectId === row.prospectId
-            ? { ...item, delivery: "submitted" } : item));
-        } catch (error: any) {
-          const message = String(error?.message || "Delivery uncertain. Check provider records before retrying.");
-          const blockedByPermission = ["CONTACT_PERMISSION_NOT_VERIFIED", "CONTACT_PERMISSION_CONFIRMATION_REQUIRED", "CONTACT_SUPPRESSED", "CONTACT_CLOSED", "OUTREACH_TOO_SOON"].includes(error?.code)
-            || message.includes("Email contact is blocked until")
-            || message.includes("Confirm the independently recorded permission details");
-          setRows((current) => current.map((item) => item.prospectId === row.prospectId
-            ? blockedByPermission
-              ? { ...item, kind: "skip", delivery: "skipped",
-                  reason: message + " No delivery attempted.", error: undefined }
-              : { ...item, delivery: "failed", error: message }
-            : item));
-          if (error?.status === 429 || error?.status === 503 || error?.status === 401 || error?.status === 403) {
-            setRows(current => current.map(item => item.delivery === "ready" ? { ...item, kind: "skip", delivery: "skipped", reason: "Not attempted: batch stopped after a shared service, authorization, or rate-limit error." } : item));
-            setLoadError("Sending stopped: " + (error?.message || "Shared service error.") + " Remaining messages were not attempted.");
-            break;
-          }
-        }
+      if (!session?.access_token) {
+        for(const row of ready)record(row,{delivery:"skipped",code:"SESSION_EXPIRED",remark:"Not attempted — admin session expired. Sign in again."});
+        setLoadError("Session expired. Download the report; remarks could not be saved without authorization.");
+        return;
       }
-      setFinished(true);
-      if (sentIds.length) onCompleted(sentIds);
-      if (sentIds.length) toast.info(`${sentIds.length} email(s) submitted. Check individual delivery status.`);
-      else toast.warning("No emails submitted. Review the individual results.");
-    } catch (error: any) {
-      setLoadError(error?.message || "Sending stopped. Verify delivery before retrying.");
-      setFinished(true);
-      if (sentIds.length) onCompleted(sentIds);
+      await executeBulkOutreach(ready,async row=>{
+        if (!row.subject || !row.bodyText) throw new BulkSendError("Draft is incomplete.",400,"OUTREACH_PLACEHOLDER_UNRESOLVED");
+        await submitOutreachRequest("/api/admin/prospects/" + encodeURIComponent(row.prospectId) + "/outreach",session.access_token,{
+          action:"send",channel:"email",subject:row.subject,bodyText:row.bodyText,
+          templateId:"bulk-introduction",observation:row.observation || "",
+          reviewUrl:null,replyToMessageId:null,requestId:row.requestId,
+          recipientEvidence:externalRecords[row.email.trim().toLowerCase()],
+        });
+      },row=>setRows(current=>current.map(item=>item.prospectId===row.prospectId?{...item,delivery:"sending"}:item)),record);
+      try{await persistBulkRemarks(session.access_token,[...results.values()]);}
+      catch(error){setLoadError(error instanceof Error?error.message:"Remarks could not be saved. Download the result report.");}
+      toast.info(sentIds.length+" of "+rows.length+" recipients submitted. Review remarks for failed and skipped recipients.");
+    } catch(error) {
+      for(const row of ready)if(results.get(row.prospectId)?.delivery==="ready")record(row,{delivery:"skipped",code:"BATCH_INTERRUPTED",remark:"Not attempted — batch could not complete. Verify authorization or connectivity."});
+      setLoadError("Batch processing was interrupted. Download the report and verify uncertain delivery before retrying.");
     } finally {
-      dispatchLock.current = false;
+      setFinished(true);
+      onCompleted(sentIds);
+      dispatchLock.current=false;
       setSending(false);
     }
   };
@@ -230,8 +202,8 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
                           <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-6 text-slate-700">{row.bodyText}</pre>
                         </div>
                       </details>
-                    ) : row.kind === "skip" ? <p className="mt-2 text-xs leading-5 text-slate-600">{row.reason}</p> : null}
-                    {row.error && <p className="mt-2 text-xs font-medium text-rose-800">{row.error} Do not resend until provider delivery is checked.</p>}
+                    ) : row.kind === "skip" ? <p className="mt-2 text-xs leading-5 text-slate-600">Remarks: {row.reason}</p> : null}
+                    {row.error && <p className="mt-2 text-xs font-medium text-rose-800">Remarks: {row.error} Do not resend until provider delivery is checked.</p>}
                   </div>
                 ))}
               </div>
@@ -243,6 +215,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
           </div>}
         </div>
         <DialogFooter className="!mx-0 !mb-0 shrink-0 gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
+          {finished && <Button variant="outline" onClick={()=>downloadBulkResults(rows,"introductions")}>Download batch results CSV</Button>}
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={sending}>{finished ? "Close" : "Cancel"}</Button>
           {!finished && !loading && !loadError && !ready.length && !!rows.length && (
             <p className="text-sm text-slate-600">No drafts available. See skipped reasons above.</p>
