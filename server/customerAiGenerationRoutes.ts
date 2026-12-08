@@ -1,3 +1,4 @@
+import { resolveAiSecret } from "./runtimeAiSecrets.js";
 import type { Express } from "express";
 import { z } from "zod";
 import { callOpenAI } from "../src/lib/ai-providers.js";
@@ -121,7 +122,7 @@ export function registerCustomerAiGenerationRoutes({
         values.find(isUsableKey)?.toString().trim() || "";
 
       const providerKeys: Record<string, string> = {
-        openai: firstUsableKey(process.env.OPENAI_API_KEY),
+        openai: firstUsableKey(await resolveAiSecret(supabaseAdmin, "OPENAI_API_KEY")),
       };
       const fallbackModels: Record<string, string> = {
         openai: "gpt-5.6-luna",
