@@ -46,6 +46,7 @@ test("Resend classifications distinguish quotas, auth and sender problems", () =
   assert.equal(classifyResendSendError({ statusCode: 403, name: "daily_limit_exceeded" }).category, "quota");
   assert.equal(classifyResendSendError({ statusCode: 401, name: "invalid_api_key" }).category, "authentication");
   assert.equal(classifyResendSendError({ statusCode: 403, name: "domain_not_verified" }).category, "sender");
+  assert.equal(classifyResendSendError({ statusCode: 422, name: "invalid_recipient" }).category, "recipient");
 });
 
 test("Hostinger cannot send without a distributed quota claim; never contacts SMTP", async () => {

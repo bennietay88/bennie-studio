@@ -1,3 +1,4 @@
+import { formatOutreachRemark } from "../../lib/bulkOutreachResults";
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import {
   Search,
@@ -988,7 +989,7 @@ export function ProspectExplorer() {
 
   const exportCsv = () => {
     const rows = [
-      ["Name", "Domain", "Industry", "Location", "Email", "Phone", "WhatsApp", "Social", "Website Status", "Opportunity", "Outreach Status", "Next Follow Up", "Preview URL", "Notes", "Email Delivery", "Email Sent At", "Email Error", "Suppressed"],
+      ["Name", "Domain", "Industry", "Location", "Email", "Phone", "WhatsApp", "Social", "Website Status", "Opportunity", "Outreach Status", "Next Follow Up", "Preview URL", "Notes", "Email Delivery", "Email Sent At", "Email Error", "Bulk Outreach Status", "Bulk Outreach Remarks", "Bulk Remark At", "Suppressed"],
       ...sortedProspects.map((p) => [
         p.name,
         p.domain || "",
@@ -1006,7 +1007,10 @@ export function ProspectExplorer() {
         p.notes || "",
         p._latestDelivery?.status || "",
         p._latestDelivery?.sent_at || "",
-        p._latestDelivery?.error || "",
+        formatOutreachRemark(p._latestDelivery?.error),
+        p.outreach_last_bulk_status || "",
+        p.outreach_last_bulk_remark || "",
+        p.outreach_last_bulk_remark_at || "",
         p._suppressed ? "yes" : "no",
       ]),
     ];
@@ -1829,11 +1833,12 @@ export function ProspectExplorer() {
                       <Badge variant="outline">{prospectStageLabel(prospect)}</Badge>
                       {prospect.converted_business_id && <Badge className="bg-emerald-100 text-emerald-700">Customer</Badge>}
                     </div>
-                    {(prospect._latestDelivery || prospect._suppressed) && (
+                    {(prospect._latestDelivery || prospect._suppressed || prospect.outreach_last_bulk_remark) && (
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
                         {prospect._latestDelivery && <Badge variant="outline">Email: {toTitle(prospect._latestDelivery.status)}</Badge>}
                         {prospect._suppressed && <Badge className="bg-rose-100 text-rose-700">Suppressed · do not contact</Badge>}
-                        {prospect._latestDelivery?.error && <span className="text-rose-600">{prospect._latestDelivery.error}</span>}
+                        {prospect._latestDelivery?.error && <span className="text-rose-600">{formatOutreachRemark(prospect._latestDelivery.error)}</span>}
+                        {prospect.outreach_last_bulk_remark && <span className="break-words text-slate-600">Bulk remarks: {prospect.outreach_last_bulk_remark}</span>}
                       </div>
                     )}
                     <div className="mt-4 rounded-2xl bg-slate-50 p-4">
@@ -1963,9 +1968,10 @@ export function ProspectExplorer() {
                               Email: {toTitle(prospect._latestDelivery.status)}
                             </span>
                             {prospect._latestDelivery.sent_at && <span className="ml-2 text-slate-400">{format(new Date(prospect._latestDelivery.sent_at), "MMM dd")}</span>}
-                            {prospect._latestDelivery.error && <p className="mt-1 max-w-[220px] truncate text-rose-600" title={prospect._latestDelivery.error}>{prospect._latestDelivery.error}</p>}
+                            {prospect._latestDelivery.error && <p className="mt-1 max-w-[220px] truncate text-rose-600" title={formatOutreachRemark(prospect._latestDelivery.error)}>{formatOutreachRemark(prospect._latestDelivery.error)}</p>}
                           </div>
                         )}
+                        {prospect.outreach_last_bulk_remark && <p className="mt-2 break-words text-xs text-slate-600" title={prospect.outreach_last_bulk_remark}><strong>Bulk remarks ({toTitle(prospect.outreach_last_bulk_status || "review")}):</strong> {prospect.outreach_last_bulk_remark}</p>}
                         {prospect._suppressed && <p className="mt-1 text-xs font-bold text-rose-700">Suppressed · do not contact</p>}
                         {prospect._contactSafetyUnknown && <p className="mt-1 text-xs font-bold text-amber-700">Safety check unavailable · sending blocked</p>}
                       </td>

@@ -1134,8 +1134,8 @@ export async function sendDirectProspectOutreach(
         .from("sales_messages")
         .update({
           status: "failed",
-          delivery_state: ["RESEND_AUTH_REJECTED", "RESEND_SENDER_REJECTED", "RESEND_CONFIG_ERROR", "HOSTINGER_CONFIG_ERROR", "HOSTINGER_AUTH_ERROR", "EMAIL_QUOTA_TRACKER_UNAVAILABLE"].includes(String(error?.message)) ? "failed" : "uncertain",
-          delivery_uncertainty_reason: ["RESEND_AUTH_REJECTED", "RESEND_SENDER_REJECTED", "RESEND_CONFIG_ERROR", "HOSTINGER_CONFIG_ERROR", "HOSTINGER_AUTH_ERROR", "EMAIL_QUOTA_TRACKER_UNAVAILABLE"].includes(String(error?.message)) ? null : "The provider outcome could not be confirmed. Check provider logs before any retry.",
+          delivery_state: ["RESEND_AUTH_REJECTED", "RESEND_SENDER_REJECTED", "RESEND_CONFIG_ERROR", "HOSTINGER_CONFIG_ERROR", "HOSTINGER_AUTH_ERROR", "EMAIL_QUOTA_TRACKER_UNAVAILABLE", "EMAIL_RECIPIENT_REJECTED"].includes(String(error?.message)) ? "failed" : "uncertain",
+          delivery_uncertainty_reason: ["RESEND_AUTH_REJECTED", "RESEND_SENDER_REJECTED", "RESEND_CONFIG_ERROR", "HOSTINGER_CONFIG_ERROR", "HOSTINGER_AUTH_ERROR", "EMAIL_QUOTA_TRACKER_UNAVAILABLE", "EMAIL_RECIPIENT_REJECTED"].includes(String(error?.message)) ? null : "The provider outcome could not be confirmed. Check provider logs before any retry.",
           error: String(error?.message || "Delivery failed").slice(0, 500),
           updated_at: now,
         })
