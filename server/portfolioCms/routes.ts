@@ -1,6 +1,7 @@
 import type { Express,Request,Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { registerPortfolioSiteRoutes } from "./siteRoutes.js";
 import { kindSchema,recordId,validateRecord,publicContent,eventContract,type CmsRow,type Kind } from "./contract.js";
 type Dependencies={supabaseAdmin:any;authenticate:any;superAdminOnly:any;rateLimit:any};
 const TABLE="portfolio_cms_records",REVISIONS="portfolio_cms_revisions",ORIGIN="https://portfolio.bennietay.com",BUCKET="portfolio-showcase-media";
@@ -22,6 +23,7 @@ function imageType(buffer:Buffer){
  return null;
 }
 export function registerPortfolioCmsRoutes(app:Express,{supabaseAdmin:db,authenticate,superAdminOnly,rateLimit}:Dependencies){
+ registerPortfolioSiteRoutes(app,{supabaseAdmin:db,authenticate,superAdminOnly,rateLimit});
  const admin=[authenticate,superAdminOnly];
  const publicLimiter=rateLimit({windowMs:60000,max:120,keyPrefix:"portfolio-public-cms"});
  app.get("/api/public/portfolio-cms/health",publicLimiter,async(_req,res)=>{
@@ -43,7 +45,7 @@ export function registerPortfolioCmsRoutes(app:Express,{supabaseAdmin:db,authent
   }catch{noStore(res);return status(res,503,"Portfolio content is temporarily unavailable");}
  });
  app.get("/api/admin/portfolio-cms",...admin,async(_req,res)=>{
-  noStore(res);const {data,error}=await db.from(TABLE).select("*").order("kind").order("record_id").limit(1000);
+  noStore(res);const {data,error}=await db.from(TABLE).select("*").neq("record_id","site-layout").order("kind").order("record_id").limit(1000);
   return error?status(res,503,"Portfolio CMS unavailable"):res.json({records:data||[]});
  });
  app.get("/api/admin/portfolio-cms/revisions/:kind/:id",...admin,async(req,res)=>{

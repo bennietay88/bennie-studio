@@ -38,7 +38,8 @@ export function publicContent(kind:Kind,rows:CmsRow[]):unknown{
   return {...settings,demoControls};
  }
  if(kind==="demo")return [];
- const published=rows.filter(r=>r.kind===kind&&r.data.approvedForPublication===true&&((kind!=="portfolio"&&kind!=="testimonials")||r.data.published===true));
+ const publicRows=rows.flatMap(r=>{if(r.data.editorVersion!==1)return [r];const published=r.data.published;return published&&typeof published==="object"&&!Array.isArray(published)?[{...r,data:published as Record<string,unknown>}]:[];});
+ const published=publicRows.filter(r=>r.kind===kind&&r.data.approvedForPublication===true&&((kind!=="portfolio"&&kind!=="testimonials")||r.data.published===true));
  if(kind==="portfolio")return published.map(r=>serializePublicPortfolioItem({...r.data,id:r.record_id})).filter(Boolean);
  if(kind==="testimonials")return published.flatMap(r=>{const p=testimonialSchema.safeParse({...r.data,id:r.record_id});if(!p.success)return [];const {id,clientName,company,role,quote,imageUrl,projectId,displayOrder}=p.data;return [{id,clientName,company,role,quote,imageUrl,projectId,displayOrder}];});
  return published.flatMap(r=>{const p=schemas[kind].safeParse({...r.data,id:r.record_id});return p.success?[p.data]:[]});
