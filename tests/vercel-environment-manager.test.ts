@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { safeManifest,compareManifests,prepareImport } from "../server/vercelEnvironmentRoutes.js";
+import { safeManifest,compareManifests,prepareImport,selectReplaceableVariable } from "../server/vercelEnvironmentRoutes.js";
 test("inventory strips provider values, IDs and arbitrary response data",()=>{
   const result=safeManifest({envs:[{key:"API_KEY",type:"sensitive",target:["production"],value:"fake-not-for-export",id:"internal"}],hiddenProductionEnvCount:1});
   assert.deepEqual(result,{rows:[{key:"API_KEY",type:"sensitive",targets:["production"],branchSpecific:false,customEnvironment:false}],hiddenProductionEnvCount:1});
@@ -18,4 +18,12 @@ test("bulk import rejects existing scoped variables, blanks and platform identif
   assert.throws(()=>prepareImport("VERCEL_PROJECT_ID=fake","production",[],true),/reserved/);
   assert.throws(()=>prepareImport("KEY=fake","development",[],true),/production and preview/);
   assert.deepEqual(prepareImport("FLAG=true","preview",[],false),[{key:"FLAG",value:"true",type:"encrypted",target:["preview"]}]);
+});
+
+test("replacement requires the exact destination entry and all its targets",()=>{
+  const payload={envs:[{id:"env_abc",key:"API_KEY",type:"sensitive",target:["production","preview"]}]};
+  assert.equal(selectReplaceableVariable(payload,"API_KEY",["preview","production"]),"env_abc");
+  assert.throws(()=>selectReplaceableVariable(payload,"API_KEY",["production"]),/missing or ambiguous/);
+  assert.throws(()=>selectReplaceableVariable({...payload,hiddenProductionEnvCount:1},"API_KEY",["production","preview"]),/Incomplete/);
+  assert.throws(()=>selectReplaceableVariable({envs:[{...payload.envs[0],gitBranch:"test"}]},"API_KEY",["production","preview"]),/special scope/);
 });
