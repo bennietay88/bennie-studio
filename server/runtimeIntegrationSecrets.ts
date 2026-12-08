@@ -1,5 +1,4 @@
 import type { Application } from "express";
-import Stripe from "stripe";
 
 export const integrationKeys=["STRIPE_SECRET_KEY","STRIPE_WEBHOOK_SECRET","RESEND_WEBHOOK_SECRET","HOSTINGER_MAIL_WEBHOOK_SECRET","RESEND_RECEIVING_API_KEY"] as const;
 export type IntegrationKey=typeof integrationKeys[number];
@@ -22,9 +21,11 @@ export async function resolveIntegrationSecret(db:Store,key:IntegrationKey,env:N
 }
 export function sameStripeAccount(current:string,candidate:string){return /^acct_[A-Za-z0-9]+$/.test(current)&&current===candidate;}
 async function stripeAccount(key:string){
-  const stripe=new Stripe(key,{timeout:8000,maxNetworkRetries:0,apiVersion:"2025-01-27.acacia" as any});
-  const account=await stripe.accounts.retrieve();
-  // Read-only probe, no charges or resource mutations.
+  // Stripe GET /v1/account returns the account associated with the supplied key.
+  const response=await fetch("https://api.stripe.com/v1/account",{headers:{Authorization:"Bearer "+key},redirect:"error",signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw Error("Stripe account probe rejected");
+  const account=await response.json() as {id?:unknown;object?:unknown};
+  if(account.object!=="account"||typeof account.id!=="string"||!/^acct_[A-Za-z0-9]+$/.test(account.id))throw Error("Stripe account identity unavailable");
   return account.id;
 }
 function hasMfa(req:any){
