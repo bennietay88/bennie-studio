@@ -38,7 +38,7 @@ export function classifyBulkFailure(error:unknown):{outcome:BulkOutcome;blockRem
   return {outcome:{delivery:skipped?"skipped":"failed",remark:skipped?remark+" No delivery attempted.":remark,code:code|| (e?"HTTP_"+e.status:"DELIVERY_UNCERTAIN")},blockRemaining};
 }
 export async function submitOutreachRequest(url:string,token:string,body:unknown){
-  const response=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const response=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
   const payload=await response.json().catch(()=>null);
   if(!response.ok||payload?.success!==true)throw new BulkSendError(typeof payload?.error==="string"?payload.error:"Provider did not confirm the send.",response.status,typeof payload?.code==="string"?payload.code:undefined);
 }
