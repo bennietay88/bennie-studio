@@ -67,7 +67,7 @@ export function downloadBulkResults(rows:BulkResultRow[],kind:string){
   const a=document.createElement("a");a.href=url;a.download="outreach-"+kind+"-"+new Date().toISOString().slice(0,10)+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export async function persistBulkRemarks(token:string,rows:BulkResultRow[]){
-  const records=rows.filter(r=>["submitted","failed","skipped"].includes(r.delivery)).map(r=>({prospectId:r.prospectId,requestId:r.requestId,status:r.delivery,remark:(r.remark||r.error||r.reason||"No additional detail.").slice(0,800),code:r.code||null}));
+  const records=rows.filter(r=>["submitted","failed","skipped"].includes(r.delivery)).map(r=>({prospectId:r.prospectId,requestId:r.requestId,status:r.delivery,remark:(r.remark||r.error||r.reason||"No additional detail.").slice(0,800),code:r.code&&/^[A-Z0-9_]{1,80}$/.test(r.code)?r.code:null}));
   const response=await fetch("/api/admin/prospects/bulk-outreach-remarks",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({records})});
   const result=await response.json().catch(()=>null);
   if(!response.ok||result?.saved!==records.length)throw Error("Some remarks could not be saved. Download the batch report to retain all results.");
