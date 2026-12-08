@@ -31,7 +31,7 @@ export default function RuntimeAiSecrets(){
     finally{setBusy(false);setSecret("");setConfirm("");}
   }
   return <Card className="space-y-4 p-6">
-    <div><h2 className="text-xl font-semibold">AI Secrets Vault</h2><p className="text-sm text-muted-foreground">Production-only OpenAI and DeepSeek credentials for customer AI generation and internal AI drafts. Values are encrypted in Supabase Vault and never displayed or exported. Existing Vercel values remain as fallback.</p></div>
+    <div><h2 className="text-xl font-semibold">AI Secrets Vault</h2><p className="text-sm text-muted-foreground">Production-only OpenAI and DeepSeek credentials for customer AI generation, internal AI drafts, funnel strategy and the DeepSeek proxy. Values are encrypted in Supabase Vault and never displayed or exported. Existing Vercel values remain as fallback.</p></div>
     {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}{notice&&<p role="status" className="text-sm text-green-700">{notice}</p>}
     <Button variant="outline" disabled={busy} onClick={()=>void load()}>Refresh status</Button>
     {data&&!data.production&&<p>Vault editing is available only on the production admin dashboard.</p>}

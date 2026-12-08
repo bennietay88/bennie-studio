@@ -15,3 +15,11 @@ test("only explicitly wired runtime settings can be edited",()=>{
   assert.equal(validEmailConfig("reply@example.com"),true);
   assert.equal(validEmailConfig("bad\n@example.com"),false);
 });
+
+test("inventory lists both AI keys and distinguishes Vault from deployment presence",()=>{
+  const rows=inventoryRows({OPENAI_API_KEY:"fake-fallback-value"},{},["DEEPSEEK_API_KEY"]);
+  assert.deepEqual(rows.find(r=>r.key==="DEEPSEEK_API_KEY"),{key:"DEEPSEEK_API_KEY",type:"vault",secret:true,configured:false,managed:true});
+  assert.equal(rows.find(r=>r.key==="OPENAI_API_KEY")?.configured,true);
+  assert.equal(rows.find(r=>r.key==="OPENAI_API_KEY")?.managed,false);
+  assert.equal(JSON.stringify(rows).includes("fake-fallback-value"),false);
+});

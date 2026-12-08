@@ -1,4 +1,4 @@
-import { registerRuntimeAiSecretRoutes } from "../server/runtimeAiSecrets.js";
+import { registerRuntimeAiSecretRoutes, resolveAiSecret } from "../server/runtimeAiSecrets.js";
 import { registerVercelEnvironmentRoutes } from "../server/vercelEnvironmentRoutes.js";
 import { managedEmailConfig, registerEnvironmentManagerRoutes } from "../server/environmentManager.js";
 import { createWebsiteAuditService } from "../server/websiteAuditService.js";
@@ -1883,7 +1883,7 @@ async function startServer() {
       key: (req) => req.user?.id || getClientIp(req),
     }),
     async (req, res) => {
-    const envKey = process.env.DEEPSEEK_API_KEY;
+    const envKey = await resolveAiSecret(supabaseAdmin, "DEEPSEEK_API_KEY");
     
     const isValid = (k: any) => {
       if (!k || typeof k !== "string") return false;
@@ -1897,7 +1897,7 @@ async function startServer() {
       return res.status(400).json({
         error: "DEEPSEEK_CONFIG_ERROR",
         message:
-          "DeepSeek API Key is not configured or is a placeholder. Please add it to your environment or settings.",
+          "DeepSeek API Key is not configured or is a placeholder. Configure it in the AI Secrets Vault or the deployment environment.",
       });
     }
 
