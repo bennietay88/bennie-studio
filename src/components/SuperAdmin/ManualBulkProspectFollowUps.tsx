@@ -1,3 +1,4 @@
+import { executeBulkOutreach, submitOutreachRequest, persistBulkRemarks, downloadBulkResults, BulkSendError, type BulkOutcome } from "../../lib/bulkOutreachResults";
 import { useEffect, useRef, useState } from "react";
 import { ExternalOutreachEvidence, type ExternalEvidenceMap } from "./ExternalOutreachEvidence";
 import { AlertTriangle, Loader2, Mail, Send, ShieldCheck } from "lucide-react";
@@ -13,6 +14,8 @@ type PreviewRow = ManualBulkFollowUpPreview & {
   requestId: string;
   delivery: "ready" | "skipped" | "sending" | "submitted" | "failed";
   error?: string;
+  remark?: string;
+  code?: string;
 };
 
 type Props = {
@@ -102,68 +105,44 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
   const failed = rows.filter((row) => row.delivery === "failed");
 
   const sendSelected = async () => {
-    if (sending || finished || loading || !ready.length || loadError) return;
-    if (dispatchLock.current) return;
+    if (sending || finished || loading || !ready.length || loadError || dispatchLock.current) return;
     dispatchLock.current = true;
     setSending(true);
     const sentIds: string[] = [];
+    const results = new Map<string, PreviewRow>(rows.map(row => [row.prospectId,row]));
+    const record = (row:PreviewRow,outcome:BulkOutcome) => {
+      const updated:PreviewRow={...row,delivery:outcome.delivery,remark:outcome.remark,code:outcome.code,
+        ...(outcome.delivery==="skipped"?{kind:"skip" as const,reason:outcome.remark,error:undefined}:outcome.delivery==="failed"?{error:outcome.remark}:{error:undefined})};
+      results.set(row.prospectId,updated);
+      setRows(current=>current.map(item=>item.prospectId===row.prospectId?updated:item));
+      if(outcome.delivery==="submitted")sentIds.push(row.prospectId);
+    };
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) throw new Error("Admin session expired. Sign in and try again.");
-      // Explicit manual delivery: each request uses the existing authenticated,
-      // stage-verified single-prospect send endpoint. No timer or bulk cron.
-      for (const row of ready) {
-        if (!row.templateId || !row.subject || !row.bodyText) continue;
-        setRows((current) => current.map((item) => item.prospectId === row.prospectId ? { ...item, delivery: "sending" } : item));
-        try {
-          const response = await fetch("/api/admin/prospects/" + encodeURIComponent(row.prospectId) + "/outreach", {
-            method: "POST",
-            headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "send",
-              channel: "email",
-              subject: row.subject,
-              bodyText: row.bodyText,
-              templateId: row.templateId,
-              observation: "",
-              reviewUrl: null,
-              replyToMessageId: null,
-              requestId: row.requestId,
-              recipientEvidence: externalRecords[row.email.trim().toLowerCase()],
-            }),
-          });
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            const failure = new Error(payload.error || "Provider did not confirm the send.") as Error & { status?: number; code?: string };
-            failure.code = payload.code;
-            failure.status = response.status;
-            throw failure;
-          }
-          sentIds.push(row.prospectId);
-          setRows((current) => current.map((item) => item.prospectId === row.prospectId ? { ...item, delivery: "submitted" } : item));
-        } catch (error: any) {
-          const blocked = ["CONTACT_PERMISSION_NOT_VERIFIED", "CONTACT_PERMISSION_CONFIRMATION_REQUIRED", "CONTACT_SUPPRESSED", "CONTACT_CLOSED", "OUTREACH_FOLLOW_UP_STAGE_NOT_DUE"].includes(error?.code);
-          setRows((current) => current.map((item) => item.prospectId === row.prospectId
-            ? blocked ? { ...item, kind: "skip", delivery: "skipped", reason: (error?.message || "Recipient is not eligible.") + " No email attempted.", error: undefined }
-              : { ...item, delivery: "failed", error: error?.message || "Delivery failed. Verify with the email provider before trying again." } : item));
-          if (error?.status === 429 || error?.status === 503 || error?.status === 401 || error?.status === 403) {
-            setRows(current => current.map(item => item.delivery === "ready" ? { ...item, kind: "skip", delivery: "skipped", reason: "Not attempted: batch stopped after a shared service, authorization, or rate-limit error." } : item));
-            setLoadError("Sending stopped: " + (error?.message || "Shared service error.") + " Remaining messages were not attempted.");
-            break;
-          }
-        }
+      if (!session?.access_token) {
+        for(const row of ready)record(row,{delivery:"skipped",code:"SESSION_EXPIRED",remark:"Not attempted — admin session expired. Sign in again."});
+        setLoadError("Session expired. Download the report; remarks could not be saved without authorization.");
+        return;
       }
-      setFinished(true);
-      if (sentIds.length) onCompleted(sentIds);
-      if (sentIds.length) toast.info(`${sentIds.length} email(s) submitted. Check individual delivery status.`);
-      else toast.warning("No emails submitted. Review the individual results.");
-    } catch (error: any) {
-      setLoadError(error?.message || "Sending stopped. Verify delivery before retrying.");
-      // Do not re-attempt messages with uncertain provider acceptance.
-      setFinished(true);
-      if (sentIds.length) onCompleted(sentIds);
+      await executeBulkOutreach(ready,async row=>{
+        if (!row.templateId || !row.subject || !row.bodyText) throw new BulkSendError("Draft is incomplete.",400,"OUTREACH_PLACEHOLDER_UNRESOLVED");
+        await submitOutreachRequest("/api/admin/prospects/" + encodeURIComponent(row.prospectId) + "/outreach",session.access_token,{
+          action:"send",channel:"email",subject:row.subject,bodyText:row.bodyText,
+          templateId:row.templateId,observation:"",
+          reviewUrl:null,replyToMessageId:null,requestId:row.requestId,
+          recipientEvidence:externalRecords[row.email.trim().toLowerCase()],
+        });
+      },row=>setRows(current=>current.map(item=>item.prospectId===row.prospectId?{...item,delivery:"sending"}:item)),record);
+      try{await persistBulkRemarks(session.access_token,[...results.values()]);}
+      catch(error){setLoadError(error instanceof Error?error.message:"Remarks could not be saved. Download the result report.");}
+      toast.info(sentIds.length+" of "+rows.length+" recipients submitted. Review remarks for failed and skipped recipients.");
+    } catch(error) {
+      for(const row of ready)if(results.get(row.prospectId)?.delivery==="ready")record(row,{delivery:"skipped",code:"BATCH_INTERRUPTED",remark:"Not attempted — batch could not complete. Verify authorization or connectivity."});
+      setLoadError("Batch processing was interrupted. Download the report and verify uncertain delivery before retrying.");
     } finally {
-      dispatchLock.current = false;
+      setFinished(true);
+      onCompleted(sentIds);
+      dispatchLock.current=false;
       setSending(false);
     }
   };
@@ -210,8 +189,8 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
                           <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-6 text-slate-700">{row.bodyText}</pre>
                         </div>
                       </details>
-                    ) : <p className="mt-2 text-xs leading-5 text-slate-600">{row.reason}</p>}
-                    {row.error && <p className="mt-2 text-xs font-medium text-rose-800">{row.error} Do not resend until the provider delivery is checked.</p>}
+                    ) : <p className="mt-2 text-xs leading-5 text-slate-600">Remarks: {row.reason}</p>}
+                    {row.error && <p className="mt-2 text-xs font-medium text-rose-800">Remarks: {row.error} Do not resend until the provider delivery is checked.</p>}
                   </div>
                 ))}
               </div>
@@ -220,6 +199,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
           {finished && <div role="status" className="flex gap-2 rounded-xl bg-indigo-50 p-4 text-sm text-indigo-900"><ShieldCheck className="h-5 w-5 shrink-0" /> Processing finished. Submitted means the provider accepted the request, not that inbox delivery is confirmed. Review failed or uncertain deliveries before any retry.</div>}
         </div>
         <DialogFooter className="!mx-0 !mb-0 shrink-0 gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
+          {finished && <Button variant="outline" onClick={()=>downloadBulkResults(rows,"follow-ups")}>Download batch results CSV</Button>}
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={sending}>{finished ? "Close" : "Cancel"}</Button>
           {!finished && <Button onClick={() => void sendSelected()} disabled={loading || sending || !ready.length || !!loadError} className="bg-indigo-600 text-white hover:bg-indigo-700">
             {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
