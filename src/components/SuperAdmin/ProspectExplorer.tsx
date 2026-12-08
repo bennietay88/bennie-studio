@@ -352,7 +352,7 @@ export function ProspectExplorer() {
       setLoading(true);
       const crossTableFilter = emailFilter === "issues" || emailFilter === "suppressed";
       const emailSelect = emailFilter !== "all" && emailFilter !== "suppressed" ? ",emailIssue:sales_messages!sales_messages_prospect_id_fkey(id)" : "";
-      let query = applyProspectStageEvidence(supabase.from("prospects").select(PROSPECT_STAGE_SELECT + ",outreach_last_bulk_remark,outreach_last_bulk_status,outreach_last_bulk_remark_at" + emailSelect, crossTableFilter ? {} : { count: "exact" }));
+      let query = applyProspectStageEvidence(supabase.from("prospects").select(PROSPECT_STAGE_SELECT + emailSelect, crossTableFilter ? {} : { count: "exact" }));
       query = applyProspectEmailEvidence(filterProspectStage(query, quickFilter), emailFilter);
       const safeSearch = debouncedSearchQuery.replace(/[,%()]/g, " ").trim();
       if (safeSearch) {
