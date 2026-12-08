@@ -138,7 +138,7 @@ export async function verifyHostingerSmtp(env: NodeJS.ProcessEnv = process.env):
 }
 
 export function classifyResendSendError(error: unknown): {
-  category: "quota" | "throttled" | "sender" | "authentication" | "provider";
+  category: "quota" | "throttled" | "sender" | "authentication" | "recipient" | "provider";
   status: number;
   code: string;
 } {
@@ -148,6 +148,7 @@ export function classifyResendSendError(error: unknown): {
   const category = status === 429 || /rate_limit|throttl/.test(code) ? "throttled"
     : /quota|limit_exceeded|daily_limit/.test(code) ? "quota"
     : status === 401 || /auth|invalid_api_key/.test(code) ? "authentication"
+    : /^(invalid_recipient|recipient_not_found|invalid_email|recipient_rejected)$/.test(code) ? "recipient"
     : status === 403 || /domain|sender|not_verified/.test(code) ? "sender"
     : "provider";
   return { category, status, code };
