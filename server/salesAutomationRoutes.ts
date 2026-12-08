@@ -12,9 +12,9 @@ import type { ProspectEmailTemplateKey, ProspectEmailOverrides } from "../src/li
 import { processDueFunnelWorkflowRuns } from "../server/funnelAutomation.js";
 import { processFunnelTriggerQueue } from "../server/funnelTriggerQueue.js";
 type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean};
-export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED}:Deps){
+export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,rateLimit,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED}:Deps){
   // Store operator-reported bulk outcomes separately from provider receipts and outreach status.
-  app.post("/api/admin/prospects/bulk-outreach-remarks", authenticate, async (req:any,res) => {
+  app.post("/api/admin/prospects/bulk-outreach-remarks", authenticate, rateLimit({windowMs:60000,max:20,keyPrefix:"bulk-outreach-remarks",key:req=>req.user?.id||"unknown"}), async (req:any,res) => {
     try {
       if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
       const body=validateBody(z.object({records:z.array(z.object({prospectId:UUID_SCHEMA,requestId:UUID_SCHEMA,status:z.enum(["submitted","failed","skipped"]),remark:z.string().trim().min(1).max(800),code:z.string().regex(/^[A-Z0-9_]{1,80}$/).nullable()})).min(1).max(25)}),req,res);
@@ -22,11 +22,13 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       if(new Set(body.records.map(r=>r.prospectId)).size!==body.records.length)return res.status(400).json({error:"Duplicate prospect in batch results"});
       let saved=0;
       const now=new Date().toISOString();
-      for(const record of body.records){
-        try{
-          const {data,error}=await supabaseAdmin.from("prospects").update({outreach_last_bulk_remark:record.remark,outreach_last_bulk_status:record.status,outreach_last_bulk_remark_at:now}).eq("id",record.prospectId).select("id").maybeSingle();
-          if(!error&&data)saved++;
-        }catch{/* Continue recording other rows; no message status is modified. */}
+      for(let offset=0;offset<body.records.length;offset+=5){
+        await Promise.all(body.records.slice(offset,offset+5).map(async record=>{
+          try{
+            const {data,error}=await supabaseAdmin.from("prospects").update({outreach_last_bulk_remark:record.remark,outreach_last_bulk_status:record.status,outreach_last_bulk_remark_at:now}).eq("id",record.prospectId).is("deleted_at",null).is("archived_at",null).select("id").maybeSingle();
+            if(!error&&data)saved++;
+          }catch{/* Continue recording other rows; no message status is modified. */}
+        }));
       }
       return res.status(saved===body.records.length?200:207).json({saved,total:body.records.length});
     }catch{return res.status(503).json({error:"Batch remarks could not be saved."});}
