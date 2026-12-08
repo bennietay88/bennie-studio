@@ -32,6 +32,7 @@ import { registerTeamMemberRoutes } from "../server/teamMemberRoutes.js";
 import { registerSalesInboxRoutes } from "../server/salesInboxRoutes.js";
 import { registerSalesTaskRoutes } from "../server/salesTaskRoutes.js";
 import { registerPlatformSiteCmsRoutes } from "../server/platformSiteCmsRoutes.js";
+import { registerPortfolioCmsRoutes } from "../server/portfolioCms/routes.js";
 import { registerStudioShowcaseRoutes } from "../server/studioShowcaseRoutes.js";
 import { registerPublicSiteConfigRoutes } from "../server/publicSiteConfigRoutes.js";
 import { registerPublicCommercialRoutes } from "../server/publicCommercialRoutes.js";
@@ -2374,6 +2375,7 @@ async function startServer() {
   registerStudioShowcaseRoutes(app, { supabaseAdmin, authenticate, superAdminOnly, rateLimit, validateBody });
 
   registerPlatformSiteCmsRoutes(app, { supabaseAdmin, authenticate, superAdminOnly, rateLimit, validateBody });
+  registerPortfolioCmsRoutes(app,{supabaseAdmin,authenticate,superAdminOnly,rateLimit});
 
   registerWebsiteRevisionRoutes({ app, authenticate, uuidSchema: UUID_SCHEMA, supabaseAdmin, assertBusinessRoleAccess, handleAccessError });
 
