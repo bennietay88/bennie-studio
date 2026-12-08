@@ -50,6 +50,19 @@ export function prepareImport(text:string, target:Target, existing:EnvRow[], pro
     return {key,value:parsed[key],type:protect?"sensitive":"encrypted",target:[target]};
   });
 }
+export function selectReplaceableVariable(payload:unknown,key:string,targets:Target[]) {
+  if(!validKey.test(key)||platformKey.test(key)||!targets.length)throw new Error("Invalid or reserved variable name.");
+  const raw=(payload as any)?.envs;
+  if(!Array.isArray(raw))throw new Error("Invalid Vercel inventory response.");
+  const manifest=safeManifest(payload);
+  if(manifest.hiddenProductionEnvCount>0)throw new Error("Incomplete inventory.");
+  const exact=(a:string[],b:string[])=>[...new Set(a)].sort().join(",")===[...new Set(b)].sort().join(",");
+  const matching=raw.filter((row:any)=>row?.key===key&&exact(Array.isArray(row.target)?row.target:[row.target],targets));
+  if(matching.length!==1)throw new Error("Variable is missing or ambiguous. Rescan.");
+  const row=matching[0];
+  if(row.gitBranch||row.customEnvironmentIds?.length||row.type==="system"||!["encrypted","plain","sensitive","secret","config"].includes(row.type)||!identifier.safeParse(row.id).success)throw new Error("Variable has a protected or special scope. Use Vercel directly.");
+  return row.id as string;
+}
 function connectionUrl(connection:Connection, version:string, suffix:string, query:Record<string,string>={}) {
   const url=new URL("https://api.vercel.com/"+version+"/projects/"+encodeURIComponent(connection.projectId)+"/env"+suffix);
   if(connection.teamId)url.searchParams.set("teamId",connection.teamId);
@@ -113,6 +126,29 @@ export function registerVercelEnvironmentRoutes(app:Application,{authenticate,su
     } catch {
       // A network failure after submission is ambiguous. Never retry automatically.
       return res.status(502).json({error:"Vercel import result could not be verified. Rescan the destination before retrying; some entries may have been created."});
+    }
+  });
+  app.post(prefix+"/replace",authenticate,superAdminOnly,guard,async(req:any,res:any)=>{
+    res.set("Cache-Control","private, no-store");
+    if(process.env.VERCEL_ENV!=="production"||!hasMfa(req))return res.status(403).json({error:"A production super-admin session with MFA (AAL2) is required to replace Vercel variables."});
+    const schema=z.object({connection:connectionSchema,key:z.string().regex(validKey),targets:z.array(targetSchema).min(1).max(3),secretValue:z.string().min(1).max(24000),confirmProject:identifier,confirmKey:z.string().regex(validKey)});
+    const body=schema.safeParse(req.body);
+    if(!body.success||body.data.confirmProject!==body.data.connection.projectId||body.data.confirmKey!==body.data.key)return res.status(400).json({error:"Explicitly confirm both the project ID and variable name."});
+    const {connection,key,targets,secretValue}=body.data;
+    if(Buffer.byteLength(secretValue,"utf8")>24000)return res.status(400).json({error:"Value exceeds the size limit."});
+    let id:string;
+    try {
+      const response=await callVercel(connection,"v9","",{decrypt:"false"});
+      id=selectReplaceableVariable(await response.json(),key,targets);
+    } catch {return res.status(409).json({error:"Unable to match the exact variable and scope. Rescan the destination or use Vercel directly. No replacement was submitted."});}
+    try {
+      await callVercel(connection,"v9","/"+encodeURIComponent(id),{}, {method:"PATCH",body:JSON.stringify({value:secretValue})});
+      const after=await loadManifest(connection);
+      const present=after.rows.some(row=>row.key===key&&targets.every(t=>row.targets.includes(t)));
+      structuredLog("info","vercel_env_replace",{actor:req.user.id,projectId:connection.projectId,key,targets,metadataVerified:present});
+      return res.json({accepted:true,metadataVerified:present,redeployRequired:true});
+    } catch {
+      return res.status(502).json({error:"The replacement result could not be verified. Check the Vercel project before retrying."});
     }
   });
 }
