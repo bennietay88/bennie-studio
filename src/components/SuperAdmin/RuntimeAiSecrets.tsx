@@ -24,9 +24,9 @@ export default function RuntimeAiSecrets(){
   async function load(){setBusy(true);setError("");try{setData(await request());}catch(e){setError(e instanceof Error?e.message:"Registry unavailable.");}finally{setBusy(false);}}
   useEffect(()=>{void load();},[]);
   const row=data?.rows.find(r=>r.key===key);
-  async function save(action:"save"|"adopt"|"reset"){
+  async function save(action:"save"|"adopt"|"reset"|"activate"|"verify"){
     setBusy(true);setError("");setNotice("");
-    try{await request("/"+encodeURIComponent(key),{method:"PUT",body:JSON.stringify({action,confirmKey:confirm,...(action==="save"?{secret}:{})})});setNotice("Credential configuration saved. Provider calls in the migrated routes use the new source without a deployment.");await load();}
+    try{await request("/"+encodeURIComponent(key),{method:"PUT",body:JSON.stringify({action,confirmKey:confirm,...(action==="save"?{secret}:{})})});setNotice(action==="verify"?"Provider accepted a read-only model-list request. Full generation still needs a workflow test.":"Credential configuration saved. Provider calls in the migrated routes use the new source without a deployment.");await load();}
     catch(e){setError(e instanceof Error?e.message:"Credential update failed.");}
     finally{setBusy(false);setSecret("");setConfirm("");}
   }
@@ -41,7 +41,7 @@ export default function RuntimeAiSecrets(){
       {row&&<div className="space-y-2"><p className="text-xs text-muted-foreground">A production MFA session is required. Adopting copies the current deployment value server-side without revealing it. Reset disables Vault use but retains the encrypted record.</p>
         <label className="block text-xs">Replacement value<Input type="password" autoComplete="off" value={secret} disabled={busy} onChange={e=>setSecret(e.target.value)}/></label>
         <label className="block text-xs">Confirm credential name<Input value={confirm} disabled={busy} onChange={e=>setConfirm(e.target.value)}/></label>
-        <div className="flex flex-wrap gap-2"><Button disabled={busy||confirm!==key||!secret} onClick={()=>void save("save")}>Save or rotate</Button><Button variant="outline" disabled={busy||confirm!==key||!row.fallbackConfigured} onClick={()=>void save("adopt")}>Adopt existing Vercel value</Button><Button variant="outline" disabled={busy||confirm!==key||!row.enabled||!row.fallbackConfigured} onClick={()=>void save("reset")}>Use deployment fallback</Button></div>
+        <div className="flex flex-wrap gap-2"><Button disabled={busy||confirm!==key||!secret} onClick={()=>void save("save")}>Save or rotate</Button><Button variant="outline" disabled={busy||confirm!==key||!row.fallbackConfigured} onClick={()=>void save("adopt")}>Adopt existing Vercel value</Button><Button variant="outline" disabled={busy||confirm!==key||!row.enabled||!row.fallbackConfigured} onClick={()=>void save("reset")}>Use deployment fallback</Button><Button variant="outline" disabled={busy||confirm!==key||!row.stored||row.enabled} onClick={()=>void save("activate")}>Verify and activate restored key</Button><Button variant="outline" disabled={busy||confirm!==key||(!row.enabled&&!row.fallbackConfigured)} onClick={()=>void save("verify")}>Test provider access</Button></div>
       </div>}
     </>}
   </Card>;
