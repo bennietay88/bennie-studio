@@ -57,7 +57,7 @@ export function registerCommercialReleaseRoutes(deps: Dependencies) {
     async (req: any, res: any) => {
       const body = validateBody(
         z.object({
-          id: z.enum(["conversion-sprint", "website-care", "agency-partner"]),
+          id: z.enum(["conversion-sprint", "website-care", "agency-partner", "custom-wordpress"]),
           enabled: z.boolean(),
           terms: z.string().trim().min(20).max(3000),
           confirmation: z.literal("APPROVE COMMERCIAL PILOT"),

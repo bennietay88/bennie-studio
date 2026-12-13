@@ -37,7 +37,8 @@ test("verified catalogue price and bounded diagnostics",()=>{
  assert.equal(verifiedProposalTerms(price)?.dueToday,158);
  assert.equal(verifiedProposalTerms({...price,recurringConfigStatus:"draft"}),null);
  assert.equal(checkoutFailureCategory(429),"rate_limited");
- assert.equal(COMMERCIAL_PILOTS.length,3);
+ assert.equal(COMMERCIAL_PILOTS.length,4);
+ assert.equal(COMMERCIAL_PILOTS.find(p=>p.id==='custom-wordpress')?.billing,'one_time');
 });
 
 import {signPilotRelease,readPilotRelease} from "../server/commercialPilotControls";
