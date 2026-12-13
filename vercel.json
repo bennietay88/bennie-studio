@@ -127,6 +127,11 @@
       "continue": true
     },
     {
+      "src": "^/portfolio/demo(?:/.*)?$",
+      "headers": {"X-Robots-Tag": "noindex, follow"},
+      "continue": true
+    },
+    {
       "src": "^/preview/(?:template|prospect)(?:/.*)?$",
       "headers": {
         "X-Robots-Tag": "noindex, nofollow"

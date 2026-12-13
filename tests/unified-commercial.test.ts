@@ -30,3 +30,7 @@ test("custom project purchase still uses the existing secure engine and publishe
  assert.match(code,/Independent design concept, not a commissioned client project/);
  assert.doesNotMatch(code,/service_role|STRIPE_SECRET_KEY|dangerouslySetInnerHTML/);
 });
+
+import {portfolioArtwork} from "../scripts/unified-portfolio-artwork";
+import {ACTIVE_DEMO_IDS,DEMO_PAGES} from "../src/portfolio-native/data/flagshipSelection";
+test("all original covers and demo photos are valid local WebP assets",()=>{const assets=portfolioArtwork();assert.equal(assets.size,31);for(const s of WORK_SAMPLES)assert.ok(assets.has("/portfolio-artwork/covers/"+s.id+"-cover.webp"));for(const id of ACTIVE_DEMO_IDS){assert.ok(DEMO_PAGES[id].length>=3);assert.equal(publicRouteKind("/portfolio/demo/"+id),"portfolio-demo");}});

@@ -56,6 +56,8 @@ const loadPublicMarketingPages = () => import("./components/PublicMarketingPages
 const PublicMarketingPages = lazy(loadPublicMarketingPages);
 const PublicPortfolioPage = PublicMarketingPages;
 const loadUnifiedCommercial = () => import("./components/UnifiedCommercialPages");
+const loadNativePortfolioDemo = () => import("./portfolio-native/NativePortfolioDemo");
+const NativePortfolioDemo=lazy(loadNativePortfolioDemo);
 const UnifiedPortfolio = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolio})));
 const UnifiedPortfolioStudy = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolioStudy})));
 const UnifiedPortfolioProject = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolioProject})));
@@ -334,6 +336,7 @@ const publicLoaders:Record<NonNullable<ReturnType<typeof publicRouteKind>>,()=>P
   marketing:loadPublicMarketingPages,
   portfolio:loadPublicMarketingPages,
   unified:loadUnifiedCommercial,
+  "portfolio-demo":loadNativePortfolioDemo,
 };
 function PublicNavigationPrefetch(){
   const {pathname}=useLocation();
@@ -652,6 +655,7 @@ export default function App() {
               <Route path="/portfolio/client-work" element={<Navigate to="/portfolio" replace />} />
               <Route path="/portfolio/studies/:slug" element={<UnifiedPortfolioStudy />} />
               <Route path="/portfolio/project/:id" element={<UnifiedPortfolioProject />} />
+              <Route path="/portfolio/demo/:slug/:view?" element={<NativePortfolioDemo />} />
               <Route path="/custom-websites" element={<CustomWebsiteServices />} />
               <Route path="/services" element={<PublicMarketingPages />} />
               <Route path="/about" element={<PublicMarketingPages />} />
