@@ -48,7 +48,7 @@ test.describe("Bennie Studio design-system master QA", () => {
   test("shared navigation exposes the five primary links and footer navigation", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/services");
-    for (const label of ["Services","Website Examples","Pricing","How it works","About"]) {
+    for (const label of ["Services","Portfolio","Pricing","Custom Websites","About"]) {
       await expect(page.locator("nav[aria-label='Main navigation']").getByRole("link", { name: label, exact: true })).toHaveCount(1);
     }
     await expect(page.getByRole("link",{name:"Client login",exact:true}).first()).toBeVisible();
