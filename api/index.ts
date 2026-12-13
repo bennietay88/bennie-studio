@@ -887,7 +887,7 @@ async function startServer() {
     }
   };
 
-  registerBusinessOSRoutes(app,{authenticate,superAdminOnly});
+  registerBusinessOSRoutes(app,{authenticate,superAdminOnly,supabaseAdmin});
   registerEnvironmentManagerRoutes(app, { authenticate, superAdminOnly, supabaseAdmin });
   registerVercelEnvironmentRoutes(app, { authenticate, superAdminOnly, rateLimit });
   registerRuntimeAiSecretRoutes(app, { authenticate, superAdminOnly, supabaseAdmin, rateLimit });

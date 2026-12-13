@@ -1,14 +1,17 @@
 import type {Express,Request as ExpressRequest,Response as ExpressResponse,RequestHandler} from "express";
 import {getDb} from "./db";
 import type {Owner} from "./access";
-import * as home from "./home";
+import {z} from "zod";
+import {sameOrigin} from "./access";
+import type {SupabaseClient} from "@supabase/supabase-js";
+const homeInput=z.discriminatedUnion("action",[z.object({action:z.literal("queue"),businessId:z.string().uuid().nullable(),instruction:z.string().trim().min(1).max(8000)}),z.object({action:z.literal("cancel"),id:z.string().uuid()}),z.object({action:z.literal("retry"),id:z.string().uuid()}),z.object({action:z.literal("updateBusiness"),id:z.string().uuid(),objective:z.string().trim().min(1).max(500),monthlyTarget:z.number().nonnegative().max(100000000).nullable()})]);
 import * as analytics from "./analytics";
 import * as growth from "./growth";
 import * as operations from "./operations";
 import * as daily from "./daily";
 import * as execution from "./execution";
 import * as worker from "./worker";
-type VerifiedRequest=ExpressRequest & {user?:{email?:string}};
+type VerifiedRequest=ExpressRequest & {user?:{email?:string;id?:string}};
 type Handler=(request:Request,owner:Owner)=>Promise<Response>;
 function requestFrom(req:ExpressRequest){
  const origin=process.env.NODE_ENV==="production"?"https://app.bennietay.com":req.protocol+"://"+req.get("host");
@@ -16,7 +19,7 @@ function requestFrom(req:ExpressRequest){
  return new Request(new URL(req.originalUrl,origin),{method:req.method,headers,...(req.method==="POST"?{body:JSON.stringify(req.body??{})}:{})});
 }
 async function respond(res:ExpressResponse,response:Response){res.setHeader("Cache-Control","private, no-store");res.status(response.status).json(await response.json());}
-export function registerBusinessOSRoutes(app:Express,{authenticate,superAdminOnly}:{authenticate:RequestHandler;superAdminOnly:RequestHandler}){
+export function registerBusinessOSRoutes(app:Express,{authenticate,superAdminOnly,supabaseAdmin}:{authenticate:RequestHandler;superAdminOnly:RequestHandler;supabaseAdmin:SupabaseClient}){
  const attach=(route:string,module:{GET:Handler;POST?:Handler})=>{
   const handler=(method:"GET"|"POST"):RequestHandler=>async(req:VerifiedRequest,res)=>{
    try{
@@ -31,6 +34,8 @@ export function registerBusinessOSRoutes(app:Express,{authenticate,superAdminOnl
   app.get(route,authenticate,superAdminOnly,handler("GET"));
   if(module.POST)app.post(route,authenticate,superAdminOnly,handler("POST"));
  };
- attach("/api/businessos",home);attach("/api/businessos/analytics",analytics);attach("/api/businessos/growth",growth);attach("/api/businessos/operations",operations);attach("/api/businessos/daily",daily);attach("/api/businessos/execution",execution);
+ const nativeHome:RequestHandler=async(req:VerifiedRequest,res)=>{res.setHeader("Cache-Control","private, no-store");try{if(!req.user?.id)return res.status(403).json({error:"Owner access required."});let action=null;if(req.method==="POST"){if(!sameOrigin(requestFrom(req)))return res.status(403).json({error:"Invalid origin."});const parsed=homeInput.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:"Invalid request."});action=parsed.data;}const {data,error}=await supabaseAdmin.rpc("studio_businessos_home",{p_owner:req.user.id,p_action:action});if(error||!data)return res.status(503).json({error:"Business OS unavailable."});return res.status(data.status).json(data.body);}catch{return res.status(503).json({error:"Business OS unavailable."});}};
+ app.get("/api/businessos",authenticate,superAdminOnly,nativeHome);app.post("/api/businessos",authenticate,superAdminOnly,nativeHome);
+attach("/api/businessos/analytics",analytics);attach("/api/businessos/growth",growth);attach("/api/businessos/operations",operations);attach("/api/businessos/daily",daily);attach("/api/businessos/execution",execution);
  app.post("/api/businessos/worker",async(req,res)=>{try{await respond(res,await worker.POST(requestFrom(req)));}catch{res.status(503).json({error:"Worker unavailable."});}});
 }

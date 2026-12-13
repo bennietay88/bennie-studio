@@ -128,6 +128,7 @@ function ScrollToTop() {
 }
 
 const PRIVATE_ROUTE_PREFIXES = [
+  "/businessos",
   "/admin",
   "/dashboard",
   "/login",
@@ -148,7 +149,7 @@ const PRIVATE_ROUTE_PREFIXES = [
 function RouteEnhancers() {
   const { pathname } = useLocation();
   const privateAppPrefixes = [
-    "/admin", "/dashboard", "/login", "/signup", "/forgot-password",
+    "/businessos", "/admin", "/dashboard", "/login", "/signup", "/forgot-password",
     "/reset-password", "/checkout", "/affiliate",
   ];
   if (pathname.startsWith("/design-lab/preview/")) return null;
