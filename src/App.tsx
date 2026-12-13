@@ -57,7 +57,7 @@ const PublicMarketingPages = lazy(loadPublicMarketingPages);
 const PublicPortfolioPage = PublicMarketingPages;
 const loadUnifiedCommercial = () => import("./components/UnifiedCommercialPages");
 const loadNativePortfolioDemo = () => import("./portfolio-native/NativePortfolioDemo");
-const BusinessOSRoutes=lazy(()=>import("./businessos/BusinessOSRoutes"));
+const BusinessOSRoute=lazy(()=>import("./components/PrivateDashboardRoutes").then(m=>({default:m.BusinessOSRoute})));
 const NativePortfolioDemo=lazy(loadNativePortfolioDemo);
 const UnifiedPortfolio = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolio})));
 const UnifiedPortfolioStudy = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolioStudy})));
@@ -734,7 +734,7 @@ export default function App() {
 
               <Route path="/dashboard/*" element={<CustomerDashboardRoute />} />
               <Route path="/admin/*" element={<AdminDashboardRoute />} />
-              <Route path="/businessos/*" element={<ProtectedRoute allowedRoles={["super_admin"]}><BusinessOSRoutes/></ProtectedRoute>} />
+              <Route path="/businessos/*" element={<BusinessOSRoute />} />
 
               <Route path="*" element={<PublicNotFoundPage />} />
               </Routes>
