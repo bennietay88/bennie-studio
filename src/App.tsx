@@ -55,6 +55,11 @@ const ComparisonGuidePage = lazy(loadComparisonGuidePage);
 const loadPublicMarketingPages = () => import("./components/PublicMarketingPages");
 const PublicMarketingPages = lazy(loadPublicMarketingPages);
 const PublicPortfolioPage = PublicMarketingPages;
+const loadUnifiedCommercial = () => import("./components/UnifiedCommercialPages");
+const UnifiedPortfolio = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolio})));
+const UnifiedPortfolioStudy = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolioStudy})));
+const UnifiedPortfolioProject = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolioProject})));
+const CustomWebsiteServices = lazy(() => loadUnifiedCommercial().then(m => ({default:m.CustomWebsiteServices})));
 const loadStudioCaseStudyDetail = () => import("./components/StudioCaseStudyDetail");
 const StudioCaseStudyDetail = lazy(loadStudioCaseStudyDetail);
 const loadStudioShowcaseLivePreview = () => import("./components/StudioShowcasePreviewRouter");
@@ -328,6 +333,7 @@ const publicLoaders:Record<NonNullable<ReturnType<typeof publicRouteKind>>,()=>P
   "book":loadBookDemo,
   marketing:loadPublicMarketingPages,
   portfolio:loadPublicMarketingPages,
+  unified:loadUnifiedCommercial,
 };
 function PublicNavigationPrefetch(){
   const {pathname}=useLocation();
@@ -642,7 +648,11 @@ export default function App() {
               <Route path="/website-subscription-service/:market" element={<Navigate to="/website-subscription-service" replace />} />
               <Route path="/managed-website-vs-diy" element={<ComparisonGuidePage kind="diy" />} />
               <Route path="/managed-website-vs-agency" element={<ComparisonGuidePage kind="agency" />} />
-              <Route path="/portfolio" element={<Navigate to="/examples" replace />} />
+              <Route path="/portfolio" element={<UnifiedPortfolio />} />
+              <Route path="/portfolio/client-work" element={<Navigate to="/portfolio" replace />} />
+              <Route path="/portfolio/studies/:slug" element={<UnifiedPortfolioStudy />} />
+              <Route path="/portfolio/project/:id" element={<UnifiedPortfolioProject />} />
+              <Route path="/custom-websites" element={<CustomWebsiteServices />} />
               <Route path="/services" element={<PublicMarketingPages />} />
               <Route path="/about" element={<PublicMarketingPages />} />
               <Route path="/resources" element={<PublicMarketingPages />} />
