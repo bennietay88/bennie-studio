@@ -57,6 +57,7 @@ const PublicMarketingPages = lazy(loadPublicMarketingPages);
 const PublicPortfolioPage = PublicMarketingPages;
 const loadUnifiedCommercial = () => import("./components/UnifiedCommercialPages");
 const loadNativePortfolioDemo = () => import("./portfolio-native/NativePortfolioDemo");
+const BusinessOSRoutes=lazy(()=>import("./businessos/BusinessOSRoutes"));
 const NativePortfolioDemo=lazy(loadNativePortfolioDemo);
 const UnifiedPortfolio = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolio})));
 const UnifiedPortfolioStudy = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolioStudy})));
@@ -403,10 +404,10 @@ function PublicRouteFallback(){
 function RouteRobotsMeta() {
   const { pathname } = useLocation();
   const privateRoute =
-    /^\/(admin|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile)(\/|$)/.test(pathname) ||
+    /^\/(admin|businessos|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile)(\/|$)/.test(pathname) ||
     /^\/(manage-call|proposal|preview\/(?:template|prospect)|w)(\/|$)/.test(pathname) ||
     /^\/affiliate\/(login|signup)(\/|$)/.test(pathname);
-  const illustrativePreview = /^\/case-studies\/showcase\/[^/]+\/preview(?:\/|$)/.test(pathname);
+  const illustrativePreview = /^\/case-studies\/showcase\/[^/]+\/preview(?:\/|$)/.test(pathname) || /^\/portfolio\/demo(?:\/|$)/.test(pathname);
   const host = window.location.hostname.toLowerCase();
   const isVercelPreview = host.endsWith(".vercel.app");
   const robots = privateRoute
@@ -733,6 +734,7 @@ export default function App() {
 
               <Route path="/dashboard/*" element={<CustomerDashboardRoute />} />
               <Route path="/admin/*" element={<AdminDashboardRoute />} />
+              <Route path="/businessos/*" element={<ProtectedRoute allowedRoles={["super_admin"]}><BusinessOSRoutes/></ProtectedRoute>} />
 
               <Route path="*" element={<PublicNotFoundPage />} />
               </Routes>

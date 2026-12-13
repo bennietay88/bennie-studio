@@ -120,7 +120,7 @@
   ],
   "routes": [
     {
-      "src": "^/(review|p|admin|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile|manage-call|proposal|w)(?:/.*)?$",
+      "src": "^/(review|p|admin|businessos|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile|manage-call|proposal|w)(?:/.*)?$",
       "headers": {
         "X-Robots-Tag": "noindex, nofollow"
       },
