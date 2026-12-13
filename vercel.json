@@ -161,6 +161,14 @@
       "dest": "/resources/$1/index.html"
     },
     {
+      "src": "^/(portfolio|custom-websites)/?$",
+      "dest": "/$1/index.html"
+    },
+    {
+      "src": "^/portfolio/studies/(renovation-consultation-funnel|professional-service-consultation-funnel|clinic-booking-funnel|form-and-field-architecture|ledgerline-advisory|solace-physiotherapy|citrine-neighbourhood-cafe|northstar-learning-academy|kinfolk-property-group|arcana-creative-agency|aurelia-skin-studio|harbor-law-partners|the-willow-house|forge-industrial-solutions|bloom-and-root-florist|peak-performance-studio|vaultcloud-saas|copperline-automotive|little-makers-lab|terra-landscape-works)/?$",
+      "dest": "/portfolio/studies/$1/index.html"
+    },
+    {
       "src": "^/portfolio/sample/dental/?$",
       "dest": "/portfolio/sample/dental/index.html"
     },
