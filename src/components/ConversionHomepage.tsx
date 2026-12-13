@@ -17,13 +17,14 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
       <section className="c26-hero sfn-hero" aria-labelledby="c26-title">
         <div className="c26-hero-grid brand-shell">
           <div className="c26-hero-copy">
-            <p className="sfn-hero-eyebrow"><span className="sfn-hero-dot" aria-hidden="true"/> INDEPENDENT DIGITAL DESIGN & WEBSITE CARE</p>
-            <h1 id="c26-title">Websites that <em>earn trust.</em></h1>
-            <p className="c26-intro">We design, build, host and maintain your website. Look professional, make enquiries easier and focus on your business.</p>
+            <p className="sfn-hero-eyebrow"><span className="sfn-hero-dot" aria-hidden="true"/> MANAGED WEBSITES FOR SERVICE BUSINESSES</p>
+            <h1 id="c26-title">Make it easier for customers to <em>enquire.</em></h1>
+            <p className="c26-intro">We build and look after websites for service businesses. Show customers what you do, earn their trust and give them a clear way to request a quote or book an appointment.</p>
             <div className="c26-actions">
               <button type="button" className="c26-button c26-button-blue" onClick={() => onCta("/generate-preview", "Homepage editorial primary preview")}>See my free website preview <ArrowUpRight aria-hidden="true" size={19} /></button>
               <Link className="c26-quiet-link" to="/pricing">View plans &amp; pricing <ArrowUpRight size={16} aria-hidden="true" /></Link>
             </div>
+            <p className="mt-3 text-sm leading-relaxed">Already have a website or prefer to speak to a person? <Link to="/book-demo" onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onCta("/book-demo", "Homepage direct consultation"); } }} className="font-semibold underline underline-offset-4">Book a website consultation</Link>.</p>
             <ul className="c26-assurances" aria-label="What to expect">
               <li><Check size={14} aria-hidden="true" /> No card required</li>
               <li><Check size={14} aria-hidden="true" /> Scope and billing shown up front</li>
