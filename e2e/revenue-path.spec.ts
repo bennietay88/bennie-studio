@@ -443,18 +443,18 @@ test("homepage first paint exposes one hero heading even before React loads", as
   await expect(page.locator("#bt-public-start")).toBeVisible();
   await expect(page.locator("#server-page-summary")).toHaveCount(1);
   await expect(page.locator("#server-page-summary")).toBeHidden();
-  await expect(page.getByRole("heading", { name: /Websites that earn trust/i })).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: /Websites that earn trust/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Make it easier for customers to enquire/i })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: /Make it easier for customers to enquire/i })).toBeVisible();
 });
 
 test("homepage presents a free preview and two featured plans", async ({ page }) => {
   await mockAnonymousPublicDependencies(page);
 
   await page.goto("/");
-  const heroHeading = page.getByRole("heading", { name: /Websites that earn trust/i });
+  const heroHeading = page.getByRole("heading", { name: /Make it easier for customers to enquire/i });
   await expect(heroHeading).toHaveCount(1);
   await expect(heroHeading).toBeVisible();
-  await expect(page.locator("#root").getByRole("heading", { name: /Websites that earn trust/i })).toBeVisible();
+  await expect(page.locator("#root").getByRole("heading", { name: /Make it easier for customers to enquire/i })).toBeVisible();
   await expect(heroHeading).toHaveCount(1);
   await expect(page.getByRole("button", { name: /See my free website preview/i }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Explore more examples/i })).toBeVisible();
