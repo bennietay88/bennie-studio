@@ -10,7 +10,7 @@ const campaignStatus=z.enum(["planned","active","paused","completed","archived"]
 const stage=z.enum(["draft","review","ready","done","archived"]);
 const item=z.object({businessId:uuid,campaignId:uuid.nullable(),kind:z.enum(["content","social","marketplace","sales"]),title:short,channel:short.max(100),brief:z.string().trim().max(4000),dueOn:day.nullable(),outcome:z.string().trim().max(2000)});
 const campaign=z.object({businessId:uuid,name:short,channel:short.max(100),objective:z.string().trim().min(1).max(1000),successMetric:z.string().trim().max(300)});
-const input=z.discriminatedUnion("action",[
+export const input=z.discriminatedUnion("action",[
  campaign.extend({action:z.literal("campaign")}),
  z.object({action:z.literal("campaignStatus"),id:uuid,status:campaignStatus}),
  item.extend({action:z.literal("item")}),

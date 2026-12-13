@@ -11,7 +11,7 @@ const fields=z.object({
  nextAction:z.string().trim().min(1).max(1000),metric:z.string().trim().max(300),
  priority:z.enum(["high","medium","low"])
 });
-const input=z.discriminatedUnion("action",[
+export const input=z.discriminatedUnion("action",[
  fields.extend({action:z.literal("create")}),
  fields.extend({action:z.literal("edit"),id:z.string().uuid()}),
  z.object({action:z.literal("stage"),id:z.string().uuid(),stage}),

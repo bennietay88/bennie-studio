@@ -4,7 +4,7 @@ import { sameOrigin,workerAuthorized,type Owner } from "./access";
 import { createDailyBriefing } from "./daily-data";
 export const dynamic="force-dynamic";
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
-const input=z.discriminatedUnion("action",[z.object({action:z.literal("generate")}),z.object({action:z.literal("draft"),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)})]);
+export const input=z.discriminatedUnion("action",[z.object({action:z.literal("generate")}),z.object({action:z.literal("draft"),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)})]);
 export async function GET(_request:Request,owner:Owner){
  
  const db=getDb();if(!db)return reply({error:"Database unavailable."},503);

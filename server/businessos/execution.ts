@@ -7,7 +7,7 @@ const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cach
 const uuid=z.string().uuid();
 const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>{const d=new Date(v+"T00:00:00Z");return Number.isFinite(d.valueOf())&&d.toISOString().slice(0,10)===v;});
 const observation=z.object({businessId:uuid,channel:z.string().trim().min(1).max(100),date:day,metric:z.enum(["visits","impressions","clicks","orders","leads","earnings","spend"]),value:z.string().regex(/^\d{1,13}(\.\d{1,4})?$/),unit:z.enum(["count","MYR","USD"]),sourceRef:z.string().trim().min(1).max(300)}).refine(v=>["earnings","spend"].includes(v.metric)?v.unit!=="count":v.unit==="count"&&/^\d+$/.test(v.value));
-const input=z.discriminatedUnion("action",[
+export const input=z.discriminatedUnion("action",[
  z.object({action:z.literal("import"),rows:z.array(observation).min(1).max(200)}),
  z.object({action:z.literal("analyse"),businessId:uuid.nullable(),focus:z.enum(["revenue","prospecting","seo","affiliate","marketplace","content","social"])}),
  z.object({action:z.literal("propose"),businessId:uuid,taskId:uuid,title:z.string().trim().min(1).max(200),channel:z.string().trim().min(1).max(100),deliverable:z.string().trim().min(1).max(12000)}),
