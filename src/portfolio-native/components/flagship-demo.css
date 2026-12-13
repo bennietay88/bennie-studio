@@ -1,0 +1,104 @@
+.flagship{container-type:inline-size;--fg:#1d2726;--accent:#87634b;display:flex;flex-direction:column;min-height:100%;height:100%;background:#f5f2ed;color:var(--fg);overflow:auto;font-family:Arial,Helvetica,sans-serif;isolation:isolate}
+.flagship--advisory{background:#e9eeed;--fg:#173441;--accent:#48646a}.flagship--clinic{background:#f0f8f5;--fg:#183e37;--accent:#3d6c61}
+.flagship__head{display:flex;justify-content:space-between;align-items:center;flex-shrink:0;min-height:56px;padding:12px 5.5%;background:inherit;gap:12px;position:relative;z-index:8;border-bottom:1px solid color-mix(in srgb,var(--fg) 11%,transparent)}
+.flagship__brand{font-weight:900;font-size:clamp(10px,1.65cqw,16px);letter-spacing:.12em;white-space:nowrap;color:var(--fg)}
+.flagship__nav{display:flex;align-items:center;gap:clamp(10px,3cqw,37px)}.flagship__nav button{font-size:clamp(9px,1.2cqw,14px);color:var(--fg);font-weight:650}
+.flagship__nav button:last-child{display:inline-flex;gap:5px;align-items:center;padding:9px 13px;border:1px solid color-mix(in srgb,var(--fg) 35%,transparent);border-radius:100px}
+.flagship__menu{display:none;min-height:40px;min-width:40px;align-items:center;justify-content:center}
+.flagship__mobile-menu{position:absolute;z-index:9;top:54px;left:0;right:0;padding:12px 7%;display:grid;gap:13px;background:#fff;box-shadow:0 12px 22px #0002}.flagship__mobile-menu button{text-align:left;min-height:32px;font-size:13px;font-weight:650}
+.flagship__main{min-height:0;display:flex;flex-direction:column;flex:1}
+.flagship__eyebrow{font-size:clamp(8px,1.05cqw,12px);font-weight:800;letter-spacing:.17em;color:var(--accent);text-transform:uppercase}
+.flagship__interior-hero{display:grid;grid-template-columns:54% 46%;height:83%;min-height:0}.flagship__image-col{position:relative;overflow:hidden;background:#d1c4b5}.flagship__image-col img{height:100%;width:100%;object-fit:cover;object-position:center}
+.flagship__image-index{position:absolute;bottom:5%;left:5%;color:white;font-size:clamp(7px,1.1cqw,12px);font-weight:800;letter-spacing:.12em;text-shadow:0 1px 8px #333}
+.flagship__interior-copy{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:11%;position:relative}.flagship__interior-copy h1{font-size:clamp(25px,6cqw,88px);line-height:1.01;letter-spacing:-.075em;font-weight:560;margin:22px 0 16px;max-width:11ch}
+.flagship__interior-copy>p:not(.flagship__eyebrow){font-size:clamp(9px,1.48cqw,16px);line-height:1.75;color:#5e625e;max-width:33ch}
+.flagship__button{display:inline-flex;align-items:center;gap:10px;margin-top:23px;padding:12px 17px;background:var(--fg);color:white;font-weight:700;font-size:clamp(9px,1.32cqw,14px);white-space:nowrap}.flagship__button:disabled{cursor:default}
+.flagship__edition{position:absolute;bottom:7%;left:11%;font-size:clamp(7px,1cqw,11px);letter-spacing:.11em;color:#736254}
+.flagship__advisory-hero{display:flex;flex-direction:column;height:83%;min-height:0}.flagship__advisory-heading{height:52%;display:flex;flex-direction:column;justify-content:center;padding:5% 8% 3%}.flagship__advisory-heading h1{font-size:clamp(27px,6.15cqw,91px);font-weight:630;letter-spacing:-.08em;line-height:1.01;max-width:16ch;margin:17px 0 11px}
+.flagship__advisory-row{display:flex;align-items:center;gap:5%;justify-content:space-between}.flagship__advisory-row p{font-size:clamp(9px,1.45cqw,16px);color:#4b6065;max-width:37ch;line-height:1.5}.flagship__advisory-row .flagship__button{margin:0}
+.flagship__advisory-photo{height:48%;position:relative;overflow:hidden;background:#c3d2d2}.flagship__advisory-photo img{height:100%;width:100%;object-fit:cover;object-position:center 55%}.flagship__advisory-photo>span{position:absolute;right:3%;bottom:9%;background:#e9eeedec;padding:12px 17px;font-size:clamp(8px,1.2cqw,13px);font-weight:750}
+.flagship__clinic-hero{display:grid;grid-template-columns:53% 47%;height:83%;min-height:0;overflow:hidden}.flagship__clinic-content{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:9% 10%;background:#e1f0e9}
+.flagship__pill{font-size:clamp(8px,1.1cqw,12px);padding:9px 11px;background:#fff9;border-radius:50px;font-weight:800;letter-spacing:.1em;color:#356b61}
+.flagship__clinic-content h1{font-size:clamp(26px,5.8cqw,80px);font-weight:620;line-height:1.04;letter-spacing:-.07em;margin:23px 0 15px;max-width:12ch}
+.flagship__clinic-content>p{font-size:clamp(9px,1.45cqw,16px);line-height:1.7;color:#405f55;max-width:38ch}
+.flagship__clinic-photo{position:relative;overflow:hidden;background:#c9e4da}.flagship__clinic-photo img{width:100%;height:100%;object-fit:cover}.flagship__clinic-floating{position:absolute;bottom:7%;left:7%;right:7%;background:#f6fffae8;border-radius:12px;padding:14px 16px;font-size:clamp(9px,1.4cqw,15px);color:#295d50;font-weight:750}
+.flagship__clinic-benefits{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;font-size:clamp(8px,1.12cqw,13px);color:#365e53}.flagship__clinic-benefits span:before{content:"✓";margin-right:4px}
+.flagship__lower{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;min-height:15%;padding:15px 6%;gap:16px}.flagship__lower>div{display:grid;gap:5px}.flagship__lower strong{font-size:clamp(10px,1.8cqw,22px);letter-spacing:-.035em}.flagship__lower button{display:flex;align-items:center;gap:8px;font-size:clamp(8px,1.2cqw,13px);font-weight:750;white-space:nowrap}
+.flagship__extended{padding:8%;background:#fff}.flagship__extended>div:first-child span{font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--accent)}.flagship__extended h2{font-size:clamp(24px,4cqw,52px);letter-spacing:-.05em;margin:10px 0}.flagship__extended>p{font-size:15px;line-height:1.7;max-width:560px;margin-bottom:25px;color:#5d6c69}
+.flagship__service-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:23px 0}.flagship__service-tiles button{background:#fff;border:1px solid #c4d0ca;padding:18px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;min-height:110px;gap:13px}.flagship__service-tiles button span{font-size:10px;font-weight:800;color:var(--accent)}.flagship__service-tiles button strong{font-size:clamp(12px,1.6cqw,17px)}.flagship__service-tiles button svg{margin-left:auto}
+.flagship__inner{flex:1;padding:8%;overflow-y:auto}.flagship__inner h1{font-size:clamp(27px,5.7cqw,72px);max-width:13ch;line-height:1.05;letter-spacing:-.06em;margin:18px 0}.flagship__inner>p{max-width:600px;font-size:clamp(12px,1.5cqw,18px);line-height:1.7;color:#59706a}
+.flagship__contact-card{background:#fff;border:1px solid #dce2df;padding:25px;margin-top:30px;max-width:450px}.flagship__contact-card span{font-size:11px;color:var(--accent)}.flagship__contact-card strong{display:block;font-size:23px;margin:9px 0}.flagship__contact-card p{font-size:13px;line-height:1.6;color:#64736d}
+.flagship__foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 6%;font-size:clamp(7px,1cqw,11px);font-weight:750;letter-spacing:.1em;border-top:1px solid color-mix(in srgb,var(--fg) 10%,transparent);background:inherit}
+@container(max-width:550px){.flagship__head{min-height:38px;padding:7px 5%}.flagship__brand{font-size:9px}.flagship__nav{gap:8px}.flagship__nav button{font-size:8px}.flagship__nav button:last-child{padding:6px 7px}.flagship__interior-copy h1{margin:7px 0;font-size:clamp(18px,5.8cqw,32px)}.flagship__interior-copy>p:not(.flagship__eyebrow),.flagship__clinic-content>p{font-size:9px;line-height:1.4}.flagship__eyebrow{font-size:7px}.flagship__button{font-size:8px;padding:7px 9px;margin-top:10px;gap:4px}.flagship__edition{display:none}.flagship__advisory-heading h1{font-size:clamp(19px,5.8cqw,34px);margin:6px 0}.flagship__advisory-row .flagship__button{padding:7px}.flagship__advisory-row p{font-size:8px}.flagship__advisory-photo>span{font-size:8px;padding:5px}.flagship__clinic-content h1{font-size:clamp(18px,5.5cqw,35px);margin:9px 0}.flagship__pill{font-size:7px;padding:5px}.flagship__clinic-benefits{display:none}.flagship__clinic-floating{font-size:8px;padding:7px}.flagship__lower{padding:6px 5%;min-height:40px}.flagship__lower strong{font-size:10px}.flagship__foot{padding:7px 5%;font-size:6px}}
+@container(max-width:390px){.flagship__nav{display:none}.flagship__menu{display:inline-flex}.flagship__head{min-height:36px}.flagship__interior-copy h1{font-size:clamp(16px,6cqw,26px)}.flagship__interior-copy>p:not(.flagship__eyebrow){display:none}.flagship__clinic-content>p{display:none}.flagship__advisory-row .flagship__button{display:none}.flagship__foot span:last-child{display:none}.flagship__interior-hero,.flagship__clinic-hero{height:86%}}
+@media(prefers-reduced-motion:reduce){.flagship *{scroll-behavior:auto!important;transition:none!important}}
+
+
+/* Standalone site layouts: content height follows its sections rather than the
+   16:10 simulated-browser viewport. Percentage hero heights previously squeezed
+   the heading into the next section and caused visible overlaps. */
+.standalone-demo .flagship{position:relative;min-height:100dvh;height:auto;overflow:visible}
+.standalone-demo .flagship__main{flex:1 0 auto;min-height:0}
+.standalone-demo .flagship__head{min-height:68px;position:relative}
+.standalone-demo .flagship__interior-hero,
+.standalone-demo .flagship__clinic-hero{height:auto;min-height:clamp(490px,55vw,730px);grid-template-columns:1fr 1fr;overflow:visible}
+.standalone-demo .flagship__image-col,
+.standalone-demo .flagship__clinic-photo{min-height:clamp(430px,46vw,680px)}
+.standalone-demo .flagship__advisory-hero{height:auto;min-height:0;flex:none}
+.standalone-demo .flagship__advisory-heading{height:auto;min-height:320px;padding:clamp(36px,6vw,90px) 8% clamp(36px,5vw,65px);justify-content:center}
+.standalone-demo .flagship__advisory-heading h1{font-size:clamp(44px,5.7vw,88px);line-height:1.04;margin:20px 0 23px;max-width:15ch}
+.standalone-demo .flagship__advisory-row{align-items:flex-start}
+.standalone-demo .flagship__advisory-photo{height:clamp(300px,42vw,560px);min-height:300px;flex:none}
+.standalone-demo .flagship__advisory-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.standalone-demo .flagship__lower{height:auto;min-height:110px;padding:20px 7%}
+.standalone-demo .flagship__extended{padding:clamp(42px,7vw,110px)}
+.standalone-demo .flagship__inner{min-height:calc(100dvh - 150px);padding:clamp(35px,7vw,105px)}
+.standalone-demo .flagship__foot{margin-top:auto;min-height:45px}
+.standalone-demo .flagship__button{min-height:44px}
+@container(max-width:700px){
+ .standalone-demo .flagship__advisory-heading h1{font-size:clamp(32px,7cqw,55px)}
+ .standalone-demo .flagship__interior-hero,.standalone-demo .flagship__clinic-hero{min-height:0;grid-template-columns:1fr}
+ .standalone-demo .flagship__image-col{min-height:310px;order:2}
+ .standalone-demo .flagship__interior-copy{order:1;padding:45px 8% 55px}
+ .standalone-demo .flagship__interior-copy h1{font-size:clamp(38px,8cqw,57px);margin:18px 0}
+ .standalone-demo .flagship__interior-copy>p:not(.flagship__eyebrow){display:block;font-size:14px}
+ .standalone-demo .flagship__clinic-content{padding:45px 8% 55px}
+ .standalone-demo .flagship__clinic-content h1{font-size:clamp(38px,8cqw,57px);margin:18px 0}
+ .standalone-demo .flagship__clinic-content>p{display:block;font-size:14px}
+ .standalone-demo .flagship__clinic-photo{min-height:320px}
+ .standalone-demo .flagship__advisory-heading{min-height:0;padding:46px 8%}
+ .standalone-demo .flagship__advisory-photo{min-height:270px;height:42cqw}
+ .standalone-demo .flagship__lower{min-height:90px}
+}
+@container(max-width:550px){
+ .standalone-demo .flagship__nav{display:none}
+ .standalone-demo .flagship__menu{display:inline-flex}
+ .standalone-demo .flagship__head{min-height:58px;padding:12px 7%}
+ .standalone-demo .flagship__brand{font-size:clamp(11px,3.4cqw,15px)}
+ .standalone-demo .flagship__mobile-menu{position:absolute;top:58px;left:0;right:0}
+ .standalone-demo .flagship__eyebrow{font-size:10px}
+ .standalone-demo .flagship__interior-copy h1,
+ .standalone-demo .flagship__clinic-content h1{font-size:clamp(36px,9cqw,52px)}
+ .standalone-demo .flagship__advisory-heading h1{font-size:clamp(33px,8.5cqw,49px)}
+ .standalone-demo .flagship__advisory-row{flex-direction:column;gap:22px}
+ .standalone-demo .flagship__advisory-row p{font-size:14px;max-width:38ch}
+ .standalone-demo .flagship__advisory-row .flagship__button{display:inline-flex;padding:12px 17px}
+ .standalone-demo .flagship__button{font-size:12px;min-height:44px;margin-top:18px}
+ .standalone-demo .flagship__clinic-benefits{display:flex;font-size:12px}
+ .standalone-demo .flagship__lower{padding:17px 7%;gap:16px}
+ .standalone-demo .flagship__lower strong{font-size:clamp(15px,4cqw,20px)}
+ .standalone-demo .flagship__lower button{font-size:11px}
+ .standalone-demo .flagship__extended{padding:46px 7%}
+ .standalone-demo .flagship__service-tiles{grid-template-columns:1fr;gap:12px}
+ .standalone-demo .flagship__service-tiles button{min-height:75px}
+ .standalone-demo .flagship__service-tiles button strong{font-size:17px}
+ .standalone-demo .flagship__inner{padding:45px 7%;min-height:calc(100dvh - 130px)}
+ .standalone-demo .flagship__inner h1{font-size:clamp(32px,8cqw,48px)}
+ .standalone-demo .flagship__inner>p{font-size:15px}
+ .standalone-demo .flagship__foot{font-size:9px;min-height:50px}
+ .standalone-demo .flagship__foot span:last-child{display:block;font-size:8px;text-align:right}
+ .standalone-demo .flagship__edition{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .standalone-demo .flagship *{scroll-behavior:auto!important;transition:none!important}
+}
