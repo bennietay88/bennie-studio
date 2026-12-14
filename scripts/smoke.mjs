@@ -22,6 +22,11 @@ for (const artifact of requiredArtifacts) {
 if (baseUrl) {
   const publicRoutes = [
     "/",
+    "/services",
+    "/pricing",
+    "/about",
+    "/resources",
+    "/how-it-works",
     "/portfolio",
     "/portfolio/sample/dental",
     "/portfolio/sample/consultant",
@@ -43,6 +48,15 @@ if (baseUrl) {
   const payload = await response.json();
   if (payload.status !== "ok") {
     throw new Error("Health check returned an unexpected payload");
+  }
+
+  // A 200 HTML shell does not prove the production server module graph works.
+  for (const endpoint of ["/api/public/site-config", "/api/public/platform-site-cms", "/api/public/portfolio-cms/portfolio"]) {
+    const api = await fetch(new URL(endpoint, baseUrl), { signal: AbortSignal.timeout(10_000), headers: { Accept: "application/json" } });
+    if (!api.ok) throw new Error(`Public API failed: ${endpoint} HTTP ${api.status}`);
+    if (!api.headers.get("content-type")?.includes("application/json")) throw new Error(`Public API returned non-JSON: ${endpoint}`);
+    const data = await api.json();
+    if (!data || typeof data !== "object") throw new Error(`Invalid API response: ${endpoint}`);
   }
 
   for (const route of publicRoutes) {
