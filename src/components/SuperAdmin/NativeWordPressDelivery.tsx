@@ -35,12 +35,12 @@ export function NativeWordPressDelivery({proposal,onChanged}:{proposal:any;onCha
    const selected=new File([await r.blob()],themeSlug+".zip",{type:"application/zip"});const hashed=await fileArtifact(selected);
    if(hashed.sha256!==digest)throw Error("Saved archive hash mismatch");
    setFile(selected);setSlug(themeSlug);
-   if(state.stage==="in_delivery")setEvidence("Saved production build "+digest.slice(0,12)+". Review the exact preview, verified content, responsive layout and integration requirements before sending.");
+   if(state.stage==="in_delivery")setEvidence("");
    toast.success("Exact saved theme selected; no manual upload required.");
   }catch(e:any){setError(e.message);}finally{setBusy(false);}
  };
  const prepare=async()=>{
-  if(!file)return;setBusy(true);setError("");
+  if(!file)return;if(!window.confirm("I have reviewed this exact archive, verified the public content and responsive draft, and recorded genuine review evidence. Send this revision for customer approval?"))return;setBusy(true);setError("");
   try{const zip=await fileArtifact(file);const wordpress=parseWordPressArtifact({siteUrl,themeSlug:slug,sha256:zip.sha256});if(!wordpress||evidence.trim().length<10)throw Error("Enter the dedicated HTTPS destination, exact sitefoundry- theme slug and review evidence.");
    const r=await fetch(url+"/advance",{method:"POST",headers:await authHeaders(),body:JSON.stringify({stage:"review",evidence:evidence.trim(),wordpress})});
    const p=await r.json();if(!r.ok)throw Error(p.error||"Unable to record review");await onChanged();toast.success("Exact archive digest recorded for customer review");setOpen(false);setFile(null);
