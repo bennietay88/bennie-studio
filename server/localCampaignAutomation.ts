@@ -22,7 +22,7 @@ const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
 // Reads only, never send or change provider settings. Full receiving access is
 // needed. An absent/malformed/partial mailbox feed is not a no-reply result.
 async function receivingRead(db:Db,path:string):Promise<Row>{
- const key=await resolveIntegrationSecret(db,"RESEND_RECEIVING_API_KEY")||process.env.RESEND_API_KEY;
+ const key=await resolveIntegrationSecret(db,"RESEND_RECEIVING_API_KEY")||process.env.RESEND_RECEIVING_API_KEY||process.env.RESEND_API_KEY;
  if(!key||!key.startsWith("re_"))throw Error("RECEIVING_KEY_REQUIRED");
  if(!/^\/emails\/receiving(?:\/[a-f0-9-]{36}|\?limit=100(?:&after=[a-f0-9-]{36})?)?$/i.test(path))throw Error("INVALID_RECEIVING_QUERY");
  const response=await fetch("https://api.resend.com"+path,{headers:{Authorization:"Bearer "+key},signal:AbortSignal.timeout(12000),cache:"no-store"});
