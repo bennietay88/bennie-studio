@@ -366,6 +366,10 @@ jobs:
           for file in supabase/rollout/tests/website_asset_upload_policy_fixture.sql supabase/migrations/20261201224629_secure_tenant_website_asset_uploads.sql supabase/rollout/tests/website_asset_upload_policy_assertions.sql; do
             psql -h 127.0.0.1 -U postgres -d website_asset_policy_test -v ON_ERROR_STOP=1 -f "$file"
           done
+          createdb -h 127.0.0.1 -U postgres native_project_guard_test
+          for file in supabase/rollout/tests/native_project_guard_fixture.sql supabase/rollout/native_project_guard.sql supabase/rollout/tests/native_project_guard_assertions.sql; do
+            psql -h 127.0.0.1 -U postgres -d native_project_guard_test -v ON_ERROR_STOP=1 -f "$file"
+          done
 
   production-access-smoke:
     # Read-only production access check after full CI, with no credentials.
