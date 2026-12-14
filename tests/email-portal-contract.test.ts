@@ -75,7 +75,10 @@ test("Resend portal configuration is server-only and covers all server-side send
   assert.match(emailProviderRoutes, /app\.delete\("\/api\/admin\/email-providers\/resend\/accounts\/\:accountId", authenticate/);
   assert.match(emailProviderRoutes, /clearResendConfigCache\(\)/);
   assert.match(api, /getResendProvider\("sales"\)/);
-  assert.match(auditWorker, /getResendProvider\("transactional"\)/);
+  assert.match(auditWorker, /getResendProvider\("sales"\)/);
+  assert.match(auditWorker, /sendConfiguredEmail\("sales",/);
+  assert.match(auditWorker, /deliveryProviderId=String\(data.id\)/);
+  assert.match(auditWorker, /requested-website-audit-/);
   assert.doesNotMatch(api, /getResend\(\)/);
   assert.match(portal, /Add Resend account/);
   assert.match(portal, /Transactional email provider/);
