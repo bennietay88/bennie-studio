@@ -60,7 +60,7 @@ export function registerCustomProductionRoutes(d:Deps){
   return {row,state,build};
  };
  d.app.get("/api/admin/custom-production/metrics",...gate,async(_req:any,res:any)=>{
-  privateCache(res);try{const {data,error}=await db.rpc("custom_production_metrics");if(error||!data)throw Error("METRICS_UNAVAILABLE");return res.json(data);}catch{return res.status(503).json({error:"Production metrics unavailable"});}
+  privateCache(res);try{const [time,design]=await Promise.all([db.rpc("custom_production_metrics"),db.rpc("custom_production_design_metrics")]);if(time.error||!time.data||design.error||!design.data)throw Error("METRICS_UNAVAILABLE");return res.json({...time.data,design:design.data});}catch{return res.status(503).json({error:"Production metrics unavailable"});}
  });
  d.app.get(prefix,...gate,async(req:any,res:any)=>{
   privateCache(res);if(!valid(req.params.id))return res.status(400).json({error:"Invalid project"});
