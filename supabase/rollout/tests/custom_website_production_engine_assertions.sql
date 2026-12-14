@@ -5,7 +5,7 @@ INSERT INTO public.custom_project_review_feedback(proposal_id,build_revision,rev
 VALUES('00000000-0000-4000-8000-000000000001',1,'fixture-review','Change the heading');
 INSERT INTO public.custom_project_time_snapshots(proposal_id,revision,stage_minutes,evidence,recorded_by)
 VALUES('00000000-0000-4000-8000-000000000001',1,'{"brief":10,"strategy":null,"design":null,"build":20,"qa":null,"revision":null,"handover":null}','Fixture minutes','00000000-0000-4000-8000-000000000099');
-DO $ DECLARE m jsonb; BEGIN
+DO $$ DECLARE m jsonb; BEGIN
  SELECT public.custom_production_metrics() INTO m;
  IF (m->>'projectsWithTime')::int<>1 OR (m->>'completeTimeSamples')::int<>0 OR m->>'averageCompleteHours' IS NOT NULL THEN RAISE EXCEPTION 'partial time counted as complete'; END IF;
  IF public.valid_custom_production_minutes('{"brief":-1}'::jsonb) THEN RAISE EXCEPTION 'invalid timing accepted'; END IF;
