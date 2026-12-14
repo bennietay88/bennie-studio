@@ -22,10 +22,14 @@ test("sales API rejects unauthorized callers and malformed privileged actions", 
   let leadReads = 0;
   let catalogueReads = 0;
   let writes = 0;
+  let quotaWrites = 0;
+  const unexpectedWrites:string[]=[];
   const database = createServer((req, res) => {
     res.setHeader("Content-Type", "application/json");
-    // HEAD is used for read-only exact count queries; still reject every actual mutation.
-    if (req.method !== "GET" && req.method !== "HEAD") writes++;
+    // The two authenticated growth calls legitimately consume an abuse quota.
+    // Exclude only that exact RPC from domain-write checks, not arbitrary POSTs.
+    if(req.method==="POST" && req.url==="/rest/v1/rpc/bs_consume_abuse_quota"){quotaWrites++;return res.end(JSON.stringify([1,60000]));}
+    if (req.method !== "GET" && req.method !== "HEAD"){writes++;unexpectedWrites.push(req.method+" "+req.url);}
     if (req.url?.startsWith("/auth/v1/user")) return res.end(JSON.stringify({ id, email: "fixture@example.test" }));
     if (req.url?.startsWith("/rest/v1/profiles")) return res.end(JSON.stringify({ id, role, status, staff_permissions: ["sales"] }));
     if (req.method !== "HEAD" && req.url?.startsWith("/rest/v1/leads")) leadReads++;
@@ -84,7 +88,8 @@ test("sales API rejects unauthorized callers and malformed privileged actions", 
     const worker = await fetch(`${base}/api/cron/sales-automation`, { headers: { Authorization: "Bearer fixture-cron-secret" } });
     assert.equal(worker.status, 200);
     assert.equal((await worker.json()).sent, 0);
-    assert.equal(writes, 0, "No database writes or outbound messages during boundary checks");
+    assert.equal(quotaWrites,2,"Only authorised rate-limited growth requests consume quota");
+    assert.equal(writes, 0, "No domain mutations or outbound messages: "+unexpectedWrites.join(", "));
 
     role = "platform_staff";
     status = "suspended";
