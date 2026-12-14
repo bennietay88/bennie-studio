@@ -2,7 +2,7 @@ import React from "react";
 import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES, REVIEW_FIRST_POLICY, validReviewFirstOffsets } from "../../lib/previewLedOutreach";
 import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "../../lib/conciseProspectEmailTemplates";
 import { REPLY_FIRST_TEMPLATES } from "../../lib/replyFirstOutreachTemplates";
-import { Check, Copy, Eye, RefreshCw, RotateCcw, Save } from "lucide-react";
+import { Check, Copy, Eye, RefreshCw, RotateCcw, Save, Search, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
 import {
@@ -13,7 +13,7 @@ import {
   validateProspectEmailTemplate,
 } from "../../lib/prospectOutreachTemplates";
 import type { ProspectEmailTemplate, ProspectEmailTemplateKey, ProspectEmailOverrides } from "../../lib/prospectOutreachTemplates";
-import { Badge } from "../ui/badge";
+import { Link } from "react-router-dom";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Input } from "../ui/input";
@@ -54,6 +54,11 @@ export function ProspectEmailTemplateEditor() {
   const [policy,setPolicy]=React.useState("");
   const [reviewDays,setReviewDays]=React.useState<number[]>([2,5,7]);
   const [loading, setLoading] = React.useState(true);
+  const [loadError,setLoadError]=React.useState("");
+  const [query,setQuery]=React.useState("");
+  const [group,setGroup]=React.useState("all");
+  const messageRef=React.useRef<HTMLTextAreaElement>(null);
+  const editorRef=React.useRef<HTMLDivElement>(null);
   const [saving, setSaving] = React.useState(false);
   const [exampleIndustry, setExampleIndustry] = React.useState("training");
   const examples: Record<string, { industry: string; business_name: string; specific_observation: string }> = {
@@ -78,6 +83,7 @@ export function ProspectEmailTemplateEditor() {
 
   const refresh = React.useCallback(async () => {
     setLoading(true);
+    setLoadError("");setUpdatedAt("");
     try {
       const data = await requestTemplates("GET");
       setOverrides(data.overrides || {});
@@ -87,7 +93,7 @@ export function ProspectEmailTemplateEditor() {
       setReviewDays(data.reviewFirstOffsets||[2,5,7]);
       setDraft(getEditableProspectTemplate(selected, data.overrides || {}));
     } catch (error: any) {
-      toast.error(error.message || "Unable to load templates.");
+      setLoadError(error.message || "Unable to load templates.");
     } finally {
       setLoading(false);
     }
@@ -99,6 +105,7 @@ export function ProspectEmailTemplateEditor() {
     if (modified && !window.confirm("Discard unsaved template changes?")) return;
     setSelected(id);
     setDraft(getEditableProspectTemplate(id, overrides));
+    if(window.matchMedia("(max-width: 1023px)").matches)editorRef.current?.scrollIntoView({behavior:"smooth",block:"start"});
   };
 
   const save = async () => {
@@ -164,119 +171,28 @@ export function ProspectEmailTemplateEditor() {
     setSaving(true);
     try{const result=await requestTemplates("PATCH",{expectedUpdatedAt:updatedAt,overrides:PREVIEW_LED_TEMPLATES,activatePreviewLed:true});setOverrides(result.overrides);setUpdatedAt(result.updatedAt);setPolicy(result.outreachPolicy||"");setDraft(getEditableProspectTemplate(selected,result.overrides));toast.success("Preview-led pack applied. No emails sent.");}catch(error:any){toast.error(error.message||"Could not apply pack.");}finally{setSaving(false);}
   };
-  return (
-    <Card className="rounded-3xl border-slate-200">
-      <CardHeader className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <CardTitle className="text-2xl">Prospect email templates</CardTitle>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-              Edit the actual subjects and messages sent by Bennie Studio. Choose a variant, change the copy,
-              check its preview, then save directly to the database. No GitHub commit, build or deployment is needed. A prospect-specific design or verified review is selected automatically.
-            </p>
-          </div>
-          <Button variant="outline" onClick={() => {
-            if (modified && !window.confirm("Discard unsaved changes and reload?")) return;
-            void refresh();
-          }} disabled={loading || saving} className="rounded-xl">
-            <RefreshCw className="mr-2 h-4 w-4" /> Reload
-          </Button>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Badge variant="outline">{policy===REVIEW_FIRST_POLICY?"Review-first: Day 0 · "+reviewDays.map(d=>"Day "+d).join(" · "):policy===PREVIEW_LED_POLICY?"New direct outreach: Day 0 · Day 4 · Day 10":"Legacy: Day 0 · Day 3 · Day 5 · Day 8"}</Badge>
-          <Badge variant="outline">{PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.length} editable variants</Badge>
-          <Badge variant="outline">Live database configuration</Badge>
-          <Button type="button" variant="outline" disabled={loading||saving||!["paused","draft"].includes(sequenceStatus)} onClick={()=>void applyPack()}>Apply Day 0 / 4 / 10 sequence</Button>
-          <Button type="button" variant="outline" disabled={loading||saving} onClick={()=>setDraft({...CONCISE_PROSPECT_EMAIL_TEMPLATES[selected]})}>Use Hook → Epiphany → Offer copy</Button>
-          <Button type="button" variant="outline" disabled={loading||saving||!updatedAt} onClick={()=>void applyConcisePack()}>Apply revised sequence to all</Button>
-          <Badge variant="outline">Sequence: {sequenceStatus || "Loading"}</Badge>
-        </div>
-        <div className="rounded-2xl border border-slate-200 p-4 space-y-3"><h3 className="font-semibold">Review-first cadence for new direct campaigns</h3><p className="text-sm text-slate-500">Day 0 introduction. Real review and current design are required for the next two stages. Drafts remain subject to approval and existing eligibility checks.</p><div className="grid gap-2 sm:grid-cols-3">{["Review report","Website preview","Managed offer"].map((label,i)=><label key={label} className="text-sm">{label}<Input type="number" min={1} max={30} value={reviewDays[i]} onChange={e=>setReviewDays(old=>old.map((d,j)=>i===j?Number(e.target.value):d))}/></label>)}</div><Button disabled={loading||saving||!updatedAt||!validReviewFirstOffsets(reviewDays)||(policy!==REVIEW_FIRST_POLICY&&!["paused","draft"].includes(sequenceStatus))} onClick={()=>void saveReviewCadence()}>{policy===REVIEW_FIRST_POLICY?"Save cadence":"Activate review-first cadence"}</Button></div>
-        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3"><h3 className="font-semibold text-slate-900">Reply-first outreach</h3><p className="text-sm text-slate-600">Lead with a relevant benefit and one low-friction question; share a real preview or clearly labelled example; then invite the prospect to discuss a managed monthly plan. Test performance against positive replies, qualified conversations and paid subscriptions.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={loading || saving || !updatedAt} onClick={() => setDraft({...REPLY_FIRST_TEMPLATES[selected]})}>Load recommended copy for this template</Button><Button type="button" disabled={loading || saving || !updatedAt} onClick={() => void applyReplyFirstPack()}>Apply reply-first copy pack</Button></div><p className="text-xs text-slate-500">Load is a draft only. Apply replaces saved copy after confirmation; it does not send emails or alter the schedule.</p></div>
-        <p className="text-xs leading-5 text-slate-500">
-          Changes affect future first-email drafts and emails when they become due. Previously sent messages stay unchanged.
-          This editor never starts, pauses or schedules outreach.
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        {loading ? <p className="py-12 text-center text-sm text-slate-500">Loading email templates…</p> : (
-          <div className="grid gap-5 xl:grid-cols-[minmax(220px,0.65fr)_minmax(0,1.45fr)]">
-            <div className="space-y-2" aria-label="Email template variants">
-              {PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map((item) => (
-                <button key={item.id} type="button" disabled={saving} onClick={() => selectTemplate(item.id)}
-                  className={"w-full rounded-2xl border px-4 py-3 text-left transition-colors " +
-                    (selected === item.id ? "border-indigo-400 bg-indigo-50" : "border-slate-200 hover:bg-slate-50")}>
-                  <span className="block text-[11px] font-bold uppercase tracking-wide text-indigo-600">{item.stage}</span>
-                  <span className="mt-1 block text-sm font-bold text-slate-900">{item.label}</span>
-                  <span className="mt-1 block text-xs text-slate-500">{overrides[item.id] ? "Customized" : "Default"}</span>
-                </button>
-              ))}
-            </div>
-            <div className="min-w-0 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-950">{definition.label}</h3>
-                  <p className="mt-1 text-sm leading-6 text-slate-500">{definition.description}</p>
-                </div>
-                <Badge variant="outline">{modified ? "Unsaved changes" : isCustomized ? "Saved customization" : "Default copy"}</Badge>
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="prospect-template-subject" className="text-sm font-bold text-slate-700">Subject line</label>
-                <Input id="prospect-template-subject" className="rounded-xl" value={draft.subject}
-                  onChange={(event) => setDraft((current) => ({ ...current, subject: event.target.value }))} maxLength={160} />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="prospect-template-message" className="text-sm font-bold text-slate-700">Email message</label>
-                <Textarea id="prospect-template-message" className="min-h-[320px] rounded-xl font-mono text-[13px] leading-6"
-                  value={draft.body} onChange={(event) => setDraft((current) => ({ ...current, body: event.target.value }))}
-                  maxLength={8000} />
-                <p className="text-xs text-slate-500">{preview.body_text.trim().split(/\s+/).filter(Boolean).length} words (rendered preview). Aim for one short message and one reply question.</p>
-                <p className="text-xs leading-5 text-slate-500">
-                  Variables: <code>{"{{industry_angle}}"}</code>, <code>{"{{first_name}}"}</code>, <code>{"{{business_name}}"}</code>,
-                  <code>{"{{portfolio_url}}"}</code>, <code>{"{{asset_url}}"}</code>, <code>{"{{industry_name}}"}</code>, <code>{"{{source_name}}"}</code>.
-                  {" "}<code>{"{{specific_observation}}"}</code> is available for the first email.
-                  {" "}Design and review templates must include the asset URL; portfolio templates must include the portfolio URL.
-                </p>
-                {problem && <p className="text-sm font-semibold text-rose-700">{problem}</p>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={() => void save()} disabled={saving || !updatedAt || !modified || Boolean(problem)} className="rounded-xl bg-indigo-600 text-white">
-                  {saving ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                  Save template
-                </Button>
-                <Button variant="outline" className="rounded-xl" disabled={saving}
-                  onClick={() => setDraft({ ...definition.defaultTemplate })}>
-                  <RotateCcw className="mr-2 h-4 w-4" /> Restore default
-                </Button>
-                <Button variant="outline" className="rounded-xl" onClick={() => {
-                  void navigator.clipboard.writeText("Subject: " + preview.subject + "\n\n" + preview.body_text)
-                    .then(() => toast.success("Preview copied.")).catch(() => toast.error("Could not copy preview."));
-                }}>
-                  <Copy className="mr-2 h-4 w-4" /> Copy preview
-                </Button>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-                  <Eye className="h-4 w-4" /> Recipient preview (example data only)
-                  {!problem && <Check className="ml-auto h-4 w-4 text-emerald-600" />}
-                </div>
-                <label className="mt-4 block text-xs font-semibold text-slate-600" htmlFor="outreach-preview-industry">Preview industry (fictional example)</label>
-                <select id="outreach-preview-industry" className="mt-1 rounded-lg border border-slate-300 bg-white p-2 text-sm" value={exampleIndustry} onChange={event => setExampleIndustry(event.target.value)}>
-                  <option value="training">Training provider</option><option value="landscaping">Landscaping</option><option value="dental">Dental clinic</option><option value="accounting">Accounting</option><option value="general">General business</option>
-                </select>
-                <p className="mt-4 text-sm font-semibold text-slate-500">To: Alex · {example.business_name}</p>
-                <p className="mt-1 break-words text-sm font-black text-slate-950">Subject: {preview.subject}</p>
-                <div className="mt-4 whitespace-pre-wrap break-words rounded-xl bg-white p-4 text-sm leading-7 text-slate-800">
-                  {preview.body_text}
-                </div>
-                <p className="mt-3 text-xs text-slate-500">
-                  This preview does not send an email. Verified preview/audit links are substituted only for eligible prospects.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
+  const category=(id:string)=>id==="intro"||id.endsWith("_intro")?"intro":id==="preview_review_first_report"||id==="day3_audit"?"review":id.includes("design")||id.includes("portfolio")||id==="day3_neutral"?"preview":id.includes("offer")||id.startsWith("day8")?"offer":"close";
+  const groups=[["all","All"],["intro","Introduction"],["review","Website review"],["preview","Design / examples"],["offer","Offer"],["close","Final follow-up"]];
+  const visible=PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.filter(t=>(group==="all"||category(t.id)===group)&&[t.label,t.stage,t.description,t.id,getEditableProspectTemplate(t.id,overrides).subject].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const primaryIds=["intro","preview_review_first_report","preview_review_first_design","preview_review_first_offer"];
+  const variables=[["first_name","First name"],["business_name","Business name"],["specific_observation","Verified observation"],["asset_url","Review / preview link"],["portfolio_url","Portfolio link"],["industry_angle","Industry context"],["industry_name","Industry"],["source_name","Discovery source"]];
+  const insert=(token:string)=>{const node=messageRef.current;const start=node?.selectionStart??draft.body.length;const end=node?.selectionEnd??start;const value="{{"+token+"}}";setDraft(old=>({...old,body:old.body.slice(0,start)+value+old.body.slice(end)}));requestAnimationFrame(()=>{node?.focus();node?.setSelectionRange(start+value.length,start+value.length);});};
+  const disabled=loading||saving||!updatedAt||!!loadError;
+  return <Card className="rounded-xl border-border">
+   <CardHeader className="space-y-3"><div className="flex flex-wrap items-start justify-between gap-3"><div><CardTitle className="text-xl">Outreach template library</CardTitle><p className="mt-1 text-sm text-muted-foreground">Choose a message, edit the copy and check the recipient preview. Saving changes future eligible drafts; it never sends email.</p></div><Button variant="outline" onClick={()=>{if(!modified||window.confirm("Discard unsaved changes and reload?"))void refresh();}} disabled={loading||saving}><RefreshCw className="mr-2 h-4 w-4"/>Reload</Button></div>
+   <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground"><span>{PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.length} variants · {Object.keys(overrides).length} customized</span><span>Sequence: {sequenceStatus||"Unavailable"}</span><span>{policy===REVIEW_FIRST_POLICY?"Review-first · Day 0 / "+reviewDays.join(" / "):policy===PREVIEW_LED_POLICY?"Preview-led · Day 0 / 4 / 10":"Legacy sequence"}</span><Link to="/admin/outreach_lab" className="font-semibold text-indigo-600">Open outreach →</Link></div></CardHeader>
+   <CardContent className="space-y-5">
+   {loadError&&<div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800"><strong>Could not load the saved template library.</strong><p className="mt-1">{loadError} Editing and saving are disabled until the database is verified. No email has been sent.</p><Button variant="outline" className="mt-3" onClick={()=>void refresh()}>Try again</Button></div>}
+   {loading?<p role="status" className="py-8 text-sm text-muted-foreground">Loading saved templates…</p>:<><div className="grid items-start gap-5 lg:grid-cols-[minmax(210px,0.7fr)_minmax(0,1.7fr)]">
+    <aside className="min-w-0 space-y-3"><label className="block text-xs font-semibold">Search templates<div className="relative mt-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"/><Input className="pl-9" placeholder="Name, subject, purpose" value={query} onChange={e=>setQuery(e.target.value)}/></div></label><label className="block text-xs font-semibold">Message purpose<select className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" value={group} onChange={e=>setGroup(e.target.value)}>{groups.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+    {policy===REVIEW_FIRST_POLICY&&group==="all"&&!query.trim()&&<div className="rounded-lg border bg-muted/30 p-3"><p className="mb-2 text-xs font-semibold">Current sequence</p>{primaryIds.map((id,index)=>{const item=PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find(t=>t.id===id)!;return <button type="button" disabled={saving} key={id} onClick={()=>selectTemplate(item.id)} className={"block w-full rounded-md p-2 text-left text-xs "+(selected===id?"bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200":"hover:bg-muted")}><span className="font-semibold">Day {index===0?0:reviewDays[index-1]} · </span>{["Introduction","Send review","Send preview","Make offer"][index]}</button>})}</div>}
+    <p className="text-xs text-muted-foreground">{visible.length} matching templates</p><div className="max-h-[380px] space-y-1 overflow-y-auto rounded-lg border p-1" aria-label="Template variants">{visible.map(item=><button type="button" key={item.id} disabled={saving} aria-pressed={selected===item.id} onClick={()=>selectTemplate(item.id)} className={"w-full rounded-md px-3 py-2.5 text-left text-sm "+(selected===item.id?"bg-indigo-50 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-100":"hover:bg-muted")}><span className="block font-medium">{item.label}</span><span className="mt-1 block text-xs text-muted-foreground">{item.stage} · {overrides[item.id]?"Saved":"Default"}</span></button>)}{!visible.length&&<p className="p-3 text-sm text-muted-foreground">No matching messages.</p>}</div></aside>
+    <div ref={editorRef} className="min-w-0 space-y-4 scroll-mt-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-lg font-semibold">{definition.label}</h3><p className="mt-1 text-sm text-muted-foreground">{definition.description}</p></div><span className="text-xs font-semibold text-muted-foreground">{modified?"Unsaved":isCustomized?"Saved customization":"Default"}</span></div>
+    <div className="grid gap-4 2xl:grid-cols-2"><div className="space-y-4"><label className="block space-y-1 text-sm font-semibold" htmlFor="prospect-template-subject">Subject<Input id="prospect-template-subject" disabled={disabled} value={draft.subject} onChange={e=>setDraft(old=>({...old,subject:e.target.value}))} maxLength={160}/></label><div><label htmlFor="prospect-template-message" className="text-sm font-semibold">Message</label><Textarea ref={messageRef} id="prospect-template-message" disabled={disabled} className="mt-1 min-h-[300px] resize-y text-sm leading-6" value={draft.body} onChange={e=>setDraft(old=>({...old,body:e.target.value}))} maxLength={8000}/><p className="mt-1 text-xs text-muted-foreground">{preview.body_text.trim().split(/\s+/).filter(Boolean).length} words in preview</p></div>
+    <div><p className="mb-2 text-xs font-semibold">Insert a personalized field</p><div className="flex flex-wrap gap-1.5">{variables.map(([id,label])=><Button key={id} type="button" variant="outline" size="sm" disabled={disabled} onClick={()=>insert(id)} title={"Insert {{"+id+"}}"}>+ {label}</Button>)}</div><p className="mt-2 text-xs text-muted-foreground">Required for this message: {definition.requiredTokens?.length?definition.requiredTokens.map(t=>variables.find(v=>v[0]===t)?.[1]||t).join(", "):"No special evidence fields"}. Do not invent observations or links.</p></div>
+    {problem&&<p role="alert" className="text-sm font-medium text-rose-700">{problem}</p>}
+    <div className="flex flex-wrap gap-2"><Button onClick={()=>void save()} disabled={disabled||!modified||Boolean(problem)}><Save className="mr-2 h-4 w-4"/>{saving?"Saving…":"Save template"}</Button><Button variant="outline" disabled={disabled} onClick={()=>setDraft({...definition.defaultTemplate})}><RotateCcw className="mr-2 h-4 w-4"/>Restore default draft</Button><Button variant="outline" disabled={disabled} onClick={()=>setDraft({...REPLY_FIRST_TEMPLATES[selected]})}>Load recommended draft</Button></div></div>
+    <div className="rounded-lg border bg-muted/30 p-4"><div className="flex items-center justify-between gap-2"><h4 className="flex items-center gap-2 text-sm font-semibold"><Eye className="h-4 w-4"/>Recipient preview</h4>{!problem&&<Check className="h-4 w-4 text-emerald-600"/>}</div><label className="mt-3 block text-xs font-semibold">Fictional example<select className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" value={exampleIndustry} onChange={e=>setExampleIndustry(e.target.value)}><option value="training">Training provider</option><option value="landscaping">Landscaping</option><option value="dental">Dental clinic</option><option value="accounting">Accounting</option><option value="general">General business</option></select></label><p className="mt-4 text-xs text-muted-foreground">To: Alex · {example.business_name}</p><p className="mt-2 break-words text-sm font-semibold">{preview.subject}</p><div className="mt-3 whitespace-pre-wrap break-words rounded-md bg-background p-4 text-sm leading-6">{preview.body_text}</div><p className="mt-3 text-xs text-muted-foreground">Preview only. Real evidence and contact eligibility are checked before sending.</p><Button variant="outline" className="mt-3" onClick={()=>void navigator.clipboard.writeText("Subject: "+preview.subject+"\n\n"+preview.body_text).then(()=>toast.success("Preview copied.")).catch(()=>toast.error("Could not copy preview."))}><Copy className="mr-2 h-4 w-4"/>Copy preview</Button></div></div></div></div>
+    <details className="rounded-lg border p-4"><summary className="cursor-pointer text-sm font-semibold"><Settings2 className="mr-2 inline h-4 w-4"/>Advanced: cadence and entire template packs</summary><div className="mt-4 space-y-4"><div><h3 className="font-semibold">Review-first cadence</h3><p className="text-sm text-muted-foreground">Day 0 introduction, then actual review, design and offer. Eligibility and approval rules are unchanged.</p><div className="my-3 grid gap-2 sm:grid-cols-3">{["Review report","Website preview","Managed offer"].map((label,i)=><label key={label} className="text-sm">{label}<Input type="number" min={1} max={30} value={reviewDays[i]} onChange={e=>setReviewDays(old=>old.map((d,j)=>i===j?Number(e.target.value):d))}/></label>)}</div><Button disabled={disabled||!validReviewFirstOffsets(reviewDays)||(policy!==REVIEW_FIRST_POLICY&&!["paused","draft"].includes(sequenceStatus))} onClick={()=>void saveReviewCadence()}>{policy===REVIEW_FIRST_POLICY?"Save cadence":"Activate review-first cadence"}</Button></div><div className="border-t pt-4"><h3 className="font-semibold">Replace saved template pack</h3><p className="mb-3 text-sm text-muted-foreground">These actions replace multiple customized messages after confirmation. They do not send email.</p><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={disabled} onClick={()=>void applyReplyFirstPack()}>Apply reply-first pack</Button><Button variant="outline" disabled={disabled} onClick={()=>void applyConcisePack()}>Apply concise copy pack</Button><Button variant="outline" disabled={disabled||!["paused","draft"].includes(sequenceStatus)} onClick={()=>void applyPack()}>Apply Day 0 / 4 / 10 pack</Button></div></div></div></details></>}
+   </CardContent></Card>;
 }

@@ -39,6 +39,7 @@ import type {
 } from "../types";
 import { trackPinterestLead } from "../lib/pinterestTracking";
 import { trackPublicEvent } from "../lib/publicTracking";
+import { ServicePathChooser } from "./ServicePathChooser";
 import { PublicSiteFooter, PublicSiteHeader } from "./PublicSiteChrome";
 import {
   ContactStudioPage,
@@ -3181,6 +3182,7 @@ export default function PublicMarketingPages() {
       {!pageCms?.replacePageContent && (pageKind === "services" || pageKind === "pricing" || pageKind === "preview-order")
         ? pageContent
         : <main id="main-content">{pageContent}</main>}
+      {!pageCms?.replacePageContent && (pageKind === "services" || pageKind === "pricing") && <ServicePathChooser current={pageKind} />}
       {!pageCms?.replacePageContent && pageKind !== "case-studies" && <PlatformCmsSections path={cmsPagePath} />}
       {!nichePage && !["pricing","services","resources","contact","generate-preview","preview-order","templates","website-audit","case-studies"].includes(pageKind) && <section className="c27-footer-cta relative overflow-hidden border-t border-white/10 bg-[#1741dd] text-white">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
