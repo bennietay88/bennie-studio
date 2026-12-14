@@ -5,7 +5,7 @@ import { registerPlatformLeadRoutes } from "../server/platformLeadRoutes.ts";
 
 const LEAD_ID = "e3fb1465-32a2-4ceb-b8cd-35a844fcf32a";
 
-function createHarness(options: { existingLead?: any; suppressed?: boolean } = {}) {
+function createHarness(options: { existingLead?: any; suppressed?: boolean; rejectStructuredInsert?: boolean } = {}) {
   const registered = new Map<string, any[]>();
   const writes: Array<{ table: string; operation: string; payload: any }> = [];
   const scheduled: Promise<unknown>[] = [];
@@ -22,6 +22,7 @@ function createHarness(options: { existingLead?: any; suppressed?: boolean } = {
         insert(payload: any) {
           writes.push({ table, operation: "insert", payload });
           if (table === "leads") {
+            if (options.rejectStructuredInsert && payload.raw_fields) return { select() { return { single: async () => ({ data: null, error: { message: "fixture insert rejected" } }) }; } };
             return { select() { return { single: async () => ({ data: { id: LEAD_ID }, error: null }) }; } };
           }
           return Promise.resolve({ error: null });
@@ -163,4 +164,26 @@ test("new newsletter opt-in persists consent before queuing delivery", async () 
     if (previousEnvironment === undefined) delete process.env.VERCEL_ENV;
     else process.env.VERCEL_ENV = previousEnvironment;
   }
+});
+
+test("custom MYR enquiry persists the actual package and server reference without reusing preview lead", async () => {
+  const harness = createHarness({existingLead:{id:LEAD_ID}});
+  const response = await harness.invoke({name:"Test Customer",email:"customer@example.com",leadType:"managed_website_review",market:"MY",currency:"USD",selectedProduct:"custom-wordpress",customPackage:"corporate",customPaymentPlan:"deposit",previewId:"old-preview"});
+  assert.equal(response.statusCode,201);
+  const rows=harness.writes.filter(w=>w.table==="leads"&&w.operation==="insert");
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].payload.currency,"MYR");
+  assert.equal(rows[0].payload.preview_id,null);
+  assert.equal(rows[0].payload.raw_fields.previewId,"old-preview");
+  assert.equal(rows[0].payload.raw_fields.customQuoteReference.initialPaymentAmount,75000);
+  assert.equal(rows[0].payload.raw_fields.customQuoteReference.balanceDue,75000);
+  assert.equal(rows[0].payload.raw_fields.customQuoteReference.nonBinding,true);
+  assert.equal(rows[0].payload.marketing_consent,false);
+});
+test("custom enquiry refuses lossy fallback when structured insert fails",async()=>{
+  const harness=createHarness({rejectStructuredInsert:true});
+  const response=await harness.invoke({name:"Test Customer",email:"customer@example.com",selectedProduct:"custom-wordpress",market:"MY",customPackage:"landing",customPaymentPlan:"full"});
+  assert.ok(response.statusCode>=400);
+  assert.equal(harness.writes.filter(w=>w.table==="leads"&&w.operation==="insert").length,1);
+  assert.equal(harness.deliveryCalls,0);
 });
