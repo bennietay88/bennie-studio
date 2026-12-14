@@ -40,7 +40,7 @@ function openBrowser(url){
  result.unref();
 }
 function safeEnvironment(){
- const names=["PATH","HOME","USER","USERPROFILE","TMPDIR","TEMP","TMP","SYSTEMROOT","SystemRoot","ComSpec","APPDATA","LOCALAPPDATA","HOMEDRIVE","HOMEPATH","LANG","LC_ALL","SHELL"];
+ const names=["PATH","HOME","USER","USERPROFILE","TMPDIR","TEMP","TMP","SYSTEMROOT","SystemRoot","ComSpec","PATHEXT","WINDIR","windir","APPDATA","LOCALAPPDATA","HOMEDRIVE","HOMEPATH","LANG","LC_ALL","SHELL"];
  return Object.fromEntries(names.filter(k=>process.env[k]!==undefined).map(k=>[k,process.env[k]]));
 }
 function main(){
