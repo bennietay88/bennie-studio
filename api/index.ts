@@ -25,6 +25,7 @@ import { proposalExpired, proposalCharge, quoteSignature, approvedPilot, proposa
 import { registerProposalRoutes } from "../server/proposalRoutes.js";
 import {registerNativeProjectRoutes} from "../server/nativeCustomProjectRoutes.js";
 import {registerCustomerSatisfactionRoutes} from "../server/customerSatisfactionRoutes.js";
+import {registerCustomProjectEconomics} from "../server/customProjectEconomicsRoutes.js";
 import { registerCustomDomainResolveRoutes } from "../server/customDomainResolveRoutes.js";
 import { choosePrimaryWebsite } from "../src/lib/primaryWebsite.js";
 import { registerWebsiteAddonRoutes } from "../server/websiteAddonRoutes.js";
@@ -1818,6 +1819,7 @@ async function startServer() {
 
   registerAdminLeadReadRoutes({ app, authenticate, rateLimit, getClientIp, getProfileForUser, canManageLeadInbox, supabaseAdmin, UUID_SCHEMA, validateBody, handleAccessError });
 
+  registerCustomProjectEconomics({app,supabaseAdmin,authenticate,superAdminOnly,rateLimit,uuidSchema:UUID_SCHEMA});
   registerCustomerSatisfactionRoutes({app,supabaseAdmin,authenticate,superAdminOnly,rateLimit,previewClaimSecret,uuidSchema:UUID_SCHEMA,emailSchema:EMAIL_SCHEMA});
   registerNativeProjectRoutes({app,supabaseAdmin,authenticate,superAdminOnly,rateLimit,previewClaimSecret,getPilotRelease,publicAppUrl,uuidSchema:UUID_SCHEMA,emailSchema:EMAIL_SCHEMA,insertFinanceTransaction});
   registerProposalRoutes({

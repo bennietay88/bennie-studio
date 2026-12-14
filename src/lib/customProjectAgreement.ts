@@ -52,7 +52,7 @@ export function customProjectAgreementForProposal(row:any, requireCurrentCatalog
   const a=parseCustomProjectAgreement(row.config?.customProjectAgreement);
   if(!a || row.config?.pilotId!=="custom-wordpress" || row.config?.market!=="MY" || row.config?.currency!=="MYR" || row.config?.billing!=="one_time" || row.config?.commitmentMonths!==0 || !row.lead_id || row.business_id || Number(row.value)!==0 || Number(row.amount??0)!==0 || Number(row.setup_fee)!==a.totalPayable/100 || !String(row.config.scopeNotes||"").trim())return null;
   if(requireCurrentCatalogue){
-    const expected=a.packageId==="bespoke"?createBespokeProjectAgreement(String(a.baseAmount/100),a.paymentPlan):createCustomProjectAgreement(a.packageId,a.paymentPlan);
+    const expected=a.packageId==="bespoke"||isProjectOfferId(a.packageId)?createBespokeProjectAgreement(String(a.baseAmount/100),a.paymentPlan,a.packageId):createCustomProjectAgreement(a.packageId,a.paymentPlan);
     const expectedName=a.packageId==="bespoke"?"Custom Website Project":isProjectOfferId(a.packageId)?projectOffers[a.packageId].name:packages[a.packageId].name;
     if(JSON.stringify(customAgreementSignatureFields(a))!==JSON.stringify(customAgreementSignatureFields(expected)) || row.package_name!==expectedName)return null;
   }

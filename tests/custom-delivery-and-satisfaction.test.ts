@@ -99,3 +99,16 @@ test("recovery resolver uses production vault only and never silently replaces a
  assert.equal(await resolveNativeWordPressRecoveryKey(db,{VERCEL_ENV:"production",WORDPRESS_RECOVERY_ENCRYPTION_KEY:Buffer.alloc(32,8).toString("base64")}),Buffer.alloc(32,8).toString("base64"));
  assert.equal(calls,1);
 });
+
+test("each current named custom offer passes exact quote approval validation and rejects mismatched names or amounts",()=>{
+ for(const p of Object.values(projectOffers))for(const plan of ["full","deposit"] as const){
+  for(const price of [p.price,p.price+325.5]){
+   const agreement=createBespokeProjectAgreement(String(price),plan,p.id)!;
+   const row:any={id:"fixture",lead_id:"lead",business_id:null,title:p.name,package_name:p.name,value:0,amount:0,setup_fee:price,expires_at:"2099-01-01",valid_until:"2099-01-01",scope:["Agreed scope"],config:{market:"MY",pilotId:"custom-wordpress",currency:"MYR",billing:"one_time",commitmentMonths:0,scopeNotes:"Agreed scope",approvalState:"approved",customProjectAgreement:agreement}};
+   assert.deepEqual(customProjectAgreementForProposal(row,true),agreement);
+   row.config.approvalSignature=quoteSignature(row,"fixture");assert.equal(approvedPilot(row,"fixture"),true);
+   assert.equal(customProjectAgreementForProposal({...row,package_name:"Unrelated package"},true),null);
+   assert.equal(customProjectAgreementForProposal({...row,setup_fee:price+1},true),null);
+  }
+ }
+});
