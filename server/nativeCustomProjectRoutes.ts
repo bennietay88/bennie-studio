@@ -9,7 +9,7 @@ type Mode="test"|"live";
 type Receipt={sessionId:string;intentId:string;chargeId:string;settlementId:string;amountMinor:number;currency:"MYR";recordedAt:string;settlementCurrency:string;gross:number;fee:number;net:number};
 type Attempt={reservation:string;expiresAt:number;sessionId?:string;receipt?:Receipt};
 type State={version:1;mode:Mode;quote:string;recipient:string;stage:"awaiting_payment"|"paid_initial"|"in_delivery"|"review"|"approved"|"handed_over"|"closed";initial?:Attempt;balance?:Attempt;review?:{evidence:string;at:string};approval?:{at:string;reviewAt:string};handover?:{evidence:string;at:string};hold?:string};
-type Context={db:any;secret:string;finance:(payload:Record<string,any>)=>Promise<any>;stripeClient?:(mode:Mode)=>Promise<Stripe>};
+type Context={db:any;secret:string;finance:(payload:Record<string,any>)=>Promise<any>;stripeClient?:(mode:Mode)=>Promise<Stripe>;env?:NodeJS.ProcessEnv};
 const canonical=(v:any):any=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>[k,canonical(v[k])])):v;
 const email=(x:unknown)=>String(x||"").trim().toLowerCase();
 const id=(x:any):string=>typeof x==="string"?x:String(x?.id||"");
@@ -39,6 +39,10 @@ export function nativeProjectMode(env:NodeJS.ProcessEnv=process.env):Mode|null{
  return null;
 }
 async function stripeFor(ctx:Context,mode:Mode){
+ const env=ctx.env||process.env;
+ if(mode==="live"?env.VERCEL_ENV!=="production":env.VERCEL_ENV==="production"||env.CUSTOM_PROJECT_ISOLATED_TEST_DB!=="true")return fail("NATIVE_PROJECT_ENVIRONMENT_MISMATCH");
+ const {data,error}=await ctx.db.rpc("native_project_guard_ready");
+ if(error||data!==true)return fail("NATIVE_PROJECT_STATE_GUARD_NOT_READY");
  if(ctx.stripeClient)return ctx.stripeClient(mode);
  const db=ctx.db;
  const key=mode==="test"?process.env.STRIPE_TEST_SECRET_KEY:await resolveIntegrationSecret(db,"STRIPE_SECRET_KEY");
@@ -132,8 +136,8 @@ async function syncInitialLead(ctx:Context,row:any,state:State){
 export async function recordNativeProjectPayment(ctx:Context,event:any,merchantScoped=false):Promise<boolean>{
  const obj=event.data?.object;
  if(obj?.metadata?.type!==NATIVE_PROJECT_TYPE)return false;
- if(!["checkout.session.completed","checkout.session.async_payment_succeeded","charge.refunded"].includes(event.type))return false;
  if(merchantScoped||event.account)return fail("NATIVE_PROJECT_MERCHANT_SCOPE");
+ if(!["checkout.session.completed","checkout.session.async_payment_succeeded","charge.refunded"].includes(event.type))return true;
  const stage=obj.metadata.paymentStage;
  if(stage!=="initial"&&stage!=="balance")return fail("NATIVE_PROJECT_STAGE_INVALID");
  const row=await load(ctx,"id",obj.metadata.proposalId);
