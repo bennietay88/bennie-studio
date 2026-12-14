@@ -1,3 +1,4 @@
+import {salesExecutionMode,enqueueLocalOutreach,localQueueSummary} from "./localOutreachQueue.js";
 import type { Express, RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -17,6 +18,15 @@ import { processDueFunnelWorkflowRuns } from "../server/funnelAutomation.js";
 import { processFunnelTriggerQueue } from "../server/funnelTriggerQueue.js";
 type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean};
 export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,rateLimit,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED}:Deps){
+  app.get("/api/admin/sales-automation/local-worker",authenticate,async(req:any,res)=>{
+    res.setHeader("Cache-Control","private, no-store");
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      const mode=await salesExecutionMode(supabaseAdmin);
+      if(mode==="cloud")return res.json({mode,queue:null});
+      return res.json({mode,queue:await localQueueSummary(supabaseAdmin)});
+    }catch{return res.status(503).json({error:"Local outreach queue unavailable"});}
+  });
   // Store operator-reported bulk outcomes separately from provider receipts and outreach status.
   app.post("/api/admin/prospects/bulk-outreach-remarks", authenticate, rateLimit({windowMs:60000,max:20,keyPrefix:"bulk-outreach-remarks",key:req=>req.user?.id||"unknown"}), async (req:any,res) => {
     try {
@@ -76,6 +86,10 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
           return res.status(400).json({
             error: "Direct WhatsApp is not enabled. Use the WhatsApp button to open wa.me.",
           });
+        }
+        if(await salesExecutionMode(supabaseAdmin)==="local"){
+          const queued=await enqueueLocalOutreach(supabaseAdmin,{...body,channel:"email",prospectId:req.params.prospectId,actorId:req.user.id});
+          return res.status(202).json({success:true,...queued});
         }
         const result = await sendDirectProspectOutreach(
           supabaseAdmin,
