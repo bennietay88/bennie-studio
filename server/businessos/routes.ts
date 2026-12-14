@@ -1,7 +1,7 @@
 import type {Express,Request as ExpressRequest,RequestHandler} from "express";
 import type {SupabaseClient} from "@supabase/supabase-js";
-import {sameOrigin,workerAuthorized} from "./access";
-import {homeInput,growthInput,operationsInput,dailyInput,executionInput,workerInput} from "./schemas";
+import {sameOrigin,workerAuthorized} from "./access.js";
+import {homeInput,growthInput,operationsInput,dailyInput,executionInput,workerInput} from "./schemas.js";
 type VerifiedRequest=ExpressRequest & {user?:{id?:string}};
 function requestFrom(req:ExpressRequest){
  const origin=process.env.NODE_ENV==="production"?"https://app.bennietay.com":req.protocol+"://"+req.get("host");
