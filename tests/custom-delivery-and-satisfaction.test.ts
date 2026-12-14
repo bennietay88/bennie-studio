@@ -5,7 +5,7 @@ import {createHash} from "node:crypto";
 import {createBespokeProjectAgreement,parseCustomProjectAgreement,customProjectAgreementForProposal,customAgreementSignatureFields} from "../src/lib/customProjectAgreement";
 import {quoteSignature,approvedPilot} from "../server/commercialProposal";
 import {parseWordPressArtifact} from "../src/lib/wordpressDelivery";
-import {approvedWordPressZip,provisionApprovedWordPress} from "../server/nativeWordPressProvisioning";
+import {approvedWordPressZip,provisionApprovedWordPress,resolveNativeWordPressRecoveryKey} from "../server/nativeWordPressProvisioning";
 import {parseSatisfaction,canRateTicket,canRateNativeProject} from "../server/customerSatisfactionRoutes";
 import {isPublicIpv4,assertPublicHttpsTarget} from "../server/wordpressHttp";
 
@@ -85,4 +85,17 @@ test("preserved custom offer starting budgets are individually quotable and not 
   assert.equal(createBespokeProjectAgreement(String(p.price+1000),"full",p.id)?.totalPayable,(p.price+1000)*100);
   assert.equal(parseCustomProjectAgreement(a)?.packageId,p.id);
  }
+});
+
+test("recovery resolver uses production vault only and never silently replaces an invalid configured key",async()=>{
+ const key=Buffer.alloc(32,7).toString("base64");let calls=0;
+ const db={rpc:async(name:string)=>{assert.equal(name,"get_native_wordpress_recovery_key");calls++;return {data:key,error:null}}};
+ assert.equal(await resolveNativeWordPressRecoveryKey(db,{VERCEL_ENV:"preview"}),undefined);
+ assert.equal(calls,0);
+ assert.equal(await resolveNativeWordPressRecoveryKey(db,{VERCEL_ENV:"production",WORDPRESS_RECOVERY_ENCRYPTION_KEY:"bad"}),undefined);
+ assert.equal(calls,0);
+ assert.equal(await resolveNativeWordPressRecoveryKey(db,{VERCEL_ENV:"production"}),key);
+ assert.equal(calls,1);
+ assert.equal(await resolveNativeWordPressRecoveryKey(db,{VERCEL_ENV:"production",WORDPRESS_RECOVERY_ENCRYPTION_KEY:Buffer.alloc(32,8).toString("base64")}),Buffer.alloc(32,8).toString("base64"));
+ assert.equal(calls,1);
 });
