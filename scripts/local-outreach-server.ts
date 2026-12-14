@@ -104,7 +104,7 @@ async function main(){
    await sender.check();
    const start=process.cpuUsage();
    const direct=await processLocalOutreach(db,sender.send,5);
-   const approved=!direct.stopped&&body.includeApproved&&await salesExecutionMode(db)==="local"?await runSalesDelivery({db,send:sender.send,scope:"prospects",limit:5}):null;
+   const approved=!direct.stopped&&body.includeApproved&&await salesExecutionMode(db)==="local"?await runSalesDelivery({db,send:sender.send,scope:"prospects",limit:5,stopOnSharedProviderFailure:true}):null;
    const cpu=process.cpuUsage(start);
    return res.json({direct,approved,localCpuMs:Math.round((cpu.user+cpu.system)/1000)});
   }catch{return res.status(503).json({error:"Execution stopped. Reconcile the queue and provider receipts before retrying."});}
