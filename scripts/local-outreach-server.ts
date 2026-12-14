@@ -1,0 +1,118 @@
+/** Dedicated loopback-only outreach workspace. No cloud cron, payment,
+ * provisioning or public webhook endpoints are exposed by this server.
+ * Browser holds only the public Supabase key; the server role stays here.
+ */
+import express,{type RequestHandler} from "express";
+import path from "node:path";
+import {existsSync} from "node:fs";
+import {createClient} from "@supabase/supabase-js";
+import {z} from "zod";
+import {createAuthenticateRequest} from "../server/authenticateRequest.js";
+import {createBusinessAccess} from "../server/businessAccess.js";
+import {canManageSalesOperations,runSalesDelivery} from "../server/salesOperations.js";
+import {registerProspectImportRoutes} from "../server/prospectImportRoutes.js";
+import {registerProspectLifecycleRoutes} from "../server/prospectLifecycleRoutes.js";
+import {registerSalesInboxRoutes} from "../server/salesInboxRoutes.js";
+import {registerSalesTaskRoutes} from "../server/salesTaskRoutes.js";
+import {registerSalesExecutionRoutes,registerSalesAdministrationRoutes} from "../server/salesAutomationRoutes.js";
+import {parseProspectCsv,attachUploaderOutreachDeclaration} from "../src/lib/prospectImport.js";
+import {scoreProspect} from "../src/lib/prospectScoring.js";
+import {SharedAbuseProtection} from "../server/sharedAbuseProtection.js";
+import {salesExecutionMode,processLocalOutreach,localQueueSummary} from "../server/localOutreachQueue.js";
+import {createLocalResendSender} from "../server/localResendSender.js";
+import {isProductionConfigProfile} from "../server/appConfigProfile.js";
+import {localWorkspaceRequestAllowed,localWorkspaceApiAllowed} from "../server/localWorkspaceBoundary.js";
+
+async function main(){
+ if(process.env.VERCEL||process.env.VERCEL_ENV||process.env.CI||!isProductionConfigProfile())throw Error("LOCAL_PRODUCTION_PROFILE_REQUIRED");
+ const url=process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL;
+ const anon=process.env.VITE_SUPABASE_ANON_KEY;
+ const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const expected=process.env.LOCAL_WORKER_PROJECT_REF;
+ if(!url||!anon||!key||!expected||! /^[a-z0-9]{20}$/.test(expected)||new URL(url).origin!=="https://"+expected+".supabase.co"||process.env.VITE_SUPABASE_URL!==url)throw Error("EXPLICIT_SUPABASE_PROJECT_REQUIRED");
+ const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+ const browserAuth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
+ const app=express(),port=Number(process.env.LOCAL_OUTREACH_PORT||4317);
+ if(!Number.isInteger(port)||port<1024||port>65535)throw Error("INVALID_LOCAL_PORT");
+ const host="127.0.0.1:"+port,origin="http://"+host;
+ const dist=path.resolve("dist-local-outreach"),html=path.join(dist,"local-outreach.html");
+ if(!existsSync(html))throw Error("BUILD_LOCAL_FRONTEND_FIRST");
+ const publicAppUrl=()=>"https://app.bennietay.com";
+ const sender=createLocalResendSender(db,publicAppUrl());
+ const authenticateUser=createAuthenticateRequest(browserAuth);
+ const {getProfileForUser}=createBusinessAccess(db);
+ const authenticate:RequestHandler=(req,res,next)=>{void authenticateUser(req,res,async()=>{
+  try{const profile=await getProfileForUser((req as any).user.id);if(profile.role!=="super_admin")return res.status(403).json({error:"Active owner account required."});next();}
+  catch{return res.status(403).json({error:"Active owner account required."});}
+ });};
+ const limiter=new SharedAbuseProtection({requireShared:true,hashSecret:key,redis:{async eval(_script,keys,args){
+  const {data,error}=await db.rpc("bs_consume_abuse_quota",{p_key:keys[0],p_max:Number(args[0]),p_window_ms:Number(args[1])});
+  if(error)throw Error("LOCAL_RATE_LIMIT_UNAVAILABLE");return data;
+ }}});
+ const rateLimit=(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string}):RequestHandler=>(req,res,next)=>{void limiter.consume({keyPrefix:options.keyPrefix,identity:options.key?.(req)||String((req as any).user?.id||"local-owner"),windowMs:options.windowMs,max:options.max,sensitive:true}).then(r=>{
+  if(r.status==="allowed")next();else res.status(r.status==="limited"?429:503).json({error:"Request limit or shared quota unavailable."});
+ }).catch(()=>res.status(503).json({error:"Shared quota unavailable."}));};
+ function validateBody<T extends z.ZodTypeAny>(schema:T,req:any,res:any):z.infer<T>|null{
+  const result=schema.safeParse(req.body);if(!result.success){res.status(400).json({error:"Invalid request body"});return null;}return result.data;
+ }
+ const UUID_SCHEMA=z.string().uuid(),EMAIL_SCHEMA=z.string().email().max(254);
+ const blocked=async():Promise<never>=>{throw Error("NOT_AVAILABLE_IN_LOCAL_OUTREACH");};
+ app.disable("x-powered-by");
+ app.use((req,res,next)=>{
+  if(!localWorkspaceRequestAllowed({host:req.headers.host,origin:req.headers.origin,fetchSite:req.headers["sec-fetch-site"] as string|undefined,remoteAddress:req.socket.remoteAddress},host,origin))return res.status(403).end();
+  res.setHeader("Cache-Control","private, no-store");
+  res.setHeader("X-Content-Type-Options","nosniff");
+  res.setHeader("X-Frame-Options","DENY");
+  res.setHeader("Referrer-Policy","no-referrer");
+  res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' "+new URL(url).origin+" wss://"+new URL(url).hostname+"; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  if(req.path.startsWith("/api/")&&!localWorkspaceApiAllowed(req.method,req.path))return res.status(404).json({error:"This operation remains in Bennie Studio's hosted workspace."});
+  next();
+ });
+ app.use(express.json({limit:"600kb"}));
+ const common={app,authenticate,supabaseAdmin:db,getProfileForUser,validateBody,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,getClientIp:()=>"127.0.0.1",publicAppUrl,processDueSalesMessages:blocked,sendDirectSalesEmail:blocked,sendFunnelEmail:blocked,UNIFIED_FUNNEL_TIERS_ENABLED:false};
+ // Existing direct-send route queues in local mode; cloud mode cannot dispatch
+ // through this local server. Check mode before queue/approval actions.
+ app.use("/api/admin",authenticate,async(req,res,next)=>{
+  if(req.method==="POST"&&(/\/outreach$|\/approve$|\/enroll$/.test(req.path))){
+   try{if(await salesExecutionMode(db)!=="local")return res.status(409).json({error:"Local execution has not been activated. Use the hosted dashboard until cutover."});}catch{return res.status(503).json({error:"Execution mode unavailable."});}
+  }
+  next();
+ });
+ registerProspectImportRoutes({...common,z,uuidSchema:UUID_SCHEMA,publicUrlSchema:z.string().url().refine(v=>/^https?:\/\//i.test(v)),canManageSalesOperations,parseProspectCsv,attachUploaderOutreachDeclaration,scoreProspect,publishJobToQstash:blocked,getJobWorkerSecret:()=>null,qstashConfigured:false,processQueuedJob:blocked,processRateLimit:rateLimit({windowMs:60000,max:6,keyPrefix:"admin-import-audit-process"}),waitUntil:()=>{},queueWebsiteAudits:false});
+ registerProspectLifecycleRoutes({...common,createActorClient:authorization=>createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}})});
+ registerSalesInboxRoutes({app,authenticate,supabaseAdmin:db,getProfileForUser,canManageSalesOperations,uuidSchema:UUID_SCHEMA});
+ registerSalesTaskRoutes({...common,uuidSchema:UUID_SCHEMA});
+ registerSalesExecutionRoutes(common);
+ registerSalesAdministrationRoutes(common);
+ let running=false;
+ app.get("/api/local-outreach/status",authenticate,async(_req,res)=>{
+  try{
+   const mode=await salesExecutionMode(db);
+   const queue=await localQueueSummary(db);
+   let providerConfigured=false;try{await sender.check();providerConfigured=true;}catch{/* Report configuration, not credentials. */}
+   return res.json({mode,queue,providerConfigured,running,location:"local"});
+  }catch{return res.status(503).json({error:"Queue unavailable. Apply the reviewed queue rollout before operating."});}
+ });
+ app.post("/api/local-outreach/run",authenticate,rateLimit({windowMs:60000,max:2,keyPrefix:"local-outreach-worker-run"}),async(req,res)=>{
+  const body=validateBody(z.object({confirm:z.literal("PROCESS APPROVED EMAILS"),includeApproved:z.boolean().default(false)}).strict(),req,res);
+  if(!body)return;
+  if(running)return res.status(409).json({error:"Worker already running."});
+  running=true;
+  try{
+   if(await salesExecutionMode(db)!=="local")return res.status(409).json({error:"Local mode is not active."});
+   await sender.check();
+   const start=process.cpuUsage();
+   const direct=await processLocalOutreach(db,sender.send,5);
+   const approved=!direct.stopped&&body.includeApproved&&await salesExecutionMode(db)==="local"?await runSalesDelivery({db,send:sender.send,scope:"prospects",limit:5}):null;
+   const cpu=process.cpuUsage(start);
+   return res.json({direct,approved,localCpuMs:Math.round((cpu.user+cpu.system)/1000)});
+  }catch{return res.status(503).json({error:"Execution stopped. Reconcile the queue and provider receipts before retrying."});}
+  finally{running=false;}
+ });
+ app.use("/api",(_req,res)=>res.status(404).json({error:"Local endpoint not available."}));
+ app.use(express.static(dist,{index:false,dotfiles:"deny"}));
+ app.get("*",(_req,res)=>res.sendFile(html));
+ app.use((_err:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{res.status(500).json({error:"Local request failed."});});
+ app.listen(port,"127.0.0.1",()=>console.log("Bennie Outreach Workspace: "+origin));
+}
+main().catch(e=>{console.error(e instanceof Error&&/^[A-Z0-9_]+$/.test(e.message)?e.message:"LOCAL_WORKSPACE_START_FAILED");process.exitCode=1;});
