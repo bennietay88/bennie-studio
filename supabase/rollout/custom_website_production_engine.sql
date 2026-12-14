@@ -33,3 +33,18 @@ CREATE TABLE IF NOT EXISTS public.custom_project_review_feedback (
 ALTER TABLE public.custom_project_review_feedback ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.custom_project_review_feedback FROM PUBLIC,anon,authenticated,service_role;
 GRANT SELECT,INSERT ON public.custom_project_review_feedback TO service_role;
+
+-- Actual cumulative staff time is independent of build revisions, so later QA,
+-- deployment and handover time can be recorded without changing the approved ZIP.
+CREATE TABLE IF NOT EXISTS public.custom_project_time_snapshots (
+ proposal_id uuid NOT NULL REFERENCES public.proposals(id) ON DELETE RESTRICT,
+ revision integer NOT NULL CHECK (revision BETWEEN 1 AND 1000000),
+ stage_minutes jsonb NOT NULL CHECK (jsonb_typeof(stage_minutes)='object'),
+ evidence text NOT NULL CHECK (char_length(btrim(evidence)) BETWEEN 5 AND 1000),
+ recorded_by uuid NOT NULL,
+ recorded_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(proposal_id,revision)
+);
+ALTER TABLE public.custom_project_time_snapshots ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.custom_project_time_snapshots FROM PUBLIC,anon,authenticated,service_role;
+GRANT SELECT,INSERT ON public.custom_project_time_snapshots TO service_role;
