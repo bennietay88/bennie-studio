@@ -1,7 +1,7 @@
 import {createHash} from "node:crypto";
 import {ProductionPlanSchema,assessProduction,type ProductionPlan} from "../src/lib/customProductionPlan.js";
 import {MAX_WORDPRESS_THEME_BYTES} from "../src/lib/wordpressDelivery.js";
-const esc=(s:unknown)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
+const esc=(s:unknown)=>String(s??"").replace(/[&<>"'\[\]]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;","[":"&#91;","]":"&#93;"}[c]!));
 const paragraphs=(s:string)=>s.split(/\n+/).map(x=>"<p>"+esc(x)+"</p>").join("");
 function contrast(hex:string){const [r,g,b]=[1,3,5].map(i=>{const x=parseInt(hex.slice(i,i+2),16)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b>.179?"#111111":"#ffffff";}
 export function productionCss(p:ProductionPlan){
