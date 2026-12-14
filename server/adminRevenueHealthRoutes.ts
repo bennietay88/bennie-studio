@@ -1,3 +1,4 @@
+import {registerStudioMonetisationRoutes} from "./studioMonetisationRoutes.js";
 import {studioGrowthSnapshot,refreshStudioProspectScores} from "./studioGrowth.js";
 import {customAcquisitionMetrics,nativeConfigurationReadiness} from "./customAcquisitionReadiness.js";
 import {createHash} from "node:crypto";
@@ -27,6 +28,7 @@ export function registerAdminRevenueHealthRoutes({
   supabaseAdmin,
   structuredLog,
 }: Dependencies) {
+  registerStudioMonetisationRoutes({app,authenticate,superAdminOnly,rateLimit,supabaseAdmin,getClientIp});
   app.get("/api/admin/growth/snapshot",authenticate,superAdminOnly,rateLimit({windowMs:60000,max:12,keyPrefix:"studio-growth-snapshot",key:req=>req.user?.id||getClientIp(req)}),async(_req:any,res:any)=>{
     res.setHeader("Cache-Control","no-store");
     try{return res.json(await studioGrowthSnapshot(supabaseAdmin));}
