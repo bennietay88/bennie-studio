@@ -40,7 +40,7 @@ async function main(){
  // Never switch provider to work around its quota, and never automatically retry
  // uncertain receipts. A manually confirmed batch is limited to ten total jobs.
  if(!direct.stopped&&args.has("--include-approved")&&await salesExecutionMode(db)==="local"){
-  approved=await runSalesDelivery({db,send:sender.send,scope:"prospects",limit:5});
+  approved=await runSalesDelivery({db,send:sender.send,scope:"prospects",limit:5,stopOnSharedProviderFailure:true});
  }
  const cpu=process.cpuUsage(start);
  console.log(JSON.stringify({direct,approved,localCpuMs:Math.round((cpu.user+cpu.system)/1000),note:"Provider acceptance is not inbox delivery."}));
