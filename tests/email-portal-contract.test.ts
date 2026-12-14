@@ -37,7 +37,7 @@ test("Hostinger new mailbox requires its own SMTP secret", () => {
 });
 
 test("Hostinger admin endpoints authorize super admin and do not return the password", () => {
-  assert.equal((emailProviderRoutes.match(/profile\?\.role !== "super_admin"/g) || []).length, 7);
+  assert.equal((emailProviderRoutes.match(/profile\?\.role\s*!==\s*"super_admin"/g) || []).length, 8);
   assert.match(emailProviderRoutes, /\.select\("smtp_user,from_email,smtp_port,updated_at"\)/);
   assert.doesNotMatch(emailProviderRoutes, /res\.json\([^\n]*smtp_password/);
   assert.match(emailProviderRoutes, /save_hostinger_smtp_settings/);
@@ -78,7 +78,10 @@ test("Resend portal configuration is server-only and covers all server-side send
   assert.match(auditWorker, /getResendProvider\("transactional"\)/);
   assert.doesNotMatch(api, /getResend\(\)/);
   assert.match(portal, /Add Resend account/);
-  assert.match(portal, /All outbound email/);
+  assert.match(portal, /Transactional email provider/);
+  assert.match(portal, /Outreach email · Resend/);
+  assert.match(portal, /assignments\/sales/);
+  assert.match(portal, /Check API access/);
   assert.match(portal, /selectDeliveryProvider/);
   assert.doesNotMatch(portal, /Transactional email account|Sales follow-ups account/);
   assert.match(api, /const sendConfiguredEmail = async/);
@@ -95,7 +98,7 @@ test("Resend key validation hotfix avoids PostgreSQL excessive regex repetition 
   assert.ok(!resendValidationFix.includes("{12,256}"));
 });
 
-test("Hostinger manual sends use server-verified recipient permission instead of a duplicate confirmation", () => {
+test("Resend-only manual sends retain server authorization and suppression", () => {
   const direct = api.slice(api.indexOf("const sendDirectSalesEmail = async"), api.indexOf("createWebsiteAuditService(supabaseAdmin)", api.indexOf("const sendDirectSalesEmail = async")));
   assert.match(direct, /message\.provider_payload\?\.directSend !== true/);
   assert.match(direct, /message\.provider_payload\?\.manualProspectEmail !== true && message\.provider_payload\?\.recipientPermissionVerified !== true/);
@@ -104,7 +107,9 @@ test("Hostinger manual sends use server-verified recipient permission instead of
   assert.match(salesRoutes, /recipientPermissionConfirmed: z\.boolean\(\)\.optional\(\)/);
   assert.match(salesRoutes, /canManageSalesOperations\(profile\)/);
   assert.match(direct, /await isSalesSuppressed\(supabaseAdmin, target\)/);
-  assert.match(direct, /sendHostingerMail\(/);
+  assert.doesNotMatch(direct, /sendHostingerMail\(/);
+  assert.match(direct, /getResendProvider\("sales"\)/);
+  assert.match(api, /purpose !== "sales" && selectEmailProvider\(setting\) === "hostinger"/);
 });
 
 test("Single, lab and bulk sends rely on server-verified permission with explicit bulk review", () => {
@@ -133,4 +138,14 @@ test("Single, lab and bulk sends rely on server-verified permission with explici
   }
   assert.match(operations, /OUTREACH_TOO_SOON/);
   assert.match(operations, /CONTACT_SUPPRESSED/);
+});
+
+test("Resend access check uses the assigned sales credential without sending or returning contents",()=>{
+ const check=emailProviderRoutes.slice(emailProviderRoutes.indexOf('app.post("/api/admin/email-providers/resend/check"'),emailProviderRoutes.indexOf('app.put("/api/admin/email-providers/resend/accounts"'));
+ assert.match(check,/profile\?\.role\s*!==\s*"super_admin"/);
+ assert.match(check,/get_resend_provider_credentials_for_purpose/);
+ assert.match(check,/p_purpose:"sales"/);
+ assert.match(check,/https:\/\/api\.resend\.com\/emails\/receiving\?limit=1/);
+ assert.doesNotMatch(check,/\.emails\.send\(|res\.json\(\{[^\n]*api_key/);
+ assert.match(check,/res\.json\(\{ok:true,receivingAccess:true\}\)/);
 });
