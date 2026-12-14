@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { customProjectQuoteInterest } from "../src/lib/customWebsitePackages.js";
 import { buildInboundNewsletterMessages, INBOUND_NEWSLETTER_CONSENT, isSupportedNewsletterMarket } from "./inboundNewsletter.js";
 
 type Dependencies = {
@@ -97,6 +98,7 @@ export function registerPlatformLeadRoutes({
           service: z.string().trim().max(160).optional().nullable(),
           selectedProduct: z.string().trim().max(80).optional().nullable(),
           customPackage: z.enum(["landing","corporate","ecommerce"]).optional().nullable(),
+          customPaymentPlan: z.enum(["full","deposit"]).optional().nullable(),
           acquisitionSource: z.enum(["portfolio","custom-websites"]).optional().nullable(),
           turnstileToken: z.string().trim().max(4096).optional().nullable(),
           website: z.string().trim().max(200).optional().nullable(),
@@ -136,6 +138,7 @@ export function registerPlatformLeadRoutes({
         service,
         selectedProduct,
         customPackage,
+        customPaymentPlan,
         acquisitionSource,
         turnstileToken,
         website: honeypot,
@@ -198,6 +201,8 @@ export function registerPlatformLeadRoutes({
         }
       }
 
+      const customQuoteReference = customProjectQuoteInterest({ selectedProduct, market, customPackage, customPaymentPlan });
+      const resolvedCurrency = selectedProduct === "custom-wordpress" && market === "MY" ? "MYR" : currency;
       const automationSnapshot = buildInboundLeadSnapshot({ message, leadType, source: sourcePage, phone });
 
       const salesMessage = [
@@ -272,11 +277,13 @@ export function registerPlatformLeadRoutes({
             referrer,
             previewId,
             market,
-            currency,
+            currency: resolvedCurrency,
             landingPage,
             service,
             selectedProduct,
             customPackage: selectedProduct==="custom-wordpress"?customPackage:null,
+            customPaymentPlan: customQuoteReference?.paymentPlan ?? null,
+            customQuoteReference,
             acquisitionSource,
             firstTouch,
             lastTouch,
@@ -294,7 +301,7 @@ export function registerPlatformLeadRoutes({
           referrer: referrer || null,
           preview_id: previewId || null,
           market: market || null,
-          currency: currency || null,
+          currency: resolvedCurrency || null,
           campaign: campaign || utmCampaign || null,
         },
         {
