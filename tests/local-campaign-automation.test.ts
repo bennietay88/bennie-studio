@@ -50,3 +50,11 @@ test("local-only automatic scheduling is independent of global direct routing",(
  assert.match(sender,/permittedAutomatic=localRuntime&&!explicitDirect&&message\.provider_payload\?\.localAutoFollowUp===true/);
  assert.match(route,/localAutoPolicyId=policy\?\.state==="active"\?policy\.id:undefined/);
 });
+
+test("hosted cron filters local automatic rows before querying the delivery batch",()=>{
+ const api=readFileSync("api/index.ts","utf8");
+ const engine=readFileSync("server/salesOperations.ts","utf8");
+ assert.match(api,/processDueSalesMessages = async[\s\S]*?runSalesDelivery\(\{\s*excludeLocalAutomatic: true/);
+ assert.match(engine,/input\.excludeLocalAutomatic\|\|input\.scope==="prospects"/);
+ assert.match(engine,/if\(candidate\.provider_payload\?\.localAutoFollowUp===true&&!input\.automaticFollowUpGuard\)continue/);
+});
