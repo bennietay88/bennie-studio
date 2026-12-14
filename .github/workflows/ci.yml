@@ -383,6 +383,10 @@ jobs:
           for file in supabase/rollout/premium_production_design.sql supabase/rollout/tests/premium_production_design_assertions.sql; do
             psql -h 127.0.0.1 -U postgres -d custom_delivery_satisfaction_test -v ON_ERROR_STOP=1 -f "$file"
           done
+          createdb -h 127.0.0.1 -U postgres studio_monetisation_test
+          for file in supabase/rollout/tests/studio_monetisation_fixture.sql supabase/rollout/studio_monetisation_history.sql supabase/rollout/studio_monetisation_history.sql supabase/rollout/tests/studio_monetisation_assertions.sql; do
+            psql -h 127.0.0.1 -U postgres -d studio_monetisation_test -v ON_ERROR_STOP=1 -f "$file"
+          done
 
   production-access-smoke:
     # Read-only production access check after full CI, with no credentials.
