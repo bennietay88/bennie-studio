@@ -1,0 +1,57 @@
+name: Native WordPress integration
+on:
+  pull_request:
+    paths:
+      - 'server/nativeWordPressProvisioning.ts'
+      - 'server/wordpressHttp.ts'
+      - 'server/nativeCustomProjectRoutes.ts'
+      - 'src/lib/wordpressDelivery.ts'
+      - 'public/downloads/bennie-wordpress-connector.php.txt'
+      - 'scripts/native-wordpress-pilot/**'
+      - '.github/workflows/native-wordpress-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-wordpress-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  disposable-connector:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PILOT_ADMIN_PASSWORD: disposable-ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Create disposable WordPress installation
+        run: |
+          set -euo pipefail
+          docker network create sf-pilot
+          docker run -d --name sf-db --network sf-pilot -e MYSQL_ROOT_PASSWORD=disposable-root -e MYSQL_DATABASE=wordpress -e MYSQL_USER=wordpress -e MYSQL_PASSWORD=disposable-db mysql:8.4
+          docker run -d --name sf-wp --network sf-pilot -p 127.0.0.1:8080:80 -e WORDPRESS_DB_HOST=sf-db -e WORDPRESS_DB_USER=wordpress -e WORDPRESS_DB_PASSWORD=disposable-db -e WORDPRESS_DB_NAME=wordpress -e WP_ENVIRONMENT_TYPE=local -e PILOT_ADMIN_PASSWORD -e "WORDPRESS_CONFIG_EXTRA=define('WP_ENVIRONMENT_TYPE','local'); define('FS_METHOD','direct');" wordpress:6.9.4-php8.3-apache
+          for i in $(seq 1 90); do
+            if docker exec sf-db mysqladmin ping -h 127.0.0.1 --silent && curl -fsS -o /dev/null http://127.0.0.1:8080/wp-admin/install.php; then break; fi
+            sleep 2
+          done
+          docker cp public/downloads/bennie-wordpress-connector.php.txt sf-wp:/var/www/html/wp-content/plugins/sitefoundry-connector.php
+          docker cp scripts/native-wordpress-pilot/bootstrap.php sf-wp:/tmp/pilot-bootstrap.php
+          docker exec sf-wp php -l /var/www/html/wp-content/plugins/sitefoundry-connector.php
+          app_password="$(docker exec -u www-data sf-wp php /tmp/pilot-bootstrap.php)"
+          test -n "$app_password"
+          echo "::add-mask::$app_password"
+          printf 'PILOT_APP_PASSWORD=%s\n' "$app_password" >> "$GITHUB_ENV"
+          (cd scripts/native-wordpress-pilot && zip -q -r /tmp/sitefoundry-pilot.zip sitefoundry-pilot)
+      - name: Verify real connector installation and project ownership
+        run: node --import tsx scripts/native-wordpress-pilot/run.ts
+      - name: Dispose fixture infrastructure
+        if: always()
+        run: |
+          docker rm -fv sf-wp sf-db || true
+          docker network rm sf-pilot || true
