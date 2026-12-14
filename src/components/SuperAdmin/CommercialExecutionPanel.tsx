@@ -1,3 +1,4 @@
+import {CustomProductionMetrics} from "./CustomProductionMetrics";
 import {PilotReleaseControls} from "./PilotReleaseControls";
 import { DeliveryScorecard } from "./DeliveryMeasurements";
 import React from "react";
@@ -24,6 +25,7 @@ export function CommercialExecutionPanel(){
    <ul className="list-disc space-y-1 pl-5 text-xs text-slate-500">{report.notes.map((note:string)=><li key={note}>{note}</li>)}</ul>
   </div>}
   <DeliveryScorecard />
+  <CustomProductionMetrics/>
   <PilotReleaseControls />
   <h3 className="font-semibold">Approval-gated service pilots</h3><div className="grid gap-3 lg:grid-cols-3">{COMMERCIAL_PILOTS.map(p=><article className="rounded-xl border p-4" key={p.id}><p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Draft · not purchasable</p><h4 className="mt-1 font-bold">{p.name}</h4><p className="text-sm">{p.suggestedUsd===null?"Quote required":"Proposed USD "+p.suggestedUsd+" · "+p.billing}</p><ul className="my-2 list-disc space-y-1 pl-4 text-sm">{p.scope.map(s=><li key={s}>{s}</li>)}</ul><p className="text-xs text-slate-500">{p.exclusions}</p><p className="mt-2 text-xs font-semibold">{p.gate}</p><a className="mt-3 inline-block text-sm underline" href={"/book-demo?product="+p.id} target="_blank" rel="noreferrer">Open quote-interest journey</a><Button className="mt-2" variant="outline" onClick={()=>navigate("/admin/proposals_deals")}>Prepare scoped quote</Button></article>)}</div>
   <h3 className="font-semibold">Industry sales kits</h3><div className="grid gap-2 sm:grid-cols-2">{INDUSTRY_SOLUTIONS.map(s=><div key={s.id} className="rounded-lg border p-3"><h4 className="font-semibold">{s.name}</h4><p className="text-sm text-slate-500">{s.description}</p><a className="mt-2 inline-block text-sm underline" href={s.href} target="_blank" rel="noreferrer">Open existing sales page</a><a className="ml-3 mt-2 inline-block text-sm underline" href={"/book-demo?solution="+s.id+"&product="+s.product} target="_blank" rel="noreferrer">Consultation journey</a></div>)}</div>
