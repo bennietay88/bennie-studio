@@ -131,6 +131,7 @@ export function registerAdminRevenueHealthRoutes({
           generatedAt: new Date().toISOString(),
           counts: {
             actualLeads30d: recentLeads.length,
+            totalLeads:leadRows.length,
             trackedLeadEvents30d: (trackedLeads.data || []).length,
             trackedLeadIdsNotInActiveCRM: trackedIds.filter((id) => !leadIds.has(id)).length,
             newLeadsWithoutFollowUpTask: missingResponses.length,
