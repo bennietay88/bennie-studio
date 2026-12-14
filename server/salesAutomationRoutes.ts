@@ -484,6 +484,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
         }).strict()),
       }).strict(), req, res);
       if (!body) return;
+      if(body.activatePreviewLed||body.activateReviewFirst)return res.status(409).json({error:"Superseded template packs are retired. Edit the active evidence-first templates instead."});
       if((body.reviewFirstOffsets&&!validReviewFirstOffsets(body.reviewFirstOffsets))||(Number(!!body.activateReviewFirst)+Number(!!body.activatePreviewLed)+Number(!!body.activateEvidencePack)>1)||(body.activateEvidencePack&&!!body.reviewFirstOffsets))return res.status(422).json({error:"Choose three strictly increasing follow-up days, and only one policy."});
       const next: ProspectEmailOverrides = {};
       for (const [id, template] of Object.entries(body.activateEvidencePack ? EVIDENCE_REPLY_TEMPLATES : body.activatePreviewLed ? PREVIEW_LED_TEMPLATES : body.overrides)) {
@@ -550,6 +551,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       const { data: candidate, error: candidateError } = await supabaseAdmin.from("sales_messages").select("recipient,subject,body_text,status,scheduled_at,provider_payload,prospect_id,reply_to_message_id").eq("id", req.params.messageId).maybeSingle();
       if (candidateError) throw candidateError;
       if (!candidate || candidate.status !== "draft") return res.status(409).json({ error: "Only draft messages can be approved" });
+      if(candidate.prospect_id&&!candidate.reply_to_message_id&&!candidate.provider_payload?.localAutoFollowUp&&(candidate.provider_payload?.evidencePackVersion!=="evidence-reply-v1"||!candidate.provider_payload?.templateRevision))return res.status(409).json({error:"Historical prospect draft: regenerate and review using the current template in Prospect Outreach. No email was sent."});
       if(candidate.provider_payload?.localAutoFollowUp===true)return res.status(409).json({error:"This stage belongs to the local automatic campaign. Use its owner controls rather than overriding its pinned copy or timing."});
       const finalText = `${updates.subject ?? candidate.subject ?? ""}\n${updates.body_text ?? candidate.body_text ?? ""}`;
       if (/\[[^\]\n]{3,}\]|\{\{[^}]+\}\}/.test(finalText)) return res.status(422).json({ error: "Resolve all email placeholders before approval." });
