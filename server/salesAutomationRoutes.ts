@@ -9,6 +9,9 @@ import { manualRecipientEvidenceSchema } from "../src/lib/manualRecipientEvidenc
 import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES, REVIEW_FIRST_POLICY, REVIEW_FIRST_OFFSETS, validReviewFirstOffsets } from "../src/lib/previewLedOutreach.js";
 import { PROSPECT_TEMPLATE_KEYS, validateProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.js";
 import type { ProspectEmailTemplateKey, ProspectEmailOverrides } from "../src/lib/prospectOutreachTemplates.js";
+import {isStudioNurture} from "../src/lib/studioNurture.js";
+import {salesEmailPermissionBlockReason} from "../src/lib/salesAutomation.js";
+import {recoverStudioEnquiries,studioMonetisationSnapshot,recordStudioMonetisationDay} from "./studioMonetisation.js";
 import { studioGrowthSnapshot,refreshStudioProspectScores } from "./studioGrowth.js";
 import { processDueFunnelWorkflowRuns } from "../server/funnelAutomation.js";
 import { processFunnelTriggerQueue } from "../server/funnelTriggerQueue.js";
@@ -333,10 +336,22 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       } catch {
         structuredLog("warn","studio_growth_daily_unavailable",{});
       }
+      // Production-only internal work; no emails, provider calls or spend from this branch.
+      let monetisation:unknown={status:"not_production"};
+      if(process.env.VERCEL_ENV==="production"){
+        try{
+          const recovery=await recoverStudioEnquiries(supabaseAdmin);
+          const snapshot=await studioMonetisationSnapshot(supabaseAdmin);
+          const history=await recordStudioMonetisationDay(supabaseAdmin,snapshot);
+          monetisation={status:recovery.failed||snapshot.partial?"partial":"completed",recovery,history};
+          structuredLog("info","studio_monetisation_daily",{recovery,history,partial:snapshot.partial});
+        }catch{monetisation={status:"unavailable"};structuredLog("warn","studio_monetisation_daily_unavailable",{});}
+      }
       return res.json({
         success: true,
         ...sales,
         growth,
+        monetisation,
         funnelWorkflowRuns: funnelRuns.length,
         funnelTriggerQueue: funnelQueue,
         websiteHealthChecks: {
@@ -532,6 +547,10 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
         (steps.length !== 4 || steps.some((step: any, i: number) =>
           step.step_order !== i + 1 || Number(step.delay_hours) !== [0,72,120,168][i]))) {
         return res.status(409).json({ error: "The prospect follow-up sequence must contain intro + day 3/8/15 steps." });
+      }
+      if(isStudioNurture(sequence)){
+        if(!body.leadId||entity.business_id!==null||salesEmailPermissionBlockReason(entity,new Date()))return res.status(409).json({error:"Studio nurture requires a platform lead with verified recipient-specific marketing permission."});
+        if(steps.some((step:any)=>step.requires_approval!==true||step.stop_on_reply!==true))return res.status(409).json({error:"Every Studio nurture step requires explicit approval and reply-stop protection."});
       }
       const startAt = new Date();
       const { data: enrollment, error: enrollmentError } = await supabaseAdmin.from("outreach_enrollments").insert({ sequence_id: sequence.id, lead_id: body.leadId || null, prospect_id: body.prospectId || null, status: "pending", current_step: 0, next_run_at: startAt.toISOString(), metadata: { observation: body.observation || null, createdBy: req.user.id } }).select("*").single();
