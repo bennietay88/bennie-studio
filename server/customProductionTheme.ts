@@ -10,8 +10,8 @@ export function productionCss(p:ProductionPlan){
 }
 function renderPage(p:ProductionPlan,page:ProductionPlan["pages"][number]){
  const cta=(text:string)=>'<a class="bs-button" href="mailto:'+esc(p.email)+'">'+esc(text)+'</a>';
- return page.sections.map(s=>{
-  const tag=s.kind==="hero"&&page.slug==="home"?"h1":"h2";
+ return page.sections.map((s,index)=>{
+  const tag=index===0?"h1":"h2";
   const heading="<"+tag+">"+esc(s.title)+"</"+tag+">";
   if(s.kind==="hero")return '<section class="bs-section bs-hero'+(s.image?" has-image":"")+'"><div>'+heading+paragraphs(s.body)+cta(s.cta)+'</div>'+(s.image?'<img src="'+esc(s.image)+'" alt="'+esc(s.alt)+'" fetchpriority="high">':'')+'</section>';
   if(s.kind==="cards")return '<section class="bs-section bs-cards">'+heading+'<div class="bs-grid">'+s.items.map(i=>'<article class="bs-card"><h3>'+esc(i.title)+'</h3>'+paragraphs(i.body)+'</article>').join("")+'</div></section>';
