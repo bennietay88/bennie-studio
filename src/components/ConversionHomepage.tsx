@@ -20,7 +20,7 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
           <div className="c26-hero-copy">
             <p className="sfn-hero-eyebrow"><span className="sfn-hero-dot" aria-hidden="true"/> CUSTOM WEBSITES FOR GROWING BUSINESSES</p>
             <h1 id="c26-title">Make it easier for customers to <em>enquire.</em></h1>
-            <p className="c26-intro">We design custom websites around your business, brand and customer journey. Earn trust, win enquiries and own the finished website. Ongoing care is available.</p>
+            <p className="c26-intro">We design custom websites around your business, brand and customer journey, so visitors can request a quote or book an appointment. Own the finished website, with ongoing care available.</p>
             <div className="c26-actions">
               <button type="button" className="c26-button c26-button-blue" onClick={() => onCta("/custom-websites", "Homepage custom website offers")}>Explore custom websites <ArrowUpRight aria-hidden="true" size={19} /></button>
               <Link className="c26-quiet-link" to="/generate-preview">See free preview <ArrowUpRight size={16} aria-hidden="true" /></Link>
