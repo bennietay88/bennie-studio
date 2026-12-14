@@ -1,3 +1,5 @@
+import {parseWordPressArtifact,type WordPressArtifact} from "../src/lib/wordpressDelivery.js";
+import {provisionApprovedWordPress} from "./nativeWordPressProvisioning.js";
 import {createHmac,timingSafeEqual,randomUUID} from "node:crypto";
 import Stripe from "stripe";
 import {customProjectAgreementForProposal,customProjectStageAmount,type CustomPaymentStage} from "../src/lib/customProjectAgreement.js";
@@ -8,7 +10,7 @@ export const NATIVE_PROJECT_TYPE="native_custom_project";
 type Mode="test"|"live";
 type Receipt={sessionId:string;intentId:string;chargeId:string;settlementId:string;amountMinor:number;currency:"MYR";recordedAt:string;settlementCurrency:string;gross:number;fee:number;net:number};
 type Attempt={reservation:string;expiresAt:number;sessionId?:string;receipt?:Receipt};
-type State={version:1;mode:Mode;quote:string;recipient:string;stage:"awaiting_payment"|"paid_initial"|"in_delivery"|"review"|"approved"|"handed_over"|"closed";initial?:Attempt;balance?:Attempt;review?:{evidence:string;at:string};approval?:{at:string;reviewAt:string};handover?:{evidence:string;at:string};hold?:string};
+type State={version:1;mode:Mode;quote:string;recipient:string;stage:"awaiting_payment"|"paid_initial"|"in_delivery"|"review"|"approved"|"handed_over"|"closed";initial?:Attempt;balance?:Attempt;review?:{evidence:string;at:string;wordpress?:WordPressArtifact};approval?:{at:string;reviewAt:string};handover?:{evidence:string;at:string};hold?:string};
 type Context={db:any;secret:string;finance:(payload:Record<string,any>)=>Promise<any>;stripeClient?:(mode:Mode)=>Promise<Stripe>;env?:NodeJS.ProcessEnv};
 const canonical=(v:any):any=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>[k,canonical(v[k])])):v;
 const email=(x:unknown)=>String(x||"").trim().toLowerCase();
@@ -31,7 +33,7 @@ export function nativeProjectState(row:any,secret:string):State|null{
 export function nativeProjectView(row:any,secret:string){
  const state=nativeProjectState(row,secret);
  if(!state)return null;
- return {mode:state.mode,stage:state.stage,initialPaid:!!state.initial?.receipt,balancePaid:!!state.balance?.receipt,initialReady:!!state.initial?.sessionId&&!state.initial.receipt,balanceReady:!!state.balance?.sessionId&&!state.balance.receipt,hold:!!state.hold,customerApproved:!!state.approval,reviewEvidence:state.review?.evidence||null};
+ return {mode:state.mode,stage:state.stage,initialPaid:!!state.initial?.receipt,balancePaid:!!state.balance?.receipt,initialReady:!!state.initial?.sessionId&&!state.initial.receipt,balanceReady:!!state.balance?.sessionId&&!state.balance.receipt,hold:!!state.hold,customerApproved:!!state.approval,reviewEvidence:state.review?.evidence||null,wordpressArtifact:state.review?.wordpress||null};
 }
 export function nativeProjectMode(env:NodeJS.ProcessEnv=process.env):Mode|null{
  if(env.CUSTOM_PROJECT_PAYMENTS_MODE==="live"&&env.VERCEL_ENV==="production")return "live";
@@ -169,7 +171,7 @@ export async function recordNativeProjectPayment(ctx:Context,event:any,merchantS
  if(stage==="initial")await syncInitialLead(ctx,row,next);
  return true;
 }
-export async function advanceNativeProject(ctx:Context,row:any,next:string,evidence:string){
+export async function advanceNativeProject(ctx:Context,row:any,next:string,evidence:string,wordpress?:unknown){
  const state=nativeProjectState(row,ctx.secret);
  if(!state||state.hold||evidence.trim().length<10||evidence.length>1500)return fail("NATIVE_PROJECT_TRANSITION_INVALID");
  const allowed:Record<string,string[]>={paid_initial:["in_delivery"],in_delivery:["review"],review:["in_delivery"],approved:["handed_over"],handed_over:["closed"]};
@@ -181,7 +183,16 @@ export async function advanceNativeProject(ctx:Context,row:any,next:string,evide
  if((next==="handed_over"||next==="closed")&&!state.approval)return fail("NATIVE_PROJECT_APPROVAL_REQUIRED");
  const at=new Date().toISOString();
  const updated:State={...state,stage:next as State["stage"]};
- if(next==="review")updated.review={evidence:evidence.trim(),at};
+ if(next==="review"){
+  const artifact=wordpress===undefined?null:parseWordPressArtifact(wordpress);
+  if(wordpress!==undefined&&!artifact)return fail("WP_APPROVAL_ARTIFACT_INVALID");
+  updated.review={evidence:evidence.trim(),at,...(artifact?{wordpress:artifact}:{})};
+ }
+ if((next==="handed_over"||next==="closed")&&state.review?.wordpress){
+  const {data,error}=await ctx.db.from("native_wordpress_deployments").select("status,review_at,artifact_sha256,site_url,theme_slug").eq("proposal_id",row.id).maybeSingle();
+  const a=state.review.wordpress;
+  if(error||data?.status!=="verified"||data.review_at!==state.review.at||data.artifact_sha256!==a.sha256||data.site_url!==a.siteUrl||data.theme_slug!==a.themeSlug)return fail("WP_VERIFIED_DEPLOYMENT_REQUIRED");
+ }
  if(next==="handed_over")updated.handover={evidence:evidence.trim(),at};
  if(next==="in_delivery"){delete updated.review;delete updated.approval;}
  return save(ctx,row,updated);
@@ -212,7 +223,33 @@ export function registerNativeProjectRoutes(d:RouteDeps){
  });
  d.app.post("/api/admin/custom-projects/:id/advance",d.authenticate,d.superAdminOnly,limiter("native-project-advance"),async(req:any,res:any)=>{
   if(!valid(req.params.id)||typeof req.body?.stage!=="string"||typeof req.body?.evidence!=="string")return res.status(400).json({error:"Project, stage and evidence required"});
-  try{const ctx=context();const row=await advanceNativeProject(ctx,await load(ctx,"id",req.params.id),req.body.stage,req.body.evidence);return res.json({project:nativeProjectView(row,ctx.secret)});}catch{return error(res);}
+  try{const ctx=context();const row=await advanceNativeProject(ctx,await load(ctx,"id",req.params.id),req.body.stage,req.body.evidence,req.body.wordpress);return res.json({project:nativeProjectView(row,ctx.secret)});}catch{return error(res);}
+ });
+ d.app.get("/api/admin/custom-projects/:id/wordpress",d.authenticate,d.superAdminOnly,limiter("native-wp-status"),async(req:any,res:any)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  if(!valid(req.params.id))return res.status(400).json({error:"Invalid project"});
+  const {data,error:dbError}=await d.supabaseAdmin.from("native_wordpress_deployments").select("status,site_url,theme_slug,artifact_sha256,result,updated_at").eq("proposal_id",req.params.id).maybeSingle();
+  if(dbError)return res.status(503).json({error:"Deployment status unavailable"});
+  return res.json({deployment:data});
+ });
+ d.app.post("/api/admin/custom-projects/:id/wordpress",d.authenticate,d.superAdminOnly,limiter("native-wp-provision"),async(req:any,res:any)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  if(!valid(req.params.id))return res.status(400).json({error:"Invalid project"});
+  if(process.env.WORDPRESS_PROVISIONING_ENABLED!=="true")return res.status(503).json({error:"WordPress deployment is not enabled for this environment"});
+  try{
+   const ctx=context(),row=await load(ctx,"id",req.params.id),state=nativeProjectState(row,ctx.secret);
+   const artifact=state?.review?.wordpress;
+   if(!state||state.hold||state.stage!=="approved"||!state.approval||state.approval.reviewAt!==state.review?.at||!artifact)return error(res);
+   const assertApproved=async()=>{
+    const current=await load(ctx,"id",row.id),currentState=nativeProjectState(current,ctx.secret);
+    if(!currentState||currentState.hold||currentState.stage!=="approved"||currentState.approval?.reviewAt!==state.review?.at||currentState.review?.at!==state.review?.at||JSON.stringify(currentState.review?.wordpress)!==JSON.stringify(artifact))throw Error("WP_APPROVAL_CHANGED");
+    const stripe=await stripeFor(ctx,currentState.mode);
+    await verifyRecorded(ctx,current,currentState,"initial",stripe);
+    if(nativeProjectAgreement(current,ctx.secret)!.balanceDue>0)await verifyRecorded(ctx,current,currentState,"balance",stripe);
+   };
+   const result=await provisionApprovedWordPress({db:ctx.db,proposalId:row.id,artifact,reviewAt:state.review!.at,assertApproved},req.body);
+   return res.json({success:true,deployment:result});
+  }catch(e:any){const code=String(e?.message||"");return res.status(409).json({error:/^WP_[A-Z_]+$/.test(code)?code:"WordPress deployment could not be verified. Review payment, approval and destination."});}
  });
  d.app.post("/api/public/custom-projects/:token/checkout",limiter("native-project-customer-checkout"),async(req:any,res:any)=>{
   res.setHeader("Cache-Control","private, no-store");
