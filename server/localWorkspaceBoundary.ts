@@ -11,6 +11,8 @@ const rules:[string,RegExp][]=[
  ["POST",new RegExp("^/api/admin/prospects/"+id+"/(outreach|follow-up|follow-up-plan|reactivate|recalculate-score)$")],
  ["POST",/^\/api\/admin\/prospects\/(import|bulk|bulk-outreach-remarks)$/],
  ["PATCH",new RegExp("^/api/admin/sales-tasks/"+id+"$")],
+ ["GET",/^\/api\/admin\/sales-automation\/template-prospects$/],
+ ["GET",new RegExp("^/api/admin/sales-automation/template-context/"+id+"$")],
  ["GET",/^\/api\/admin\/sales-automation\/templates$/],
  ["PATCH",/^\/api\/admin\/sales-automation\/templates$/],
  ["GET",/^\/api\/admin\/sales-automation\/local-worker$/]

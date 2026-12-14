@@ -1,3 +1,6 @@
+import {hasWebsiteProof} from "../src/lib/outreachSegmentation.js";
+import {safeContactGreeting} from "../src/lib/previewLedOutreach.js";
+import {verifiedStageAsset} from "./salesOperations.js";
 import {EVIDENCE_REPLY_TEMPLATES,EVIDENCE_PACK_VERSION} from "../src/lib/evidenceReplyTemplates.js";
 import {salesExecutionMode,enqueueLocalOutreach,localQueueSummary} from "./localOutreachQueue.js";
 import type { Express, RequestHandler } from "express";
@@ -415,6 +418,30 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       if(!body)return;
       return res.json(await reconcileSalesReply(supabaseAdmin,req.params.id,body.outboundId,req.user.id,body.evidence,new Date().toISOString()));
     }catch{return res.status(409).json({error:"Unable to verify the selected reply link. Refresh and review the evidence."});}
+  });
+  app.get("/api/admin/sales-automation/template-prospects",authenticate,async(req:any,res)=>{
+    res.setHeader("Cache-Control","private, no-store");
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      const query=z.string().trim().min(2).max(60).safeParse(req.query.q);
+      if(!query.success)return res.status(400).json({error:"Enter at least two characters of a business name."});
+      const {data,error}=await supabaseAdmin.from("prospects").select("id,name,industry").ilike("name","%"+exactEmailPattern(query.data)+"%").is("deleted_at",null).is("archived_at",null).order("name").limit(20);
+      if(error)throw error;
+      return res.json({prospects:data||[]});
+    }catch{return res.status(503).json({error:"Prospect search unavailable."});}
+  });
+  app.get("/api/admin/sales-automation/template-context/:prospectId",authenticate,async(req:any,res)=>{
+    res.setHeader("Cache-Control","private, no-store");
+    if(!UUID_SCHEMA.safeParse(req.params.prospectId).success)return res.status(400).json({error:"Invalid prospect ID"});
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      const {data:p,error}=await supabaseAdmin.from("prospects").select("*").eq("id",req.params.prospectId).maybeSingle();
+      if(error)throw error;
+      if(!p||p.deleted_at||p.archived_at)return res.status(404).json({error:"Active prospect not found."});
+      const proof=hasWebsiteProof(p),name=String(p.name||"your business"),email=normalizeSalesEmail(p.contact_email);
+      const [audit,design,suppressed]=await Promise.all([verifiedStageAsset(supabaseAdmin,p,"audit"),verifiedStageAsset(supabaseAdmin,p,"design"),email?isSalesSuppressed(supabaseAdmin,email):Promise.resolve(false)]);
+      return res.json({context:{first_name:safeContactGreeting(p.contact_first_name||p.contact_name,name),business_name:name,industry:p.industry,specific_observation:proof?String(p.website_finding||"").trim():"",source_url:proof?p.website_evidence_source_url:null},assets:{audit:audit?.url||null,design:design?.url||null},eligibility:!email?"No valid email":suppressed?"Suppressed recipient":salesEmailPermissionBlockReason(p,new Date())||"Permission recorded; final send checks still required",verifiedWebsite:proof});
+    }catch{return res.status(503).json({error:"Verified prospect context unavailable."});}
   });
   app.get("/api/admin/sales-automation/templates", authenticate, async (req: any, res) => {
     try {

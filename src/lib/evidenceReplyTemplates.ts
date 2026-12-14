@@ -23,7 +23,7 @@ export const EVIDENCE_REPLY_TEMPLATES:Record<ProspectEmailTemplateKey,ProspectEm
  day3_neutral:mail("A quick website example","If useful, you can see examples of my work here: {{portfolio_url}}","Would you like me to sketch something for {{business_name}}?"),
  day8_existing:mail("Website project scope","If a website improvement is on your list, I can outline the scope, setup cost and ongoing management separately.","Would you like that breakdown?"),
  day8_no_site:mail("A managed website starting point","If a website makes sense for {{business_name}}, I can prepare a scope and explain the setup and monthly costs before you decide.","Is that something you would like to explore?"),
- day8_neutral:mail("Is a website project relevant?","I can explain what a managed website includes and what it costs, without a meeting.","Would a short written scope be helpful?"),
+ day8_neutral:mail("Closing the loop with {{business_name}}","I’ll leave it here rather than keep following up. If a website project becomes relevant, feel free to get in touch."),
  day15_existing:mail("Closing the loop on your website","I'll leave it here rather than keep following up. If a website improvement becomes a priority, feel free to get in touch."),
  day15_no_site:mail("Closing my website enquiry","I'll leave it here. If you decide to explore a website later, you're welcome to reply."),
  day15_neutral:mail("Closing the loop","I'll stop following up for now. If a website concept becomes useful, I'm happy to help."),

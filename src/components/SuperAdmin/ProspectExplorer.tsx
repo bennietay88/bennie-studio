@@ -1,3 +1,4 @@
+import {SALES_REPLY_DRAFTS} from "../../lib/salesReplyDrafts";
 import { formatOutreachRemark } from "../../lib/bulkOutreachResults";
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -2435,7 +2436,8 @@ export function ProspectExplorer() {
 
                 <section className="min-w-0 space-y-4" aria-label="Editable email">
                   <Field label="Subject">
-                    <Input value={outreachSubject}
+                    {outreachReplyToMessageId&&<div className="space-y-2"><label className="text-xs font-semibold">Reply draft starter<select aria-label="Choose reply draft starter" className="mt-1 block w-full rounded-md border bg-background p-2 text-sm" value="" onChange={e=>{const option=SALES_REPLY_DRAFTS.find(x=>x.id===e.target.value);if(option&&window.confirm("Replace the current reply body with this editable draft?")){setOutreachDraftTouched(true);setOutreachBody("Hi "+safeContactGreeting(outreachProspect?.contact_first_name||outreachProspect?.contact_name,outreachProspect?.name||"your business")+",\n\n"+option.body+"\n\nBennie\nBennie Studio");}}}><option value="">Choose a response</option>{SALES_REPLY_DRAFTS.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label><p className="text-xs text-slate-500">Review against the actual reply. No automated sending.</p></div>}
+                     <Input value={outreachSubject}
                       onChange={(event) => { setOutreachDraftTouched(true); setOutreachSubject(event.target.value); }}
                       maxLength={160} className="h-11 w-full min-w-0 rounded-xl" />
                   </Field>
