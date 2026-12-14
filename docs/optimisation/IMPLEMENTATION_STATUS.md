@@ -1,5 +1,20 @@
 # Architecture V2 implementation tracker
 
+## Studio monetisation M0–M8 implementation candidate (2026-12-14)
+
+- G0–G5 parent release ea56e717d68a5b795971ba71883851d5906b4ed0 verified READY at production app.bennietay.com. M0–M8 is a new branch pending CI and rollout.
+- M0: bounded daily and confirmed manual recovery for unanswered platform enquiries without existing response tasks. Preserves closed/dismissed task records; same stable IDs as prior recovery. Existing inbox/reply review remains authoritative; no emails sent by the new worker. Production read-only audit: four unanswered platform enquiries, zero missing response tasks.
+- M1: existing core package starting prices retained; proposed entry, sprint, recurring and bespoke pilots remain quote-only. Editable contribution/deposit economics and export; no live price, subscription or product activation changed.
+- M2: bounded real CRM evidence-review queue, explicit cost-confirmed transient Google Places search via the existing provider, no persistent provider content, auto-import or false qualification. Provider key/execution and scheduled licensed discovery remain unverified/unconfigured; use existing independent review/import and audit tools.
+- M3: explicit one-per-hour source-backed AI article draft action (1000–1500 body words, two to eight reviewed HTTPS facts, no automatic publish, no automatic retry for OpenAI), separate provenance log and existing platform Blog CMS. Configured provider execution and operator claim verification required. Scheduled keyword intelligence, article generation and authorised external distribution not activated.
+- M4: additive rollout seeds a **draft-only** permission-based three-message sequence with delay hours 0/72/96, all individually approved and stop-on-reply. Enrolment and dispatch enforce stable sequence identity, platform lead only, verified recipient-bound consent and actual approval; suppression checks preserved. No active enrollment or email sent, lead-magnet acquisition and actual audience activation not completed.
+- M5: links to existing consultation, proposal and follow-up operations, real booking/proposal/payment counts. No autonomous sales close or new payment transactions.
+- M6: existing platform affiliate programme/application and approvals, partner recruitment brief, real approved/pending counts. Production read-only audit: one enabled programme, zero affiliates. No partner invitations, commissions or payouts activated.
+- M7: existing billing/fulfilment controls and provider-verified payment/reconciliation metrics. Still requires isolated Stripe/WordPress acceptance, WooCommerce and recovery verification; no live charges or provider changes.
+- M8: append-only daily Malaysia-date aggregate history (first complete snapshot, no partial overwrite; RLS plus service-role SELECT/INSERT only), existing daily cron integration, manual internal action, history export and cost/attribution counts. No matched ROI or attribution-profit claim; use existing outreach-completion tools for reconciliation. Rollout SQL is additive, includes inactive nurture seed, and CI applies it twice in disposable PostgreSQL with grants and cadence assertions. Regression tests added; actual CI result and production migration/deployment pending.
+- New privileged routes use shared fail-closed quotas; provider calls require explicit confirmation. No credentials exposed, no bulk messages, external posts, customer charges or production SQL migrations executed for this candidate.
+
+
 ## Studio growth G0–G5 foundation (2026-12-14)
 
 - Integrated Growth command centre into the existing Sales Home, with separately authenticated super-admin snapshot and explicit score-refresh endpoints. Exact bounded head counts use the Studio platform (null business_id) scope for visitor and lead/opt-in data, with global CRM/finance metrics explicitly labelled as such. Null counts represent unavailable data, not zeros. No tenant audience data is exported. 
