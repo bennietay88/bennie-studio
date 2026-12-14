@@ -9,3 +9,8 @@ test("activation configuration is fail closed without exposing credential values
  assert.deepEqual(nativeConfigurationReadiness({},null),{paymentMode:"disabled",databaseGuard:null,wordpressEnabled:false,recoveryKeyConfigured:false});
  assert.deepEqual(nativeConfigurationReadiness({CUSTOM_PROJECT_PAYMENTS_MODE:"live",VERCEL_ENV:"production",WORDPRESS_PROVISIONING_ENABLED:"true",WORDPRESS_RECOVERY_ENCRYPTION_KEY:Buffer.alloc(32).toString("base64")},true),{paymentMode:"live",databaseGuard:true,wordpressEnabled:true,recoveryKeyConfigured:true});
 });
+test("production vault readiness cannot leak a secret or enable preview",()=>{
+ assert.equal(nativeConfigurationReadiness({VERCEL_ENV:"production"},true,true).recoveryKeyConfigured,true);
+ assert.equal(nativeConfigurationReadiness({VERCEL_ENV:"preview"},true,true).recoveryKeyConfigured,false);
+ assert.equal(nativeConfigurationReadiness({VERCEL_ENV:"production",WORDPRESS_RECOVERY_ENCRYPTION_KEY:"invalid"},true,true).recoveryKeyConfigured,false);
+});
