@@ -790,3 +790,11 @@ test("evidence-first template activation preserves previously supported manual o
  await assert.rejects(sendDirectProspectOutreach(blocked as any,input,NOW),/CONTACT_SUPPRESSED/);
  assert.equal(sends,1);
 });
+
+ test("active evidence-first library blocks an unversioned historical prospect draft before dispatch",async()=>{
+ const db=fixture();
+ db.tables.outreach_sequences[0].name="Permissioned website review";
+ db.tables.outreach_sequences[0].settings={evidencePackVersion:"evidence-reply-v1"};
+ let calls=0;const result=await run(db,async()=>{calls++;return {id:"unexpected"};});
+ assert.equal(calls,0);assert.equal(result.deliveryBlocked,1);assert.equal(db.tables.sales_messages[0].status,"draft");assert.match(db.tables.sales_messages[0].error,/Historical prospect draft/);
+});
