@@ -224,6 +224,7 @@ export async function runSalesDelivery(input: {
       .eq("channel", "email").lte("scheduled_at", now);
     if(input.automaticFollowUpGuard)result=result.contains("provider_payload",{localAutoFollowUp:true}).is("enrollment_id",null);
     if(input.scope==="prospects")result=result.not("prospect_id","is",null).is("lead_id",null);
+    if(!input.automaticFollowUpGuard&&input.scope==="prospects")result=result.not("provider_payload","cs",JSON.stringify({localAutoFollowUp:true}));
     if(input.scope==="non-prospects")result=result.or("prospect_id.is.null,lead_id.not.is.null");
     if (input.messageIds?.length) result = result.in("id", input.messageIds);
     return result.order("scheduled_at").limit(limit);
@@ -430,6 +431,7 @@ export async function runSalesDelivery(input: {
         const gate=await input.automaticFollowUpGuard(message);
         if(gate.decision!=="send"||!gate.threadId){
           await release({status:gate.decision==="cancel"?"cancelled":candidate.status,error:gate.reason});result.deferred++;
+          if(gate.decision==="cancel")checked(await db.from("sales_messages").update({status:"cancelled",error:gate.reason,updated_at:now}).eq("prospect_id",message.prospect_id).contains("provider_payload",{localAutoFollowUp:true,directCampaignId:message.provider_payload.directCampaignId,localAutoPolicyId:message.provider_payload.localAutoPolicyId}).in("status",PENDING));
           if(gate.decision==="defer")break;
           continue;
         }
@@ -994,7 +996,7 @@ export async function sendDirectProspectOutreach(
     }));
     for (let i = 0; i < stages.length; i++) {
       const stage = stages[i];
-      const auto=automatic?autoFollowUpCopy((i+1) as 1|2,String(firstMessage.subject||"Website enquiry")):null;
+      const auto=automatic?autoFollowUpCopy((i+1) as 1|2,String(firstMessage.subject||"Website enquiry"),{greeting:safeContactGreeting(contact.contact_first_name||contact.contact_name,contact.name),industryAngle:previewLedProfile(contact.industry).angle}):null;
       const followUpKey = "direct-prospect-follow-up:" + input.requestId + ":" + (i + 1);
       const { error } = await db.from("sales_messages").upsert({
         id: salesRecordId(followUpKey), idempotency_key: followUpKey,
@@ -1002,6 +1004,7 @@ export async function sendDirectProspectOutreach(
         recipient: normalizeSalesEmail(contact.contact_email),
         subject: (auto?.subject||stage.subject).slice(0, 500), body_text: auto?.body_text||stage.body_text,
         status: automatic&&i===0?"queued":"draft",
+        ...(auto&&firstMessage.campaign_id?{campaign_id:firstMessage.campaign_id}:{}),
         scheduled_at: new Date(startMs + stage.day * 86_400_000).toISOString(),
         provider_payload: {
           directProspectFollowUp: true,
@@ -1132,7 +1135,7 @@ export async function sendDirectProspectOutreach(
     body_text: input.bodyText,
     outreach_experiment_id: experimentIdentity?.id || null,
     outreach_experiment_variant: experimentIdentity?.variant || null,
-    campaign_id: experimentIdentity ? "experiment:" + experimentIdentity.id : null,
+    campaign_id: experimentIdentity ? "experiment:" + experimentIdentity.id : input.localAutoPolicyId&&templateRevision?"local:"+input.localAutoPolicyId+":"+templateRevision:null,
     reply_to_message_id: replyToMessageId,
     status: "sending",
     attempted_at: now,

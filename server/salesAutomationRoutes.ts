@@ -547,6 +547,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       const { data: candidate, error: candidateError } = await supabaseAdmin.from("sales_messages").select("recipient,subject,body_text,status,scheduled_at,provider_payload,prospect_id,reply_to_message_id").eq("id", req.params.messageId).maybeSingle();
       if (candidateError) throw candidateError;
       if (!candidate || candidate.status !== "draft") return res.status(409).json({ error: "Only draft messages can be approved" });
+      if(candidate.provider_payload?.localAutoFollowUp===true)return res.status(409).json({error:"This stage belongs to the local automatic campaign. Use its owner controls rather than overriding its pinned copy or timing."});
       const finalText = `${updates.subject ?? candidate.subject ?? ""}\n${updates.body_text ?? candidate.body_text ?? ""}`;
       if (/\[[^\]\n]{3,}\]|\{\{[^}]+\}\}/.test(finalText)) return res.status(422).json({ error: "Resolve all email placeholders before approval." });
       if (await isSalesSuppressed(supabaseAdmin, normalizeSalesEmail(candidate.recipient))) return res.status(409).json({ error: "This recipient has opted out or bounced. Approval blocked." });

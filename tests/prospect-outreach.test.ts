@@ -91,7 +91,7 @@ test("manual introductions and follow-ups retain the historical draft flow, with
     assert.match(modal, /No emails submitted/);
   }
   assert.match(salesRoutes, /error\?\.code === "P0001" && error\?\.message === "prospect is not eligible for outreach"/);
-  assert.match(sales, /!input.replyToMessageId && \(!manualProspectEmail \|\| externalEvidence\)/);
+  assert.match(sales, /!input.replyToMessageId && \(evidencePackActive \|\| !manualProspectEmail \|\| externalEvidence\)/);
   assert.match(api, /message.provider_payload\?\.directSend !== true/);
   assert.match(api, /message.provider_payload\?\.manualProspectEmail !== true && message.provider_payload\?\.recipientPermissionVerified !== true/);
 });

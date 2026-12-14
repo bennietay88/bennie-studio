@@ -1,3 +1,4 @@
+import {readLocalCampaignPolicy} from "../server/localCampaignPolicy.js";
 import {createClient} from "@supabase/supabase-js";
 import {createLocalResendSender} from "../server/localResendSender.js";
 import {localQueueSummary,processLocalOutreach,salesExecutionMode,MODE_KEY} from "../server/localOutreachQueue.js";
@@ -19,6 +20,12 @@ async function main(){
  if(args.has("--enable-local")||args.has("--enable-cloud")){
   if(!args.has("--confirm-drained-and-deployed")||args.has("--run"))throw Error("CONFIRM_DEPLOYED_AND_DRAINED_REQUIRED");
   const next=args.has("--enable-local")?"local":"cloud";
+  if(next==="cloud"){
+   const automation=await readLocalCampaignPolicy(db);
+   if(automation&&automation.state!=="stopped")throw Error("STOP_AUTOMATIC_CAMPAIGN_BEFORE_CLOUD_MODE");
+   const pending=await db.from("sales_messages").select("id",{head:true,count:"exact"}).contains("provider_payload",{localAutoFollowUp:true}).in("status",["draft","queued","approved","sending"]);
+   if(pending.error||pending.count!==0)throw Error("RECONCILE_AUTOMATIC_CAMPAIGN_BEFORE_CLOUD_MODE");
+  }
   if(args.has("--enable-local")&&args.has("--enable-cloud"))throw Error("CHOOSE_ONE_MODE");
   if(summary.counts.processing||summary.counts.queued)throw Error("DRAIN_OR_RECONCILE_LOCAL_QUEUE_FIRST");
   const {count,error}=await db.from("sales_messages").select("id",{count:"exact",head:true}).eq("status","sending").not("prospect_id","is",null).is("lead_id",null);

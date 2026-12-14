@@ -303,7 +303,7 @@ function effectiveProspectTemplate(key: ProspectEmailTemplateKey, template: Pros
   if (!template || validateProspectEmailTemplate(key,template)) return fallback;
   const legacy=(LEGACY_PREVIEW_LED_TEMPLATES as ProspectEmailOverrides)[key];
   const prior=(PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key];
-  return [legacy,prior,(PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key],key === "intro" ? PRE_SET_AB_NEUTRAL_INTRO : undefined].some(t=>t && template.subject===t.subject&&template.body===t.body) ? EVIDENCE_REPLY_TEMPLATES[key] : template;
+  return [legacy,prior,(PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key],key === "intro" ? PRE_SET_AB_NEUTRAL_INTRO : undefined].some(t=>t && template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
 }
 /** Only a source actually recorded in the verified research may be named. */
 export function prospectSourceName(value: unknown): string {
@@ -357,7 +357,7 @@ export function renderProspectEmailTemplate(
   let template = effectiveProspectTemplate(key,proposed,definition.defaultTemplate);
   // The close-out stays truthful even when a concept was never produced. Never substitute an audit URL for a sketch.
   if (!context.asset_url?.trim() && (key === "preview_existing_close" || key === "preview_no_site_close")) {
-    template = EVIDENCE_REPLY_TEMPLATES[key === "preview_existing_close" ? "day15_existing" : "day15_no_site"];
+    template = { ...EVIDENCE_REPLY_TEMPLATES[key === "preview_existing_close" ? "day15_existing" : "day15_no_site"], subject:"Closing the loop" };
   }
   const profile = previewLedProfile(context.industry);
   const relevantPortfolio = template.body.includes("{{industry_angle}}") ? profile.portfolioUrl : (context.portfolio_url || PORTFOLIO_URL);
