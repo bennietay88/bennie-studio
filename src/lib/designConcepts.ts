@@ -1,7 +1,7 @@
 import type { Website, WebsiteSection } from "../types";
-import { buildPagesFromBlueprint, getBlueprintTheme, getBlueprintSeo, type BlueprintBusinessInput } from "../constants/pageBlueprints";
-import { DESIGN_PACKS, applyDesignPack, type DesignPackId } from "./designPacks";
-import { assessWebsiteDesign } from "./designQa";
+import { buildPagesFromBlueprint, getBlueprintTheme, getBlueprintSeo, type BlueprintBusinessInput } from "../constants/pageBlueprints.js";
+import { DESIGN_PACKS, applyDesignPack, type DesignPackId } from "./designPacks.js";
+import { assessWebsiteDesign } from "./designQa.js";
 
 /** Ordered compositions, not colour swaps. Unlisted blocks retain their relative order. */
 const rhythms: Partial<Record<DesignPackId, readonly string[]>> = {

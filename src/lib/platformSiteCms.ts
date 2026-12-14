@@ -190,5 +190,8 @@ export function normalizePlatformCms(input: unknown): PlatformSiteCms {
 
 /** Replacement pages must not render built-in content before the CMS resolves. */
 export function usePublishedPlatformCmsStatus() {
-  return useSyncExternalStore(publishedCms.subscribe, publishedCms.getStatus, publishedCms.getStatus);
+  const status = useSyncExternalStore(publishedCms.subscribe, publishedCms.getStatus, publishedCms.getStatus);
+  const snapshot = useSyncExternalStore(publishedCms.subscribe, publishedCms.getSnapshot, publishedCms.getSnapshot);
+  // A recent published snapshot can render immediately while it refreshes.
+  return status === "pending" && snapshot !== null ? "ready" : status;
 }
