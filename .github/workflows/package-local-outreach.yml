@@ -1,0 +1,38 @@
+name: Bennie Outreach portable package
+on:
+  push:
+    branches: ['package/local-outreach-20261215']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2c39c839b84c490c6011b70bbc540d1a64e3fc51
+          persist-credentials: false
+      - name: Export tracked release files only
+        run: |
+          set -euo pipefail
+          mkdir -p package/Bennie-Outreach
+          git archive HEAD | tar -xf - -C package/Bennie-Outreach
+          cd package/Bennie-Outreach
+          # Do not distribute local configurations or repository metadata.
+          find . -type f \( -name '.env' -o -name '.env.local' -o -name '.env.production' -o -name 'worker.env' -o -name '*.pem' -o -name '*.key' \) -print -delete
+          rm -rf .github
+          chmod +x 'Start Bennie Outreach.command' 'Start Bennie Outreach.sh'
+          printf '%s\n' '2c39c839b84c490c6011b70bbc540d1a64e3fc51' > RELEASE-COMMIT.txt
+          test -f package-lock.json
+          test -f scripts/portable-outreach.mjs
+          test -f scripts/local-outreach-server.ts
+          cd ..
+          zip -qr ../Bennie-Outreach.zip Bennie-Outreach
+          cd ..
+          unzip -tq Bennie-Outreach.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bennie-Outreach-portable
+          path: Bennie-Outreach.zip
+          if-no-files-found: error
+          retention-days: 7
