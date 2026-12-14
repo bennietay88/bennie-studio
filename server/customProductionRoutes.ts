@@ -43,6 +43,9 @@ export function registerCustomProductionRoutes(d:Deps){
   if(!build||build.theme_slug!==state.review.wordpress.themeSlug)return null;
   return {row,state,build};
  };
+ d.app.get("/api/admin/custom-production/metrics",...gate,async(_req:any,res:any)=>{
+  privateCache(res);try{const {data,error}=await db.rpc("custom_production_metrics");if(error||!data)throw Error("METRICS_UNAVAILABLE");return res.json(data);}catch{return res.status(503).json({error:"Production metrics unavailable"});}
+ });
  d.app.get(prefix,...gate,async(req:any,res:any)=>{
   privateCache(res);if(!valid(req.params.id))return res.status(400).json({error:"Invalid project"});
   try{
