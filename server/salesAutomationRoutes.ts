@@ -128,6 +128,10 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       );
     } catch (error: any) {
       const errors: Record<string, { status: number; message: string }> = {
+        LOCAL_OUTREACH_ALREADY_PENDING: {status:409,message:"This prospect or recipient already has a local outreach request awaiting execution. Review the queue."},
+        LOCAL_OUTREACH_ALREADY_FINISHED: {status:409,message:"This request already finished. Review the queue and provider records before retrying."},
+        LOCAL_QUEUE_UNAVAILABLE: {status:503,message:"Local queue unavailable. No email was submitted by this request."},
+        SALES_EXECUTION_MODE_UNAVAILABLE: {status:503,message:"Execution mode unavailable. No email was submitted by this request."},
         CONTACT_NOT_FOUND: { status: 404, message: "Prospect not found" },
         CONTACT_CLOSED: {
           status: 409,
