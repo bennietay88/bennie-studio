@@ -1,3 +1,5 @@
+import {createHash} from "node:crypto";
+import {completeRevenueRows,exactRevenueCount,missingResponseLeads,replyReviewCounts} from "./revenueIntegrity.js";
 import type { Express } from "express";
 
 type Dependencies = {
@@ -84,20 +86,31 @@ export function registerAdminRevenueHealthRoutes({
       try {
         const [
           leads, trackedLeads, previewEvents, checkoutEvents, salesTasks,
-          prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount
+          prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount, operationalCounts
         ] = await Promise.all([
-          supabaseAdmin.from("leads").select("id,status,created_at,first_response_at,next_follow_up_at").order("created_at", { ascending: false }).limit(1000),
-          supabaseAdmin.from("tracking_events").select("metadata").eq("event_type", "platform_lead_submitted").gte("created_at", since).limit(1000),
-          supabaseAdmin.from("tracking_events").select("event_type,metadata").in("event_type", ["preview_generated", "preview_lead_captured"]).gte("created_at", since).limit(1000),
-          supabaseAdmin.from("tracking_events").select("event_type,metadata").eq("event_type", "checkout_started").gte("created_at", since).limit(1000),
-          supabaseAdmin.from("sales_tasks").select("id,lead_id,prospect_id,status,due_at,task_type").limit(2000),
-          supabaseAdmin.from("prospects").select("id,outreach_status,converted_at").limit(2000),
-          supabaseAdmin.from("sales_messages").select("direction,status,channel,delivery_state,provider_accepted_at,classification").gte("created_at", since).limit(2000),
-          supabaseAdmin.from("sales_call_bookings").select("id,status,created_at").limit(1000),
-          supabaseAdmin.from("proposals").select("id,status,created_at").limit(1000),
-          supabaseAdmin.from("customer_services").select("id,status,stripe_subscription_id,product_slug").limit(1000),
-          supabaseAdmin.from("stripe_webhook_events").select("event_type,status").gte("created_at", since).limit(1000),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("leads").select("id,status,created_at,first_response_at,next_follow_up_at",count?{count:"exact"}:undefined)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("tracking_events").select("id,metadata",count?{count:"exact"}:undefined).eq("event_type","platform_lead_submitted").gte("created_at",since)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("tracking_events").select("id,event_type,metadata",count?{count:"exact"}:undefined).in("event_type",["preview_generated","preview_lead_captured"]).gte("created_at",since)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("tracking_events").select("id",count?{count:"exact"}:undefined).eq("event_type","checkout_started").gte("created_at",since)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("sales_tasks").select("id,lead_id,prospect_id,status,due_at,task_type,priority",count?{count:"exact"}:undefined)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("prospects").select("id,outreach_status,converted_at",count?{count:"exact"}:undefined).is("deleted_at",null).is("archived_at",null)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("sales_messages").select("id,direction,status,channel,delivery_state,provider_accepted_at,classification",count?{count:"exact"}:undefined).gte("created_at",since)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("sales_call_bookings").select("id,status,created_at",count?{count:"exact"}:undefined)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("proposals").select("id,status,created_at",count?{count:"exact"}:undefined)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("customer_services").select("id,status,stripe_subscription_id,product_slug",count?{count:"exact"}:undefined)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("stripe_webhook_events").select("id,event_type,status",count?{count:"exact"}:undefined).gte("created_at",since)),
           supabaseAdmin.rpc("admin_sales_follow_up_summary"),
+          Promise.all([
+            exactRevenueCount(supabaseAdmin.from("projects").select("id",{count:"exact",head:true}).not("status","in",'("completed","cancelled","canceled","archived","closed","live")')),
+            exactRevenueCount(supabaseAdmin.from("delivery_tasks").select("id",{count:"exact",head:true}).not("status","in",'("completed","cancelled","canceled","closed","dismissed")')),
+            exactRevenueCount(supabaseAdmin.from("customer_approvals").select("id",{count:"exact",head:true}).in("status",["pending","changes_requested"])),
+            exactRevenueCount(supabaseAdmin.from("support_tickets").select("id",{count:"exact",head:true}).in("status",["open","in_progress"])),
+            exactRevenueCount(supabaseAdmin.from("support_tickets").select("id",{count:"exact",head:true}).in("status",["open","in_progress"]).eq("priority","high")),
+            exactRevenueCount(supabaseAdmin.from("monthly_update_requests").select("id",{count:"exact",head:true}).not("status","in",'("completed","declined","cancelled","canceled","closed")')),
+            exactRevenueCount(supabaseAdmin.from("finance_transactions").select("id",{count:"exact",head:true}).eq("transaction_type","income").eq("status","posted")),
+            exactRevenueCount(supabaseAdmin.from("finance_transactions").select("id",{count:"exact",head:true}).eq("status","posted").in("reconciliation_status",["UNRECONCILED","REVIEW_REQUIRED"])),
+            exactRevenueCount(supabaseAdmin.from("stripe_webhook_events").select("id",{count:"exact",head:true}).eq("status","failed")),
+          ]),
         ]);
         const queries = [leads, trackedLeads, previewEvents, checkoutEvents, salesTasks, prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount];
         const failed = queries.find((response) => response.error);
@@ -106,7 +119,9 @@ export function registerAdminRevenueHealthRoutes({
         const taskRows = salesTasks.data || [];
         const leadIds = new Set(leadRows.map((row: any) => row.id));
         const trackedIds = Array.from(new Set((trackedLeads.data || []).map((event: any) => String(event.metadata?.leadId || "")).filter(Boolean)));
-        const taskLeadIds = new Set(taskRows.filter((task: any) => task.status === "open" || task.status === "completed").map((task: any) => task.lead_id).filter(Boolean));
+        const missingResponses=missingResponseLeads(leadRows,taskRows);
+        const replies=replyReviewCounts(messages.data || []);
+        const [activeProjects,openDeliveryTasks,pendingApprovals,openSupportTickets,urgentSupportTickets,openUpdateRequests,postedIncomeRecords,unreconciledFinanceRecords,failedStripeWebhooks]=operationalCounts;
         const openTasks = taskRows.filter((task: any) => task.status === "open");
         const recentLeads = leadRows.filter((lead: any) => lead.created_at >= since);
         const completedCheckoutWebhooks = (checkouts.data || []).filter((event: any) => event.event_type === "checkout.session.completed" && event.status === "completed").length;
@@ -116,21 +131,30 @@ export function registerAdminRevenueHealthRoutes({
           generatedAt: new Date().toISOString(),
           counts: {
             actualLeads30d: recentLeads.length,
+            totalLeads:leadRows.length,
             trackedLeadEvents30d: (trackedLeads.data || []).length,
             trackedLeadIdsNotInActiveCRM: trackedIds.filter((id) => !leadIds.has(id)).length,
-            newLeadsWithoutFollowUpTask: recentLeads.filter((lead: any) => lead.status === "new" && !taskLeadIds.has(lead.id)).length,
+            newLeadsWithoutFollowUpTask: missingResponses.length,
             pendingLeadResponses: leadRows.filter((lead: any) => lead.status === "new" && !lead.first_response_at).length,
             previewsGenerated30d: (previewEvents.data || []).filter((event: any) => event.event_type === "preview_generated").length,
             checkoutStartedEvents30d: (checkoutEvents.data || []).length,
             overdueFollowUps: Number((overdueTaskCount.data as any)?.overdueFollowUps || 0),
             overdueOpenTasks: Number((overdueTaskCount.data as any)?.overdueOpenTasks || 0),
             openSalesTasks: openTasks.length,
+            highPriorityOverdueTasks: openTasks.filter(t=>t.priority==="high"&&t.due_at&&Date.parse(t.due_at)<=Date.now()).length,
+            activeProspects:prospects.data.length,
+            engagedProspects:prospects.data.filter(p=>["replied","call_booked","won"].includes(p.outreach_status)).length,
+            openProposals:proposals.data.filter(p=>["Draft","Sent"].includes(p.status)).length,
+            acceptedProposals:proposals.data.filter(p=>p.status==="Accepted").length,
+            activeProjects,openDeliveryTasks,pendingApprovals,openSupportTickets,urgentSupportTickets,openUpdateRequests,postedIncomeRecords,unreconciledFinanceRecords,failedStripeWebhooks,
             providerAcceptedOutreach30d: (messages.data || []).filter((message: any) => message.direction === "outbound" && Boolean(message.provider_accepted_at)).length,
             deliveryConfirmedOutreach30d: (messages.data || []).filter((message: any) => message.direction === "outbound" && message.delivery_state === "delivery_confirmed").length,
             deliveryUnconfirmedOutreach30d: (messages.data || []).filter((message: any) => message.direction === "outbound" && ["delivery_unconfirmed", "uncertain"].includes(message.delivery_state)).length,
             bouncedOutreach30d: (messages.data || []).filter((message: any) => message.direction === "outbound" && message.delivery_state === "bounced").length,
-            recordedInboundReplies30d: (messages.data || []).filter((message: any) => message.direction === "inbound" && !["automatic_reply", "delivery_notification"].includes(message.classification)).length,
-            automaticInboundReplies30d: (messages.data || []).filter((message: any) => message.direction === "inbound" && ["automatic_reply", "delivery_notification"].includes(message.classification)).length,
+            recordedInboundReplies30d: replies.recordedInboundReplies,
+            automaticInboundReplies30d: replies.automaticInboundReplies,
+            unclassifiedInboundReplies30d: replies.unclassifiedInboundReplies,
+            complainedOutreach30d:messages.data.filter(m=>m.direction==="outbound"&&m.delivery_state==="complained").length,
             bookedCalls: (calls.data || []).filter((call: any) => !["cancelled", "declined"].includes(call.status)).length,
             proposals: (proposals.data || []).length,
             convertedProspects: (prospects.data || []).filter((prospect: any) => Boolean(prospect.converted_at)).length,
@@ -142,6 +166,8 @@ export function registerAdminRevenueHealthRoutes({
             "A checkout webhook is not proof of a currently paying customer; test transactions can be recorded.",
             "Missing lead references may be test records that were deleted. Do not recreate them from events.",
             "Counts represent records in the connected studio database, not external email or payments.",
+            "Full bounded scans fail rather than report truncated totals; counts are not a transactional snapshot.",
+            "Reply records requiring review are not verified human replies. Posted income records are not necessarily reconciled live revenue.",
           ],
         });
       } catch (error: any) {
@@ -161,19 +187,19 @@ export function registerAdminRevenueHealthRoutes({
     async (_req: any, res: any) => {
       try {
         const [leads, tasks] = await Promise.all([
-          supabaseAdmin.from("leads").select("id,status,next_follow_up_at,automation_next_action,created_at").eq("status","new").limit(1000),
-          supabaseAdmin.from("sales_tasks").select("lead_id,status,task_type").not("lead_id","is",null).limit(2000),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("leads").select("id,status,first_response_at,next_follow_up_at,automation_next_action,created_at",count?{count:"exact"}:undefined).eq("status","new")),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("sales_tasks").select("id,lead_id,status,task_type",count?{count:"exact"}:undefined).not("lead_id","is",null).eq("task_type","new_lead_response")),
         ]);
         if (leads.error || tasks.error) throw leads.error || tasks.error;
-        const tasked = new Set((tasks.data || []).filter((task: any) =>
-          ["open", "completed"].includes(String(task.status)) && task.task_type === "new_lead_response"
-        ).map((task: any) => task.lead_id));
-        const missing = (leads.data || []).filter((lead: any) => !tasked.has(lead.id));
+        const missing = missingResponseLeads(leads.data,tasks.data);
         let created = 0;
         const failed: string[] = [];
         for (const lead of missing) {
+          // Stable repair ID prevents concurrent recovery calls from duplicating the same task.
+          const h=createHash("md5").update("native-crm-response:"+lead.id).digest("hex");
+          const id=h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
           const { error } = await supabaseAdmin.from("sales_tasks").insert({
-            lead_id: lead.id,
+            id,lead_id: lead.id,
             title: "Respond to saved website enquiry",
             task_type: "new_lead_response",
             status: "open",

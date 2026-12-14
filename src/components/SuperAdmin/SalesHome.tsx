@@ -15,19 +15,9 @@ export const SalesHome: React.FC = () => {
   const [repairing, setRepairing] = React.useState(false);
   const [repairResult, setRepairResult] = React.useState("");
   const [showEmailTemplates] = React.useState(() => new URLSearchParams(window.location.search).get("templates") === "1");
-  const [data, setData] = React.useState({ leads: [] as any[], prospects: [] as any[], proposals: [] as any[], events: [] as any[] });
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const since = new Date();
-    since.setDate(1);
-    const [leads, prospects, proposals, events] = await Promise.all([
-      supabase.from("leads").select("id,name,email,status,next_follow_up_at,automation_next_action,created_at,raw_fields").order("created_at", { ascending: false }).limit(250),
-      supabase.from("prospects").select("id,name,outreach_status,next_follow_up_at,location,industry").is("outreach_exhausted_at", null).order("created_at", { ascending: false }).limit(500),
-      supabase.from("proposals").select("id,status,value,amount,setup_fee,created_at,accepted_at").order("created_at", { ascending: false }).limit(250),
-      supabase.from("tracking_events").select("event_type,created_at,metadata").gte("created_at", since.toISOString()).order("created_at", { ascending: false }).limit(100),
-    ]);
-    setData({ leads: leads.data || [], prospects: prospects.data || [], proposals: proposals.data || [], events: events.data || [] });
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) throw new Error("Sign in to inspect revenue integrity.");
@@ -71,24 +61,20 @@ export const SalesHome: React.FC = () => {
 
   React.useEffect(() => { void load(); }, [load]);
 
-  const newLeads = data.leads.filter((lead) => lead.status === "new");
   const overdueFollowUps = health?.counts.overdueFollowUps;
-  const openProposals = data.proposals.filter((proposal) => !["Accepted", "Declined", "Expired"].includes(proposal.status));
-  const accepted = data.proposals.filter((proposal) => proposal.status === "Accepted");
-
-  const engaged = data.prospects.filter((prospect) => ["replied", "call_booked", "won"].includes(prospect.outreach_status)).length;
 
   if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-indigo-600" /></div>;
 
   return <div className="space-y-7 pt-4">
     <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><p className="text-sm font-semibold text-indigo-600">Sales operations</p><h1 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950 dark:text-white">Sales Pipeline</h1><p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-500">One view of what arrived, what needs action, what was proposed, and what has actually been accepted. No simulated conversion metrics.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => navigate("/admin/email_templates")} className="rounded-xl">Email templates</Button><Button variant="outline" onClick={() => void load()} className="rounded-xl">Refresh actual data</Button></div></div>
 
+    {health&&<section className="space-y-3" aria-label="Commercial operations priorities"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-2xl font-semibold">Business operating priorities</h2><p className="text-sm text-slate-500">Current saved work queues. Handle customer-facing actions before routine prospect follow-ups.</p></div><Button variant="outline" onClick={()=>navigate("/admin/crm")}>Unified CRM</Button></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={Inbox} label="Acquisition · urgent tasks" value={String(health.counts.highPriorityOverdueTasks??"—")} note={`${health.counts.pendingLeadResponses??"—"} unanswered new enquiries; ${health.counts.engagedProspects??"—"} engaged prospect records`} action="Review high-priority queue" onClick={()=>navigate("/admin/overdue_followups?priority=high")} alert={(health.counts.highPriorityOverdueTasks??0)>0}/><Metric icon={CalendarClock} label="Fulfilment · active projects" value={String(health.counts.activeProjects??"—")} note={`${health.counts.openDeliveryTasks??"—"} delivery tasks; ${health.counts.pendingApprovals??"—"} approvals or changes`} action="Open delivery workspace" onClick={()=>navigate("/admin/projects")}/><Metric icon={MessageSquare} label="Support · open tickets" value={String(health.counts.openSupportTickets??"—")} note={`${health.counts.urgentSupportTickets??"—"} urgent tickets; ${health.counts.openUpdateRequests??"—"} update requests`} action="Open support desk" onClick={()=>navigate("/admin/support")} alert={(health.counts.urgentSupportTickets??0)>0}/><Metric icon={CircleDollarSign} label="Monetization · posted income records" value={String(health.counts.postedIncomeRecords??"—")} note={`${health.counts.unreconciledFinanceRecords??"—"} records need reconciliation; ${health.counts.failedStripeWebhooks??"—"} failed webhooks. Not verified revenue.`} action="Review finance" onClick={()=>navigate("/admin/finance")} alert={(health.counts.failedStripeWebhooks??0)>0}/></div></section>}
     <CommercialExecutionPanel />
     {showEmailTemplates && <section id="prospect-email-templates"><ProspectEmailTemplateEditor /></section>}
 
-    {healthError && <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">Sales integrity checks could not be loaded: {healthError}. Avoid relying on the counts below until the backend is reachable.</div>}
+    {healthError && <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">Sales integrity checks could not be loaded: {healthError}. Complete metrics are unavailable; no partial data is substituted.</div>}
     {health && <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-base font-semibold text-slate-950">Revenue integrity · last 30 days</h2><p className="mt-1 text-xs leading-5 text-slate-600">Verified against live CRM, outreach and billing records. Visitor events and payment webhooks are not counted as paying customers.</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700">Updated {new Date(health.generatedAt).toLocaleString()}</span></div>
+      <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-base font-semibold text-slate-950">Revenue integrity · current queues and 30-day activity</h2><p className="mt-1 text-xs leading-5 text-slate-600">Verified against live CRM, outreach and billing records. Visitor events and payment webhooks are not counted as paying customers.</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700">Updated {new Date(health.generatedAt).toLocaleString()}</span></div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
           ["Actual inbound lead records", health.counts.actualLeads30d, "Persistent CRM records"],
@@ -107,7 +93,9 @@ export const SalesHome: React.FC = () => {
           ["Provider accepted", health.counts.providerAcceptedOutreach30d],
           ["Accepted, delivery unconfirmed", health.counts.deliveryUnconfirmedOutreach30d],
           ["Outbound emails bounced", health.counts.bouncedOutreach30d],
-          ["Human inbound replies recorded", health.counts.recordedInboundReplies30d],
+          ["Inbound reply records (excluding automatic/notices)", health.counts.recordedInboundReplies30d],
+          ["Replies requiring classification review", health.counts.unclassifiedInboundReplies30d],
+          ["Outbound complaint records", health.counts.complainedOutreach30d],
           ["Automatic replies / notices", health.counts.automaticInboundReplies30d],
           ["Booked sales calls (CRM)", health.counts.bookedCalls],
           ["Proposals recorded", health.counts.proposals],
@@ -119,18 +107,18 @@ export const SalesHome: React.FC = () => {
       </details>
     </div>}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric icon={Inbox} label="New inbound leads" value={String(health?.counts.pendingLeadResponses ?? newLeads.length)} note="Actual saved, unresponded enquiries" action="Open inbox" onClick={() => navigate("/admin/inbound_leads")} />
+      <Metric icon={Inbox} label="New inbound leads" value={String(health?.counts.pendingLeadResponses ?? "—")} note="Actual saved, unresponded enquiries" action="Open inbox" onClick={() => navigate("/admin/inbound_leads")} />
       <Metric icon={CalendarClock} label="Follow-ups overdue" value={overdueFollowUps === undefined ? "—" : String(overdueFollowUps)} note="CRM leads and prospects with overdue follow-up; linked tasks are counted once" action="Review all overdue" onClick={() => navigate("/admin/overdue_followups")} alert={(overdueFollowUps ?? 0) > 0} />
-      <Metric icon={CircleDollarSign} label="Open proposals" value={String(openProposals.length)} note="Mixed-market amounts are not treated as one currency" action="Open pipeline" onClick={() => navigate("/admin/proposals_deals")} />
-      <Metric icon={CheckCircle2} label="Accepted proposals" value={String(accepted.length)} note="Accepted deals are not assumed to be paid subscriptions" action="Review deals" onClick={() => navigate("/admin/proposals_deals")} />
+      <Metric icon={CircleDollarSign} label="Open proposals" value={String(health?.counts.openProposals ?? "—")} note="Mixed-market amounts are not treated as one currency" action="Open pipeline" onClick={() => navigate("/admin/proposals_deals")} />
+      <Metric icon={CheckCircle2} label="Accepted proposals" value={String(health?.counts.acceptedProposals ?? "—")} note="Accepted deals are not assumed to be paid subscriptions" action="Review deals" onClick={() => navigate("/admin/proposals_deals")} />
     </div>
 
     <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
       <Card className="overflow-hidden rounded-3xl border-slate-200 shadow-sm"><CardHeader className="border-b border-slate-100 p-5"><CardTitle className="text-base">Today’s next actions</CardTitle></CardHeader><CardContent className="p-5"><div className="space-y-3">
-        {newLeads.length > 0 && <Action icon={Inbox} title={`Respond to ${newLeads.length} new lead${newLeads.length === 1 ? "" : "s"}`} copy="Review the website context, respond personally, and set the next follow-up before leaving the record." button="Open lead inbox" onClick={() => navigate("/admin/inbound_leads")} />}
+        {(health?.counts.pendingLeadResponses??0) > 0 && <Action icon={Inbox} title={`Review ${health?.counts.pendingLeadResponses} unanswered new enquiries`} copy="Review the website context, respond personally, and set the next follow-up before leaving the record." button="Open lead inbox" onClick={() => navigate("/admin/inbound_leads")} />}
         {(overdueFollowUps ?? 0) > 0 && <Action icon={CalendarClock} title={`Review ${overdueFollowUps} overdue follow-up${overdueFollowUps === 1 ? "" : "s"}`} copy="Overdue leads and prospects, with linked open tasks deduplicated." button="Review all follow-ups" onClick={() => navigate("/admin/overdue_followups")} />}
-        {engaged > 0 && <Action icon={MessageSquare} title={`${engaged} engaged prospect${engaged === 1 ? "" : "s"}`} copy="Move replies and booked calls toward a same-day proposal while context is fresh." button="Review prospects" onClick={() => navigate("/admin/prospect_explorer")} />}
-        {health && newLeads.length === 0 && overdueFollowUps === 0 && engaged === 0 && <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center"><Target className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-3 font-semibold text-slate-700">The pipeline needs prospecting activity.</p><p className="mt-2 text-sm font-semibold text-slate-500">Add qualified prospects, prepare specific reviews, and record every follow-up.</p><Button onClick={() => navigate("/admin/prospect_explorer")} className="mt-5 rounded-xl bg-slate-950 text-white">Build prospect list</Button></div>}
+        {(health?.counts.engagedProspects??0) > 0 && <Action icon={MessageSquare} title={`${health?.counts.engagedProspects} engaged prospect records`} copy="Move replies and booked calls toward a same-day proposal while context is fresh." button="Review prospects" onClick={() => navigate("/admin/prospect_explorer")} />}
+        {health && health.counts.pendingLeadResponses === 0 && overdueFollowUps === 0 && health.counts.engagedProspects === 0 && <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center"><Target className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-3 font-semibold text-slate-700">The pipeline needs prospecting activity.</p><p className="mt-2 text-sm font-semibold text-slate-500">Add qualified prospects, prepare specific reviews, and record every follow-up.</p><Button onClick={() => navigate("/admin/prospect_explorer")} className="mt-5 rounded-xl bg-slate-950 text-white">Build prospect list</Button></div>}
       </div></CardContent></Card>
 
       <Card className="overflow-hidden rounded-3xl border-slate-200 bg-slate-950 text-white shadow-sm"><CardHeader className="border-b border-white/10 p-5"><CardTitle className="text-base">Target markets</CardTitle></CardHeader><CardContent className="space-y-4 p-5">{[
@@ -140,11 +128,11 @@ export const SalesHome: React.FC = () => {
       ].map(([market, niches]) => <div key={market} className="rounded-2xl border border-white/10 bg-white/5 p-4"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-indigo-300" /><p className="font-semibold">{market}</p></div><p className="mt-2 text-sm font-semibold leading-6 text-slate-300">{niches}</p></div>)}<p className="text-xs font-semibold leading-5 text-slate-400">Market breadth creates prospect volume; the offer, qualification stages, and proposal workflow remain consistent.</p></CardContent></Card>
     </div>
 
-    <Card className="rounded-3xl border-slate-200 shadow-sm"><CardHeader className="border-b border-slate-100 p-5"><CardTitle className="text-base">Measured sales activity this month</CardTitle></CardHeader><CardContent className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">{[
-      ["Lead submissions", data.leads.filter((lead) => new Date(lead.created_at) >= new Date(new Date().getFullYear(), new Date().getMonth(), 1)).length],
-      ["Follow-ups logged", data.events.filter((event) => event.event_type === "sales_follow_up_logged").length],
-      ["Proposals accepted", data.events.filter((event) => event.event_type === "proposal_accepted").length],
-      ["Engaged prospects", engaged],
+    <Card className="rounded-3xl border-slate-200 shadow-sm"><CardHeader className="border-b border-slate-100 p-5"><CardTitle className="text-base">Measured acquisition activity · last 30 days</CardTitle></CardHeader><CardContent className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">{[
+      ["Saved lead records", health?.counts.actualLeads30d??"—"],
+      ["Provider accepted messages", health?.counts.providerAcceptedOutreach30d??"—"],
+      ["Confirmed receiving-server deliveries", health?.counts.deliveryConfirmedOutreach30d??"—"],
+      ["Replies requiring review", health?.counts.unclassifiedInboundReplies30d??"—"],
     ].map(([label, value]) => <div key={String(label)} className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold text-slate-950">{value}</p></div>)}</CardContent></Card>
   </div>;
 };
