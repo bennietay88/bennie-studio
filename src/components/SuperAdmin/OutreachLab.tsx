@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
 import { salesEmailPermissionBlockReason, describeSalesEmailPermissionBlockReason } from "../../lib/salesAutomation";
 import { hasWebsiteProof } from "../../lib/outreachSegmentation";
-import { EMAIL_TEMPLATES, EmailTemplateHub, buildEmailTemplateDraft, recommendedTemplateId, hasUnresolvedEmailPlaceholders } from "./EmailTemplateHub";
+import { hasUnresolvedEmailPlaceholders } from "./EmailTemplateHub";
+import { renderProspectIntroduction, type ProspectEmailOverrides } from "../../lib/prospectOutreachTemplates";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
@@ -32,8 +33,9 @@ export function OutreachLab() {
   const PAGE_SIZE = 50;
   const [channel, setChannel] = React.useState<"email" | "whatsapp">("email");
   const [draft, setDraft] = React.useState("");
-  const [templateId, setTemplateId] = React.useState("enquiry");
-  const [templateChosenByUser, setTemplateChosenByUser] = React.useState(false);
+  const [currentTemplates,setCurrentTemplates]=React.useState<ProspectEmailOverrides|null>(null);
+  const [templateError,setTemplateError]=React.useState("");
+  const templateId="introduction";
   const [search, setSearch] = React.useState("");
   const [view, setView] = React.useState<"due" | "engaged" | "all">("all");
   const [finding, setFinding] = React.useState("");
@@ -98,15 +100,30 @@ export function OutreachLab() {
     confirmationId.current = crypto.randomUUID();
   }, [selectedId]);
 
-  React.useEffect(() => {
-    if (selected && !templateChosenByUser) {
-      setTemplateId(recommendedTemplateId(selected.outreach_status || "not_started"));
-    }
-  }, [selected?.outreach_status, selectedId, templateChosenByUser]);
-
-  React.useEffect(() => {
-    if (selected) setDraft(channel === "email" ? buildEmailTemplateDraft(templateId, selected, finding) : buildDraft({ ...selected, notes: finding }, channel));
-  }, [selectedId, channel, finding, templateId]);
+  React.useEffect(()=>{
+    let active=true;
+    setCurrentTemplates(null);setTemplateError("");
+    if(!selectedId||channel!=="email")return;
+    void (async()=>{
+      try{
+        const {data:{session}}=await supabase.auth.getSession();
+        if(!session?.access_token)throw Error("Sign in again.");
+        const response=await fetch("/api/admin/sales-automation/templates",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
+        if(!response.ok)throw Error("Current template library could not be verified.");
+        const data=await response.json();
+        if(!data.overrides||data.evidencePackVersion!=="evidence-reply-v1")throw Error("Active evidence-first templates are unavailable.");
+        if(active)setCurrentTemplates(data.overrides);
+      }catch(error){if(active)setTemplateError(error instanceof Error?error.message:"Template unavailable.");}
+    })();
+    return ()=>{active=false;};
+  },[selectedId,channel]);
+  React.useEffect(()=>{
+    if(!selected)return;
+    if(channel==="whatsapp"){setDraft(buildDraft({...selected,notes:finding},channel));return;}
+    if(!currentTemplates){setDraft("");return;}
+    const prepared=renderProspectIntroduction(selected,currentTemplates);
+    setDraft("Subject: "+prepared.subject+"\n\n"+prepared.body_text);
+  },[selectedId,channel,finding,currentTemplates]);
 
   const updateProspect = async (prospectId: string, updates: Record<string, any>) => {
     const { data, error } = await supabase.from("prospects").update({ ...updates, updated_at: new Date().toISOString() }).eq("id", prospectId).select("*").single();
@@ -150,6 +167,8 @@ export function OutreachLab() {
     if (hasUnresolvedEmailPlaceholders(draft)) return toast.error("Complete every [bracketed detail] before contacting a prospect.");
     if (finding.trim().length < 10) return toast.error("Add one specific, verified website observation before opening outreach.");
     if (channel === "email") {
+      if(!currentTemplates)return toast.error("Current email template must be loaded first.");
+      if(!["not_started","queued"].includes(String(selected.outreach_status||"not_started")))return toast.error("Use Prospect Outreach for existing conversations and follow-ups.");
       if (permissionReason) return toast.error(describeSalesEmailPermissionBlockReason(permissionReason));
       if (researchRequired) return toast.error("Record a verified website finding before sending.");
       const [subjectLine, ...bodyLines] = draft.split("\n");
@@ -195,7 +214,7 @@ export function OutreachLab() {
         </div>
       </div>
 
-      <EmailTemplateHub selectedId={templateId} onSelect={(id) => { setChannel("email"); setTemplateId(id); setTemplateChosenByUser(true); }} />
+      <Card className="rounded-xl p-4"><p className="font-semibold">Current evidence-first email library</p><p className="mt-1 text-sm text-slate-600">Introductions use the saved current template. For existing conversations, follow-ups or personal replies, use Prospect Outreach.</p><div className="mt-3 flex gap-4 text-sm font-semibold text-indigo-700"><a href="/admin/email_templates">Manage current templates</a><a href="/admin/prospect_explorer">Prospect Outreach</a></div></Card>
 
       <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
         <Card className="overflow-hidden rounded-3xl border-slate-200 shadow-sm">
@@ -235,11 +254,11 @@ export function OutreachLab() {
                   <div><label className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">Pipeline status</label><Select value={selected.outreach_status || "not_started"} onValueChange={(value) => void updateProspect(selected.id, { outreach_status: value }).catch((error) => toast.error(error.message))}><SelectTrigger className="mt-2 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{OUTREACH_STATUSES.map((status) => <SelectItem key={status} value={status}>{status.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select></div>
                 </div>
                 <div className="space-y-2"><label htmlFor="verified-outreach-finding" className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">Verified website observation</label><Textarea id="verified-outreach-finding" value={finding} onChange={(event) => setFinding(event.target.value)} placeholder="Example: The first screen does not state the service area or show a quotation CTA." className="min-h-24 rounded-2xl border-amber-200 bg-amber-50 p-4 font-semibold leading-6 text-amber-950" /><p className="text-xs font-semibold leading-5 text-slate-500">Use one fact you checked on the live website. Never invent rankings, traffic, revenue, or conversion loss.</p></div>
-                {channel === "email" && <div><label htmlFor="outreach-template-choice" className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">Email template · currently applied</label><Select value={templateId} onValueChange={(value) => { setTemplateId(value); setTemplateChosenByUser(true); }}><SelectTrigger id="outreach-template-choice" className="mt-2 rounded-xl"><SelectValue placeholder="Choose a template" /></SelectTrigger><SelectContent>{EMAIL_TEMPLATES.map((template) => <SelectItem key={template.id} value={template.id}>{template.name} · {template.stage}</SelectItem>)}</SelectContent></Select><p className="mt-1 text-xs text-slate-500">Changing this selection rewrites the draft below. You can also choose a template from the cards above.</p></div>}
+                {channel==="email"&&<div className="text-sm text-slate-600">{templateError?<p role="alert" className="text-rose-700">{templateError}</p>:currentTemplates?"Current saved introduction template":"Loading current saved template…"}</div>}
                 <div className="space-y-2"><label htmlFor="outreach-draft" className="text-xs font-bold uppercase tracking-wider text-slate-500">Editable {channel === "email" ? "email" : "WhatsApp"} draft</label><Textarea id="outreach-draft" value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-[300px] rounded-2xl bg-slate-50 p-5 font-medium leading-7" aria-label="Outreach draft" />{hasUnresolvedEmailPlaceholders(draft) && <p className="text-xs font-semibold text-amber-700">Replace every [bracketed detail] with verified facts before sending.</p>}</div>
                 <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
                   <Button type="button" variant="outline" onClick={() => void copyDraft().catch((error) => toast.error(error.message))} className="min-h-11 rounded-xl"><Copy className="mr-2 h-4 w-4" /> Copy</Button>
-                  <Button type="button" disabled={working || selectedSuppressed || (channel === "email" && Boolean(permissionReason || researchRequired))} onClick={() => void openContact().catch((error) => toast.error(error.message))} className="min-h-11 rounded-xl bg-slate-950 px-6 text-white hover:bg-indigo-600">{channel === "email" ? <Mail className="mr-2 h-4 w-4" /> : <MessageSquare className="mr-2 h-4 w-4" />} {channel === "email" ? "Send email" : "Open WhatsApp"} <Send className="ml-2 h-4 w-4" /></Button>
+                  <Button type="button" disabled={working || selectedSuppressed || (channel === "email" && Boolean(permissionReason || researchRequired || !currentTemplates || !["not_started","queued"].includes(String(selected.outreach_status||"not_started"))))} onClick={() => void openContact().catch((error) => toast.error(error.message))} className="min-h-11 rounded-xl bg-slate-950 px-6 text-white hover:bg-indigo-600">{channel === "email" ? <Mail className="mr-2 h-4 w-4" /> : <MessageSquare className="mr-2 h-4 w-4" />} {channel === "email" ? "Send email" : "Open WhatsApp"} <Send className="ml-2 h-4 w-4" /></Button>
                   {channel === "whatsapp" && <Button type="button" variant="outline" disabled={working || selectedSuppressed || finding.trim().length < 10 || hasUnresolvedEmailPlaceholders(draft)} onClick={() => void markContacted()} className="min-h-11 rounded-xl">I sent it — log follow-up</Button>}
                 </div>
               </div>
