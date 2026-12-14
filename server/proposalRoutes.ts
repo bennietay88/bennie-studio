@@ -1,5 +1,7 @@
 import * as crypto from "node:crypto";
 import type { Express } from "express";
+import {customProjectAgreementForProposal} from "../src/lib/customProjectAgreement.js";
+const isCustomAgreement = (row:any)=>Object.prototype.hasOwnProperty.call(row.config||{},"customProjectAgreement");
 
 type Dependencies = {
   app: Express;
@@ -58,7 +60,7 @@ export function registerProposalRoutes({
   app.post("/api/admin/proposals/:proposalId/approve-pilot", authenticate, superAdminOnly, async (req: any, res: any) => {
     if (!UUID_SCHEMA.safeParse(req.params.proposalId).success || req.body?.confirm !== true) return res.status(400).json({ error: "Explicit approval required" });
     const { data: row, error } = await supabaseAdmin.from("proposals").select("*").eq("id", req.params.proposalId).maybeSingle();
-    if (error || !row || row.status !== "Draft" || !row.config?.pilotId || !proposalCharge(row) || proposalExpired(row) || row.checkout_url) return res.status(409).json({ error: "Review a current, unpaid scoped pilot draft first." });
+    if (error || !row || row.status !== "Draft" || !row.config?.pilotId || !(isCustomAgreement(row) ? customProjectAgreementForProposal(row,true) : proposalCharge(row)) || proposalExpired(row) || row.checkout_url) return res.status(409).json({ error: "Review a current, unpaid scoped pilot draft first." });
     const release = await getPilotRelease(supabaseAdmin, row.config.pilotId, previewClaimSecret());
     if (!release?.enabled) return res.status(409).json({ error: "Pilot release is disabled. Approve the service in Commercial execution first." });
     const config = { ...row.config, approvalState: "approved", approvedAt: new Date().toISOString(), approvedBy: req.user.id, releaseApprovedAt: release.approvedAt, approvalSignature: quoteSignature(row, previewClaimSecret()) };
@@ -99,6 +101,7 @@ export function registerProposalRoutes({
       const { data: proposal, error } = await supabaseAdmin.from("proposals").select("*,leads(email)").eq("id", req.params.proposalId).single();
       if (error || !proposal) return res.status(404).json({ error: "Proposal not found" });
       if (proposal.status !== "Accepted" || proposalExpired(proposal) || !proposal.config?.acceptance?.termsAcceptedAt || proposal.config?.payment?.paidAt) return res.status(409).json({ error: "Customer acceptance of a current unpaid quote is required." });
+      if(isCustomAgreement(proposal))return res.status(409).json({error:"Native MYR checkout has not been released. No payment can be collected yet."});
       const email = String(proposal.accepted_email || "").toLowerCase();
       if (!EMAIL_SCHEMA.safeParse(email).success) return res.status(409).json({ error: "Customer acceptance email is missing." });
       const charge = proposalCharge(proposal);
@@ -170,7 +173,8 @@ export function registerProposalRoutes({
           await supabaseAdmin.from("proposals").update({ first_viewed_at: data.first_viewed_at || viewedAt, last_viewed_at: viewedAt, view_count: viewCount }).eq("id", data.id);
           await supabaseAdmin.from("proposal_events").insert({ proposal_id: data.id, event_type: "viewed", metadata: { visitorKey } });
         }
-        const config = { market: data.config?.market, currency: data.config?.currency, commitmentMonths: data.config?.commitmentMonths, billing: data.config?.billing, paymentRecorded: Boolean(data.config?.payment?.paidAt && data.config?.payment?.stripeSessionId), checkoutReady: Boolean(data.status === "Accepted" && data.checkout_url && !data.config?.payment?.paidAt) };
+        const customAgreement = customProjectAgreementForProposal(data);
+        const config = { customProjectAgreement: customAgreement, market: data.config?.market, currency: data.config?.currency, commitmentMonths: data.config?.commitmentMonths, billing: data.config?.billing, paymentRecorded: Boolean(data.config?.payment?.paidAt && data.config?.payment?.stripeSessionId), checkoutReady: Boolean(!isCustomAgreement(data) && data.status === "Accepted" && data.checkout_url && !data.config?.payment?.paidAt) };
         return res.json({ proposal: { id: data.id, title: data.title, package_name: data.package_name, value: data.value, setup_fee: data.setup_fee, status: data.status, expires_at: data.expires_at, scope: data.scope, outcome: data.outcome, config, businesses: data.businesses, leads: { name: (data.leads as any)?.name }, view_count: viewCount, first_viewed_at: data.first_viewed_at || viewedAt, last_viewed_at: viewedAt } });
       } catch (error) {
         console.error("Public proposal load failed:", error);
@@ -201,7 +205,7 @@ export function registerProposalRoutes({
         }
         if (proposal.status === "Accepted" && proposal.config?.acceptance?.termsAcceptedAt) {
           if (proposal.config.acceptance.quoteSignature !== quoteSignature(proposal, previewClaimSecret())) return res.status(409).json({ error: "Quote changed; request a new quote." });
-          return res.json({ success: true, checkoutUrl: proposal.checkout_url || null });
+          return res.json({ success: true, checkoutUrl: isCustomAgreement(proposal) ? null : proposal.checkout_url || null });
         }
         const acceptedAt = new Date().toISOString();
         const acceptance = { termsAcceptedAt: acceptedAt, termsVersion: COMMERCIAL_TERMS_VERSION, quoteSignature: quoteSignature(proposal, previewClaimSecret()) };
@@ -212,7 +216,7 @@ export function registerProposalRoutes({
         await supabaseAdmin.from("tracking_events").insert({ event_type: "proposal_accepted", source_platform: "bennie_studio_public", source_page: "/proposal", metadata: { proposalId: proposal.id, leadId: proposal.lead_id || null } }).then(({ error: trackingError }: any) => {
           if (trackingError) console.warn("Proposal acceptance tracking skipped:", trackingError.message);
         });
-        return res.json({ success: true, checkoutUrl: proposal.checkout_url || null });
+        return res.json({ success: true, checkoutUrl: isCustomAgreement(proposal) ? null : proposal.checkout_url || null });
       } catch (error) {
         console.error("Proposal acceptance failed:", error);
         return res.status(500).json({ error: "Proposal could not be accepted" });
