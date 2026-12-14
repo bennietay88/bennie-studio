@@ -1,3 +1,4 @@
+import {DailySalesWork} from "./DailySalesWork";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { AlertTriangle, Briefcase, CalendarDays, Clock3, Inbox, Loader2, RefreshCw } from "lucide-react";
@@ -150,6 +151,8 @@ export function DailyOperations() {
           {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />} Refresh
         </Button>
       </div>
+
+      <DailySalesWork/>
 
       {error && <Card className="border-red-200 bg-red-50"><CardContent className="p-5 text-sm font-semibold text-red-700">{error}</CardContent></Card>}
 

@@ -7,6 +7,7 @@ import {packages as customPackages} from "../../lib/customWebsitePackages";
 import { SALES_PRODUCT_SLUGS, COMMERCIAL_PILOTS, verifiedProposalTerms, proposalMoney, proposalIsPaid, isSalesProduct } from "../../lib/commercialExecution";
 import { PLAN_DELIVERY_STANDARDS } from "../../constants/deliveryStandards";
 import React from "react";
+import {useSearchParams} from "react-router-dom";
 import { CheckCircle2, CircleDollarSign, Clock3, Copy, FileText, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { REVENUE_MARKETS, type RevenueMarket } from "../../constants/revenueOffer";
@@ -24,6 +25,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 const PROPOSAL_STATUSES = ["Draft", "Sent", "Accepted", "Declined", "Expired"];
 
 export function ProposalsDeals() {
+  const [searchParams]=useSearchParams();
+  const focusProposal=searchParams.get("proposal");
   const [proposals, setProposals] = React.useState<any[]>([]);
   const [leads, setLeads] = React.useState<any[]>([]);
   const [businesses, setBusinesses] = React.useState<any[]>([]);
@@ -47,6 +50,7 @@ export function ProposalsDeals() {
   }, []);
 
   React.useEffect(() => { void fetchData(); }, [fetchData]);
+  React.useEffect(()=>{if(!loading&&focusProposal)document.getElementById("proposal-"+focusProposal)?.scrollIntoView({block:"start"});},[loading,focusProposal,proposals.length]);
   React.useEffect(() => { if (form.target) sessionStorage.removeItem("bts_proposal_lead_id"); }, [form.target]);
 
   // Preserve a selected lead's named custom offer rather than silently defaulting every quote to Brand.
@@ -221,7 +225,7 @@ export function ProposalsDeals() {
             const agreement=proposal.config?.customProjectAgreement;
             const nativeStages:Record<string,string[]>={paid_initial:["in_delivery"],in_delivery:["review"],review:["in_delivery"],approved:native?.approval&&(!agreement?.balanceDue||native?.balance?.receipt)?["handed_over"]:[],handed_over:["closed"]};
             const stage=proposal.config?.fulfilment?.stage||"paid";const nextStages:Record<string,string[]>={paid:["access_confirmed"],access_confirmed:["in_delivery"],in_delivery:["review"],review:["delivered","in_delivery"],delivered:proposal.config?.pilotId==="website-care"?["maintenance","closed"]:["closed"],maintenance:["closed"],closed:[]};
-            return <article key={proposal.id} className="grid gap-4 p-5 lg:grid-cols-[1.3fr_0.7fr_auto] lg:items-center">
+            return <article key={proposal.id} id={"proposal-"+proposal.id} className={"grid gap-4 p-5 lg:grid-cols-[1.3fr_0.7fr_auto] lg:items-center scroll-mt-6 "+(focusProposal===proposal.id?"ring-2 ring-inset ring-indigo-500":"")}>
               <div><div className="flex flex-wrap items-center gap-2"><h2 className="font-black text-slate-950 dark:text-white">{proposal.title}</h2><Badge variant="outline">{market}</Badge>{Number(proposal.view_count || 0) > 0 && <Badge className="bg-indigo-50 text-indigo-700">Viewed {proposal.view_count}×</Badge>}</div><p className="mt-1 text-sm font-semibold text-slate-500">{contact} · {proposal.package_name || "Custom proposal"}</p><p className="mt-2 text-xs font-bold text-slate-400">Expires {proposal.expires_at || proposal.valid_until || "not set"}</p>{agreement&&<CustomProductionWorkspace key={"production-"+proposal.id} proposal={proposal} lead={leads.find(l=>l.id===proposal.lead_id)}/>}{agreement&&<CustomProjectEconomics key={proposal.id} proposalId={proposal.id}/>}{proposal.config?.pilotId&&proposalIsPaid(proposal.config)&&<div className="mt-2 space-y-2"><p className="text-sm font-semibold">Service stage: {stage.replaceAll("_"," ")}</p>{(nextStages[stage]||[]).map(next=><Button key={next} disabled={saving} variant="outline" onClick={()=>void advancePilot(proposal,next)}>{next.replaceAll("_"," ")}</Button>)}</div>}</div>
               <div><p className="text-2xl font-black text-slate-950 dark:text-white">{money(proposal,proposal.config?.billing==="one_time"?proposal.setup_fee:value)}<span className="text-xs text-slate-400">{proposal.config?.billing==="one_time"?" one-time":"/mo"}</span></p><p className="mt-1 text-xs font-bold text-slate-500">{proposal.config?.billing==="one_time"?"One-time scoped quote":"Setup: "+money(proposal,proposal.setup_fee)} {proposalIsPaid(proposal.config)?" · Payment recorded":""}</p></div>
               <div className="flex flex-wrap items-center gap-2"><Select value={proposal.status || "Draft"} onValueChange={(value) => void updateStatus(proposal, value)}><SelectTrigger className="w-32 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{PROPOSAL_STATUSES.map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent></Select>{proposal.config?.pilotId&&proposal.config?.approvalState!=="approved"&&proposal.status==="Draft"&&<Button variant="outline" disabled={saving} onClick={()=>void approvePilot(proposal)}>Approve pilot</Button>}{proposal.status==="Accepted" && agreement && <div className="w-full space-y-2 rounded-xl border p-3 text-xs">

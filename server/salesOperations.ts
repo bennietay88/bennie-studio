@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { resolveManualRecipientEvidence, type ManualRecipientEvidence } from "../src/lib/manualRecipientEvidence.js";
 import { z } from "zod";
+import {isStudioNurture} from "../src/lib/studioNurture.js";
 import { classifyReply, salesEmailPermissionBlockReason, saveOutreachObservation } from "../src/lib/salesAutomation.js";
 import { inboundThreadReferences, safeContactGreeting, previewPreparationPath, previewLedProfile, PREVIEW_LED_POLICY, REVIEW_FIRST_POLICY, outreachOffsets as configuredOutreachOffsets, outreachGaps } from "../src/lib/previewLedOutreach.js";
 import { PORTFOLIO_URL, renderProspectEmailTemplate, getEditableProspectTemplate, chooseProspectIntroTemplate, renderProspectIntroduction } from "../src/lib/prospectOutreachTemplates.js";
@@ -347,6 +348,12 @@ export async function runSalesDelivery(input: {
           .eq("id", enrollment.lead_id || enrollment.prospect_id).maybeSingle());
         const { data: siblings } = checked(await db.from("sales_messages").select("*").eq("enrollment_id", enrollment.id));
         const sequence = enrollment.outreach_sequences || {};
+        if(isStudioNurture({...sequence,id:enrollment.sequence_id})){
+          // No queued send, cross-tenant recipient, changed address or withdrawn consent.
+          if(!enrollment.lead_id||message.lead_id!==enrollment.lead_id||!contact||contact.business_id!==null||normalizeSalesEmail(contact.email)!==email||candidate.status!=="approved"||salesEmailPermissionBlockReason(contact,new Date(now))){
+            await release({status:"draft",error:"Studio nurture requires current bound permission and individual approval."});result.deliveryBlocked++;continue;
+          }
+        }
         const isColdSales = sequence.audience_type === "cold" || sequence.name === "Permissioned website review";
         const permissionBlockReason = isColdSales && message.channel === "email" && !message.reply_to_message_id && contact
           ? salesEmailPermissionBlockReason(contact, new Date(now)) : null;
