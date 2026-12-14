@@ -122,7 +122,7 @@ export function registerAsyncJobCronRoutes(
       const staleBefore = new Date(Date.now() - 15 * 60 * 1000).toISOString();
       const { data: stale, error: staleError } = await supabaseAdmin.from("async_jobs")
         .select("id,job_type,business_id,payload,locked_at,attempts,max_attempts")
-        .in("job_type", ["website_audit", "seo_audit"]).eq("status", "processing").lt("locked_at", staleBefore)
+        .in("job_type", ["website_audit", "seo_audit"]).eq("execution_policy","online_only").eq("status", "processing").lt("locked_at", staleBefore)
         .order("locked_at", { ascending: true }).limit(12);
       if (staleError) throw staleError;
       let recoveredStaleJobs = 0;
@@ -155,11 +155,11 @@ export function registerAsyncJobCronRoutes(
 
       const prospectAssets = await queueProspectAssets(supabaseAdmin,process.env.APP_PUBLIC_URL||process.env.PUBLIC_APP_URL||"https://app.bennietay.com").catch(error=>{captureServerError(error,{phase:"prospect_asset_queue"});return {error:"Preparation deferred"};});
       const { data: queued, error: pendingError } = await supabaseAdmin.from("async_jobs")
-        .select("id").eq("job_type", "website_audit").eq("status", "queued")
+        .select("id").eq("job_type", "website_audit").eq("execution_policy","online_only").eq("status", "queued")
         .lte("run_after", now).order("priority",{ascending:true}).order("created_at", { ascending: true }).limit(50);
       if (pendingError) throw pendingError;
       const { data: queuedSeo, error: queuedSeoError } = await supabaseAdmin.from("async_jobs")
-        .select("id").eq("job_type", "seo_audit").eq("status", "queued")
+        .select("id").eq("job_type", "seo_audit").eq("execution_policy","online_only").eq("status", "queued")
         .lte("run_after", now).order("created_at", { ascending: true }).limit(12);
       if (queuedSeoError) throw queuedSeoError;
       const seoDispatches = await Promise.allSettled((queuedSeo || []).map((job: any) => publishJobToQstash(job.id)));
