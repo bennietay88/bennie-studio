@@ -1188,7 +1188,7 @@ async function startServer() {
     const setting = purpose === "sales"
       ? platformSettings?.salesEmailProvider
       : platformSettings?.transactionalEmailProvider;
-    if (selectEmailProvider(setting) === "hostinger") {
+    if (purpose !== "sales" && selectEmailProvider(setting) === "hostinger") {
       const { to, tags: _tags, ...message } = input;
       const recipients = Array.isArray(to) ? to : [to];
       const receipts: Array<{ id: string }> = [];
@@ -1301,24 +1301,6 @@ async function startServer() {
     if (!message.reply_to_message_id && (message.provider_payload?.directSend !== true ||
         (message.provider_payload?.manualProspectEmail !== true && message.provider_payload?.recipientPermissionVerified !== true))) {
       throw new Error("CONTACT_PERMISSION_NOT_VERIFIED");
-    }
-    const selectedProvider = "resend" as "resend" | "hostinger";
-    if (selectedProvider === "hostinger") {
-      // Only the authenticated server-created manual outreach message or a verified
-      // permissioned message may use direct dispatch; never fabricate consent.
-      if (!message.reply_to_message_id &&
-        (message.provider_payload?.directSend !== true ||
-          (message.provider_payload?.manualProspectEmail !== true && message.provider_payload?.recipientPermissionVerified !== true))) {
-        throw new Error("CONTACT_PERMISSION_NOT_VERIFIED");
-      }
-      return sendHostingerMail({
-        to: message.recipient,
-        subject: message.subject || "A note from Bennie Studio",
-        html,
-        text: `${message.body_text}\n\nStop receiving these emails: ${unsubscribeUrl}`,
-        replyTo: (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
-        headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
-      }, await loadHostingerSettings(), reserveHostingerEmailQuota);
     }
     const provider = await getResendProvider("sales");
     const replyTo = (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined;
@@ -2321,7 +2303,7 @@ async function startServer() {
     if (!webhookSecret) return res.status(503).json({ error: "Webhook is not configured" });
     let event: any;
     try {
-      event = (await getResendProvider()).client.webhooks.verify({
+      event = (await getResendProvider("sales")).client.webhooks.verify({
         payload: Buffer.isBuffer(req.body) ? req.body.toString("utf8") : "",
         headers: {
           id: String(req.headers["svix-id"] || req.headers["webhook-id"] || ""),
@@ -2338,8 +2320,7 @@ async function startServer() {
       if (event.type === "email.received") {
         event.provider = "resend";
         // Fetch the received message before correlation so RFC thread headers are available.
-        const receivingKey = await resolveIntegrationSecret(supabaseAdmin, "RESEND_RECEIVING_API_KEY");
-        const receiver = receivingKey ? new Resend(receivingKey) : (await getResendProvider()).client;
+        const receiver = (await getResendProvider("sales")).client;
         const received = await receiver.emails.receiving.get(event.data.email_id);
         const incoming = received.data as any;
         if (incoming) {
