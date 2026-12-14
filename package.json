@@ -56,6 +56,7 @@
     "audit:architecture": "node scripts/architecture-baseline.mjs",
     "audit:architecture:graph": "node scripts/architecture-graph.mjs",
     "audit:bundle": "node scripts/audit-bundle-budget.mjs",
+    "worker:outreach": "node --import tsx scripts/local-outreach-worker.ts",
     "test:release": "node --import tsx --test tests/*.test.ts tests/*.test.mjs scripts/ci-scope.test.mjs"
   },
   "dependencies": {
