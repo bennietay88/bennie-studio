@@ -1,3 +1,4 @@
+import {projectOffers} from "../src/lib/customProjectOffers";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
@@ -74,4 +75,14 @@ test("uncertain remote state holds the destination rather than replaying writes"
  const f=wpFixture(true);await assert.rejects(f.run(),/WP_INSPECTION_REQUIRED/);
  assert.equal(f.stored.status,"review_required");
  await assert.rejects(f.run(),/WP_DESTINATION_ALREADY_RESERVED/);assert.equal(f.installCalls,1);
+});
+
+test("preserved custom offer starting budgets are individually quotable and not fixed checkout contracts",()=>{
+ assert.deepEqual(Object.values(projectOffers).map(p=>[p.id,p.price]),[["brand",3800],["growth",5800],["online-store",7800]]);
+ for(const p of Object.values(projectOffers)){
+  const a=createBespokeProjectAgreement(String(p.price),"deposit",p.id)!;
+  assert.equal(a.packageId,p.id);assert.equal(a.initialPaymentAmount,p.price*50);assert.equal(a.balanceDue,p.price*50);
+  assert.equal(createBespokeProjectAgreement(String(p.price+1000),"full",p.id)?.totalPayable,(p.price+1000)*100);
+  assert.equal(parseCustomProjectAgreement(a)?.packageId,p.id);
+ }
 });
