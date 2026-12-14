@@ -55,7 +55,7 @@ test("sales API rejects unauthorized callers and malformed privileged actions", 
   child.stderr.on("data", (chunk) => { output += chunk; });
   const base = `http://127.0.0.1:${port}`;
   const paths = [
-    ["POST", "/api/admin/monetisation/run-internal"], ["POST", "/api/admin/monetisation/article-draft"], ["POST", "/api/admin/monetisation/discover"],
+    ["POST", "/api/admin/monetisation/daily-work/outcome"], ["POST", "/api/admin/monetisation/run-internal"], ["POST", "/api/admin/monetisation/article-draft"], ["POST", "/api/admin/monetisation/discover"],
     ["POST", "/api/admin/growth/refresh-scores"], ["POST", "/api/admin/prospects/import"], ["POST", `/api/admin/prospects/${id}/convert`], ["POST", `/api/admin/prospects/${id}/outreach`],
     ["POST", "/api/admin/sales-preview-intake"], ["POST", "/api/admin/sales-preview-site"],
     ["POST", "/api/admin/sales-automation/enroll"], ["POST", "/api/admin/sales-automation/run"],
@@ -75,6 +75,8 @@ test("sales API rejects unauthorized callers and malformed privileged actions", 
       const customer = await fetch(base + route, { method, headers: { "Content-Type": "application/json", Authorization: "Bearer fixture-user" }, body: "{}" });
       assert.equal(customer.status, 403, `Customer role: ${route}`);
     }
+    assert.equal((await fetch(`${base}/api/admin/monetisation/daily-work`)).status, 401);
+    assert.equal((await fetch(`${base}/api/admin/monetisation/daily-work`, {headers:{Authorization:"Bearer fixture-user"}})).status, 403);
     assert.equal((await fetch(`${base}/api/admin/monetisation/workspace`)).status, 401);
     assert.equal((await fetch(`${base}/api/admin/monetisation/workspace`, {headers:{Authorization:"Bearer fixture-user"}})).status, 403);
     assert.equal((await fetch(`${base}/api/admin/growth/snapshot`)).status, 401);
@@ -91,10 +93,13 @@ test("sales API rejects unauthorized callers and malformed privileged actions", 
     const monetisation = await fetch(`${base}/api/admin/monetisation/workspace`, {headers:{Authorization:"Bearer fixture-admin"}});
     assert.equal(monetisation.status,200);
     assert.equal((await monetisation.json()).snapshot.partial,true);
+    const daily = await fetch(`${base}/api/admin/monetisation/daily-work`,{headers:{Authorization:"Bearer fixture-admin"}});
+    assert.equal(daily.status,200);
+    assert.ok((await daily.json()).items.some((r:any)=>r.key==="qualify"));
     const worker = await fetch(`${base}/api/cron/sales-automation`, { headers: { Authorization: "Bearer fixture-cron-secret" } });
     assert.equal(worker.status, 200);
     assert.equal((await worker.json()).sent, 0);
-    assert.equal(quotaWrites,6,"Only authorised rate-limited growth and monetisation requests consume quota");
+    assert.equal(quotaWrites,8,"Only authorised rate-limited growth and monetisation requests consume quota");
     assert.equal(writes, 0, "No domain mutations or outbound messages: "+unexpectedWrites.join(", "));
 
     const leadReadsBeforeSuspended = leadReads;
