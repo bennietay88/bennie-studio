@@ -1,5 +1,14 @@
 # Architecture V2 implementation tracker
 
+## CPU efficiency and lower unnecessary request load (2026-12-14)
+
+- Read-only production runtime log sample (30 minutes): public site-config 19 entries, platform-site-cms and pricing nine each. Entries are logs, not invocation/CPU counts. Hobby log retention blocked the 24-hour request, and the active CPU metric query returned 400. No measured before/after CPU saving is claimed.
+- Complete anonymous platform site-config now explicitly opts into a 30-second CDN cache without stale-while-revalidate; authenticated and incomplete results remain no-store. Retains the existing platform field allowlist and published content filter. No tenant, customer, payment, booking, or authenticated data caching added. Pricing coalesces concurrent identical global reads only, retains no result after completion, and stays no-store. Existing public CMS document-resource deduplication and static prerendering preserved.
+- Daily sales cron reuses its complete 19-count growth snapshot for monetisation (19+12 instead of 19+19+12 exact head counts); retry fresh growth counts if the first snapshot was partial or failed. Preserve daily billing, lead recovery, due sales messages, consent/approval gates, queued audit recovery, customer health checks and existing cron schedules. No campaigns, emails, charges, or jobs invoked during this change.
+- Growth panel loads 19 exact counts on operator demand instead of every Sales Pipeline visit. Daily Operations realtime invalidations coalesce within 750 ms, defer hidden-tab refresh, and allow a single follow-up for events arriving during a request. Explicit refresh and initial load preserved.
+- Tests cover read coalescing/retry, visible/hidden refresh, daily aggregate reuse, public cache privacy and no-store pricing. CI and live deployment pending. External discovery/AI generation remain explicit; no limit circumvention, new account rotation or hosting migration implemented.
+
+
 ## Hosting portability / environment consolidation (2026-12-14)
 
 - Production inventory read-only scan: 27 production Vercel variables, plus three branch-specific preview entries. AI/integration Vault registries and runtime override table were empty; one encrypted Resend account exists but neither purpose is assigned, Hostinger settings exist. No secret values read or printed, no deployment environment changes.
