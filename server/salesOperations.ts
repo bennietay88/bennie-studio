@@ -255,9 +255,6 @@ export async function runSalesDelivery(input: {
         result.deferred++;
         continue;
       }
-      if(message.prospect_id&&!message.reply_to_message_id&&!message.provider_payload?.localAutoFollowUp&&(message.provider_payload?.evidencePackVersion!==EVIDENCE_PACK_VERSION||!message.provider_payload?.templateRevision)){
-        await release({status:"draft",error:"Historical prospect draft requires regeneration and review using the current template."});result.deliveryBlocked++;continue;
-      }
       const email = normalizeSalesEmail(message.recipient);
       if (!email) throw new Error("INVALID_SALES_RECIPIENT");
       if (!message.prospect_id && !message.lead_id) {
@@ -421,6 +418,14 @@ export async function runSalesDelivery(input: {
               reviewAssetUrl: step === 2 ? asset?.url || BENNIE_STUDIO_PORTFOLIO_URL : null,
             } });
           }
+        }
+      }
+      // Retire unversioned prospect copy only when the current library is active.
+      // Run suppression, contact closure and sequence checks first.
+      if(message.prospect_id&&!message.lead_id&&!message.reply_to_message_id&&!message.provider_payload?.localAutoFollowUp&&(message.provider_payload?.evidencePackVersion!==EVIDENCE_PACK_VERSION||!message.provider_payload?.templateRevision)){
+        const {data:activeLibrary}=checked(await db.from("outreach_sequences").select("settings").eq("name","Permissioned website review").limit(1).maybeSingle());
+        if(activeLibrary?.settings?.evidencePackVersion===EVIDENCE_PACK_VERSION){
+          await release({status:"draft",error:"Historical prospect draft requires regeneration and review using the current template."});result.deliveryBlocked++;continue;
         }
       }
       // Re-rendered templates may require evidence or a manual recommendation.
