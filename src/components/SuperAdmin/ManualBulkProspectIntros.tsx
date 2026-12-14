@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 type PreviewRow = ManualBulkIntroPreview & {
   requestId: string;
-  delivery: "ready" | "skipped" | "sending" | "submitted" | "failed";
+  delivery: "ready" | "skipped" | "sending" | "submitted" | "queued-local" | "failed";
   error?: string;
   remark?: string;
   code?: string;
@@ -103,6 +103,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
   const ready = rows.filter((row) => row.delivery === "ready");
   const skipped = rows.filter((row) => row.delivery === "skipped");
   const submitted = rows.filter((row) => row.delivery === "submitted");
+  const queuedLocal = rows.filter(row=>row.delivery==="queued-local");
   const failed = rows.filter((row) => row.delivery === "failed");
 
   const sendSelected = async () => {
@@ -128,7 +129,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
       }
       await executeBulkOutreach(ready,async row=>{
         if (!row.subject || !row.bodyText) throw new BulkSendError("Draft is incomplete.",400,"OUTREACH_PLACEHOLDER_UNRESOLVED");
-        await submitOutreachRequest("/api/admin/prospects/" + encodeURIComponent(row.prospectId) + "/outreach",session.access_token,{
+        return await submitOutreachRequest("/api/admin/prospects/" + encodeURIComponent(row.prospectId) + "/outreach",session.access_token,{
           action: "send", channel: "email", subject: row.subject, bodyText: row.bodyText,
           templateId:"bulk-introduction",observation:row.observation || "",
           reviewUrl:null,replyToMessageId:null,requestId: row.requestId,
@@ -138,6 +139,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
       try{await persistBulkRemarks(session.access_token,[...results.values()]);}
       catch(error){setLoadError(error instanceof Error?error.message:"Remarks could not be saved. Download the result report.");}
       if (sentIds.length) toast.info(sentIds.length+" of "+rows.length+" recipients submitted. Review remarks for failed and skipped recipients.");
+      else if(Array.from(results.values()).some(row=>row.delivery==="queued-local"))toast.info("Queued for local worker. No provider acceptance yet.");
       else toast.warning("No emails submitted. Review the individual remarks.");
     } catch(error) {
       for(const row of ready)if(results.get(row.prospectId)?.delivery==="ready")record(row,{delivery:"skipped",code:"BATCH_INTERRUPTED",remark:"Not attempted — batch could not complete. Verify authorization or connectivity."});
@@ -173,6 +175,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
               <div className="flex flex-wrap gap-3 text-sm font-medium">
                 <span className="rounded-lg bg-indigo-50 px-3 py-2 text-indigo-800">{ready.length} drafts prepared</span>
                 <span className="rounded-lg bg-slate-100 px-3 py-2 text-slate-700">{skipped.length} skipped</span>
+                {!!queuedLocal.length && <span className="rounded-lg bg-indigo-50 px-3 py-2 text-indigo-800">{queuedLocal.length} queued locally</span>}
                 {!!submitted.length && <span className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">{submitted.length} submitted</span>}
                 {!!failed.length && <span className="rounded-lg bg-rose-50 px-3 py-2 text-rose-800">{failed.length} failed / needs review</span>}
               </div>
@@ -192,7 +195,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
                             row.delivery === "failed" ? "bg-rose-100 text-rose-800" : "bg-slate-200 text-slate-600")}>
                         {row.delivery === "ready" ? (row.templateId === "preview_existing_intro" ? "Set A · Existing website" : row.templateId === "preview_no_site_intro" ? "Set B · No website" : "Neutral · Website unverified") + " · Draft prepared" :
                           row.delivery === "sending" ? "Sending…" :
-                            row.delivery === "submitted" ? "Submitted" :
+                            row.delivery === "queued-local" ? "Queued locally" : row.delivery === "submitted" ? "Submitted" :
                               row.delivery === "failed" ? "Delivery needs review" : "Skipped"}
                       </span>
                     </div>
