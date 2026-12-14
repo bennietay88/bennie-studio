@@ -60,6 +60,6 @@ test("platform lead intake preserves preview protection and explicit, idempotent
   assert.match(routeSource, /isSalesSuppressed\(supabaseAdmin, normalizeSalesEmail\(email\)\)/);
   assert.match(routeSource, /contains\("raw_fields", \{ leadType: "newsletter_opt_in" \}\)/);
   assert.match(routeSource, /onConflict: "idempotency_key", ignoreDuplicates: true/);
-  assert.match(routeSource, /leadType === "newsletter_opt_in" \? payloads\.slice\(0, 1\) : payloads/);
+  assert.match(routeSource, /leadType === "newsletter_opt_in" \|\| selectedProduct === "custom-wordpress" \? payloads\.slice\(0, 1\) : payloads/);
   assert.match(routeSource, /waitUntil\(processDueSalesMessages\(1/);
 });
