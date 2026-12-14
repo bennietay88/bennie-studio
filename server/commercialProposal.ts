@@ -1,10 +1,14 @@
 import {createHmac,timingSafeEqual} from "node:crypto";
 import {COMMERCIAL_PILOTS,isSalesProduct} from "../src/lib/commercialExecution.js";
+import { customProjectAgreementForProposal,customAgreementSignatureFields } from "../src/lib/customProjectAgreement.js";
+const isCustomAgreement = (row:any)=>Object.prototype.hasOwnProperty.call(row.config||{},"customProjectAgreement");
 export function proposalExpired(row:any,now=Date.now()){
  const date=String(row.expires_at||row.valid_until||"");
  return !/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+"T23:59:59Z"))||Date.parse(date+"T23:59:59Z")<now;
 }
 export function proposalCharge(row:any){
+ // Never pass staged MYR agreements into the existing USD checkout engine.
+ if(isCustomAgreement(row))return null;
  const currency=String(row.config?.currency||"").toUpperCase();
  const monthly=Number(row.value??row.amount??0),setup=Number(row.setup_fee??0),term=Number(row.config?.commitmentMonths??0);
  if(currency!=="USD"||!Number.isFinite(monthly)||!Number.isFinite(setup)||monthly<0||setup<0||monthly+setup<=0||monthly+setup>100000||!Number.isInteger(term)||term<0)return null;
@@ -16,16 +20,18 @@ export function proposalCharge(row:any){
 }
 export function quoteSignature(row:any,secret:string){
  if(!secret)throw Error("Commercial approval signing unavailable");
- return createHmac("sha256",secret).update("commercial-proposal-v1:").update(JSON.stringify([row.id,row.lead_id,row.business_id,row.title,row.package_name,row.value,row.amount,row.setup_fee,row.expires_at,row.scope,row.outcome,row.config?.currency,row.config?.commitmentMonths,row.config?.pilotId,row.config?.commercialProductSlug,row.config?.billing,row.config?.scopeNotes])).digest("hex");
+ const fields=[row.id,row.lead_id,row.business_id,row.title,row.package_name,row.value,row.amount,row.setup_fee,row.expires_at,row.scope,row.outcome,row.config?.currency,row.config?.commitmentMonths,row.config?.pilotId,row.config?.commercialProductSlug,row.config?.billing,row.config?.scopeNotes];
+ if(isCustomAgreement(row))fields.push(customAgreementSignatureFields(row.config.customProjectAgreement),row.valid_until);
+ return createHmac("sha256",secret).update(isCustomAgreement(row)?"commercial-proposal-myr-v1:":"commercial-proposal-v1:").update(JSON.stringify(fields)).digest("hex");
 }
 export function approvedPilot(row:any,secret:string){
- if(!row.config?.pilotId||!secret||row.config?.approvalState!=="approved")return false;
+ if(!row.config?.pilotId||!secret||row.config?.approvalState!=="approved"||(isCustomAgreement(row)&&!customProjectAgreementForProposal(row)))return false;
  const actual=Buffer.from(String(row.config?.approvalSignature||""));
  const expected=Buffer.from(quoteSignature(row,secret));
  return actual.length===expected.length&&timingSafeEqual(actual,expected);
 }
 export function proposalCanShare(row:any,secret:string,now=Date.now()){
- return ["Sent","Accepted"].includes(row.status)&&!proposalExpired(row,now)&&(!row.config?.pilotId||approvedPilot(row,secret));
+ return (!isCustomAgreement(row)||Boolean(customProjectAgreementForProposal(row)))&&["Sent","Accepted"].includes(row.status)&&!proposalExpired(row,now)&&(!row.config?.pilotId||approvedPilot(row,secret));
 }
 export function collectedCheckout(session: { status?: string | null; payment_status?: string | null; amount_total?: number | null }) {
  return session.status === "complete" && session.payment_status === "paid" && Number.isSafeInteger(session.amount_total) && Number(session.amount_total) > 0;
