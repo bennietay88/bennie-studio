@@ -74,11 +74,11 @@ async function main(){
   next();
  });
  app.use(express.json({limit:"600kb"}));
- const common={app,authenticate,supabaseAdmin:db,getProfileForUser,validateBody,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,getClientIp:()=>"127.0.0.1",publicAppUrl,processDueSalesMessages:blocked,sendDirectSalesEmail:blocked,sendFunnelEmail:blocked,UNIFIED_FUNNEL_TIERS_ENABLED:false};
- // Existing direct-send route queues in local mode; cloud mode cannot dispatch
- // through this local server. Check mode before queue/approval actions.
+ const common={app,authenticate,supabaseAdmin:db,getProfileForUser,validateBody,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,getClientIp:()=>"127.0.0.1",publicAppUrl,processDueSalesMessages:blocked,sendDirectSalesEmail:sender.sendExplicitDirect,localDirectExecution:true,sendFunnelEmail:blocked,UNIFIED_FUNNEL_TIERS_ENABLED:false};
+ // Direct email actions use the shared engine on this machine even in default cloud mode.
+ // Other approved-message processing retains the exclusive-mode boundary.
  app.use("/api/admin",authenticate,async(req,res,next)=>{
-  if(req.method==="POST"&&(/\/outreach$|\/approve$|\/enroll$/.test(req.path))){
+  if(req.method==="POST"&&(/\/approve$|\/enroll$/.test(req.path))){
    try{if(await salesExecutionMode(db)!=="local")return res.status(409).json({code:"LOCAL_EXECUTION_NOT_ENABLED",error:"Local execution has not been activated. Complete the hosted release and queue rollout first. No email was attempted."});}catch{return res.status(503).json({code:"SALES_EXECUTION_MODE_UNAVAILABLE",error:"Execution mode unavailable. No email was attempted."});}
   }
   next();
