@@ -208,6 +208,7 @@ export async function runSalesDelivery(input: {
   limit?: number;
   now?: Date;
   messageIds?: string[];
+  scope?: "all"|"prospects"|"non-prospects";
 }) {
   const { db, send } = input;
   const now = (input.now || new Date()).toISOString();
@@ -217,6 +218,8 @@ export async function runSalesDelivery(input: {
   const due = (query: any) => {
     let result = query.in("status", ["approved", "queued"]).eq("direction", "outbound")
       .eq("channel", "email").lte("scheduled_at", now);
+    if(input.scope==="prospects")result=result.not("prospect_id","is",null).is("lead_id",null);
+    if(input.scope==="non-prospects")result=result.or("prospect_id.is.null,lead_id.not.is.null");
     if (input.messageIds?.length) result = result.in("id", input.messageIds);
     return result.order("scheduled_at").limit(limit);
   };
@@ -772,6 +775,7 @@ export async function sendDirectProspectOutreach(
     recipientEvidence?: ManualRecipientEvidence;
     requestId: string;
     actorId: string;
+    expectedRecipient?: string;
     deliver: (message: Row) => Promise<{ id: string }>;
   },
   now: string,
@@ -829,6 +833,7 @@ export async function sendDirectProspectOutreach(
   }
 
   const email = normalizeSalesEmail(prospect.contact_email);
+  if(input.expectedRecipient!==undefined&&email!==input.expectedRecipient)throw Error("LOCAL_RECIPIENT_CHANGED");
   const phone = String(
     prospect.contact_whatsapp || prospect.contact_phone || "",
   ).replace(/\D/g, "");
