@@ -775,3 +775,18 @@ test("local approved delivery stops before claiming a second message after a sha
     assert.equal(db.tables.sales_messages.find(row=>row.id==="m2")?.status,"approved",code);
   }
 });
+
+test("evidence-first template activation preserves previously supported manual outreach without a CRM consent record",async()=>{
+ const prospect={id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",marketing_consent:false,website_status:"unknown",notes:""};
+ const db=new MemoryDb({prospects:[prospect],outreach_sequences:[{id:"s1",name:"Permissioned website review",status:"active",settings:{evidencePackVersion:"evidence-reply-v1",outreachPolicy:"preview_led_v1"}}]});
+ let sends=0;
+ const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:"Hi Example Clinic team, Bennie Studio builds and manages websites.",observation:"",requestId:"manual-evidence-regression",actorId:"admin",deliver:async(message:Row)=>{sends++;assert.equal(message.provider_payload.manualProspectEmail,true);assert.equal(message.provider_payload.recipientPermissionVerified,false);assert.equal(message.provider_payload.permissionVerifiedAt,null);return {id:"manual-evidence-provider",provider:"resend"};}};
+ await sendDirectProspectOutreach(db as any,input,NOW);
+ assert.equal(sends,1);
+ assert.equal(db.tables.prospects[0].marketing_consent,false);
+ assert.equal(db.tables.prospects[0].consent_timestamp,undefined);
+ assert.ok(db.tables.sales_messages.filter(m=>m.provider_payload?.directProspectFollowUp).every(m=>m.status==="draft"));
+ const blocked=new MemoryDb({prospects:[{...prospect,consent_timestamp:NOW}],outreach_sequences:db.tables.outreach_sequences});
+ await assert.rejects(sendDirectProspectOutreach(blocked as any,input,NOW),/CONTACT_SUPPRESSED/);
+ assert.equal(sends,1);
+});
