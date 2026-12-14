@@ -1,5 +1,12 @@
 # Architecture V2 implementation tracker
 
+## Prioritised daily sales work (2026-12-14)
+
+- Owner-only `/admin/daily_operations` now places the live revenue-first focus plan above delivery work. P0 unanswered platform enquiries, booked calls and accepted proposal reconciliation; P1 existing proposal/reply/high-priority overdue task review; P2 qualification and eligible outreach preparation; P3 organic content, partner research and daily outcome review. Live bounded source queries, explicit unavailable sources and deduplicated linked enquiry/proposal tasks; full CRM queues remain accessible.
+- Choose 30–180 minutes; open actual lead/prospect/proposal workflows, directly complete or dismiss existing overdue CRM tasks via their established guarded API, and record specific work outcomes. Real CRM items stay open until their source changes. Operator-completed recurring routines are separate from actual customer/revenue outcomes. No automatically sent messages or sales claims.
+- Append-only Malaysia-day owner work log (service-only SELECT/INSERT, RLS); notes and blockers persist across sessions. Daily routine targets are planning estimates, not promised conversions. New migration and API regression tests added. Release PR #108 requires fresh CI and additive rollout before deployment; no production migration or customer contact performed for this change.
+
+
 ## Studio monetisation M0–M8 implementation candidate (2026-12-14)
 
 - G0–G5 parent release ea56e717d68a5b795971ba71883851d5906b4ed0 verified READY at production app.bennietay.com. M0–M8 is a new branch pending CI and rollout.
