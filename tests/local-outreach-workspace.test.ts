@@ -44,3 +44,16 @@ test("local frontend reuses canonical editor and imports without embedding servi
  assert.match(vite,/outDir:"dist-local-outreach"/);
  assert.match(launcher,/env:browserEnv,stdio:"inherit"/);
 });
+
+test("default hosted mode allows authenticated local direct sends without switching global routing",()=>{
+ const server=readFileSync("scripts/local-outreach-server.ts","utf8");
+ const route=readFileSync("server/salesAutomationRoutes.ts","utf8");
+ const sender=readFileSync("server/localResendSender.ts","utf8");
+ assert.match(server,/sendDirectSalesEmail:sender\.sendExplicitDirect,localDirectExecution:true/);
+ assert.match(route,/localDirectExecution=false/);
+ assert.match(route,/body\.requireLocalExecution&&executionMode!=="local"&&!localDirectExecution/);
+ assert.match(route,/deliver: sendDirectSalesEmail/);
+ assert.match(sender,/explicitDirect&&isProductionConfigProfile\(env\)&&!env\.VERCEL&&!env\.VERCEL_ENV&&!env\.CI/);
+ assert.match(sender,/message\.provider_payload\?\.directSend===true&&message\.provider_payload\?\.localAutoFollowUp!==true/);
+ assert.match(sender,/if\(explicitDirect&&!permittedDirect\)throw Error\("LOCAL_DIRECT_ACTION_REQUIRED"\)/);
+});
