@@ -28,7 +28,10 @@ export function createLocalResendSender(db:SupabaseClient,appUrl:string,env:Node
   const mode=await salesExecutionMode(db,env);
   // Only the loopback server invokes this capability for an authenticated, explicit direct action.
   const permittedDirect=explicitDirect&&isProductionConfigProfile(env)&&!env.VERCEL&&!env.VERCEL_ENV&&!env.CI&&message.provider_payload?.directSend===true&&message.provider_payload?.localAutoFollowUp!==true;
-  if(mode!=="local"&&!permittedDirect)throw Error("LOCAL_EXECUTION_NOT_ENABLED");
+  const localRuntime=isProductionConfigProfile(env)&&!env.VERCEL&&!env.VERCEL_ENV&&!env.CI;
+  const permittedAutomatic=localRuntime&&!explicitDirect&&message.provider_payload?.localAutoFollowUp===true;
+  if(!localRuntime)throw Error("LOCAL_PRODUCTION_PROFILE_REQUIRED");
+  if(mode!=="local"&&!permittedDirect&&!permittedAutomatic)throw Error("LOCAL_EXECUTION_NOT_ENABLED");
   if(explicitDirect&&!permittedDirect)throw Error("LOCAL_DIRECT_ACTION_REQUIRED");
   const target=normalizeSalesEmail(message.recipient);
   if(!target||await isSalesSuppressed(db,target))throw Error("CONTACT_SUPPRESSED");
@@ -47,5 +50,14 @@ export function createLocalResendSender(db:SupabaseClient,appUrl:string,env:Node
   if(!data?.id)throw Error("EMAIL_DELIVERY_FAILED");
   return {id:data.id,provider:"resend",mailbox:provider.from,fromAddress:provider.from,replyToAddress:provider.replyTo,templateVersion:createHash("sha256").update((message.subject||"")+"\n"+(message.body_text||"")).digest("hex"),campaignId:message.campaign_id||message.provider_payload?.campaignId||undefined};
  }
- return {send:(message:Record<string,any>)=>deliver(message),sendExplicitDirect:(message:Record<string,any>)=>deliver(message,true),check:async()=>{await configuration();return {configured:true};},replyMailbox:async()=>normalizeSalesEmail((await configuration()).replyTo),readReceipt:async(id:string)=>{const {data,error}=await (await configuration()).client.emails.get(id);if(error||!data)throw Error("LOCAL_PROVIDER_RECEIPT_UNAVAILABLE");return data as unknown as Record<string,any>;}};
+ async function sendMailboxProbe(subject:string,idempotencyKey:string){
+  if(!isProductionConfigProfile(env)||env.VERCEL||env.VERCEL_ENV||env.CI||!/^Bennie Outreach reply sync test [a-f0-9-]{36}$/.test(subject))throw Error("LOCAL_PROBE_NOT_ALLOWED");
+  const provider=await configuration();
+  const mailbox=normalizeSalesEmail(provider.replyTo);
+  if(!mailbox)throw Error("REPLY_MAILBOX_MISMATCH");
+  const {data,error}=await provider.client.emails.send({from:provider.from,to:mailbox,subject,text:"Bennie Studio internal reply routing verification. No action required."},{idempotencyKey});
+  if(error||!data?.id)throw Error("REPLY_PROBE_OUTCOME_UNVERIFIED");
+  return data.id;
+ }
+ return {sendMailboxProbe,send:(message:Record<string,any>)=>deliver(message),sendExplicitDirect:(message:Record<string,any>)=>deliver(message,true),check:async()=>{await configuration();return {configured:true};},replyMailbox:async()=>normalizeSalesEmail((await configuration()).replyTo),readReceipt:async(id:string)=>{const {data,error}=await (await configuration()).client.emails.get(id);if(error||!data)throw Error("LOCAL_PROVIDER_RECEIPT_UNAVAILABLE");return data as unknown as Record<string,any>;}};
 }
