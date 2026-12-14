@@ -79,14 +79,16 @@ export async function processLocalOutreach(db:Db,deliver:Deliver,limit=5,env:Nod
    if(input.recipientEvidence&&profile?.role!=="super_admin")throw Error("OUTREACH_EXTERNAL_EVIDENCE_FORBIDDEN");
    const outcome=await sendDirectProspectOutreach(db,{...input,expectedRecipient:job.recipient,deliver:async message=>{
     if(await salesExecutionMode(db,env)!=="local")throw Error("LOCAL_EXECUTION_NOT_ENABLED");
-    if(normalizeSalesEmail(message.recipient)!==job.recipient||await isSalesSuppressed(db,job.recipient))throw Error("CONTACT_SUPPRESSED");
+    const {data:current,error:contactError}=await db.from("prospects").select("contact_email,deleted_at,archived_at,marketing_consent,consent_timestamp,outreach_status,status").eq("id",job.prospect_id).maybeSingle();
+    if(contactError||!current||current.deleted_at||current.archived_at||normalizeSalesEmail(current.contact_email)!==job.recipient||normalizeSalesEmail(message.recipient)!==job.recipient)throw Error("LOCAL_RECIPIENT_CHANGED");
+    if((current.marketing_consent===false&&current.consent_timestamp)||[current.status,current.outreach_status].some(x=>["won","lost","closed","converted","paid","unsubscribed"].includes(String(x||"").toLowerCase()))||await isSalesSuppressed(db,job.recipient))throw Error("CONTACT_SUPPRESSED");
     return deliver(message);
    }},now);
    final={status:"submitted",message_id:outcome.message.id,error_code:null};result.submitted++;
   }catch(e){
    const code=e instanceof Error&&/^[A-Z0-9_]{1,100}$/.test(e.message)?e.message:"LOCAL_OUTREACH_REVIEW_REQUIRED";
    final={status:"failed",error_code:code};result.failed++;
-   if(["EMAIL_RATE_LIMITED","EMAIL_QUOTA_TRACKER_UNAVAILABLE","RESEND_CONFIG_ERROR","RESEND_AUTH_REJECTED","RESEND_SENDER_REJECTED","SALES_ACCESS_REQUIRED","LOCAL_EXECUTION_NOT_ENABLED","SALES_EXECUTION_MODE_UNAVAILABLE","LOCAL_OUTREACH_REVIEW_REQUIRED"].includes(code))result.stopped=true;
+   if(["EMAIL_RATE_LIMITED","EMAIL_QUOTA_TRACKER_UNAVAILABLE","RESEND_CONFIG_ERROR","RESEND_AUTH_REJECTED","RESEND_SENDER_REJECTED","SALES_ACCESS_REQUIRED","LOCAL_EXECUTION_NOT_ENABLED","SALES_EXECUTION_MODE_UNAVAILABLE","LOCAL_OUTREACH_REVIEW_REQUIRED","EMAIL_DELIVERY_FAILED","OUTREACH_SEND_UNCERTAIN","OUTREACH_SEND_IN_PROGRESS","MISSING_DELIVERY_RECEIPT"].includes(code))result.stopped=true;
   }
   const {error:finishError}=await db.from(LOCAL_OUTREACH_TABLE).update({...final,payload:{},finished_at:new Date().toISOString()}).eq("request_id",job.request_id).eq("status","processing");
   if(finishError)throw Error("LOCAL_RECEIPT_RECONCILIATION_REQUIRED");
