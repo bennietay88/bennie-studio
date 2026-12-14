@@ -55,6 +55,12 @@ export function registerCustomProductionRoutes(d:Deps){
    return res.json({build,feedback:feedback.data??[],history:history.data??[],timing:timing.data??null,canDraft:canDraft(row),agreement:customProjectAgreementForProposal(row),scope:row.config?.scopeNotes||"",time:build?totalRecordedMinutes(ProductionMinutesSchema.parse(build.stage_minutes)):null});
   }catch{return res.status(503).json({error:"Production workspace unavailable"});}
  });
+ d.app.get(prefix+"/time",...gate,async(req:any,res:any)=>{
+  privateCache(res);if(!valid(req.params.id))return res.status(400).json({error:"Invalid project"});
+  try{const row=await proposal(req.params.id);if(!row)return res.status(404).json({error:"Project unavailable"});const {data,error}=await db.from("custom_project_time_snapshots").select("revision,stage_minutes,evidence,recorded_at").eq("proposal_id",row.id).order("revision",{ascending:false}).limit(1).maybeSingle();
+   if(error)throw Error("TIME_UNAVAILABLE");return res.json({timing:data??null,time:data?totalRecordedMinutes(ProductionMinutesSchema.parse(data.stage_minutes)):null});
+  }catch{return res.status(503).json({error:"Time snapshot unavailable"});}
+ });
  d.app.post(prefix+"/time",...gate,async(req:any,res:any)=>{
   privateCache(res);const minutes=ProductionMinutesSchema.safeParse(req.body?.stageMinutes),version=req.body?.expectedRevision;
   const evidence=typeof req.body?.evidence==="string"?req.body.evidence.trim():"";
@@ -83,7 +89,8 @@ export function registerCustomProductionRoutes(d:Deps){
    const {email,phone,...publicBrief}=brief;
    const current=ProductionPlanSchema.safeParse(req.body?.currentPlan);
    const prior=current.success?{...current.data,email:undefined,phone:undefined}:null;
-   const targetPage=typeof req.body?.targetPage==="string"&&current.success&&current.data.pages.some(p=>p.slug===req.body.targetPage)?req.body.targetPage:null;
+   const targetPage=typeof req.body?.targetPage==="string"&&req.body.targetPage?req.body.targetPage:null;
+   if(targetPage&&(!current.success||!current.data.pages.some(p=>p.slug===targetPage)))return res.status(400).json({error:"Selected revision page no longer exists; refresh the plan."});
    const feedback=typeof req.body?.revisionNote==="string"?req.body.revisionNote.slice(0,2000):"";
    const foundation=createFoundation(brief);
    const exemplar={...foundation,email:undefined,phone:undefined};
