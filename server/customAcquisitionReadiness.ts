@@ -12,7 +12,7 @@ export function customAcquisitionMetrics(leads:any[],prospects:any[],proposals:a
  eligibilityReviewRecorded:prospects.filter(p=>Boolean(p.contact_eligibility_reviewed_at)).length,
  activeProspects:prospects.length};
 }
-export function nativeConfigurationReadiness(env:NodeJS.ProcessEnv=process.env,guard:boolean|null=null){
+export function nativeConfigurationReadiness(env:NodeJS.ProcessEnv=process.env,guard:boolean|null=null,vaultKeyReady=false){
  const recoveryKey=Buffer.from(env.WORDPRESS_RECOVERY_ENCRYPTION_KEY||"","base64");
- return {paymentMode:nativeProjectMode(env)||"disabled",databaseGuard:guard,wordpressEnabled:env.WORDPRESS_PROVISIONING_ENABLED==="true",recoveryKeyConfigured:recoveryKey.length===32};
+ return {paymentMode:nativeProjectMode(env)||"disabled",databaseGuard:guard,wordpressEnabled:env.WORDPRESS_PROVISIONING_ENABLED==="true",recoveryKeyConfigured:env.WORDPRESS_RECOVERY_ENCRYPTION_KEY?recoveryKey.length===32:env.VERCEL_ENV==="production"&&vaultKeyReady};
 }
