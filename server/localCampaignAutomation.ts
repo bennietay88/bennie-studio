@@ -169,6 +169,13 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender){
    if(!eligibleIds.length){lastResult="Waiting for supported recipient-local sending windows";return;}
    const result=await runSalesDelivery({db,scope:"prospects",messageIds:eligibleIds,limit:3,stopOnSharedProviderFailure:true,automaticFollowUpGuard:message=>gate(message,policy),send:sender.send});
    lastResult=JSON.stringify(result);
+   if(result.failed||result.deliveryBlocked){
+    const current=checked(await db.from("settings").select("content,updated_at").eq("id",LOCAL_CAMPAIGN_KEY).maybeSingle()).data;
+    if(current?.content?.id===policy.id&&current.content.state==="active"){
+     checked(await db.from("settings").update({content:{...current.content,state:"paused"},updated_at:new Date().toISOString()}).eq("id",LOCAL_CAMPAIGN_KEY).eq("updated_at",current.updated_at));
+     lastResult="Paused after provider or safety failure; reconcile before resuming.";
+    }
+   }
   }catch{lastResult="Safety or reply feed unavailable — paused this cycle";}
   finally{running=false;}
  }
