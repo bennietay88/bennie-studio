@@ -31,7 +31,8 @@ export function approvedPilot(row:any,secret:string){
  return actual.length===expected.length&&timingSafeEqual(actual,expected);
 }
 export function proposalCanShare(row:any,secret:string,now=Date.now()){
- return (!isCustomAgreement(row)||Boolean(customProjectAgreementForProposal(row)))&&["Sent","Accepted"].includes(row.status)&&!proposalExpired(row,now)&&(!row.config?.pilotId||approvedPilot(row,secret));
+ const acceptedNative=isCustomAgreement(row)&&row.status==="Accepted"&&Boolean(row.config?.acceptance?.termsAcceptedAt)&&row.config.acceptance.quoteSignature===quoteSignature(row,secret);
+ return (!isCustomAgreement(row)||Boolean(customProjectAgreementForProposal(row)))&&["Sent","Accepted"].includes(row.status)&&(!proposalExpired(row,now)||acceptedNative)&&(!row.config?.pilotId||approvedPilot(row,secret));
 }
 export function collectedCheckout(session: { status?: string | null; payment_status?: string | null; amount_total?: number | null }) {
  return session.status === "complete" && session.payment_status === "paid" && Number.isSafeInteger(session.amount_total) && Number(session.amount_total) > 0;
