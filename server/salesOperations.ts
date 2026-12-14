@@ -348,7 +348,7 @@ export async function runSalesDelivery(input: {
           .eq("id", enrollment.lead_id || enrollment.prospect_id).maybeSingle());
         const { data: siblings } = checked(await db.from("sales_messages").select("*").eq("enrollment_id", enrollment.id));
         const sequence = enrollment.outreach_sequences || {};
-        if(isStudioNurture(sequence)){
+        if(isStudioNurture({...sequence,id:enrollment.sequence_id})){
           // No queued send, cross-tenant recipient, changed address or withdrawn consent.
           if(!enrollment.lead_id||message.lead_id!==enrollment.lead_id||!contact||contact.business_id!==null||normalizeSalesEmail(contact.email)!==email||candidate.status!=="approved"||salesEmailPermissionBlockReason(contact,new Date(now))){
             await release({status:"draft",error:"Studio nurture requires current bound permission and individual approval."});result.deliveryBlocked++;continue;
