@@ -153,7 +153,9 @@ export function registerAsyncJobCronRoutes(
         }
       }
 
-      const prospectAssets = await queueProspectAssets(supabaseAdmin,process.env.APP_PUBLIC_URL||process.env.PUBLIC_APP_URL||"https://app.bennietay.com").catch(error=>{captureServerError(error,{phase:"prospect_asset_queue"});return {error:"Preparation deferred"};});
+      const {data:localRouting,error:localRoutingError}=await supabaseAdmin.rpc("local_internal_jobs_enabled");
+      if(localRoutingError)throw localRoutingError;
+      const prospectAssets = localRouting===true?{deferredToLocal:true}:await queueProspectAssets(supabaseAdmin,process.env.APP_PUBLIC_URL||process.env.PUBLIC_APP_URL||"https://app.bennietay.com").catch(error=>{captureServerError(error,{phase:"prospect_asset_queue"});return {error:"Preparation deferred"};});
       const { data: queued, error: pendingError } = await supabaseAdmin.from("async_jobs")
         .select("id").eq("job_type", "website_audit").eq("execution_policy","online_only").eq("status", "queued")
         .lte("run_after", now).order("priority",{ascending:true}).order("created_at", { ascending: true }).limit(50);
