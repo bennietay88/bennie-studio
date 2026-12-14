@@ -22,6 +22,7 @@ const variants={
  faq:APPROVED_VARIANTS.faq,
  contact:APPROVED_VARIANTS.cta
 };
+export function productionVariants(kind:Section["kind"]):readonly string[]{return variants[kind];}
 export function isProductionVariant(kind:Section["kind"],layout:string){return (variants[kind] as readonly string[]).includes(layout);}
 export function packDirection(id:DesignPackId):PremiumArt{
  const p=DESIGN_PACKS[id],d=DESIGN_PROFILES[p.profile];
@@ -93,4 +94,18 @@ export function applyProductionPreset(plan:ProductionPlan,value:unknown){
  const rank=(s:Section)=>{const i=preset.sections.findIndex(x=>x.kind===s.kind);return s.kind==="hero"?-1:i<0?100:i;};
  next.pages[0].sections=next.pages[0].sections.map(s=>{const v=preset.sections.find(x=>x.kind===s.kind)?.layout;return v&&isProductionVariant(s.kind,v)?{...s,layout:v}:s;}).sort((a,b)=>rank(a)-rank(b));
  return next;
+}
+
+export function assessBrandIdentity(brief:ProductionBrief,plan:ProductionPlan){
+ const normal=(s:string)=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+ const publicCopy=normal(plan.pages.flatMap(p=>p.sections.flatMap(s=>[s.title,...("body" in s?[s.body]:[]),...("items" in s?s.items.flatMap(i=>[i.title,i.body]):[])])).join(" "));
+ const required=[...(brief.identityFacts||[])];
+ const missing=required.filter(f=>!publicCopy.includes(normal(f)));
+ const blockers:string[]=[];
+ if(plan.logo!==brief.logo)blockers.push("Preserve the verified brand logo.");
+ if(brief.sourceUrl&&(brief.primary!==plan.primary||brief.accent!==plan.accent))blockers.push("Match the verified source brand colours; update the approved brief if rebranding.");
+ if(brief.heroImage&&!plan.pages.some(p=>p.sections.some(s=>"image" in s&&s.image===brief.heroImage)))blockers.push("Preserve the approved hero asset.");
+ if(missing.length)blockers.push("Retain the "+missing.length+" required source identity fact(s) in customer-facing content.");
+ if(brief.sourceUrl&&!brief.brandNotes?.trim())blockers.push("Record the source identity and typography review before packaging.");
+ return {blockers,requiredFacts:required.length,retainedFacts:required.length-missing.length,sourceReview:!!brief.sourceUrl};
 }
