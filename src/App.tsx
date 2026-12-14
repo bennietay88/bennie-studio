@@ -347,6 +347,7 @@ if (typeof window !== "undefined" && window.location.hostname === "app.bennietay
   const initialKind = publicRouteKind(window.location.pathname);
   if (initialKind && initialKind !== "home") {
     void publicLoaders[initialKind]().catch(() => {});
+    if (initialKind === "marketing" || initialKind === "portfolio") void import("./lib/platformSiteCms").then(m => m.fetchPublishedPlatformCms()).catch(() => {});
     void loadRouteMotionProvider().catch(() => {});
   }
 }
