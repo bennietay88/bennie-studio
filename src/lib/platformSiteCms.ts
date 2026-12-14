@@ -104,11 +104,29 @@ export const DEFAULT_PLATFORM_CMS: PlatformSiteCms = {
   pages: {},
 };
 
-const publishedCms = createPublicContentResource<PlatformSiteCms | null>(null, async (signal) => {
+const PUBLISHED_CMS_CACHE_KEY = "bt_published_platform_cms_v1";
+const PUBLISHED_CMS_MAX_AGE_MS = 120_000;
+function readPublishedCmsSnapshot(): PlatformSiteCms | null {
+  try {
+    if (typeof window === "undefined" || window.location.hostname !== "app.bennietay.com") return null;
+    const raw = JSON.parse(window.sessionStorage.getItem(PUBLISHED_CMS_CACHE_KEY) || "null");
+    const age = Date.now() - Number(raw?.savedAt);
+    if (!raw || !Number.isFinite(age) || age < 0 || age > PUBLISHED_CMS_MAX_AGE_MS) return null;
+    return raw.content && typeof raw.content === "object" ? normalizePlatformCms(raw.content) : null;
+  } catch { return null; }
+}
+const publishedCms = createPublicContentResource<PlatformSiteCms | null>(readPublishedCmsSnapshot(), async (signal) => {
   const response = await fetch("/api/public/platform-site-cms", { headers: { Accept: "application/json" }, signal });
   if (!response.ok) throw new Error("Published CMS unavailable");
   const content = (await response.json())?.content;
-  return content && typeof content === "object" ? normalizePlatformCms(content) : null;
+  const normalized = content && typeof content === "object" ? normalizePlatformCms(content) : null;
+  try {
+    if (!signal.aborted && typeof window !== "undefined" && window.location.hostname === "app.bennietay.com") {
+      if (normalized) window.sessionStorage.setItem(PUBLISHED_CMS_CACHE_KEY, JSON.stringify({ content: normalized, savedAt: Date.now() }));
+      else window.sessionStorage.removeItem(PUBLISHED_CMS_CACHE_KEY);
+    }
+  } catch { /* Public snapshot persistence is optional. */ }
+  return normalized;
 });
 export function fetchPublishedPlatformCms(force = false) { return publishedCms.ensure(force); }
 
