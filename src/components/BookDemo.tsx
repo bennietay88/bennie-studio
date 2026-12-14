@@ -177,7 +177,7 @@ export default function BookDemo() {
       eventType: "consultation_form_submitted",
       label: form.company,
       target: "/book-demo",
-      metadata: { market: form.market, industry: form.industry, hasWebsite: Boolean(form.websiteUrl) },
+      metadata: { market: form.market, industry: form.industry, hasWebsite: Boolean(form.websiteUrl), selectedProduct:requestedProduct, customOffer:customOffer?.id||null },
     });
 
     try {
@@ -192,7 +192,7 @@ export default function BookDemo() {
           websiteUrl: normalizedWebsiteUrl,
           industry: form.industry,
           country: form.market === "US" ? "INTL" : form.market,
-          leadType: isGrowthPartner ? "growth_partner_consultation" : "managed_website_review",
+          leadType: pilot?.id==="custom-wordpress"?"custom_website_consultation":isGrowthPartner ? "growth_partner_consultation" : "managed_website_review",
           formName: pilot?(customOffer?.name||customPackage?.name||pilot.name)+" interest":solution?solution.name+" consultation":isGrowthPartner ? "Growth Partner Consultation" : "Managed Website Review",
           sourcePage: "/book-demo",
           previewId: saved.previewId,

@@ -1,3 +1,4 @@
+import {customAcquisitionMetrics,nativeConfigurationReadiness} from "./customAcquisitionReadiness.js";
 import {createHash} from "node:crypto";
 import {completeRevenueRows,exactRevenueCount,missingResponseLeads,replyReviewCounts} from "./revenueIntegrity.js";
 import type { Express } from "express";
@@ -86,17 +87,17 @@ export function registerAdminRevenueHealthRoutes({
       try {
         const [
           leads, trackedLeads, previewEvents, checkoutEvents, salesTasks,
-          prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount, operationalCounts
+          prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount, operationalCounts, guard, vaultKey
         ] = await Promise.all([
-          completeRevenueRows<any>(count=>supabaseAdmin.from("leads").select("id,status,created_at,first_response_at,next_follow_up_at",count?{count:"exact"}:undefined)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("leads").select("id,status,created_at,first_response_at,next_follow_up_at,raw_fields",count?{count:"exact"}:undefined)),
           completeRevenueRows<any>(count=>supabaseAdmin.from("tracking_events").select("id,metadata",count?{count:"exact"}:undefined).eq("event_type","platform_lead_submitted").gte("created_at",since)),
           completeRevenueRows<any>(count=>supabaseAdmin.from("tracking_events").select("id,event_type,metadata",count?{count:"exact"}:undefined).in("event_type",["preview_generated","preview_lead_captured"]).gte("created_at",since)),
           completeRevenueRows<any>(count=>supabaseAdmin.from("tracking_events").select("id",count?{count:"exact"}:undefined).eq("event_type","checkout_started").gte("created_at",since)),
           completeRevenueRows<any>(count=>supabaseAdmin.from("sales_tasks").select("id,lead_id,prospect_id,status,due_at,task_type,priority",count?{count:"exact"}:undefined)),
-          completeRevenueRows<any>(count=>supabaseAdmin.from("prospects").select("id,outreach_status,converted_at",count?{count:"exact"}:undefined).is("deleted_at",null).is("archived_at",null)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("prospects").select("id,outreach_status,converted_at,qualification_category,website_verified_at,contact_eligibility_reviewed_at",count?{count:"exact"}:undefined).is("deleted_at",null).is("archived_at",null)),
           completeRevenueRows<any>(count=>supabaseAdmin.from("sales_messages").select("id,direction,status,channel,delivery_state,provider_accepted_at,classification",count?{count:"exact"}:undefined).gte("created_at",since)),
           completeRevenueRows<any>(count=>supabaseAdmin.from("sales_call_bookings").select("id,status,created_at",count?{count:"exact"}:undefined)),
-          completeRevenueRows<any>(count=>supabaseAdmin.from("proposals").select("id,status,created_at",count?{count:"exact"}:undefined)),
+          completeRevenueRows<any>(count=>supabaseAdmin.from("proposals").select("id,status,created_at,config",count?{count:"exact"}:undefined)),
           completeRevenueRows<any>(count=>supabaseAdmin.from("customer_services").select("id,status,stripe_subscription_id,product_slug",count?{count:"exact"}:undefined)),
           completeRevenueRows<any>(count=>supabaseAdmin.from("stripe_webhook_events").select("id,event_type,status",count?{count:"exact"}:undefined).gte("created_at",since)),
           supabaseAdmin.rpc("admin_sales_follow_up_summary"),
@@ -111,6 +112,8 @@ export function registerAdminRevenueHealthRoutes({
             exactRevenueCount(supabaseAdmin.from("finance_transactions").select("id",{count:"exact",head:true}).eq("status","posted").in("reconciliation_status",["UNRECONCILED","REVIEW_REQUIRED"])),
             exactRevenueCount(supabaseAdmin.from("stripe_webhook_events").select("id",{count:"exact",head:true}).eq("status","failed")),
           ]),
+          supabaseAdmin.rpc("native_project_guard_ready"),
+          supabaseAdmin.rpc("native_wordpress_recovery_key_ready"),
         ]);
         const queries = [leads, trackedLeads, previewEvents, checkoutEvents, salesTasks, prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount];
         const failed = queries.find((response) => response.error);
@@ -127,6 +130,8 @@ export function registerAdminRevenueHealthRoutes({
         const completedCheckoutWebhooks = (checkouts.data || []).filter((event: any) => event.event_type === "checkout.session.completed" && event.status === "completed").length;
         res.setHeader("Cache-Control", "no-store");
         return res.json({
+          customAcquisition:customAcquisitionMetrics(leadRows,prospects.data||[],proposals.data||[]),
+          nativeConfiguration:nativeConfigurationReadiness(process.env,guard.error?null:guard.data===true,!vaultKey.error&&vaultKey.data===true),
           periodDays: 30,
           generatedAt: new Date().toISOString(),
           counts: {

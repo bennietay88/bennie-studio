@@ -127,8 +127,19 @@ export function Support() {
         supabase.removeChannel(channel);
       };
     }
-  }, [selectedTicket]);
+  }, [selectedTicket?.id]);
 
+  // Status changes made by support staff must reach the open customer ticket.
+  useEffect(()=>{
+    if(!selectedTicket?.id)return;
+    const id=selectedTicket.id;
+    const channel=supabase.channel("ticket_status:"+id).on("postgres_changes",{event:"UPDATE",schema:"public",table:"support_tickets",filter:"id=eq."+id},payload=>{
+      const next=payload.new as Ticket;
+      setSelectedTicket(current=>current?.id===id?{...current,...next}:current);
+      setTickets(current=>current.map(t=>t.id===id?{...t,...next}:t));
+    }).subscribe();
+    return()=>{void supabase.removeChannel(channel);};
+  },[selectedTicket?.id]);
   const fetchTickets = async () => {
     try {
       const { data, error } = await supabase
@@ -139,6 +150,7 @@ export function Support() {
 
       if (error) throw error;
       setTickets(data || []);
+      setSelectedTicket(previous=>previous?(data||[]).find(t=>t.id===previous.id)||null:null);
     } catch (error) {
       console.error("Error fetching tickets:", error);
     } finally {
@@ -204,7 +216,6 @@ export function Support() {
     if (!newMessage.trim() || !selectedTicket) return;
 
     const content = newMessage.trim();
-    setNewMessage("");
     try {
       const { error } = await supabase.from("support_messages").insert([
         {
@@ -215,16 +226,17 @@ export function Support() {
       ]);
 
       if (error) throw error;
+      setNewMessage("");
 
       // Update ticket status to in_progress if it was resolved/closed or just keep it open
       if (
         selectedTicket.status === "resolved" ||
         selectedTicket.status === "closed"
       ) {
-        await supabase
-          .from("support_tickets")
-          .update({ status: "open" })
-          .eq("id", selectedTicket.id);
+        const {error:reopenError}=await supabase.from("support_tickets").update({status:"open"}).eq("id",selectedTicket.id);
+        if(reopenError){toast.error("Message sent, but ticket status could not be reopened. Refresh the ticket.");return;}
+        setSelectedTicket(current=>current?.id===selectedTicket.id?{...current,status:"open"}:current);
+        void fetchTickets();
       }
     } catch (error) {
       console.error("Error sending message:", error);
@@ -249,7 +261,7 @@ export function Support() {
             Support Center
           </h1>
           <p className="text-slate-500 dark:text-slate-400">
-            Get help with your account or report issues.
+            Get help with your account or report issues. <button type="button" className="underline" onClick={()=>void fetchTickets()}>Refresh ticket status</button>
           </p>
         </div>
         {!selectedTicket && !showNewTicket && (

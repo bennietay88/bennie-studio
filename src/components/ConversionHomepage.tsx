@@ -1,3 +1,4 @@
+import {projectOfferList} from "../lib/customProjectOffers";
 import "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Check, Globe2, MonitorSmartphone, ShieldCheck, Sparkles } from "lucide-react";
@@ -17,24 +18,25 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
       <section className="c26-hero sfn-hero" aria-labelledby="c26-title">
         <div className="c26-hero-grid brand-shell">
           <div className="c26-hero-copy">
-            <p className="sfn-hero-eyebrow"><span className="sfn-hero-dot" aria-hidden="true"/> MANAGED WEBSITES FOR SERVICE BUSINESSES</p>
+            <p className="sfn-hero-eyebrow"><span className="sfn-hero-dot" aria-hidden="true"/> CUSTOM WEBSITES FOR GROWING BUSINESSES</p>
             <h1 id="c26-title">Make it easier for customers to <em>enquire.</em></h1>
-            <p className="c26-intro">We build and look after websites for service businesses. Show customers what you do, earn their trust and give them a clear way to request a quote or book an appointment.</p>
+            <p className="c26-intro">We design custom websites around your business, brand and customer journey, so visitors can request a quote or book an appointment. Own the finished website, with ongoing care available.</p>
             <div className="c26-actions">
-              <button type="button" className="c26-button c26-button-blue" onClick={() => onCta("/generate-preview", "Homepage editorial primary preview")}>See my free website preview <ArrowUpRight aria-hidden="true" size={19} /></button>
-              <Link className="c26-quiet-link" to="/pricing">View plans &amp; pricing <ArrowUpRight size={16} aria-hidden="true" /></Link>
+              <button type="button" className="c26-button c26-button-blue" onClick={() => onCta("/custom-websites", "Homepage custom website offers")}>Explore custom websites <ArrowUpRight aria-hidden="true" size={19} /></button>
+              <Link className="c26-quiet-link" to="/generate-preview">See free preview <ArrowUpRight size={16} aria-hidden="true" /></Link>
             </div>
-            <p className="mt-3 text-sm leading-relaxed">Already have a website or prefer to speak to a person? <Link to="/book-demo" onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onCta("/book-demo", "Homepage direct consultation"); } }} className="font-semibold underline underline-offset-4">Book a website consultation</Link>.</p>
+            <p className="mt-3 text-sm leading-relaxed">Already have a website or prefer to speak to a person? <Link to="/book-demo?product=custom-wordpress&market=MY" onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onCta("/book-demo?product=custom-wordpress&market=MY", "Homepage direct consultation"); } }} className="font-semibold underline underline-offset-4">Book a website consultation</Link>.</p>
             <ul className="c26-assurances" aria-label="What to expect">
               <li><Check size={14} aria-hidden="true" /> No card required</li>
               <li><Check size={14} aria-hidden="true" /> Scope and billing shown up front</li>
-              <li><Check size={14} aria-hidden="true" /> Hosting & ongoing care</li>
+              <li><Check size={14} aria-hidden="true" /> Agreed ownership &amp; care</li>
             </ul>
           </div>
           <StudioSignatureStage studies={showcases}/>
         </div>
       </section>
 
+      <section className="brand-shell py-12 sm:py-16" aria-labelledby="custom-offers-title"><p className="brand-kicker text-xs font-semibold uppercase tracking-widest">Our primary offers</p><h2 id="custom-offers-title" className="mt-3">Custom websites, scoped around your goals.</h2><p className="mt-3 brand-copy">Malaysian starting budgets. Every final quotation is agreed in writing.</p><div className="mt-6 grid gap-5 md:grid-cols-3">{projectOfferList.map(offer=><article key={offer.id} className="bt-premium-card flex flex-col p-6"><h3 className="text-xl font-semibold">{offer.name}</h3><p className="mt-3 text-2xl font-semibold">From {offer.displayPrice}</p><p className="my-4 text-sm text-slate-600">{offer.summary}</p><Link className="c27-button mt-auto self-start" to={"/book-demo?product=custom-wordpress&market=MY&package="+offer.id}>Discuss {offer.name}</Link></article>)}</div><Link className="c27-quiet mt-6" to="/pricing">Prefer a managed monthly website? Compare plans</Link></section>
       <section className="c26-value" aria-labelledby="c26-value-title">
         <div className="brand-shell c26-value-grid">
           <div><h2 id="c26-value-title">More than a beautiful website.</h2></div>
