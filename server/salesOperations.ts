@@ -1,3 +1,4 @@
+import {EVIDENCE_PACK_VERSION} from "../src/lib/evidenceReplyTemplates.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { resolveManualRecipientEvidence, type ManualRecipientEvidence } from "../src/lib/manualRecipientEvidence.js";
@@ -699,7 +700,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
       checked(await db.from("prospects").update({ outreach_status: "lost", next_follow_up_at: null, outreach_exhausted_at: now, updated_at: now }).eq("id", prior.prospect_id).in("outreach_status", ["not_started", "queued", "contacted", "replied"]));
     } else if (!automatic) {
       const { data: prospect } = checked(await db.from("prospects").select("id,outreach_exhausted_at").eq("id", prior.prospect_id).maybeSingle());
-      checked(await db.from("prospects").update({ outreach_status: "replied", updated_at: now,
+      checked(await db.from("prospects").update({ outreach_status: "replied", next_follow_up_at:null, updated_at: now,
         ...(prospect?.outreach_exhausted_at ? { status: "qualified", outreach_exhausted_at: null } : {}) })
         .eq("id", prior.prospect_id).in("outreach_status", ["not_started", "queued", "contacted", ...(prospect?.outreach_exhausted_at ? ["lost"] : [])]));
     }
@@ -717,7 +718,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     id: salesRecordId(`reply-task:${event.data.email_id}`), lead_id: prior.lead_id, prospect_id: prior.prospect_id,
     title: positive ? "Review interest and prepare a personalised website preview" : automatic ? "Review automated reply" : classification === "not_now" ? "Record the prospect's preferred follow-up timing" : "Respond personally to the prospect's reply",
     task_type: automatic ? "reply_review" : "reply", priority: automatic ? "medium" : classification === "not_now" ? "medium" : "high", due_at: now,
-    metadata: { classification, messageId: event.data.email_id, ...(positive ? {nextAction:"prepare_preview",previewPath,requiresOperatorReview:true} : {}) },
+    metadata: { classification, messageId: event.data.email_id, requiresOperatorReview:true, nextAction:positive?"prepare_preview":automatic?"review_automated_reply":classification==="not_now"?"agree_follow_up_date":classification==="objection"?"resolve_objection":classification==="question"?"answer_question":"review_reply", ...(positive ? {previewPath} : {}) },
   }, { onConflict: "id", ignoreDuplicates: true }));
   return { matched: true, classification };
 }
@@ -804,10 +805,12 @@ export async function sendDirectProspectOutreach(
   // Only authenticated, manually selected introduction and staged follow-up sends.
   let outreachPolicy: string | undefined;
   let campaignOffsets: number[] | undefined;
-  if(input.channel==="email" && !input.replyToMessageId && !followUpStage){
+  let evidencePackActive=false;
+  if(input.channel==="email" && !input.replyToMessageId){
     const {data: configuration}=checked(await db.from("outreach_sequences").select("settings").eq("name","Permissioned website review").limit(1).maybeSingle());
-    if(configuration?.settings?.outreachPolicy===PREVIEW_LED_POLICY)outreachPolicy=PREVIEW_LED_POLICY;
-    if(configuration?.settings?.outreachPolicy===REVIEW_FIRST_POLICY){outreachPolicy=REVIEW_FIRST_POLICY;campaignOffsets=[...configuredOutreachOffsets(outreachPolicy,configuration.settings.reviewFirstOffsets)];}
+    evidencePackActive=configuration?.settings?.evidencePackVersion===EVIDENCE_PACK_VERSION;
+    if(!followUpStage && configuration?.settings?.outreachPolicy===PREVIEW_LED_POLICY)outreachPolicy=PREVIEW_LED_POLICY;
+    if(!followUpStage && configuration?.settings?.outreachPolicy===REVIEW_FIRST_POLICY){outreachPolicy=REVIEW_FIRST_POLICY;campaignOffsets=[...configuredOutreachOffsets(outreachPolicy,configuration.settings.reviewFirstOffsets)];}
   }
   const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["introduction", "general-introduction"].includes(String(input.templateId || "")));
   const isDesignFollowUp = ["day3_design", "preview_existing_design", "preview_no_site_design"].includes(String(input.templateId));
@@ -866,13 +869,31 @@ export async function sendDirectProspectOutreach(
     // Preserve known withdrawals and leave automated/campaign eligibility intact.
     if (prospect.marketing_consent === false && prospect.consent_timestamp) throw new Error("CONTACT_SUPPRESSED");
     if (!input.replyToMessageId && !manualProspectEmail && !externalEvidence && prospect.marketing_consent !== true) throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason: "recipient_consent_missing_or_not_bound_to_address" });
-    const permissionBlockReason = !input.replyToMessageId && (!manualProspectEmail || externalEvidence) ? (externalEvidence
+    const permissionBlockReason = !input.replyToMessageId && (evidencePackActive || !manualProspectEmail || externalEvidence) ? (externalEvidence
       ? salesEmailPermissionBlockReason({ ...prospect, ...externalEvidence }, new Date(now))
       : salesEmailPermissionBlockReason(prospect, new Date(now))) : null;
     if (permissionBlockReason) {
       throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason });
     }
-    // Cadence selection must not override the historical manual-send eligibility above.
+    if(evidencePackActive && !input.replyToMessageId){
+      const kind=String(input.templateId||"");
+      const introKind=kind==="preview_existing_intro"?"verified_existing_site_intro":kind==="preview_no_site_intro"?"verified_no_site_intro":null;
+      if(introKind){
+        const evidenceError=segmentIntroEvidenceError(introKind,prospect,input.observation,input.bodyText,new Date(now));
+        if(evidenceError)throw Error(evidenceError);
+      }
+      const requiredAsset=kind==="day3_audit"||kind==="preview_review_first_report"?"audit":
+        ["day3_design","preview_existing_design","preview_no_site_design","preview_review_first_design"].includes(kind)?"design":null;
+      if(requiredAsset){
+        const bound=await verifiedStageAsset(db,prospect,requiredAsset,new Date(now).getTime());
+        if(!bound||!input.bodyText.includes(bound.url))throw Error(requiredAsset==="audit"?"OUTREACH_AUDIT_FINDING_REQUIRED":"OUTREACH_DESIGN_ASSET_REQUIRED");
+      }
+      if(["preview_existing_close","preview_no_site_close"].includes(kind)&&/https?:\/\//i.test(input.bodyText)){
+        const bound=await verifiedStageAsset(db,prospect,"design",new Date(now).getTime());
+        if(!bound||!input.bodyText.includes(bound.url))throw Error("OUTREACH_DESIGN_ASSET_REQUIRED");
+      }
+    }
+    // Evidence-pack prospect marketing requires recipient-bound permission.
   } else {
     if (!/^\d{7,15}$/.test(phone)) throw new Error("CONTACT_CHANNEL_MISSING");
     const { data: suppression } = checked(
@@ -1099,16 +1120,17 @@ export async function sendDirectProspectOutreach(
     updated_at: now,
     provider_payload: {
       previewShared,
+      ...(evidencePackActive?{evidencePackVersion:EVIDENCE_PACK_VERSION}:{}),
       directSend: true,
       actorId: input.actorId,
       // Server verification is separate from the original recipient consent record.
       manualProspectEmail,
-      recipientPermissionVerified: input.channel === "email" && !replyToMessageId && (!manualProspectEmail || Boolean(externalEvidence)) && (externalEvidence
+      recipientPermissionVerified: input.channel === "email" && !replyToMessageId && (evidencePackActive || !manualProspectEmail || Boolean(externalEvidence)) && (externalEvidence
         ? !salesEmailPermissionBlockReason({ ...prospect, ...externalEvidence }, new Date(now))
         : !salesEmailPermissionBlockReason(prospect, new Date(now))),
       ...(externalEvidence ? { permissionSource: "external_record", permissionRecipient: externalEvidence.consent_email, permissionConsentTimestamp: externalEvidence.consent_timestamp,
         permissionEvidenceHash: createHash("sha256").update(JSON.stringify(externalEvidence)).digest("hex") } : {}),
-      permissionVerifiedAt: input.channel === "email" && !replyToMessageId && (!manualProspectEmail || externalEvidence) ? now : null,
+      permissionVerifiedAt: input.channel === "email" && !replyToMessageId && (evidencePackActive || !manualProspectEmail || externalEvidence) ? now : null,
       observation: replyToMessageId ? null : input.observation || null,
       templateId: input.templateId || null,
       experimentId: experimentIdentity?.id || null,
@@ -1149,6 +1171,12 @@ export async function sendDirectProspectOutreach(
 
   let receipt: { id: string; provider?: string; mailbox?: string; fromAddress?: string; replyToAddress?: string; templateVersion?: string; campaignId?: string };
   try {
+    if(evidencePackActive&&!replyToMessageId&&input.channel==="email"){
+      const {data:current}=checked(await db.from("prospects").select("*").eq("id",prospect.id).maybeSingle());
+      if(!current||current.deleted_at||current.archived_at||current.outreach_exhausted_at||normalizeSalesEmail(current.contact_email)!==recipient||await isSalesSuppressed(db,recipient)||(current.marketing_consent===false&&current.consent_timestamp)||[current.status,current.outreach_status].some(v=>STOPPED_CONTACT.includes(String(v||"").toLowerCase())))throw Error("CONTACT_SUPPRESSED");
+      const liveEvidence=input.recipientEvidence===undefined?null:resolveManualRecipientEvidence(input.recipientEvidence,current,new Date());
+      if(salesEmailPermissionBlockReason(liveEvidence?{...current,...liveEvidence}:current,new Date()))throw Error("CONTACT_PERMISSION_NOT_VERIFIED");
+    }
     receipt = await input.deliver(message);
     if (!receipt?.id) throw new Error("MISSING_DELIVERY_RECEIPT");
   } catch (error: any) {
