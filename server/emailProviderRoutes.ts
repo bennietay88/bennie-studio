@@ -86,6 +86,28 @@ export function registerEmailProviderRoutes({
     }
   });
 
+  // A read-only receiving probe uses the same sales account as delivery.
+  // Never send a message or return credentials or mailbox contents to the browser.
+  app.post("/api/admin/email-providers/resend/check", authenticate, async (req: any, res) => {
+    res.set("Cache-Control","private, no-store");
+    try {
+      const profile=await getProfileForUser(req.user.id);
+      if(profile?.status!=="active"||profile?.role!=="super_admin")return res.status(403).json({error:"Super admin required"});
+      const {data,error}=await supabaseAdmin.rpc("get_resend_provider_credentials_for_purpose",{p_purpose:"sales"});
+      const key=Array.isArray(data)?data[0]?.api_key:null;
+      if(error||typeof key!=="string"||!key.startsWith("re_"))return res.status(409).json({error:"No assigned Resend sales credential. Save your account first."});
+      const response=await fetch("https://api.resend.com/emails/receiving?limit=1",{headers:{Authorization:"Bearer "+key},redirect:"error",signal:AbortSignal.timeout(8000),cache:"no-store"});
+      if(response.status===401||response.status===403)return res.status(409).json({error:"Resend rejected the key or its receiving permissions. Use a valid full-access key."});
+      if(!response.ok)return res.status(503).json({error:"Resend receiving API is unavailable. No message was sent."});
+      const body=await response.json() as {data?:unknown};
+      if(!Array.isArray(body.data))return res.status(503).json({error:"Unexpected receiving API response."});
+      return res.json({ok:true,receivingAccess:true});
+    }catch(error:any){
+      const denied=denyDisabledAdmin(res,error);if(denied)return denied;
+      return res.status(503).json({error:"Could not verify Resend access. No message was sent."});
+    }
+  });
+
   app.put("/api/admin/email-providers/resend/accounts", authenticate, async (req: any, res) => {
     try {
       const profile = await getProfileForUser(req.user.id);
