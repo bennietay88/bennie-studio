@@ -1,3 +1,4 @@
+import {createInFlightRead} from "./inFlightRead.js";
 import type { Express } from "express";
 import { getMinimumTermMonths } from "../src/lib/commercialPricing.js";
 
@@ -14,16 +15,18 @@ export function registerPublicCommercialRoutes({
   app, supabaseAdmin, rateLimit, refreshLaunchFlags, resolveOtcWaiver,
   commercialCurrencyForMarket,
 }: Dependencies) {
-  app.get("/api/public/pricing", rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "public-pricing" }), async (_req, res) => {
+  // Only overlapping anonymous catalogue reads share a promise. No pricing
+  // cache survives completion; checkout and per-visitor routes are unchanged.
+  const readPricing=createInFlightRead(async()=>{
     // All published offer prices come from the verified international USD catalogue.
     const market = "INTL" as const;
     if (process.env.E2E_TEST === "true") {
-      return res.json({ market, currency: "USD", products: [] });
+      return {payload:{ market, currency: "USD", products: [] }} as const;
     }
     await refreshLaunchFlags();
     let globalWaiver: "global" | "customer" | null;
     try { globalWaiver=await resolveOtcWaiver(); }
-    catch { return res.status(503).json({error:"Current setup fee could not be verified."}); }
+    catch { return {error:"Current setup fee could not be verified."} as const; }
     const { data, error } = await supabaseAdmin
       .from("commercial_products")
       .select("id,slug,name,description,product_type,sales_motion,includes_product_slug,commercial_market_prices!inner(market,currency,monthly_price,setup_fee,annual_price,billing_interval,active,stripe_monthly_price_id,stripe_annual_price_id,stripe_setup_price_id,stripe_one_time_price_id,recurring_monthly_price,recurring_setup_fee,recurring_annual_price,minimum_term_months,recurring_config_status,recurring_stripe_monthly_price_id,recurring_stripe_annual_price_id,recurring_stripe_setup_price_id)")
@@ -34,7 +37,7 @@ export function registerPublicCommercialRoutes({
       .eq("commercial_market_prices.market", market)
       .eq("commercial_market_prices.active", true)
       .order("sort_order", { ascending: true });
-    if (error) return res.status(503).json({ error: "Commercial pricing is temporarily unavailable" });
+    if (error) return {error:"Commercial pricing is temporarily unavailable"} as const;
     const products = (data || []).map((product: any) => {
       const price = Array.isArray(product.commercial_market_prices) ? product.commercial_market_prices[0] : product.commercial_market_prices;
       const dynamicCheckoutAvailable = price?.recurring_config_status === "live" && Number(price?.recurring_monthly_price || 0) > 0;
@@ -81,8 +84,13 @@ export function registerPublicCommercialRoutes({
         } : null,
       };
     });
+    return {payload:{ market, currency: commercialCurrencyForMarket(market), products }} as const;
+  });
+  app.get("/api/public/pricing", rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "public-pricing" }), async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    return res.json({ market, currency: commercialCurrencyForMarket(market), products });
+    const result=await readPricing();
+    if(result.error)return res.status(503).json({error:result.error});
+    return res.json(result.payload);
   });
 
   app.get("/api/public/geo-pricing", rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "public-geo-pricing" }), async (req, res) => {
