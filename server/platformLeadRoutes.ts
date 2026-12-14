@@ -215,11 +215,14 @@ export function registerPlatformLeadRoutes({
         message ? `Message: ${message}` : null,
       ].filter(Boolean).join("\n");
 
-      if (previewId) {
+      // A custom-project enquiry is a separate commercial intent; keep the preview
+      // reference in raw_fields but do not reuse the managed preview lead.
+      const leadPreviewId = selectedProduct === "custom-wordpress" ? null : previewId;
+      if (leadPreviewId) {
         const { data: existingLead, error: duplicateLookupError } = await supabaseAdmin
           .from("leads")
           .select("id")
-          .eq("preview_id", previewId)
+          .eq("preview_id", leadPreviewId)
           .ilike("email", email)
           .maybeSingle();
         if (duplicateLookupError) return res.status(503).json({ success: false, message: "Lead intake is temporarily unavailable" });
@@ -299,7 +302,7 @@ export function registerPlatformLeadRoutes({
           first_touch_source: firstTouch?.sourcePage || firstTouch?.utmSource || null,
           last_touch_source: lastTouch?.sourcePage || lastTouch?.utmSource || null,
           referrer: referrer || null,
-          preview_id: previewId || null,
+          preview_id: leadPreviewId || null,
           market: market || null,
           currency: resolvedCurrency || null,
           campaign: campaign || utmCampaign || null,
@@ -328,8 +331,9 @@ export function registerPlatformLeadRoutes({
         let lead: any = null;
         let lastError: any = null;
 
-        // Never fall back to a schema that silently drops opt-in consent.
-        for (const payload of (leadType === "newsletter_opt_in" ? payloads.slice(0, 1) : payloads)) {
+        // Do not acknowledge a custom enquiry if its currency/package/reference would be lost.
+        // Newsletter consent must also retain the full structured record.
+        for (const payload of (leadType === "newsletter_opt_in" || selectedProduct === "custom-wordpress" ? payloads.slice(0, 1) : payloads)) {
           const { data, error } = await supabaseAdmin
             .from("leads")
             .insert(payload)
