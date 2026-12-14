@@ -764,3 +764,14 @@ test("personal replies preserve verified notes and cannot start a new cold campa
   assert.equal(db.tables.sales_messages.length,2);
   assert.equal(result.followUp,null);
 });
+
+test("local approved delivery stops before claiming a second message after a shared provider failure", async () => {
+  for (const code of ["EMAIL_RATE_LIMITED","RESEND_AUTH_REJECTED","RESEND_CONFIG_ERROR","EMAIL_DELIVERY_FAILED"]) {
+    const db = fixture();
+    db.tables.sales_messages.push({...db.tables.sales_messages[0],id:"m2",scheduled_at:"2026-08-29T10:00:00.000Z",idempotency_key:"second-send"});
+    let attempted=0;
+    await runSalesDelivery({db:db as any,scope:"prospects",stopOnSharedProviderFailure:true,now:new Date(NOW),send:async()=>{attempted++;throw Error(code);}});
+    assert.equal(attempted,1,code);
+    assert.equal(db.tables.sales_messages.find(row=>row.id==="m2")?.status,"approved",code);
+  }
+});
