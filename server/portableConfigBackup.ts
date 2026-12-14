@@ -1,3 +1,4 @@
+import {isProductionConfigProfile} from "./appConfigProfile.js";
 import { createCipheriv,createDecipheriv,randomBytes,scrypt } from "node:crypto";
 import type { Application } from "express";
 import { z } from "zod";
@@ -71,10 +72,68 @@ async function loadManagedEntries(db:Store){
   }
   return validateBackupEntries(entries);
 }
+/** Build a migration plan without ever returning secret values to the browser.
+ * Existing records (including disabled records) are protected by the atomic
+ * restore RPC. Only the current server's allowlisted values are considered.
+ */
+export function deploymentAdoptionPlan(env:NodeJS.ProcessEnv,existing:ReadonlySet<string>){
+ const entries:Entry[]=[];
+ const rows:{key:string;kind:Entry["kind"];status:"existing"|"available"|"invalid"|"absent";activation:string}[]=[];
+ const definitions:[string,Entry["kind"]][]=[
+  ...aiSecretKeys.map(key=>[key,"ai"] as [string,Entry["kind"]]),
+  ...integrationKeys.map(key=>[key,"integration"] as [string,Entry["kind"]]),
+  ["SALES_REPLY_TO","setting"],["RESEND_FROM_EMAIL","setting"],
+ ];
+ for(const [key,kind] of definitions){
+  const value=env[key]?.trim()||"";
+  let status:typeof rows[number]["status"]="absent";
+  if(existing.has(key))status="existing";
+  else if(value){
+   const valid=kind==="ai"?validAiSecret(value):kind==="integration"?validIntegrationSecret(key as IntegrationKey,value):validEmailConfig(value);
+   if(valid){status="available";entries.push({key,kind,value});}else status="invalid";
+  }
+  rows.push({key,kind,status,activation:kind==="setting"?"Same value, immediate runtime override":"Stored disabled; verify and activate before removing fallback"});
+ }
+ return {rows,entries};
+}
 export function registerPortableConfigRoutes(app:Application,{authenticate,superAdminOnly,supabaseAdmin,rateLimit}:{authenticate:any;superAdminOnly:any;supabaseAdmin:Store;rateLimit:(o:{windowMs:number;max:number;keyPrefix:string})=>any}){
   const prefix="/api/admin/environment-manager/portable";
   const limit=rateLimit({windowMs:60000,max:4,keyPrefix:"portable-config-transfer"});
-  function guard(req:any,res:any,next:any){res.set("Cache-Control","private, no-store");if(process.env.VERCEL_ENV!=="production"||!hasMfa(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});next();}
+  function guard(req:any,res:any,next:any){res.set("Cache-Control","private, no-store");if(!isProductionConfigProfile()||!hasMfa(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});next();}
+  app.post(prefix+"/adopt-deployment",authenticate,superAdminOnly,limit,guard,async(req:any,res:any)=>{
+    const body=z.object({mode:z.enum(["preview","stage"]),confirm:z.string().max(64).optional()}).strict().safeParse(req.body);
+    if(!body.success||(body.data.mode==="stage"&&body.data.confirm!=="ADOPT DEPLOYMENT CONFIG"))return res.status(400).json({error:"Choose preview or explicitly confirm adoption."});
+    try{
+      const existing=await existingKeys(supabaseAdmin);
+      const {rows,entries}=deploymentAdoptionPlan(process.env,existing);
+      if(body.data.mode==="preview")return res.json({rows,available:entries.length});
+      if(!entries.length)return res.json({rows,staged:[],count:0});
+      // Reuse the existing transaction: conflicting rows cause a rollback;
+      // credentials are created disabled, runtime email settings keep the same value.
+      const {error}=await supabaseAdmin.rpc("restore_portable_app_config",{p_entries:validateBackupEntries(entries),p_actor:req.user.id});
+      if(error)throw Error("Adoption transaction rejected");
+      return res.json({rows,staged:entries.map(({key,kind})=>({key,kind})),count:entries.length});
+    }catch{return res.status(503).json({error:"Adoption unavailable. Rescan; no existing managed values were overwritten. Keep host fallbacks."});}
+  });
+  // Resend uses the purpose-specific provider vault, not the generic
+  // integration registry. Stage the current environment pair as an unassigned
+  // account so neither transactional nor sales routing changes unexpectedly.
+  app.post(prefix+"/adopt-resend",authenticate,superAdminOnly,limit,guard,async(req:any,res:any)=>{
+    if(!z.object({confirm:z.literal("STAGE RESEND FALLBACK")}).strict().safeParse(req.body).success)return res.status(400).json({error:"Confirm the Resend account staging action."});
+    const key=process.env.RESEND_API_KEY?.trim()||"";
+    const from=process.env.RESEND_FROM_EMAIL?.trim()||"";
+    const mailbox=/^[^<>]+<([^<>]+)>$/.exec(from)?.[1]?.trim()||from;
+    if(!/^re_[A-Za-z0-9_-]{12,256}$/.test(key)||from.length>320||/[\r\n]/.test(from)||!validEmailConfig(mailbox))return res.status(400).json({error:"The deployment does not contain a valid Resend key and sender pair. Use the existing Email Provider Settings."});
+    const name="Migrated deployment fallback";
+    try{
+      const {data:existing,error:lookupError}=await supabaseAdmin.from("resend_provider_accounts").select("id").eq("name",name).maybeSingle();
+      if(lookupError)throw Error("Provider inventory unavailable");
+      if(existing)return res.json({status:"already_staged",accountId:existing.id});
+      const {data,error}=await supabaseAdmin.rpc("save_resend_provider_account",{p_account_id:null,p_name:name,p_from_address:from,p_api_key:key});
+      if(error||!data?.id)throw Error("Provider staging unavailable");
+      return res.json({status:"staged",accountId:data.id,assigned:false});
+    }catch{return res.status(503).json({error:"Resend fallback staging failed. Check existing accounts before retrying. No email was sent."});}
+  });
   app.post(prefix+"/export",authenticate,superAdminOnly,limit,guard,async(req:any,res:any)=>{
     const body=z.object({passphrase:passSchema,confirm:z.literal("EXPORT MANAGED CONFIG")}).safeParse(req.body);
     if(!body.success)return res.status(400).json({error:"A passphrase of at least 20 characters and explicit confirmation are required."});

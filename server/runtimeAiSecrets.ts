@@ -1,3 +1,4 @@
+import {isProductionConfigProfile} from "./appConfigProfile.js";
 import type { Application } from "express";
 export const aiSecretKeys=["OPENAI_API_KEY","DEEPSEEK_API_KEY"] as const;
 export type AiSecretKey=typeof aiSecretKeys[number];
@@ -7,7 +8,7 @@ export function validAiSecret(value:unknown):value is string {
 }
 export async function resolveAiSecret(db:Store,key:AiSecretKey,env:NodeJS.ProcessEnv=process.env):Promise<string> {
   const fallback=validAiSecret(env[key]?.trim())?env[key]!.trim():"";
-  if(env.VERCEL_ENV!=="production"||env.E2E_TEST==="true")return fallback;
+  if(!isProductionConfigProfile(env))return fallback;
   try {
     const {data,error}=await db.rpc("get_app_ai_secret",{p_key:key});
     if(!error&&validAiSecret(data))return data;
@@ -23,7 +24,7 @@ export function registerRuntimeAiSecretRoutes(app:Application,deps:{authenticate
   const prefix="/api/admin/environment-manager/ai-secrets";
   app.get(prefix,authenticate,superAdminOnly,async(_req:any,res:any)=>{
     res.set("Cache-Control","private, no-store");
-    if(process.env.VERCEL_ENV!=="production")return res.json({storeReady:false,rows:[],production:false});
+    if(!isProductionConfigProfile())return res.json({storeReady:false,rows:[],production:false});
     try {
       const {data,error}=await supabaseAdmin.from("app_ai_secret_registry").select("key,enabled,updated_at");
       if(error)throw Error("Registry unavailable");
@@ -35,7 +36,7 @@ export function registerRuntimeAiSecretRoutes(app:Application,deps:{authenticate
   });
   app.put(prefix+"/:key",authenticate,superAdminOnly,rateLimit({windowMs:60_000,max:8,keyPrefix:"runtime-ai-secret-write"}),async(req:any,res:any)=>{
     res.set("Cache-Control","private, no-store");
-    if(process.env.VERCEL_ENV!=="production"||!hasMfa(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) is required."});
+    if(!isProductionConfigProfile()||!hasMfa(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) is required."});
     const key=String(req.params.key) as AiSecretKey;
     if(!aiSecretKeys.includes(key)||req.body?.confirmKey!==key)return res.status(400).json({error:"Confirm an approved provider credential name."});
     const action=req.body?.action;

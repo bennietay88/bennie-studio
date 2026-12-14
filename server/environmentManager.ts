@@ -1,3 +1,4 @@
+import {appConfigProfile} from "./appConfigProfile.js";
 import type { Application } from "express";
 import { aiSecretKeys } from "./runtimeAiSecrets.js";
 import { integrationKeys } from "./runtimeIntegrationSecrets.js";
@@ -13,7 +14,7 @@ const flags = ["MULTI_SITE_DRAFT_LIFECYCLE","MULTI_SITE_DOMAINS","MULTI_SITE_PUB
 const names = [...new Set([...bootstrap,...build,...integrations,...flags,...runtimeKeys,...vaultKeys])].sort();
 const secretName = /(?:SECRET|API_KEY|SERVICE_ROLE_KEY|PASSWORD|TOKEN)/;
 export function currentConfigProfile() {
-  return process.env.VERCEL_ENV === "production" ? "production" : process.env.VERCEL_ENV === "preview" ? "preview" : "development";
+  return appConfigProfile();
 }
 export function isManagedRuntimeKey(key: string): key is RuntimeKey {
   return (runtimeKeys as readonly string[]).includes(key);
@@ -38,7 +39,7 @@ async function readOverrides(db: Store) {
   return values;
 }
 export async function managedEmailConfig(db: Store, key: RuntimeKey): Promise<string | undefined> {
-  if (process.env.E2E_TEST === "true" || !process.env.VERCEL_ENV) return undefined;
+  if (appConfigProfile() === "development") return undefined;
   try { return (await readOverrides(db))[key]; }
   catch { return undefined; } // Preserve the pre-existing deployment fallback.
 }

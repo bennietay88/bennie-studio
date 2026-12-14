@@ -1,3 +1,4 @@
+import DeploymentAdoption from "./DeploymentAdoption";
 import PortableConfigBackup from "./PortableConfigBackup";
 import BootstrapMigrationChecklist from "./BootstrapMigrationChecklist";
 import RuntimeIntegrationSecrets from "./RuntimeIntegrationSecrets";
@@ -44,7 +45,7 @@ export default function EnvironmentManager() {
     catch(e){setError(e instanceof Error?e.message:"Save failed.");setBusy(false);}
   }
   const rows=data?.rows.filter(r=>r.key.toLowerCase().includes(search.toLowerCase()))??[];
-  return <div className="space-y-5"><Card className="space-y-5 p-6">
+  return <div className="space-y-5">{data&&<DeploymentAdoption rows={data.rows} production={data.environment==="production"&&data.storeReady} onChanged={()=>void load()}/>}<Card className="space-y-5 p-6">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-semibold">Environment &amp; Configuration Manager</h2><p className="text-sm text-muted-foreground">Known application variables and runtime overrides. Secret values are never displayed or exported.</p></div><Button variant="outline" disabled={busy} onClick={()=>void load()}>Refresh</Button></div>
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     {data && <>
