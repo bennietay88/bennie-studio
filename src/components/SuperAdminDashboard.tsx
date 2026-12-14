@@ -360,6 +360,7 @@ export default function SuperAdminDashboard() {
     adminModules: DEFAULT_ADMIN_MODULE_VISIBILITY,
   });
   const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsSection,setSettingsSection]=useState<"email"|"business"|"appearance"|"advanced">("email");
   const [editingBusiness, setEditingBusiness] = useState<any>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [savingBusiness, setSavingBusiness] = useState(false);
@@ -1817,31 +1818,34 @@ export default function SuperAdminDashboard() {
 
           {(activeTab === "growth_os_config" || activeTab === "settings") && (
              <div className="space-y-8">
-                <div className="flex justify-between items-start">
+                <div className="flex flex-wrap justify-between gap-4 items-start">
                    <div>
-                      <h1 className="text-4xl font-black italic tracking-tighter uppercase text-slate-900">
-                        {activeTab === "settings" ? "Platform" : "Engine"}{" "}
+                      <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+                        {activeTab === "settings" ? "Settings" : "Engine"}{" "}
                         <span className="text-purple-600">
-                          {activeTab === "settings" ? "Branding" : "Features"}
+                          {activeTab === "settings" ? "" : "Features"}
                         </span>
                       </h1>
-                      <p className="text-slate-400 font-bold tracking-tight text-sm uppercase mt-1">
+                      <p className="text-slate-600 text-sm mt-2">
                         {activeTab === "settings"
-                          ? "Configure global branding, sales page title, and public contact settings"
+                          ? "Manage outreach email, public business details, appearance and technical configuration."
                           : "Configure advanced outbound, marketing intelligence, and AI routing features"}
                       </p>
                    </div>
-                   <Button 
+                   {(activeTab !== "settings" || settingsSection==="business" || settingsSection==="email") && <Button 
                       onClick={handleSaveSettings} 
                       disabled={savingSettings}
                       className="rounded-xl bg-indigo-600 hover:bg-indigo-700 font-black uppercase tracking-widest text-[10px]"
                    >
                      {savingSettings ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                     Persist Configuration
-                   </Button>
+                     Save platform settings
+                   </Button>}
                 </div>
 
-                {activeTab === "settings" && <React.Suspense fallback={<p>Loading configuration manager…</p>}><EnvironmentManager /></React.Suspense>}
+                {activeTab === "settings" && <nav aria-label="Settings sections" className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2">
+                  {([{id:"email",label:"Email & outreach"},{id:"business",label:"Business details"},{id:"appearance",label:"Appearance"},{id:"advanced",label:"Advanced"}] as const).map(section=><button key={section.id} type="button" aria-pressed={settingsSection===section.id} onClick={()=>setSettingsSection(section.id)} className={`rounded-lg px-4 py-2.5 text-sm font-medium ${settingsSection===section.id?"bg-indigo-600 text-white":"text-slate-700 hover:bg-slate-100"}`}>{section.label}</button>)}
+                </nav>}
+                {activeTab === "settings" && settingsSection==="advanced" && <div className="space-y-5"><React.Suspense fallback={<p>Loading configuration manager…</p>}><EnvironmentManager /></React.Suspense><Card className="rounded-xl p-5"><h3 className="font-semibold text-slate-900">Data protection</h3><p className="mt-2 text-sm text-slate-600">Bulk deletion of platform, customer, subscription, and billing records is not available. Use scoped customer-management actions and approved backup or retention procedures.</p></Card></div>}
 
                 {activeTab === "growth_os_config" && (
                 <div className="space-y-8">
@@ -1899,8 +1903,8 @@ export default function SuperAdminDashboard() {
                 </div>
                 )}
 
-                {activeTab === "settings" && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-8 border-t border-slate-100">
+                {activeTab === "settings" && settingsSection==="business" && (
+                <div className="max-w-4xl">
                    <Card className="rounded-[2rem] p-8 space-y-6">
                       <div className="flex items-center justify-between">
                         <div>
@@ -2011,30 +2015,20 @@ export default function SuperAdminDashboard() {
                       </div>
                    </Card>
                    
-                   <Card className="rounded-[2rem] p-8 border-none ring-1 ring-slate-200 bg-slate-50/50 flex flex-col justify-between">
-                      <div>
-                         <h3 className="text-lg font-black tracking-tight text-slate-900 mb-2">Data Protection</h3>
-                         <p className="text-sm font-medium text-slate-600 leading-relaxed">
-                           Bulk deletion of platform, customer, subscription, and billing records is not available in the admin portal.
-                           Use the scoped customer-management actions and approved backup or retention procedures for exceptional requests.
-                         </p>
-                      </div>
-                   </Card>
                 </div>
                 )}
 
-                {activeTab === "settings" && (
+                {activeTab === "settings" && settingsSection==="email" && (
                 <>
-                <Separator className="bg-slate-100 my-8" />
                 {isSuperAdmin && <EmailProviderSettings
                   transactional={platformSettings.transactionalEmailProvider}
                   sales={platformSettings.salesEmailProvider}
                   onChange={(key, value) => setPlatformSettings((previous) => ({ ...previous, [key]: value }))}
                 />}
                 {isSuperAdmin && <Button variant="outline" onClick={()=>navigate("/admin/email_templates?type=customer")}>Manage customer notification templates</Button>}
-                <StyleThemeManager />
                 </>
                 )}
+                {activeTab === "settings" && settingsSection==="appearance" && <StyleThemeManager />}
              </div>
           )}
 
