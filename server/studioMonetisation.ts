@@ -39,7 +39,7 @@ export async function studioMonetisationSnapshot(db:any,now=new Date(),growth?:A
   platformPublishedArticles:platform(count(db,"posts")).eq("is_platform_post",true).eq("status","published"),
   platformDraftArticles:platform(count(db,"posts")).eq("is_platform_post",true).eq("status","draft"),
   platformAffiliatePrograms:count(db,"affiliate_programs").eq("is_platform_program",true).eq("is_enabled",true),
-  platformApprovedAffiliates:platform(count(db,"affiliates")).eq("status","approved"),
+  platformApprovedAffiliates:platform(count(db,"affiliates")).in("status",["active","approved"]),
   platformPartnerApplicants:platform(count(db,"affiliates")).eq("status","pending"),
   unansweredReplyReviews:count(db,"sales_messages").eq("direction","inbound").eq("channel","email").is("reply_to_message_id",null).gte("created_at",since).lte("created_at",at),
   bookings30d:count(db,"sales_call_bookings").gte("created_at",since).lte("created_at",at),
