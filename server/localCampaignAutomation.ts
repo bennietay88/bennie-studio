@@ -1,7 +1,6 @@
 import {createHash,randomUUID} from "node:crypto";
 import {z} from "zod";
 import type {SupabaseClient} from "@supabase/supabase-js";
-import {resolveIntegrationSecret} from "./runtimeIntegrationSecrets.js";
 import {salesExecutionMode,localQueueSummary} from "./localOutreachQueue.js";
 import {runSalesDelivery,normalizeSalesEmail,isSalesSuppressed,exactEmailPattern,recordSalesReply} from "./salesOperations.js";
 import {salesEmailPermissionBlockReason} from "../src/lib/salesAutomation.js";
@@ -21,7 +20,9 @@ const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
 // Reads only, never send or change provider settings. Full receiving access is
 // needed. An absent/malformed/partial mailbox feed is not a no-reply result.
 async function receivingRead(db:Db,path:string):Promise<Row>{
- const key=await resolveIntegrationSecret(db,"RESEND_RECEIVING_API_KEY")||process.env.RESEND_API_KEY;
+ const {data,error}=await db.rpc("get_resend_provider_credentials_for_purpose",{p_purpose:"sales"});
+ if(error)throw Error("RECEIVING_KEY_REQUIRED");
+ const key=Array.isArray(data)?data[0]?.api_key:undefined;
  if(!key||!key.startsWith("re_"))throw Error("RECEIVING_KEY_REQUIRED");
  if(!/^\/emails\/receiving(?:\/[a-f0-9-]{36}|\?limit=100(?:&after=[a-f0-9-]{36})?)?$/i.test(path))throw Error("INVALID_RECEIVING_QUERY");
  const response=await fetch("https://api.resend.com"+path,{headers:{Authorization:"Bearer "+key},signal:AbortSignal.timeout(12000),cache:"no-store"});
