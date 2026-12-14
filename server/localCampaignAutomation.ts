@@ -220,7 +220,7 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender,options:{manag
      lastResult="Paused after provider or safety failure; reconcile before resuming.";
     }
    }
-  }catch{lastResult="Safety or reply feed unavailable — paused this cycle";}
+  }catch(error){const code=error instanceof Error&&/^[A-Z0-9_]{1,100}$/.test(error.message)?error.message:"LOCAL_AUTOMATION_REVIEW_REQUIRED";lastResult="Local automation blocked: "+code+" — no unverified follow-up sent";}
   finally{running=false;try{await db.from("settings").upsert({id:HEARTBEAT_KEY,content:{lastCheck,lastSync,lastResult:String(lastResult).slice(0,500)},updated_at:new Date().toISOString()},{onConflict:"id"});}catch{/* A missing heartbeat is reported as unavailable, never proof of connection. */}}
  }
  function start(){if(managementOnly||process.env.VERCEL||process.env.VERCEL_ENV||process.env.CI||!isProductionConfigProfile()||timer||stopped)return;const loop=async()=>{await tick();if(!stopped)timer=setTimeout(loop,60000);};timer=setTimeout(loop,15000);}
