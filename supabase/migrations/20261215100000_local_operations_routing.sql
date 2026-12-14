@@ -52,3 +52,10 @@ begin
 end $$;
 revoke all on function public.configure_local_internal_jobs(boolean) from public,anon,authenticated;
 grant execute on function public.configure_local_internal_jobs(boolean) to service_role;
+
+create or replace function public.local_internal_jobs_enabled()
+returns boolean language sql stable security definer set search_path='' as $$
+ select coalesce((select route_internal from private.local_operations_config where singleton),false) where auth.role()='service_role';
+$$;
+revoke all on function public.local_internal_jobs_enabled() from public,anon,authenticated;
+grant execute on function public.local_internal_jobs_enabled() to service_role;
