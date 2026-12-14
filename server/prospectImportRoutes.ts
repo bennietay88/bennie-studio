@@ -22,6 +22,7 @@ type Dependencies = {
   processRateLimit: any;
   waitUntil: (promise: Promise<unknown>) => void;
   queueWebsiteAudits?: boolean;
+  localQueueOnly?: boolean;
 };
 
 export function registerProspectImportRoutes({
@@ -45,6 +46,7 @@ export function registerProspectImportRoutes({
   processRateLimit,
   waitUntil,
   queueWebsiteAudits = true,
+  localQueueOnly = false,
 }: Dependencies) {
   app.post("/api/admin/prospects/:prospectId/recalculate-score", authenticate, async (req: any, res: any) => {
     try {
@@ -145,7 +147,7 @@ export function registerProspectImportRoutes({
       let auditQueueError: string | null = null;
       if (auditCandidates.length) {
         const jobs = auditCandidates.map(({ prospect, url }) => ({
-          job_type: "website_audit", status: "queued", user_id: req.user.id, priority: 80, max_attempts: 3,
+          job_type: "website_audit", status: "queued", ...(localQueueOnly?{execution_policy:"local_only"}:{}), user_id: req.user.id, priority: 80, max_attempts: 3,
           idempotency_key: `prospect-import-website-audit:${prospect.id}`,
           payload: {
             importBatchId, prospectId: prospect.id, url,
@@ -171,7 +173,7 @@ export function registerProspectImportRoutes({
             });
             await Promise.all(workers);
           };
-          const background = qstashConfigured && getJobWorkerSecret()
+          const background = localQueueOnly ? Promise.resolve() : qstashConfigured && getJobWorkerSecret()
             ? dispatchJobs()
             : Promise.all(auditJobs.slice(0, 4).map(async (job) => {
                 try { await processQueuedJob(job.id); }
