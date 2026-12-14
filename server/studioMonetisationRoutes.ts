@@ -2,12 +2,24 @@ import type {Express} from "express";
 import {z} from "zod";
 import {recoverStudioEnquiries,studioMonetisationSnapshot,studioMonetisationHistory,recordStudioMonetisationDay,studioResearchQueue} from "./studioMonetisation.js";
 import {studioArticleInput,createStudioArticleDraft} from "./studioArticleDraft.js";
+import {studioDailySalesQueue,dailyOutcomeSchema,recordDailySalesOutcome} from "./studioDailySalesWork.js";
 import {searchGooglePlaces} from "./googlePlaces.js";
 type Deps={app:Express;authenticate:any;superAdminOnly:any;rateLimit:(o:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>any;supabaseAdmin:any;getClientIp:(req:any)=>string};
 const confirmation=z.object({confirm:z.literal(true)}).strict();
 const discoveryInput=z.object({query:z.string().trim().min(5).max(160),confirm:z.literal(true)}).strict();
 export function registerStudioMonetisationRoutes({app,authenticate,superAdminOnly,rateLimit,supabaseAdmin:db,getClientIp}:Deps){
  const gate=(name:string,max:number,windowMs=60000)=>[authenticate,superAdminOnly,rateLimit({windowMs,max,keyPrefix:"studio-monetisation-"+name,key:req=>req.user?.id||getClientIp(req)})];
+ app.get("/api/admin/monetisation/daily-work",...gate("daily-read",30),async(_req:any,res:any)=>{
+  res.setHeader("Cache-Control","no-store");
+  try{return res.json(await studioDailySalesQueue(db));}catch{return res.status(503).json({error:"Daily sales queue unavailable"});}
+ });
+ app.post("/api/admin/monetisation/daily-work/outcome",...gate("daily-outcome",30),async(req:any,res:any)=>{
+  res.setHeader("Cache-Control","no-store");
+  const input=dailyOutcomeSchema.safeParse(req.body);
+  if(!input.success)return res.status(400).json({error:"Supply a current work item, outcome and specific note (10–700 characters)."});
+  try{return res.status(201).json({log:await recordDailySalesOutcome(db,req.user.id,input.data)});}
+  catch(e:any){const reason=String(e?.message||"");return res.status(["DAY_CHANGED","WORK_ITEM_CHANGED","COMPLETE_IN_SOURCE"].includes(reason)?409:503).json({error:reason==="DAY_CHANGED"?"Malaysia date changed. Refresh the queue.":reason==="WORK_ITEM_CHANGED"?"Work item changed. Refresh the queue.":reason==="COMPLETE_IN_SOURCE"?"Complete real CRM work in its source workflow.":"Work log unavailable; no outcome was saved."});}
+ });
  app.get("/api/admin/monetisation/workspace",...gate("read",12),async(_req:any,res:any)=>{
   res.setHeader("Cache-Control","no-store");
   try{
