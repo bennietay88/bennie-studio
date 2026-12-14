@@ -8,7 +8,7 @@ const PUBLIC_PLATFORM_KEYS = [
 ] as const;
 
 export function registerPublicSiteConfigRoutes(app: import("express").Express, { supabaseAdmin, rateLimit }: Dependencies) {
-  app.get("/api/public/site-config", rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "public-site-config" }), async (_req: any, res: any) => {
+  app.get("/api/public/site-config", rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "public-site-config" }), async (req: any, res: any) => {
     if (process.env.E2E_TEST === "true") return res.json({ platform: {}, landingPage: null, policies: [], posts: [] });
     const [
       { data: settingsRows, error: settingsError },
@@ -32,7 +32,15 @@ export function registerPublicSiteConfigRoutes(app: import("express").Express, {
       ? settings.get("platform_policies").policies.filter((policy: any) => policy?.status === "published")
       : [];
 
-    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+    // The allowlisted platform configuration is global and anonymous. Keep the
+    // maintenance switch fresh, do not cache partial responses, and never share
+    // a response requested with authorization. No customer content is cached.
+    if (!postsError && !req.headers?.authorization) {
+      res.setHeader("Cache-Control", "public, max-age=30");
+      res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=30");
+    } else {
+      res.setHeader("Cache-Control", "private, no-store");
+    }
     return res.json({
       platform: publicPlatform,
       landingPage,
