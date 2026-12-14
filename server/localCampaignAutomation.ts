@@ -121,7 +121,7 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender){
   const root=checked(await db.from("sales_messages").select("*").eq("id",m.followUpForMessageId).maybeSingle()).data;
   const contact=checked(await db.from("prospects").select("*").eq("id",message.prospect_id).maybeSingle()).data;
   const recipient=normalizeSalesEmail(message.recipient);
-  if(!root||!contact||!recipient||root.prospect_id!==message.prospect_id||normalizeSalesEmail(root.recipient)!==recipient||normalizeSalesEmail(contact.contact_email)!==recipient||root.provider_name!=="resend"||!root.provider_message_id||!root.provider_accepted_at||root.provider_payload?.evidencePackVersion!==EVIDENCE_PACK_VERSION||Date.parse(root.sent_at)<Date.parse(fresh.activatedAt)||contact.deleted_at||contact.archived_at||contact.outreach_exhausted_at||["won","lost","closed","converted","paid","replied","unsubscribed","call_booked","meeting","appointment_booked"].some(v=>[contact.status,contact.outreach_status].includes(v))||salesEmailPermissionBlockReason(contact,now)||await isSalesSuppressed(db,recipient))return stop("Contact or first-message approval no longer eligible");
+  if(!root||!contact||!recipient||root.prospect_id!==message.prospect_id||normalizeSalesEmail(root.recipient)!==recipient||normalizeSalesEmail(contact.contact_email)!==recipient||root.provider_name!=="resend"||!root.provider_message_id||!root.provider_accepted_at||root.provider_payload?.evidencePackVersion!==EVIDENCE_PACK_VERSION||!Number.isFinite(Date.parse(root.sent_at))||Date.parse(root.sent_at)<Date.parse(fresh.activatedAt)||contact.deleted_at||contact.archived_at||contact.outreach_exhausted_at||["won","lost","closed","converted","paid","replied","unsubscribed","call_booked","meeting","appointment_booked"].some(v=>[contact.status,contact.outreach_status].includes(v))||salesEmailPermissionBlockReason(contact,now)||await isSalesSuppressed(db,recipient))return stop("Contact or first-message approval no longer eligible");
   if(!campaignSendingWindow(contact.contact_jurisdiction,now))return {decision:"defer" as const,reason:"Outside supported recipient-local business hours"};
   const inbound=checked(await db.from("sales_messages").select("id").eq("direction","inbound").ilike("recipient",exactEmailPattern(recipient)).limit(1));
   if(inbound.data?.length)return stop("Inbound email received");
@@ -137,7 +137,10 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender){
    if(!["delivered","opened","clicked"].includes(String(previousReceipt.last_event)))return stop("First follow-up delivery not confirmed");
   }
   // Persist the actual provider RFC identifier for the existing inbound correlator.
-  checked(await db.from("sales_messages").update({provider_payload:{...root.provider_payload,rfcMessageId:thread}}).eq("id",root.id).eq("provider_message_id",root.provider_message_id));
+  if(root.provider_payload?.rfcMessageId!==thread.slice(1,-1)){
+   const saved=checked(await db.from("sales_messages").update({provider_payload:{...root.provider_payload,rfcMessageId:thread.slice(1,-1)}}).eq("id",root.id).eq("provider_message_id",root.provider_message_id).eq("updated_at",root.updated_at).select("id").maybeSingle());
+   if(!saved.data)return defer("Original receipt changed during verification");
+  }
   if(await mailboxReply(db,fresh.mailbox,recipient,Date.parse(root.sent_at),thread))return stop("Reply found in monitored mailbox");
   lastSync=new Date().toISOString();
   // Recheck after polling; no stale cached permission, suppression or pause state.
