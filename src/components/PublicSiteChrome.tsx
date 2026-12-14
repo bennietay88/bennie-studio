@@ -11,6 +11,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { BENNIE_ECOSYSTEM_LINKS } from "../constants/businessEcosystem";
 import { trackPublicEvent } from "../lib/publicTracking";
 import { usePublishedPlatformCms } from "../lib/platformSiteCms";
+import { getPublicSiteConfig } from "../lib/publicSiteConfigCache";
 
 const publicNavItems = [
   { label: "Services", href: "/services" },
@@ -188,12 +189,11 @@ export function PublicSiteFooter({ tagline, email, onManageCookies, showMobileCt
   const cms = usePublishedPlatformCms();
   const [publicIdentity, setPublicIdentity] = React.useState<any>(null);
   React.useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/public/site-config", { signal: controller.signal })
-      .then((response) => response.ok ? response.json() : null)
-      .then((payload) => setPublicIdentity(payload?.platform || null))
+    let cancelled = false;
+    void getPublicSiteConfig()
+      .then((payload) => { if (!cancelled) setPublicIdentity(payload?.platform || null); })
       .catch(() => null);
-    return () => controller.abort();
+    return () => { cancelled = true; };
   }, []);
   const supportEmail = email || publicIdentity?.supportEmail || "";
   const companyName = publicIdentity?.companyName || publicIdentity?.name || "Bennie Studio";
