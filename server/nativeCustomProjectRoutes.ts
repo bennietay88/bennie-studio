@@ -33,7 +33,7 @@ export function nativeProjectState(row:any,secret:string):State|null{
 export function nativeProjectView(row:any,secret:string){
  const state=nativeProjectState(row,secret);
  if(!state)return null;
- return {mode:state.mode,stage:state.stage,initialPaid:!!state.initial?.receipt,balancePaid:!!state.balance?.receipt,initialReady:!!state.initial?.sessionId&&!state.initial.receipt,balanceReady:!!state.balance?.sessionId&&!state.balance.receipt,hold:!!state.hold,customerApproved:!!state.approval,reviewEvidence:state.review?.evidence||null,wordpressArtifact:state.review?.wordpress||null};
+ return {mode:state.mode,stage:state.stage,initialPaid:!!state.initial?.receipt,balancePaid:!!state.balance?.receipt,initialReady:!!state.initial?.sessionId&&!state.initial.receipt,balanceReady:!!state.balance?.sessionId&&!state.balance.receipt,hold:!!state.hold,customerApproved:!!state.approval,reviewEvidence:state.review?.evidence||null,reviewAt:state.review?.at||null,wordpressArtifact:state.review?.wordpress||null};
 }
 // The preview flag alone is not proof that preview uses an isolated database.
 const STUDIO_PRODUCTION_REF="fxwjwnnqaczdhschqgef";
@@ -208,9 +208,9 @@ export async function advanceNativeProject(ctx:Context,row:any,next:string,evide
  if(next==="in_delivery"){delete updated.review;delete updated.approval;}
  return save(ctx,row,updated);
 }
-export async function approveNativeProjectReview(ctx:Context,row:any,recipient:string){
+export async function approveNativeProjectReview(ctx:Context,row:any,recipient:string,expectedReviewAt?:string){
  const state=nativeProjectState(row,ctx.secret);
- if(!state||state.hold||state.stage!=="review"||!state.review||state.recipient!==email(recipient))return fail("NATIVE_PROJECT_APPROVAL_INVALID");
+ if(!state||state.hold||state.stage!=="review"||!state.review||state.recipient!==email(recipient)||(expectedReviewAt!==undefined&&state.review.at!==expectedReviewAt))return fail("NATIVE_PROJECT_APPROVAL_INVALID");
  await verifyRecorded(ctx,row,state,"initial",await stripeFor(ctx,state.mode));
  return save(ctx,row,{...state,stage:"approved",approval:{at:new Date().toISOString(),reviewAt:state.review.at}});
 }
@@ -282,7 +282,7 @@ export function registerNativeProjectRoutes(d:RouteDeps){
  });
  d.app.post("/api/public/custom-projects/:token/approve",limiter("native-project-customer-approval"),async(req:any,res:any)=>{
   res.setHeader("Cache-Control","private, no-store");
-  if(!valid(req.params.token)||req.body?.confirm!==true||!d.emailSchema.safeParse(req.body?.email).success)return res.status(400).json({error:"Email and explicit approval required"});
-  try{const ctx=context();const row=await approveNativeProjectReview(ctx,await load(ctx,"proposal_token",req.params.token),req.body.email);return res.json({project:nativeProjectView(row,ctx.secret)});}catch{return error(res);}
+  if(!valid(req.params.token)||req.body?.confirm!==true||typeof req.body?.reviewAt!=="string"||!d.emailSchema.safeParse(req.body?.email).success)return res.status(400).json({error:"Email, exact review timestamp and explicit approval required"});
+  try{const ctx=context();const row=await approveNativeProjectReview(ctx,await load(ctx,"proposal_token",req.params.token),req.body.email,req.body.reviewAt);return res.json({project:nativeProjectView(row,ctx.secret)});}catch{return error(res);}
  });
 }
