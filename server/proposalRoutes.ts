@@ -1,6 +1,7 @@
 import * as crypto from "node:crypto";
 import type { Express } from "express";
 import {customProjectAgreementForProposal} from "../src/lib/customProjectAgreement.js";
+import {nativeProjectView,nativeProjectMode} from "./nativeCustomProjectRoutes.js";
 const isCustomAgreement = (row:any)=>Object.prototype.hasOwnProperty.call(row.config||{},"customProjectAgreement");
 
 type Dependencies = {
@@ -159,7 +160,7 @@ export function registerProposalRoutes({
       if (!UUID_SCHEMA.safeParse(req.params.token).success) return res.status(400).json({ error: "Invalid proposal link" });
       try {
         const { data, error } = await supabaseAdmin.from("proposals")
-          .select("id,lead_id,business_id,title,package_name,value,amount,setup_fee,status,expires_at,valid_until,scope,outcome,config,checkout_url,proposal_token,view_count,first_viewed_at,last_viewed_at,businesses(name),leads(name)")
+          .select("id,lead_id,business_id,title,package_name,value,amount,setup_fee,status,expires_at,valid_until,scope,outcome,config,checkout_url,proposal_token,view_count,first_viewed_at,last_viewed_at,accepted_email,businesses(name),leads(name)")
           .eq("proposal_token", req.params.token).maybeSingle();
         if (error) throw error;
         res.setHeader("Cache-Control", "no-store");
@@ -174,7 +175,7 @@ export function registerProposalRoutes({
           await supabaseAdmin.from("proposal_events").insert({ proposal_id: data.id, event_type: "viewed", metadata: { visitorKey } });
         }
         const customAgreement = customProjectAgreementForProposal(data);
-        const config = { customProjectAgreement: customAgreement, market: data.config?.market, currency: data.config?.currency, commitmentMonths: data.config?.commitmentMonths, billing: data.config?.billing, paymentRecorded: Boolean(data.config?.payment?.paidAt && data.config?.payment?.stripeSessionId), checkoutReady: Boolean(!isCustomAgreement(data) && data.status === "Accepted" && data.checkout_url && !data.config?.payment?.paidAt) };
+        const config = { customProjectAgreement: customAgreement, nativeProject: customAgreement ? nativeProjectView(data,previewClaimSecret()) : null, nativePaymentsAvailable: Boolean(customAgreement && nativeProjectMode()), market: data.config?.market, currency: data.config?.currency, commitmentMonths: data.config?.commitmentMonths, billing: data.config?.billing, paymentRecorded: Boolean(data.config?.payment?.paidAt && data.config?.payment?.stripeSessionId), checkoutReady: Boolean(!isCustomAgreement(data) && data.status === "Accepted" && data.checkout_url && !data.config?.payment?.paidAt) };
         return res.json({ proposal: { id: data.id, title: data.title, package_name: data.package_name, value: data.value, setup_fee: data.setup_fee, status: data.status, expires_at: data.expires_at, scope: data.scope, outcome: data.outcome, config, businesses: data.businesses, leads: { name: (data.leads as any)?.name }, view_count: viewCount, first_viewed_at: data.first_viewed_at || viewedAt, last_viewed_at: viewedAt } });
       } catch (error) {
         console.error("Public proposal load failed:", error);
@@ -209,8 +210,14 @@ export function registerProposalRoutes({
         }
         const acceptedAt = new Date().toISOString();
         const acceptance = { termsAcceptedAt: acceptedAt, termsVersion: COMMERCIAL_TERMS_VERSION, quoteSignature: quoteSignature(proposal, previewClaimSecret()) };
-        const { error: updateError } = await supabaseAdmin.from("proposals").update({ status: "Accepted", accepted_at: acceptedAt, accepted_email: body.email.toLowerCase(), updated_at: acceptedAt, config: { ...((proposal as any).config || {}), acceptance } }).eq("id", proposal.id);
-        if (updateError) throw updateError;
+        const acceptanceUpdate = supabaseAdmin.from("proposals").update({ status: "Accepted", accepted_at: acceptedAt, accepted_email: body.email.toLowerCase(), updated_at: acceptedAt, config: { ...((proposal as any).config || {}), acceptance } }).eq("id", proposal.id);
+        if (isCustomAgreement(proposal)) {
+          const {data:acceptedRow,error:acceptError}=await acceptanceUpdate.eq("status","Sent").eq("updated_at",proposal.updated_at).select("id").maybeSingle();
+          if(acceptError||!acceptedRow)return res.status(409).json({error:"Proposal changed. Refresh and confirm the current agreement."});
+        }else{
+          const {error:updateError}=await acceptanceUpdate;
+          if(updateError)throw updateError;
+        }
         if (proposal.lead_id) await supabaseAdmin.from("leads").update({ status: "proposal", automation_next_action: "Prepare secure checkout for accepted quote; payment pending", next_follow_up_at: acceptedAt }).eq("id", proposal.lead_id);
         await supabaseAdmin.from("proposal_events").insert({ proposal_id: proposal.id, event_type: "accepted", metadata: { leadId: proposal.lead_id || null, ...acceptance } });
         await supabaseAdmin.from("tracking_events").insert({ event_type: "proposal_accepted", source_platform: "bennie_studio_public", source_page: "/proposal", metadata: { proposalId: proposal.id, leadId: proposal.lead_id || null } }).then(({ error: trackingError }: any) => {
