@@ -49,7 +49,8 @@ test("public site config allowlists platform keys and only returns published pol
     assert.deepEqual(response.body.platform, { name: "Bennie", supportEmail: "hello@example.com", publicProofTestimonialIds: ["proof-1"] });
     assert.deepEqual(response.body.policies, [{ id: "published", status: "published" }]);
     assert.deepEqual(response.body.posts, []);
-    assert.equal(response.headers["Cache-Control"], "public, max-age=60, stale-while-revalidate=300");
+    assert.equal(response.headers["Cache-Control"], "private, no-store");
+    assert.equal(response.headers["Vercel-CDN-Cache-Control"], undefined);
     assert.ok(calls.some(({ table, method, args }) => table === "settings" && method === "in" && args[1].join(",") === "platform,platform_policies,landing_page"));
     assert.ok(calls.some(({ table, method, args }) => table === "posts" && method === "limit" && args[0] === 3));
     assert.ok(calls.some(({ table, method, args }) => table === "posts" && method === "eq" && args[0] === "is_platform_post" && args[1] === true));
