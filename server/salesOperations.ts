@@ -1,3 +1,5 @@
+import {LOCAL_AUTO_VERSION,autoFollowUpCopy,autoCopyHash} from "./localCampaignPolicy.js";
+import {EVIDENCE_PACK_VERSION} from "../src/lib/evidenceReplyTemplates.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { resolveManualRecipientEvidence, type ManualRecipientEvidence } from "../src/lib/manualRecipientEvidence.js";
@@ -208,6 +210,9 @@ export async function runSalesDelivery(input: {
   limit?: number;
   now?: Date;
   messageIds?: string[];
+  scope?: "all"|"prospects"|"non-prospects";
+  stopOnSharedProviderFailure?: boolean;
+  automaticFollowUpGuard?: (message:Row)=>Promise<{decision:"send"|"defer"|"cancel";reason:string;threadId?:string}>;
 }) {
   const { db, send } = input;
   const now = (input.now || new Date()).toISOString();
@@ -217,6 +222,10 @@ export async function runSalesDelivery(input: {
   const due = (query: any) => {
     let result = query.in("status", ["approved", "queued"]).eq("direction", "outbound")
       .eq("channel", "email").lte("scheduled_at", now);
+    if(input.automaticFollowUpGuard)result=result.contains("provider_payload",{localAutoFollowUp:true}).is("enrollment_id",null);
+    if(input.scope==="prospects")result=result.not("prospect_id","is",null).is("lead_id",null);
+    if(!input.automaticFollowUpGuard&&input.scope==="prospects")result=result.not("provider_payload","cs",JSON.stringify({localAutoFollowUp:true}));
+    if(input.scope==="non-prospects")result=result.or("prospect_id.is.null,lead_id.not.is.null");
     if (input.messageIds?.length) result = result.in("id", input.messageIds);
     return result.order("scheduled_at").limit(limit);
   };
@@ -229,6 +238,8 @@ export async function runSalesDelivery(input: {
     .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at)).slice(0, limit);
   const result = { processed: candidates.length, sent: 0, suppressed: 0, failed: 0, deliveryBlocked: 0, deferred: 0 };
   for (const candidate of candidates) {
+    if(candidate.provider_payload?.localAutoFollowUp===true&&!input.automaticFollowUpGuard)continue;
+    if(input.automaticFollowUpGuard&&candidate.provider_payload?.localAutoFollowUp!==true)continue;
     // UPDATE + returned row is the claim. An unsuccessful claim must never send.
     const { data: message } = checked(await db.from("sales_messages").update({ status: "sending", attempted_at: now, updated_at: now })
       .eq("id", candidate.id).in("status", ["approved", "queued"]).select("*").maybeSingle());
@@ -239,7 +250,7 @@ export async function runSalesDelivery(input: {
     try {
       // Direct prospect follow-ups are manual-only. Never let a legacy queued
       // message (or an approved draft) be dispatched by the scheduled worker.
-      if (message.provider_payload?.directProspectFollowUp) {
+      if (message.provider_payload?.directProspectFollowUp && !(input.automaticFollowUpGuard&&message.provider_payload?.localAutoFollowUp===true)) {
         await release({ status: "draft", error: "Manual review and send required; automatic follow-ups are disabled." });
         result.deferred++;
         continue;
@@ -260,7 +271,7 @@ export async function runSalesDelivery(input: {
         const table = message.prospect_id ? "prospects" : "leads";
         const id = message.prospect_id || message.lead_id;
         const { data: contact } = checked(await db.from(table).select("*").eq("id", id).maybeSingle());
-        if (!contact || contact.outreach_exhausted_at || [contact.status, contact.outreach_status].some((state) =>
+        if (!contact || contact.deleted_at || contact.archived_at || (input.automaticFollowUpGuard&&normalizeSalesEmail(contact.contact_email)!==email) || contact.outreach_exhausted_at || [contact.status, contact.outreach_status].some((state) =>
           ["won", "lost", "closed", "converted", "paid", "unsubscribed", "replied", "call_booked"].includes(String(state || "").toLowerCase()))) {
           await release({ status: "cancelled", error: "Contact is closed or unavailable" });
           result.deferred++;
@@ -317,6 +328,7 @@ export async function runSalesDelivery(input: {
           }
           // Prepare stage-specific copy at the moment of delivery: a later saved
           // concept/review replaces the portfolio fallback without inventing audit findings.
+          if(message.provider_payload?.localAutoFollowUp!==true){
           const directPolicy=message.provider_payload?.outreachPolicy;
           const required=requiredFollowUpAssetKind(directPolicy,stage as 1|2|3);
           const asset=required?await verifiedStageAsset(db,contact,required,new Date(now).getTime()):directPolicy===REVIEW_FIRST_POLICY?null:resolveProspectFollowUpAsset(contact);
@@ -333,6 +345,7 @@ export async function runSalesDelivery(input: {
             ...message.provider_payload, reviewAssetKind: asset?.kind || (stage === 1 && directPolicy!==REVIEW_FIRST_POLICY ? "portfolio" : null),
             reviewAssetUrl: asset?.url || (stage === 1 && directPolicy!==REVIEW_FIRST_POLICY ? BENNIE_STUDIO_PORTFOLIO_URL : null),
           } });
+          }
         }
       }
       if (message.enrollment_id) {
@@ -407,6 +420,23 @@ export async function runSalesDelivery(input: {
           }
         }
       }
+      // Re-rendered templates may require evidence or a manual recommendation.
+      // Never submit unresolved placeholders, even for a previously approved message.
+      if (/\{\{|\}\}|\[[^\]\n]{3,}\]/.test(String(message.subject||"")+"\n"+String(message.body_text||""))) {
+        await release({status:"draft",error:"Complete unresolved template fields before approving delivery."});
+        result.deliveryBlocked++;
+        continue;
+      }
+      if(input.automaticFollowUpGuard){
+        const gate=await input.automaticFollowUpGuard(message);
+        if(gate.decision!=="send"||!gate.threadId){
+          await release({status:gate.decision==="cancel"?"cancelled":candidate.status,error:gate.reason});result.deferred++;
+          if(gate.decision==="cancel")checked(await db.from("sales_messages").update({status:"cancelled",error:gate.reason,updated_at:now}).eq("prospect_id",message.prospect_id).contains("provider_payload",{localAutoFollowUp:true,directCampaignId:message.provider_payload.directCampaignId,localAutoPolicyId:message.provider_payload.localAutoPolicyId}).in("status",PENDING));
+          if(gate.decision==="defer")break;
+          continue;
+        }
+        message.provider_payload={...message.provider_payload,localThreadId:gate.threadId};
+      }
       let receipt: { id: string; provider?: string; mailbox?: string; fromAddress?: string; replyToAddress?: string; templateVersion?: string; campaignId?: string };
       try {
         deliveryAttempted = true;
@@ -421,6 +451,8 @@ export async function runSalesDelivery(input: {
           error: ["RESEND_CONFIG_ERROR", "RESEND_AUTH_REJECTED", "RESEND_SENDER_REJECTED", "EMAIL_RATE_LIMITED", "EMAIL_DELIVERY_FAILED"].includes(code)
             ? code : "EMAIL_DELIVERY_UNCERTAIN" });
         blocked ? result.deliveryBlocked++ : result.failed++;
+        // Do not consume unattempted local jobs during a shared outage or uncertain receipt.
+        if(input.stopOnSharedProviderFailure && !["EMAIL_RECIPIENT_REJECTED","CONTACT_SUPPRESSED","LOCAL_RECIPIENT_CHANGED"].includes(code)) break;
         continue;
       }
       // A provider success followed by a database failure stays 'sending'. Never
@@ -497,6 +529,7 @@ export async function runSalesDelivery(input: {
       }
       // Leave an accepted/uncertain send for operational review.
       result.deliveryBlocked++;
+      if(input.stopOnSharedProviderFailure)break;
     }
   }
   return result;
@@ -685,7 +718,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
       checked(await db.from("prospects").update({ outreach_status: "lost", next_follow_up_at: null, outreach_exhausted_at: now, updated_at: now }).eq("id", prior.prospect_id).in("outreach_status", ["not_started", "queued", "contacted", "replied"]));
     } else if (!automatic) {
       const { data: prospect } = checked(await db.from("prospects").select("id,outreach_exhausted_at").eq("id", prior.prospect_id).maybeSingle());
-      checked(await db.from("prospects").update({ outreach_status: "replied", updated_at: now,
+      checked(await db.from("prospects").update({ outreach_status: "replied", next_follow_up_at:null, updated_at: now,
         ...(prospect?.outreach_exhausted_at ? { status: "qualified", outreach_exhausted_at: null } : {}) })
         .eq("id", prior.prospect_id).in("outreach_status", ["not_started", "queued", "contacted", ...(prospect?.outreach_exhausted_at ? ["lost"] : [])]));
     }
@@ -703,7 +736,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     id: salesRecordId(`reply-task:${event.data.email_id}`), lead_id: prior.lead_id, prospect_id: prior.prospect_id,
     title: positive ? "Review interest and prepare a personalised website preview" : automatic ? "Review automated reply" : classification === "not_now" ? "Record the prospect's preferred follow-up timing" : "Respond personally to the prospect's reply",
     task_type: automatic ? "reply_review" : "reply", priority: automatic ? "medium" : classification === "not_now" ? "medium" : "high", due_at: now,
-    metadata: { classification, messageId: event.data.email_id, ...(positive ? {nextAction:"prepare_preview",previewPath,requiresOperatorReview:true} : {}) },
+    metadata: { classification, messageId: event.data.email_id, requiresOperatorReview:true, nextAction:positive?"prepare_preview":automatic?"review_automated_reply":classification==="not_now"?"agree_follow_up_date":classification==="objection"?"resolve_objection":classification==="question"?"answer_question":"review_reply", ...(positive ? {previewPath} : {}) },
   }, { onConflict: "id", ignoreDuplicates: true }));
   return { matched: true, classification };
 }
@@ -772,6 +805,8 @@ export async function sendDirectProspectOutreach(
     recipientEvidence?: ManualRecipientEvidence;
     requestId: string;
     actorId: string;
+    expectedRecipient?: string;
+    localAutoPolicyId?: string;
     deliver: (message: Row) => Promise<{ id: string }>;
   },
   now: string,
@@ -789,10 +824,12 @@ export async function sendDirectProspectOutreach(
   // Only authenticated, manually selected introduction and staged follow-up sends.
   let outreachPolicy: string | undefined;
   let campaignOffsets: number[] | undefined;
-  if(input.channel==="email" && !input.replyToMessageId && !followUpStage){
+  let evidencePackActive=false;
+  if(input.channel==="email" && !input.replyToMessageId){
     const {data: configuration}=checked(await db.from("outreach_sequences").select("settings").eq("name","Permissioned website review").limit(1).maybeSingle());
-    if(configuration?.settings?.outreachPolicy===PREVIEW_LED_POLICY)outreachPolicy=PREVIEW_LED_POLICY;
-    if(configuration?.settings?.outreachPolicy===REVIEW_FIRST_POLICY){outreachPolicy=REVIEW_FIRST_POLICY;campaignOffsets=[...configuredOutreachOffsets(outreachPolicy,configuration.settings.reviewFirstOffsets)];}
+    evidencePackActive=configuration?.settings?.evidencePackVersion===EVIDENCE_PACK_VERSION;
+    if(!followUpStage && configuration?.settings?.outreachPolicy===PREVIEW_LED_POLICY)outreachPolicy=PREVIEW_LED_POLICY;
+    if(!followUpStage && configuration?.settings?.outreachPolicy===REVIEW_FIRST_POLICY){outreachPolicy=REVIEW_FIRST_POLICY;campaignOffsets=[...configuredOutreachOffsets(outreachPolicy,configuration.settings.reviewFirstOffsets)];}
   }
   const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["introduction", "general-introduction"].includes(String(input.templateId || "")));
   const isDesignFollowUp = ["day3_design", "preview_existing_design", "preview_no_site_design"].includes(String(input.templateId));
@@ -829,6 +866,7 @@ export async function sendDirectProspectOutreach(
   }
 
   const email = normalizeSalesEmail(prospect.contact_email);
+  if(input.expectedRecipient!==undefined&&email!==input.expectedRecipient)throw Error("LOCAL_RECIPIENT_CHANGED");
   const phone = String(
     prospect.contact_whatsapp || prospect.contact_phone || "",
   ).replace(/\D/g, "");
@@ -850,13 +888,31 @@ export async function sendDirectProspectOutreach(
     // Preserve known withdrawals and leave automated/campaign eligibility intact.
     if (prospect.marketing_consent === false && prospect.consent_timestamp) throw new Error("CONTACT_SUPPRESSED");
     if (!input.replyToMessageId && !manualProspectEmail && !externalEvidence && prospect.marketing_consent !== true) throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason: "recipient_consent_missing_or_not_bound_to_address" });
-    const permissionBlockReason = !input.replyToMessageId && (!manualProspectEmail || externalEvidence) ? (externalEvidence
+    const permissionBlockReason = !input.replyToMessageId && (evidencePackActive || !manualProspectEmail || externalEvidence) ? (externalEvidence
       ? salesEmailPermissionBlockReason({ ...prospect, ...externalEvidence }, new Date(now))
       : salesEmailPermissionBlockReason(prospect, new Date(now))) : null;
     if (permissionBlockReason) {
       throw Object.assign(new Error("CONTACT_PERMISSION_NOT_VERIFIED"), { permissionBlockReason });
     }
-    // Cadence selection must not override the historical manual-send eligibility above.
+    if(evidencePackActive && !input.replyToMessageId){
+      const kind=String(input.templateId||"");
+      const introKind=kind==="preview_existing_intro"?"verified_existing_site_intro":kind==="preview_no_site_intro"?"verified_no_site_intro":null;
+      if(introKind){
+        const evidenceError=segmentIntroEvidenceError(introKind,prospect,input.observation,input.bodyText,new Date(now));
+        if(evidenceError)throw Error(evidenceError);
+      }
+      const requiredAsset=kind==="day3_audit"||kind==="preview_review_first_report"?"audit":
+        ["day3_design","preview_existing_design","preview_no_site_design","preview_review_first_design"].includes(kind)?"design":null;
+      if(requiredAsset){
+        const bound=await verifiedStageAsset(db,prospect,requiredAsset,new Date(now).getTime());
+        if(!bound||!input.bodyText.includes(bound.url))throw Error(requiredAsset==="audit"?"OUTREACH_AUDIT_FINDING_REQUIRED":"OUTREACH_DESIGN_ASSET_REQUIRED");
+      }
+      if(["preview_existing_close","preview_no_site_close"].includes(kind)&&/https?:\/\//i.test(input.bodyText)){
+        const bound=await verifiedStageAsset(db,prospect,"design",new Date(now).getTime());
+        if(!bound||!input.bodyText.includes(bound.url))throw Error("OUTREACH_DESIGN_ASSET_REQUIRED");
+      }
+    }
+    // Evidence-pack prospect marketing requires recipient-bound permission.
   } else {
     if (!/^\d{7,15}$/.test(phone)) throw new Error("CONTACT_CHANNEL_MISSING");
     const { data: suppression } = checked(
@@ -895,23 +951,24 @@ export async function sendDirectProspectOutreach(
   }
 
   // Experiment assignment is resolved server-side; callers cannot choose a variant or forge attribution.
-  let experimentIdentity: {id:string;variant:"A"|"B"} | null = null;
+  let experimentIdentity: {id:string;variant:"A"|"B"|"C";revision:string} | null = null;
   if (input.experimentId) {
     if (input.channel !== "email" || input.replyToMessageId || followUpStage)
       throw new Error("OUTREACH_EXPERIMENT_FIRST_EMAIL_ONLY");
     const { data: experiment } = checked(await db.from("outreach_experiments")
-      .select("id,name,status,segment,variant_a,variant_b").eq("id", input.experimentId).maybeSingle());
+      .select("id,name,status,segment,variant_a,variant_b,variant_c").eq("id", input.experimentId).maybeSingle());
     const { data: assignment } = checked(await db.from("outreach_experiment_assignments")
       .select("variant").eq("experiment_id", input.experimentId).eq("prospect_id", prospect.id).maybeSingle());
-    if (!experiment || !assignment || !["A","B"].includes(String(assignment.variant)))
+    if (!experiment || !assignment || !["A","B",...(experiment?.variant_c?["C"]:[])].includes(String(assignment.variant)))
       throw new Error("OUTREACH_EXPERIMENT_ASSIGNMENT_MISSING");
-    const variant = assignment.variant as "A"|"B";
+    const variant = assignment.variant as "A"|"B"|"C";
     const copy = prepareExperimentCopy(experiment, variant, prospect);
     if (String(input.subject || "").trim() !== copy.subject ||
         String(input.bodyText || "").trim() !== copy.body ||
         String(input.observation || "").trim() !== copy.observation)
       throw new Error("OUTREACH_EXPERIMENT_COPY_CHANGED");
-    experimentIdentity = { id: experiment.id, variant };
+    const rawVariant=variant==="A"?experiment.variant_a:variant==="B"?experiment.variant_b:experiment.variant_c;
+    experimentIdentity = { id: experiment.id, variant,revision:createHash("sha256").update(rawVariant.subject+"\n"+rawVariant.body).digest("hex").slice(0,16) };
   }
 
   const recipient = input.channel === "email" ? email : phone;
@@ -931,6 +988,7 @@ export async function sendDirectProspectOutreach(
     const savedOffsets=firstMessage.provider_payload?.outreachOffsets;
     const offsets=configuredOutreachOffsets(policy,savedOffsets);
     const gaps=outreachGaps(policy,savedOffsets);
+    const automatic=Boolean(input.localAutoPolicyId && evidencePackActive && policy===PREVIEW_LED_POLICY && gaps.length===2 && firstMessage.provider_name==="resend" && firstMessage.provider_accepted_at && !salesEmailPermissionBlockReason(contact,new Date(now)) && !input.experimentId);
     const stages = offsets.map((day, i) => ({
       day,
       delayHours: gaps[i]*24,
@@ -938,13 +996,15 @@ export async function sendDirectProspectOutreach(
     }));
     for (let i = 0; i < stages.length; i++) {
       const stage = stages[i];
+      const auto=automatic?autoFollowUpCopy((i+1) as 1|2,String(firstMessage.subject||"Website enquiry"),{greeting:safeContactGreeting(contact.contact_first_name||contact.contact_name,contact.name),industryAngle:previewLedProfile(contact.industry).angle}):null;
       const followUpKey = "direct-prospect-follow-up:" + input.requestId + ":" + (i + 1);
       const { error } = await db.from("sales_messages").upsert({
         id: salesRecordId(followUpKey), idempotency_key: followUpKey,
         prospect_id: contact.id, direction: "outbound", channel: "email",
         recipient: normalizeSalesEmail(contact.contact_email),
-        subject: stage.subject.slice(0, 500), body_text: stage.body_text,
-        status: "draft",
+        subject: (auto?.subject||stage.subject).slice(0, 500), body_text: auto?.body_text||stage.body_text,
+        status: automatic&&i===0?"queued":"draft",
+        ...(auto&&firstMessage.campaign_id?{campaign_id:firstMessage.campaign_id}:{}),
         scheduled_at: new Date(startMs + stage.day * 86_400_000).toISOString(),
         provider_payload: {
           directProspectFollowUp: true,
@@ -955,13 +1015,14 @@ export async function sendDirectProspectOutreach(
           ...(policy===REVIEW_FIRST_POLICY||Array.isArray(savedOffsets)?{outreachOffsets:[...offsets]}:{}),
           delayHours: stage.delayHours, reviewUrl: reviewUrl || null,
           reviewAssetKind: i === 0 ? asset?.kind || "portfolio" : null,
-          autoSendEligible: false, awaitingPriorStage: i > 0,
+          autoSendEligible: automatic, awaitingPriorStage: i > 0,
+          ...(auto?{localAutoFollowUp:true,localAutoVersion:LOCAL_AUTO_VERSION,localAutoPolicyId:input.localAutoPolicyId,approvedCopyHash:autoCopyHash(auto.subject,auto.body_text),templateFamily:LOCAL_AUTO_VERSION+":"+String(i+1),templateRevision:auto.revision}:{}),
         }, updated_at: now,
       }, { onConflict: "idempotency_key", ignoreDuplicates: true });
       if (error) throw error;
     }
     return { scheduledAt: new Date(startMs + offsets[0] * 86_400_000).toISOString(),
-      status: "draft", stages: gaps.length };
+      status: automatic?"queued":"draft", stages: gaps.length };
   };
   const { data: prior } = checked(
     await db
@@ -1074,7 +1135,7 @@ export async function sendDirectProspectOutreach(
     body_text: input.bodyText,
     outreach_experiment_id: experimentIdentity?.id || null,
     outreach_experiment_variant: experimentIdentity?.variant || null,
-    campaign_id: experimentIdentity ? "experiment:" + experimentIdentity.id : null,
+    campaign_id: experimentIdentity ? "experiment:" + experimentIdentity.id : input.localAutoPolicyId&&templateRevision?"local:"+input.localAutoPolicyId+":"+templateRevision:null,
     reply_to_message_id: replyToMessageId,
     status: "sending",
     attempted_at: now,
@@ -1083,20 +1144,22 @@ export async function sendDirectProspectOutreach(
     updated_at: now,
     provider_payload: {
       previewShared,
+      ...(evidencePackActive?{evidencePackVersion:EVIDENCE_PACK_VERSION}:{}),
       directSend: true,
       actorId: input.actorId,
       // Server verification is separate from the original recipient consent record.
       manualProspectEmail,
-      recipientPermissionVerified: input.channel === "email" && !replyToMessageId && (!manualProspectEmail || Boolean(externalEvidence)) && (externalEvidence
+      recipientPermissionVerified: input.channel === "email" && !replyToMessageId && (evidencePackActive || !manualProspectEmail || Boolean(externalEvidence)) && (externalEvidence
         ? !salesEmailPermissionBlockReason({ ...prospect, ...externalEvidence }, new Date(now))
         : !salesEmailPermissionBlockReason(prospect, new Date(now))),
       ...(externalEvidence ? { permissionSource: "external_record", permissionRecipient: externalEvidence.consent_email, permissionConsentTimestamp: externalEvidence.consent_timestamp,
         permissionEvidenceHash: createHash("sha256").update(JSON.stringify(externalEvidence)).digest("hex") } : {}),
-      permissionVerifiedAt: input.channel === "email" && !replyToMessageId && (!manualProspectEmail || externalEvidence) ? now : null,
+      permissionVerifiedAt: input.channel === "email" && !replyToMessageId && (evidencePackActive || !manualProspectEmail || externalEvidence) ? now : null,
       observation: replyToMessageId ? null : input.observation || null,
       templateId: input.templateId || null,
       experimentId: experimentIdentity?.id || null,
       experimentVariant: experimentIdentity?.variant || null,
+      ...(experimentIdentity?{templateFamily:"experiment:"+experimentIdentity.id+":"+experimentIdentity.variant,templateRevision:experimentIdentity.revision}:{}),
       ...(campaignOffsets?{outreachOffsets:campaignOffsets}:{}),
       ...(outreachPolicy ? {outreachPolicy,templateFamily:outreachPolicy+":"+String(input.templateId||"intro"),templateRevision} : {}),
       ...(followUpStage ? { directStage: followUpStage, followUpStage: "FOLLOW_UP_" + followUpStage + "_OF_" + outreachGaps(outreachPolicy,campaignOffsets).length } : {}),
@@ -1133,6 +1196,12 @@ export async function sendDirectProspectOutreach(
 
   let receipt: { id: string; provider?: string; mailbox?: string; fromAddress?: string; replyToAddress?: string; templateVersion?: string; campaignId?: string };
   try {
+    if(evidencePackActive&&!replyToMessageId&&input.channel==="email"){
+      const {data:current}=checked(await db.from("prospects").select("*").eq("id",prospect.id).maybeSingle());
+      if(!current||current.deleted_at||current.archived_at||current.outreach_exhausted_at||normalizeSalesEmail(current.contact_email)!==recipient||await isSalesSuppressed(db,recipient)||(current.marketing_consent===false&&current.consent_timestamp)||[current.status,current.outreach_status].some(v=>STOPPED_CONTACT.includes(String(v||"").toLowerCase())))throw Error("CONTACT_SUPPRESSED");
+      const liveEvidence=input.recipientEvidence===undefined?null:resolveManualRecipientEvidence(input.recipientEvidence,current,new Date());
+      if(salesEmailPermissionBlockReason(liveEvidence?{...current,...liveEvidence}:current,new Date()))throw Error("CONTACT_PERMISSION_NOT_VERIFIED");
+    }
     receipt = await input.deliver(message);
     if (!receipt?.id) throw new Error("MISSING_DELIVERY_RECEIPT");
   } catch (error: any) {

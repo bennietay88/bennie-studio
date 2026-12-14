@@ -1,3 +1,4 @@
+import {buildTemplateCommercialPerformance} from "./templateCommercialPerformance.js";
 /**
  * Bennie Studio outreach reporting and task-review calculations.
  * Pure, evidence-first helpers: no provider calls, sends, or database writes.
@@ -197,7 +198,7 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
         humanReplies:responses.length,positiveReplies:responses.filter(m=>m.classification==="interested").length,
         replyRate:pct(new Set(responses.map(m=>m.reply_to_message_id)).size,items.filter(m=>m.sent_at).length)};
     };
-    return {id:exp.id,name:exp.name,status:exp.status,segment:exp.segment,variants:[variant("A"),variant("B")],
+    return {id:exp.id,name:exp.name,status:exp.status,segment:exp.segment,variants:[variant("A"),variant("B"),...(exp.variant_c?[variant("C")]:[])],
       note:"Descriptive only. Assignment is deterministic; no statistically significant winner is asserted."};
   });
   return {
@@ -246,7 +247,7 @@ export function buildOutreachReport(data: OutreachDataset, filters: OutreachFilt
       subject:breakdown(outbound,m=>asText(m.subject)||"Unknown",repliedIds,30,positiveIds),
       campaign:breakdown(outbound,campaign,repliedIds),
       stage:breakdown(outbound,m=>asText(m.provider_payload?.directStage||m.provider_payload?.followUpStage)||"Intro/unspecified",repliedIds),
-    },experiments:byExperiment,campaignCosts:Array.from(costByCampaign.values()).sort((a,b)=>b.spend-a.spend),
+    },experiments:byExperiment,templateCommercialPerformance:buildTemplateCommercialPerformance(data,outbound,filters),campaignCosts:Array.from(costByCampaign.values()).sort((a,b)=>b.spend-a.spend),
     caveats:["Delivery confirmation means provider-supplied receiving-server acceptance, not inbox placement.",
       "Legacy messages without provider evidence are excluded from delivery-confirmation percentages.",
       "Unmatched inbound replies are not attributed to an outbound message.",
@@ -297,9 +298,11 @@ export function reviewOutreachTasks(
   for(const row of list)byCategory[row.category]=(byCategory[row.category]||0)+1;
   return {summary:{open:list.length,overdue:list.filter(r=>r.dueAt&&isoTime(r.dueAt)<=nowMs).length,byCategory},items:list};
 }
-export function deterministicVariant(experimentId:string,prospectId:string):"A"|"B"{
+export function deterministicVariant(experimentId:string,prospectId:string):"A"|"B";
+export function deterministicVariant(experimentId:string,prospectId:string,arms:3):"A"|"B"|"C";
+export function deterministicVariant(experimentId:string,prospectId:string,arms:2|3=2):"A"|"B"|"C"{
   const text=experimentId+":"+prospectId;
   let hash=2166136261;
   for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619);}
-  return (hash>>>0)%2===0?"A":"B";
+  return (["A","B","C"] as const)[(hash>>>0)%arms];
 }

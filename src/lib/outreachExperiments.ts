@@ -2,7 +2,7 @@ import { isNeutralExperimentPreset, previewLedProfile, safeContactGreeting } fro
 import { segmentIntroEvidenceError } from "./outreachSegmentation.js";
 
 export type ExperimentDraft = {id:string;name:string;status:string;segment:string;
-  variant_a:{subject:string;body:string};variant_b:{subject:string;body:string}};
+  variant_a:{subject:string;body:string};variant_b:{subject:string;body:string};variant_c?:{subject:string;body:string}|null};
 type Prospect = Record<string, any>;
 const segmentMap:Record<string,string> = {
   no_website:"verified_no_site_intro",
@@ -40,9 +40,9 @@ function substitute(text:string,values:Record<string,string>):string{
   if(/\{\{|\}\}/.test(result))throw new Error("OUTREACH_EXPERIMENT_UNRESOLVED_VARIABLE");
   return result;
 }
-export function prepareExperimentCopy(experiment:ExperimentDraft,variant:"A"|"B",p:Prospect){
+export function prepareExperimentCopy(experiment:ExperimentDraft,variant:"A"|"B"|"C",p:Prospect){
   if(experiment.status!=="active")throw new Error("OUTREACH_EXPERIMENT_INACTIVE");
-  const template=variant==="A"?experiment.variant_a:experiment.variant_b;
+  const template=variant==="A"?experiment.variant_a:variant==="B"?experiment.variant_b:experiment.variant_c;
   if(!template?.subject||!template.body)throw new Error("OUTREACH_EXPERIMENT_INCOMPLETE");
   const neutral=experiment.segment==="all" && isNeutralExperimentPreset(template);
   const observation=neutral ? "" : observationFor(experiment,p);

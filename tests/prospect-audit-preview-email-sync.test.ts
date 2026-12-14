@@ -97,6 +97,11 @@ test("prospect composer keeps the introduction simple and schedules policy-speci
   assert.match(operations, /const gaps\s*=\s*outreachGaps\(policy,\s*savedOffsets\)/);
   assert.match(operations, /delayHours:\s*gaps\[i\]\s*\*\s*24/);
   assert.match(operations, /followUpStage: "FOLLOW_UP_" \+ \(i \+ 1\) \+ "_OF_" \+ gaps.length/);
-  assert.match(operations, /autoSendEligible: false/);
+  // Manual follow-ups remain ineligible by default; automatic enrollment is
+  // limited to the explicitly enabled, evidence-first local policy.
+  assert.match(operations, /const automatic=Boolean\(input\.localAutoPolicyId && evidencePackActive && policy===PREVIEW_LED_POLICY && gaps\.length===2 && firstMessage\.provider_name==="resend" && firstMessage\.provider_accepted_at && !salesEmailPermissionBlockReason\(contact,new Date\(now\)\) && !input\.experimentId\)/);
+  assert.match(operations, /autoSendEligible: automatic, awaitingPriorStage: i > 0/);
+  assert.match(operations, /status: automatic&&i===0\?"queued":"draft"/);
+  assert.match(operations, /localAutoPolicyId:input\.localAutoPolicyId,approvedCopyHash:autoCopyHash/);
   assert.doesNotMatch(ui, /prospect\.preview_url \? ` I prepared a quick preview here:/);
 });

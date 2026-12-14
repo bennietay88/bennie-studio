@@ -87,9 +87,9 @@ test("Day 8 and Day 15 templates are tailored to site availability without claim
   assert.match(existingDay8.body_text, /small first phase rather than a full redesign/);
   assert.doesNotMatch(noSiteDay8.body_text, /review|audited|identified|I noticed/i);
   assert.doesNotMatch(existingDay8.body_text, /I noticed|audit found/i);
-  for (const prospect of [greenfield, existing]) {
+  for (const [prospect, expectedSubject] of [[greenfield, "Closing my website enquiry"], [existing, "Closing the loop on your website"]] as const) {
     const final = renderProspectFollowUpStage(prospect, 3);
-    assert.match(final.subject, /Closing my website enquiry/);
+    assert.equal(final.subject, expectedSubject);
     assert.match(final.body_text, /rather than send further follow-ups|won't send further follow-ups/);
     assert.doesNotMatch(final.body_text, /audit report|review found/i);
   }

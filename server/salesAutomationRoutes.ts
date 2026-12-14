@@ -1,3 +1,8 @@
+import {hasWebsiteProof} from "../src/lib/outreachSegmentation.js";
+import {safeContactGreeting} from "../src/lib/previewLedOutreach.js";
+import {verifiedStageAsset} from "./salesOperations.js";
+import {EVIDENCE_REPLY_TEMPLATES,EVIDENCE_PACK_VERSION} from "../src/lib/evidenceReplyTemplates.js";
+import {salesExecutionMode,enqueueLocalOutreach,localQueueSummary} from "./localOutreachQueue.js";
 import type { Express, RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -17,6 +22,15 @@ import { processDueFunnelWorkflowRuns } from "../server/funnelAutomation.js";
 import { processFunnelTriggerQueue } from "../server/funnelTriggerQueue.js";
 type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean};
 export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,rateLimit,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED}:Deps){
+  app.get("/api/admin/sales-automation/local-worker",authenticate,async(req:any,res)=>{
+    res.setHeader("Cache-Control","private, no-store");
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      const mode=await salesExecutionMode(supabaseAdmin);
+      if(mode==="cloud")return res.json({mode,queue:null});
+      return res.json({mode,queue:await localQueueSummary(supabaseAdmin)});
+    }catch{return res.status(503).json({error:"Local outreach queue unavailable"});}
+  });
   // Store operator-reported bulk outcomes separately from provider receipts and outreach status.
   app.post("/api/admin/prospects/bulk-outreach-remarks", authenticate, rateLimit({windowMs:60000,max:20,keyPrefix:"bulk-outreach-remarks",key:req=>req.user?.id||"unknown"}), async (req:any,res) => {
     try {
@@ -62,6 +76,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
           recipientPermissionConfirmed: z.boolean().optional(),
           recipientEvidence: manualRecipientEvidenceSchema.optional(),
           requestId: UUID_SCHEMA,
+          requireLocalExecution:z.boolean().optional(),
         }),
         req,
         res,
@@ -76,6 +91,12 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
           return res.status(400).json({
             error: "Direct WhatsApp is not enabled. Use the WhatsApp button to open wa.me.",
           });
+        }
+        const executionMode=await salesExecutionMode(supabaseAdmin);
+        if(body.requireLocalExecution&&executionMode!=="local")return res.status(409).json({code:"LOCAL_EXECUTION_NOT_ENABLED",error:"Local execution has not been activated. No email was attempted."});
+        if(executionMode==="local"){
+          const queued=await enqueueLocalOutreach(supabaseAdmin,{...body,channel:"email",prospectId:req.params.prospectId,actorId:req.user.id});
+          return res.status(202).json({success:true,...queued});
         }
         const result = await sendDirectProspectOutreach(
           supabaseAdmin,
@@ -114,6 +135,10 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       );
     } catch (error: any) {
       const errors: Record<string, { status: number; message: string }> = {
+        LOCAL_OUTREACH_ALREADY_PENDING: {status:409,message:"This prospect or recipient already has a local outreach request awaiting execution. Review the queue."},
+        LOCAL_OUTREACH_ALREADY_FINISHED: {status:409,message:"This request already finished. Review the queue and provider records before retrying."},
+        LOCAL_QUEUE_UNAVAILABLE: {status:503,message:"Local queue unavailable. No email was submitted by this request."},
+        SALES_EXECUTION_MODE_UNAVAILABLE: {status:503,message:"Execution mode unavailable. No email was submitted by this request."},
         CONTACT_NOT_FOUND: { status: 404, message: "Prospect not found" },
         CONTACT_CLOSED: {
           status: 409,
@@ -397,6 +422,30 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       return res.json(await reconcileSalesReply(supabaseAdmin,req.params.id,body.outboundId,req.user.id,body.evidence,new Date().toISOString()));
     }catch{return res.status(409).json({error:"Unable to verify the selected reply link. Refresh and review the evidence."});}
   });
+  app.get("/api/admin/sales-automation/template-prospects",authenticate,async(req:any,res)=>{
+    res.setHeader("Cache-Control","private, no-store");
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      const query=z.string().trim().min(2).max(60).safeParse(req.query.q);
+      if(!query.success)return res.status(400).json({error:"Enter at least two characters of a business name."});
+      const {data,error}=await supabaseAdmin.from("prospects").select("id,name,industry").ilike("name","%"+exactEmailPattern(query.data)+"%").is("deleted_at",null).is("archived_at",null).order("name").limit(20);
+      if(error)throw error;
+      return res.json({prospects:data||[]});
+    }catch{return res.status(503).json({error:"Prospect search unavailable."});}
+  });
+  app.get("/api/admin/sales-automation/template-context/:prospectId",authenticate,async(req:any,res)=>{
+    res.setHeader("Cache-Control","private, no-store");
+    if(!UUID_SCHEMA.safeParse(req.params.prospectId).success)return res.status(400).json({error:"Invalid prospect ID"});
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      const {data:p,error}=await supabaseAdmin.from("prospects").select("*").eq("id",req.params.prospectId).maybeSingle();
+      if(error)throw error;
+      if(!p||p.deleted_at||p.archived_at)return res.status(404).json({error:"Active prospect not found."});
+      const proof=hasWebsiteProof(p),name=String(p.name||"your business"),email=normalizeSalesEmail(p.contact_email);
+      const [audit,design,suppressed]=await Promise.all([verifiedStageAsset(supabaseAdmin,p,"audit"),verifiedStageAsset(supabaseAdmin,p,"design"),email?isSalesSuppressed(supabaseAdmin,email):Promise.resolve(false)]);
+      return res.json({context:{first_name:safeContactGreeting(p.contact_first_name||p.contact_name,name),business_name:name,industry:p.industry,specific_observation:proof?String(p.website_finding||"").trim():"",source_url:proof?p.website_evidence_source_url:null},assets:{audit:audit?.url||null,design:design?.url||null},eligibility:!email?"No valid email":suppressed?"Suppressed recipient":salesEmailPermissionBlockReason(p,new Date())||"Permission recorded; final send checks still required",verifiedWebsite:proof});
+    }catch{return res.status(503).json({error:"Verified prospect context unavailable."});}
+  });
   app.get("/api/admin/sales-automation/templates", authenticate, async (req: any, res) => {
     try {
       const profile = await getProfileForUser(req.user.id);
@@ -409,6 +458,8 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
         sequenceId: data.id, status: data.status,
         updatedAt: data.updated_at,
         overrides: data.settings?.emailTemplateOverrides || {},
+        evidencePackVersion:data.settings?.evidencePackVersion||null,
+        evidencePackBackup:data.settings?.evidencePackBackup||null,
         outreachPolicy: data.settings?.outreachPolicy || null,
         reviewFirstOffsets: validReviewFirstOffsets(data.settings?.reviewFirstOffsets)?data.settings.reviewFirstOffsets:REVIEW_FIRST_OFFSETS,
       });
@@ -424,6 +475,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       const body = validateBody(z.object({
         expectedUpdatedAt: z.string().min(10).max(100),
         activatePreviewLed: z.boolean().optional(),
+        activateEvidencePack:z.boolean().optional(),
         reviewFirstOffsets: z.array(z.number().int().min(1).max(30)).length(3).optional(),
         activateReviewFirst: z.boolean().optional(),
         overrides: z.record(z.string(), z.object({
@@ -432,9 +484,9 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
         }).strict()),
       }).strict(), req, res);
       if (!body) return;
-      if((body.reviewFirstOffsets&&!validReviewFirstOffsets(body.reviewFirstOffsets))||(body.activateReviewFirst&&body.activatePreviewLed))return res.status(422).json({error:"Choose three strictly increasing follow-up days, and only one policy."});
+      if((body.reviewFirstOffsets&&!validReviewFirstOffsets(body.reviewFirstOffsets))||(Number(!!body.activateReviewFirst)+Number(!!body.activatePreviewLed)+Number(!!body.activateEvidencePack)>1)||(body.activateEvidencePack&&!!body.reviewFirstOffsets))return res.status(422).json({error:"Choose three strictly increasing follow-up days, and only one policy."});
       const next: ProspectEmailOverrides = {};
-      for (const [id, template] of Object.entries(body.activatePreviewLed ? PREVIEW_LED_TEMPLATES : body.overrides)) {
+      for (const [id, template] of Object.entries(body.activateEvidencePack ? EVIDENCE_REPLY_TEMPLATES : body.activatePreviewLed ? PREVIEW_LED_TEMPLATES : body.overrides)) {
         if (!PROSPECT_TEMPLATE_KEYS.includes(id as ProspectEmailTemplateKey)) {
           return res.status(422).json({ error: "Unknown email template: " + id });
         }
@@ -449,21 +501,27 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       if (existing.updated_at !== body.expectedUpdatedAt) return res.status(409).json({
         error: "Templates have changed since you opened the editor. Reload before saving."
       });
-      if((body.activatePreviewLed||body.activateReviewFirst) && !["paused","draft"].includes(existing.status)) return res.status(409).json({error:"Pause the prospect sequence before applying the new pack."});
-      if(body.activatePreviewLed||body.activateReviewFirst){
+      if(body.activateEvidencePack&&profile.role!=="super_admin")return res.status(403).json({error:"Owner access required to replace all custom templates."});
+      if(body.activateEvidencePack&&existing.settings?.evidencePackBackup)return res.status(409).json({error:"Evidence pack has already been backed up and applied. Edit individual templates instead."});
+      if((body.activatePreviewLed||body.activateReviewFirst||body.activateEvidencePack) && !["paused","draft"].includes(existing.status)) return res.status(409).json({error:"Pause the prospect sequence before applying the new pack."});
+      if(body.activatePreviewLed||body.activateReviewFirst||body.activateEvidencePack){
         const {data:active,error:activeError}=await supabaseAdmin.from("outreach_enrollments").select("id").eq("sequence_id",existing.id).in("status",["pending","active","paused"]).limit(1).maybeSingle();
         if(activeError)throw activeError;
         if(active)return res.status(409).json({error:"Resolve existing managed enrollments before changing the outreach policy."});
       }
       const updatedAt = new Date().toISOString();
       const { data: saved, error: saveError } = await supabaseAdmin.from("outreach_sequences").update({
-        settings: { ...(existing.settings || {}), ...(body.activatePreviewLed ? {outreachPolicy:PREVIEW_LED_POLICY, previousEmailTemplateOverrides:existing.settings?.previousEmailTemplateOverrides||existing.settings?.emailTemplateOverrides||{},previewLedActivatedAt:updatedAt}:{}), ...(body.activateReviewFirst?{outreachPolicy:REVIEW_FIRST_POLICY}:{}), ...(body.reviewFirstOffsets?{reviewFirstOffsets:body.reviewFirstOffsets}:{}), emailTemplateOverrides: next, templateUpdatedAt: updatedAt, templateUpdatedBy: req.user.id },
+        settings: { ...(existing.settings || {}), ...(body.activateEvidencePack ? {
+          evidencePackVersion:EVIDENCE_PACK_VERSION,
+          evidencePackBackup:{createdAt:updatedAt,actorId:req.user.id,previousUpdatedAt:existing.updated_at,overrides:existing.settings?.emailTemplateOverrides||{},outreachPolicy:existing.settings?.outreachPolicy||null,reviewFirstOffsets:existing.settings?.reviewFirstOffsets||null},
+          outreachPolicy:PREVIEW_LED_POLICY
+        }:{}), ...(body.activatePreviewLed ? {outreachPolicy:PREVIEW_LED_POLICY, previousEmailTemplateOverrides:existing.settings?.previousEmailTemplateOverrides||existing.settings?.emailTemplateOverrides||{},previewLedActivatedAt:updatedAt}:{}), ...(body.activateReviewFirst?{outreachPolicy:REVIEW_FIRST_POLICY}:{}), ...(body.reviewFirstOffsets?{reviewFirstOffsets:body.reviewFirstOffsets}:{}), emailTemplateOverrides: next, templateUpdatedAt: updatedAt, templateUpdatedBy: req.user.id },
         updated_at: updatedAt,
       }).eq("id", existing.id).eq("updated_at", existing.updated_at).select("updated_at,settings").maybeSingle();
       if (saveError) throw saveError;
       if (!saved) return res.status(409).json({ error: "Templates changed during save. Reload and try again." });
       return res.json({ success: true, updatedAt: saved.updated_at,
-        overrides: saved.settings?.emailTemplateOverrides || {}, outreachPolicy:saved.settings?.outreachPolicy||null,reviewFirstOffsets:validReviewFirstOffsets(saved.settings?.reviewFirstOffsets)?saved.settings.reviewFirstOffsets:REVIEW_FIRST_OFFSETS });
+        overrides: saved.settings?.emailTemplateOverrides || {}, evidencePackVersion:saved.settings?.evidencePackVersion||null,evidencePackBackup:saved.settings?.evidencePackBackup||null,outreachPolicy:saved.settings?.outreachPolicy||null,reviewFirstOffsets:validReviewFirstOffsets(saved.settings?.reviewFirstOffsets)?saved.settings.reviewFirstOffsets:REVIEW_FIRST_OFFSETS });
     } catch (error) {
       return res.status(503).json({ error: "Could not save email templates." });
     }
@@ -492,6 +550,7 @@ export function registerSalesAdministrationRoutes({app,supabaseAdmin,authenticat
       const { data: candidate, error: candidateError } = await supabaseAdmin.from("sales_messages").select("recipient,subject,body_text,status,scheduled_at,provider_payload,prospect_id,reply_to_message_id").eq("id", req.params.messageId).maybeSingle();
       if (candidateError) throw candidateError;
       if (!candidate || candidate.status !== "draft") return res.status(409).json({ error: "Only draft messages can be approved" });
+      if(candidate.provider_payload?.localAutoFollowUp===true)return res.status(409).json({error:"This stage belongs to the local automatic campaign. Use its owner controls rather than overriding its pinned copy or timing."});
       const finalText = `${updates.subject ?? candidate.subject ?? ""}\n${updates.body_text ?? candidate.body_text ?? ""}`;
       if (/\[[^\]\n]{3,}\]|\{\{[^}]+\}\}/.test(finalText)) return res.status(422).json({ error: "Resolve all email placeholders before approval." });
       if (await isSalesSuppressed(supabaseAdmin, normalizeSalesEmail(candidate.recipient))) return res.status(409).json({ error: "This recipient has opted out or bounced. Approval blocked." });

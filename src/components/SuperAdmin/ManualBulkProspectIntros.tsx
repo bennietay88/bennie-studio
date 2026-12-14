@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 type PreviewRow = ManualBulkIntroPreview & {
   requestId: string;
-  delivery: "ready" | "skipped" | "sending" | "submitted" | "failed";
+  delivery: "ready" | "skipped" | "sending" | "submitted" | "queued-local" | "failed";
   error?: string;
   remark?: string;
   code?: string;
@@ -103,6 +103,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
   const ready = rows.filter((row) => row.delivery === "ready");
   const skipped = rows.filter((row) => row.delivery === "skipped");
   const submitted = rows.filter((row) => row.delivery === "submitted");
+  const queuedLocal = rows.filter(row=>row.delivery==="queued-local");
   const failed = rows.filter((row) => row.delivery === "failed");
 
   const sendSelected = async () => {
@@ -128,7 +129,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
       }
       await executeBulkOutreach(ready,async row=>{
         if (!row.subject || !row.bodyText) throw new BulkSendError("Draft is incomplete.",400,"OUTREACH_PLACEHOLDER_UNRESOLVED");
-        await submitOutreachRequest("/api/admin/prospects/" + encodeURIComponent(row.prospectId) + "/outreach",session.access_token,{
+        return await submitOutreachRequest("/api/admin/prospects/" + encodeURIComponent(row.prospectId) + "/outreach",session.access_token,{
           action: "send", channel: "email", subject: row.subject, bodyText: row.bodyText,
           templateId:"bulk-introduction",observation:row.observation || "",
           reviewUrl:null,replyToMessageId:null,requestId: row.requestId,
@@ -138,6 +139,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
       try{await persistBulkRemarks(session.access_token,[...results.values()]);}
       catch(error){setLoadError(error instanceof Error?error.message:"Remarks could not be saved. Download the result report.");}
       if (sentIds.length) toast.info(sentIds.length+" of "+rows.length+" recipients submitted. Review remarks for failed and skipped recipients.");
+      else if(Array.from(results.values()).some(row=>row.delivery==="queued-local"))toast.info("Queued for local worker. No provider acceptance yet.");
       else toast.warning("No emails submitted. Review the individual remarks.");
     } catch(error) {
       for(const row of ready)if(results.get(row.prospectId)?.delivery==="ready")record(row,{delivery:"skipped",code:"BATCH_INTERRUPTED",remark:"Not attempted — batch could not complete. Verify authorization or connectivity."});
@@ -158,7 +160,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
             <Mail className="h-5 w-5 text-indigo-600" /> Send introductions to new prospects
           </DialogTitle>
           <DialogDescription className="leading-6">
-            Review up to 25 selected prospects. Manual outreach does not require a CRM consent record. Before sending, ensure each recipient may be contacted under applicable rules and your provider terms. Only new, uncontacted prospects can qualify. The server rechecks contact history, suppression and duplicate protection before sending.
+            Review up to 25 selected prospects. Local outreach requires documented recipient permission under the active evidence-first policy and applicable provider terms. Only new, uncontacted prospects can qualify. The server rechecks contact history, suppression and duplicate protection before sending.
             Verified existing websites use Set A; verified website absence uses Set B. Without current evidence, a neutral introduction is prepared. Review website status before sending if you want a researched introduction.
             Existing outbound email history, replies, closed records or duplicate recipients are skipped.
             Opening this screen never sends an email.
@@ -173,6 +175,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
               <div className="flex flex-wrap gap-3 text-sm font-medium">
                 <span className="rounded-lg bg-indigo-50 px-3 py-2 text-indigo-800">{ready.length} drafts prepared</span>
                 <span className="rounded-lg bg-slate-100 px-3 py-2 text-slate-700">{skipped.length} skipped</span>
+                {!!queuedLocal.length && <span className="rounded-lg bg-indigo-50 px-3 py-2 text-indigo-800">{queuedLocal.length} queued locally</span>}
                 {!!submitted.length && <span className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">{submitted.length} submitted</span>}
                 {!!failed.length && <span className="rounded-lg bg-rose-50 px-3 py-2 text-rose-800">{failed.length} failed / needs review</span>}
               </div>
@@ -192,8 +195,8 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
                             row.delivery === "failed" ? "bg-rose-100 text-rose-800" : "bg-slate-200 text-slate-600")}>
                         {row.delivery === "ready" ? (row.templateId === "preview_existing_intro" ? "Set A · Existing website" : row.templateId === "preview_no_site_intro" ? "Set B · No website" : "Neutral · Website unverified") + " · Draft prepared" :
                           row.delivery === "sending" ? "Sending…" :
-                            row.delivery === "submitted" ? "Submitted" :
-                              row.delivery === "failed" ? "Delivery needs review" : "Skipped"}
+                            row.delivery === "queued-local" ? "Queued locally" : row.delivery === "submitted" ? "Submitted" :
+                              row.delivery === "failed" ? "Delivery needs review" : "Not attempted / skipped"}
                       </span>
                     </div>
                     {row.kind === "ready" && row.subject && row.bodyText ? (
@@ -205,7 +208,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
                         </div>
                       </details>
                     ) : row.kind === "skip" ? <p className="mt-2 text-xs leading-5 text-slate-600">Remarks: {row.reason}</p> : null}
-                    {row.error && <p className="mt-2 text-xs font-medium text-rose-800">Remarks: {row.error} Do not resend until provider delivery is checked.</p>}
+                    {row.error && <p className="mt-2 text-xs font-medium text-rose-800">Remarks: {row.error}{row.delivery==="failed"?" Do not resend until provider delivery is checked.":""}</p>}
                   </div>
                 ))}
               </div>

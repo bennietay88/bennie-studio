@@ -168,7 +168,7 @@ export function OutreachLab() {
         const outcome = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(outcome.error || "Email was not sent.");
         confirmationId.current = crypto.randomUUID();
-        toast.success(outcome.alreadySent ? "This email was already recorded." : "Email sent and follow-up recorded.");
+        toast.success(outcome.queuedLocal ? "Queued for local worker; email not submitted yet." : outcome.alreadySent ? "This email was already recorded." : "Email sent and follow-up recorded.");
         await fetchProspects();
       } catch (error: any) { toast.error(error.message); }
       finally { setWorking(false); }

@@ -6,6 +6,7 @@
 import { previewLedProfile, LEGACY_PREVIEW_LED_TEMPLATES, safeContactGreeting } from "./previewLedOutreach.js";
 import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, SEGMENTED_PROSPECT_EMAIL_TEMPLATES, PRE_SET_AB_NEUTRAL_INTRO, PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
 
+import { EVIDENCE_REPLY_TEMPLATES } from "./evidenceReplyTemplates.js";
 import { hasWebsiteProof } from "./outreachSegmentation.js";
 import { REVIEW_FIRST_STAGE_TEMPLATES, type ReviewFirstTemplateKey } from "./reviewFirstStageTemplates.js";
 
@@ -48,6 +49,7 @@ export type ProspectEmailContext = {
   asset_url?: string;
   portfolio_url?: string;
   specific_observation?: string;
+  recommended_improvement?: string;
   industry?: string | null;
   source_url?: string | null;
 };
@@ -63,7 +65,7 @@ type TemplateDefinition = {
 
 const body = (...paragraphs: string[]) => paragraphs.join("\n\n");
 
-export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
+const LEGACY_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
   { id:"preview_review_first_report",stage:"Day 2",label:"Review-first · share report",description:"Requires a saved, completed prospect-specific review.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_report },
   { id:"preview_review_first_design",stage:"Day 5",label:"Review-first · share design",description:"Requires a current, saved, seven-day prospect preview.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_design },
   { id:"preview_review_first_offer",stage:"Day 7",label:"Review-first · managed website offer",description:"After the review and design stages have been sent.",defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_offer },
@@ -271,8 +273,10 @@ export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] 
   },
 ];
 
+export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = LEGACY_TEMPLATE_DEFINITIONS.map(definition=>({...definition,defaultTemplate:EVIDENCE_REPLY_TEMPLATES[definition.id]}));
+
 export const PROSPECT_TEMPLATE_KEYS = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map((row) => row.id);
-const PLACEHOLDERS = new Set(["first_name", "business_name", "asset_url", "portfolio_url", "specific_observation", "industry_angle", "industry_name", "source_name"]);
+const PLACEHOLDERS = new Set(["first_name", "business_name", "asset_url", "portfolio_url", "specific_observation", "industry_angle", "industry_name", "source_name", "industry", "verified_observation", "recommended_improvement"]);
 
 export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, template: ProspectEmailTemplate): string | null {
   const definition = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find((item) => item.id === key);
@@ -284,12 +288,12 @@ export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, tem
     for (const match of text.matchAll(/\{\{([^{}]+)\}\}/g)) {
       if (!PLACEHOLDERS.has(match[1].trim())) return "Unsupported variable: " + match[1].trim();
     }
-    if (/{{|}}/.test(text.replace(/\{\{(?:first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name)\}\}/g, ""))) {
+    if (/{{|}}/.test(text.replace(/\{\{(?:first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name|industry|verified_observation|recommended_improvement)\}\}/g, ""))) {
       return "Check incomplete or malformed template variables.";
     }
   }
   for (const token of definition.requiredTokens || []) {
-    if (!template.body.includes("{{" + token + "}}")) return "This template must include {{" + token + "}}.";
+    if (!template.body.includes("{{" + token + "}}") && !(token==="specific_observation" && template.body.includes("{{verified_observation}}"))) return "This template must include {{" + token + "}}.";
   }
   return null;
 }
@@ -353,8 +357,7 @@ export function renderProspectEmailTemplate(
   let template = effectiveProspectTemplate(key,proposed,definition.defaultTemplate);
   // The close-out stays truthful even when a concept was never produced. Never substitute an audit URL for a sketch.
   if (!context.asset_url?.trim() && (key === "preview_existing_close" || key === "preview_no_site_close")) {
-    const fallback = SEGMENTED_PROSPECT_EMAIL_TEMPLATES[key];
-    template = { ...fallback, body: fallback.body.replace(/ The sketch (?:link is still live if you want it|is still available here): \{\{asset_url\}\}/, "") };
+    template = { ...EVIDENCE_REPLY_TEMPLATES[key === "preview_existing_close" ? "day15_existing" : "day15_no_site"], subject:"Closing the loop" };
   }
   const profile = previewLedProfile(context.industry);
   const relevantPortfolio = template.body.includes("{{industry_angle}}") ? profile.portfolioUrl : (context.portfolio_url || PORTFOLIO_URL);
@@ -366,9 +369,12 @@ export function renderProspectEmailTemplate(
     industry_angle: profile.angle,
     industry_name: String(context.industry || "service").trim().replace(/[\r\n{}]/g, " ").slice(0, 100) || "service",
     source_name: prospectSourceName(context.source_url),
+    industry: String(context.industry || "service").trim().replace(/[\r\n{}]/g, " ").slice(0,100) || "service",
+    verified_observation: context.specific_observation?.trim() || "{{verified_observation}}",
+    recommended_improvement: context.recommended_improvement?.trim() || "{{recommended_improvement}}",
     specific_observation: context.specific_observation || (key === "intro" && !template.body.includes("{{industry_angle}}") ? "I’m writing from Bennie Studio, which provides managed website services." : ""),
   };
-  const substitute = (text: string) => text.replace(/\{\{\s*(first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name)\s*\}\}/g,
+  const substitute = (text: string) => text.replace(/\{\{\s*(first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name|industry|verified_observation|recommended_improvement)\s*\}\}/g,
     (_match, token: string) => values[token] || "").split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean).join("\n\n");
   return { subject: substitute(template.subject), body_text: substitute(template.body) };
 }

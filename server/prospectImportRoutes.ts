@@ -21,6 +21,7 @@ type Dependencies = {
   publicAppUrl: () => string;
   processRateLimit: any;
   waitUntil: (promise: Promise<unknown>) => void;
+  queueWebsiteAudits?: boolean;
 };
 
 export function registerProspectImportRoutes({
@@ -43,6 +44,7 @@ export function registerProspectImportRoutes({
   publicAppUrl,
   processRateLimit,
   waitUntil,
+  queueWebsiteAudits = true,
 }: Dependencies) {
   app.post("/api/admin/prospects/:prospectId/recalculate-score", authenticate, async (req: any, res: any) => {
     try {
@@ -116,8 +118,12 @@ export function registerProspectImportRoutes({
       ).select("*");
       if (error) throw error;
 
-      const importBatchId = crypto.randomUUID();
       const imported = data || [];
+      if(!queueWebsiteAudits){
+        res.setHeader("Cache-Control","private, no-store");
+        return res.status(201).json({prospects:imported,imported:imported.length,duplicates,skippedReasons,submitted:parsed.prospects.length+parsed.duplicates,auditsQueued:0,auditSkipped:[],auditsDeferred:true});
+      }
+      const importBatchId = crypto.randomUUID();
       const auditCandidates: Array<{ prospect: any; url: string }> = [];
       const auditSkipped: Array<{ prospectId: string; name: string; domain: string; status: string; reason: string }> = [];
       for (const prospect of imported) {

@@ -1,3 +1,4 @@
+import {SALES_REPLY_DRAFTS} from "../../lib/salesReplyDrafts";
 import { formatOutreachRemark } from "../../lib/bulkOutreachResults";
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -96,6 +97,7 @@ const isRecipientReviewUrl = (value?: string | null) => {
   } catch { return false; }
 };
 
+const LOCAL_OUTREACH_WORKSPACE = import.meta.env.VITE_LOCAL_OUTREACH_WORKSPACE === "true";
 export function ProspectExplorer() {
   const [prospects, setProspects] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -106,6 +108,7 @@ export function ProspectExplorer() {
   const [stats, setStats] = useState({ total: 0, high: 0, contacted: 0, notContacted: 0, booked: 0, due: 0 });
   const [lastImportSummary, setLastImportSummary] = useState("");
   const [importAuditBatchId, setImportAuditBatchId] = useState(() => {
+    if(LOCAL_OUTREACH_WORKSPACE)return "";
     try { return sessionStorage.getItem("bt_last_prospect_audit_batch") || ""; } catch { return ""; }
   });
   const [importAuditSkipped, setImportAuditSkipped] = useState<Array<{ prospectId: string; name: string; domain: string; status: string; reason: string }>>(() => {
@@ -743,6 +746,7 @@ export function ProspectExplorer() {
   };
 
   const runQuickAudit = async (prospect: any) => {
+    if(LOCAL_OUTREACH_WORKSPACE){toast.info("Website audits remain in the hosted workspace.");return;}
     const reviewTab = window.open("about:blank", "_blank");
     const reportUrl = await prepareRecipientReview(prospect, { refresh: true });
     if (!reportUrl) { reviewTab?.close(); return; }
@@ -752,6 +756,7 @@ export function ProspectExplorer() {
   };
 
   const prepareDesignConcept = (prospect: any) => {
+    if(LOCAL_OUTREACH_WORKSPACE){toast.info("Design generation remains in the hosted workspace.");return;}
     const hasSite = Boolean(prospect.domain) && prospect.website_status !== "no_website";
     const params = new URLSearchParams({
       sales: "1", prospectId: String(prospect.id),
@@ -766,6 +771,7 @@ export function ProspectExplorer() {
   };
 
   const generatePreviewLink = async (prospect: any) => {
+    if(LOCAL_OUTREACH_WORKSPACE){toast.info("Prepare new review links in the hosted workspace.");return "";}
     const previewUrl = await prepareRecipientReview(prospect);
     if (!previewUrl) return "";
     await navigator.clipboard.writeText(previewUrl).catch(() => undefined);
@@ -1123,6 +1129,7 @@ export function ProspectExplorer() {
   };
 
   const openConversion = (prospect: any) => {
+    if(LOCAL_OUTREACH_WORKSPACE){toast.info("Customer conversion remains in the hosted workspace.");return;}
     setConversionProspect(prospect);
     setConversionContactName("");
     setConversionEmail(prospect.contact_email || "");
@@ -1163,7 +1170,7 @@ export function ProspectExplorer() {
       await openOutreachComposer(prospect);
       return;
     }
-    if (!prospect.domain || prospect.website_status === "no_website") {
+    if (LOCAL_OUTREACH_WORKSPACE || !prospect.domain || prospect.website_status === "no_website") {
       openOutreachComposer(prospect, undefined, "", "general-introduction");
       toast.info("No website review is available. Opened a general introduction without website-specific claims.");
       return;
@@ -1297,13 +1304,14 @@ export function ProspectExplorer() {
             if(required&&kind!==required)return false;
             try {
               const parsed = new URL(String(url || ""), window.location.origin);
-              if (parsed.origin !== window.location.origin || parsed.hash) return false;
+              if (parsed.origin !== (LOCAL_OUTREACH_WORKSPACE ? "https://app.bennietay.com" : window.location.origin) || parsed.hash) return false;
               if (kind === "design") return /^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(parsed.pathname)||/^\/p\/s_[A-Za-z0-9_-]{20}$/.test(parsed.pathname);
               return /^\/review\/[A-Za-z0-9_-]{22}$/.test(parsed.pathname)
                 || (parsed.pathname === "/website-audit" && Boolean(parsed.searchParams.get("report") && parsed.searchParams.get("key")));
             } catch { return false; }
           });
           if(required&&!asset){toast.info("Prepare the required "+required+" before sending this follow-up.");return;}
+          if(required==="design"&&asset&&LOCAL_OUTREACH_WORKSPACE){toast.info("Review design-linked follow-ups in the hosted workspace until local preview verification is implemented.");return;}
           if(required==="design"&&asset){const parsed=new URL(String(asset.url),window.location.origin);const check=await fetch("/api/public/prospect-preview/"+encodeURIComponent(parsed.pathname.split("/").pop()||""),{cache:"no-store"});if(!check.ok){toast.info("This preview is unavailable or expired. Generate a new concept first.");return;}}
           const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding||"").trim() : "";
           const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind, next.policy) as ProspectEmailTemplateKey;
@@ -1311,7 +1319,7 @@ export function ProspectExplorer() {
           const firstName = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
           const draft = renderProspectEmailTemplate(templateId, {
             first_name: firstName, business_name: name, industry: prospect.industry,
-            asset_url: asset && (!(templateId === "preview_existing_close" || templateId === "preview_no_site_close") || asset.kind === "design") ? new URL(String(asset.url), window.location.origin).href : "",
+            asset_url: asset && (!(templateId === "preview_existing_close" || templateId === "preview_no_site_close") || asset.kind === "design") ? new URL(String(asset.url), LOCAL_OUTREACH_WORKSPACE ? "https://app.bennietay.com" : window.location.origin).href : "",
             portfolio_url: PORTFOLIO_URL,
             specific_observation: observation,
           }, overrides);
@@ -1466,7 +1474,7 @@ export function ProspectExplorer() {
         : payload?.followUp?.status === "draft"
           ? ` Manual follow-up drafts prepared for review. No follow-up emails are sent automatically.`
           : "";
-      toast.success(payload?.alreadySent
+      toast.success(payload?.queuedLocal ? "Queued for local outreach worker. No email submitted yet." : payload?.alreadySent
         ? `This email was already sent; no duplicate was created.${followUpNotice}`
         : `Email accepted by provider. Delivery confirmation is pending.${followUpNotice}`);
       setOutreachProspect(null);
@@ -1871,12 +1879,12 @@ export function ProspectExplorer() {
                         <Select value={prospect.outreach_status || "not_started"} onValueChange={(value) => updateProspect(prospect.id, { outreach_status: value })}><SelectTrigger className="mt-1 h-11 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{OUTREACH_STATUSES.map((status) => <SelectItem key={status} value={status}>{toTitle(status)}</SelectItem>)}</SelectContent></Select></div>
                     </div>
                     <div className="mt-4 grid grid-cols-2 gap-2">
-                      <Button variant="outline" className="h-11 rounded-xl" disabled={reviewLoadingId === prospect.id} onClick={() => runQuickAudit(prospect)}><Zap className="mr-2 h-4 w-4" />Audit</Button>
-                      <Button variant="outline" className="h-11 rounded-xl" disabled={reviewLoadingId === prospect.id} onClick={() => generatePreviewLink(prospect)}><Copy className="mr-2 h-4 w-4" />Copy review link</Button>
-                      <Button variant="outline" className="h-11 rounded-xl" onClick={() => prepareDesignConcept(prospect)}><Globe className="mr-2 h-4 w-4" />Design concept</Button>
+                      <Button variant="outline" className="h-11 rounded-xl" disabled={LOCAL_OUTREACH_WORKSPACE || reviewLoadingId === prospect.id} onClick={() => runQuickAudit(prospect)}><Zap className="mr-2 h-4 w-4" />Audit</Button>
+                      <Button variant="outline" className="h-11 rounded-xl" disabled={LOCAL_OUTREACH_WORKSPACE || reviewLoadingId === prospect.id} onClick={() => generatePreviewLink(prospect)}><Copy className="mr-2 h-4 w-4" />Copy review link</Button>
+                      <Button variant="outline" className="h-11 rounded-xl" disabled={LOCAL_OUTREACH_WORKSPACE} onClick={() => prepareDesignConcept(prospect)}><Globe className="mr-2 h-4 w-4" />Design concept</Button>
                       {prospect.contact_email && !prospect.outreach_exhausted_at && !prospect._suppressed && !prospect._contactSafetyUnknown && !prospect.converted_business_id && <Button className="col-span-2 h-11 rounded-xl bg-indigo-600" disabled={reviewLoadingId === prospect.id} onClick={() => preparePreviewAndEmail(prospect)}><Send className="mr-2 h-4 w-4" />Prepare & Email</Button>}
                       {prospect.outreach_exhausted_at && <Button type="button" variant="outline" className="col-span-2 h-11 rounded-xl border-amber-300 text-amber-800" disabled={reactivatingId === prospect.id} onClick={() => void reactivateProspect(prospect)}><RefreshCw className="mr-2 h-4 w-4" />Reactivate outreach</Button>}
-                      {!prospect.converted_business_id && ["replied", "call_booked"].includes(prospect.outreach_status) && <Button variant="outline" className="col-span-2 h-11 rounded-xl border-emerald-200 text-emerald-700 hover:bg-emerald-50" onClick={() => openConversion(prospect)}><UserPlus className="mr-2 h-4 w-4" />Convert to customer</Button>}
+                      {!prospect.converted_business_id && ["replied", "call_booked"].includes(prospect.outreach_status) && <Button variant="outline" className="col-span-2 h-11 rounded-xl border-emerald-200 text-emerald-700 hover:bg-emerald-50" disabled={LOCAL_OUTREACH_WORKSPACE} onClick={() => openConversion(prospect)}><UserPlus className="mr-2 h-4 w-4" />Convert to customer</Button>}
                     </div>
                   </div>
                 );
@@ -2161,7 +2169,7 @@ export function ProspectExplorer() {
               </DialogTitle>
               <DialogDescription>
                 Upload one CSV file. Bennie maps common prospect columns automatically,
-                checks the file before import, skips duplicates, and automatically queues a website audit for each new prospect with a valid website URL.
+                checks the file before import and skips duplicates. {LOCAL_OUTREACH_WORKSPACE ? "Website audits are not queued by local imports." : "A website audit is automatically queued for each new prospect with a valid website URL."}
                 Imported email addresses are treated as authorized by the uploader for manual outreach.
                 This records your declaration, not independently verified recipient opt-in.
                 Suppressions and provider sending policies still apply.
@@ -2428,7 +2436,8 @@ export function ProspectExplorer() {
 
                 <section className="min-w-0 space-y-4" aria-label="Editable email">
                   <Field label="Subject">
-                    <Input value={outreachSubject}
+                    {outreachReplyToMessageId&&<div className="space-y-2"><label className="text-xs font-semibold">Reply draft starter<select aria-label="Choose reply draft starter" className="mt-1 block w-full rounded-md border bg-background p-2 text-sm" value="" onChange={e=>{const option=SALES_REPLY_DRAFTS.find(x=>x.id===e.target.value);if(option&&window.confirm("Replace the current reply body with this editable draft?")){setOutreachDraftTouched(true);setOutreachBody("Hi "+safeContactGreeting(outreachProspect?.contact_first_name||outreachProspect?.contact_name,outreachProspect?.name||"your business")+",\n\n"+option.body+"\n\nBennie\nBennie Studio");}}}><option value="">Choose a response</option>{SALES_REPLY_DRAFTS.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label><p className="text-xs text-slate-500">Review against the actual reply. No automated sending.</p></div>}
+                     <Input value={outreachSubject}
                       onChange={(event) => { setOutreachDraftTouched(true); setOutreachSubject(event.target.value); }}
                       maxLength={160} className="h-11 w-full min-w-0 rounded-xl" />
                   </Field>
