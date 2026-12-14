@@ -6,6 +6,7 @@
 import { previewLedProfile, LEGACY_PREVIEW_LED_TEMPLATES, safeContactGreeting } from "./previewLedOutreach.js";
 import { CONCISE_PROSPECT_EMAIL_TEMPLATES, PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES, SEGMENTED_PROSPECT_EMAIL_TEMPLATES, PRE_SET_AB_NEUTRAL_INTRO, PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplates.js";
 
+import { EVIDENCE_REPLY_TEMPLATES } from "./evidenceReplyTemplates.js";
 import { hasWebsiteProof } from "./outreachSegmentation.js";
 import { REVIEW_FIRST_STAGE_TEMPLATES, type ReviewFirstTemplateKey } from "./reviewFirstStageTemplates.js";
 
@@ -64,7 +65,7 @@ type TemplateDefinition = {
 
 const body = (...paragraphs: string[]) => paragraphs.join("\n\n");
 
-export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
+const LEGACY_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
   { id:"preview_review_first_report",stage:"Day 2",label:"Review-first · share report",description:"Requires a saved, completed prospect-specific review.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_report },
   { id:"preview_review_first_design",stage:"Day 5",label:"Review-first · share design",description:"Requires a current, saved, seven-day prospect preview.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_design },
   { id:"preview_review_first_offer",stage:"Day 7",label:"Review-first · managed website offer",description:"After the review and design stages have been sent.",defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_offer },
@@ -272,6 +273,8 @@ export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] 
   },
 ];
 
+export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = LEGACY_TEMPLATE_DEFINITIONS.map(definition=>({...definition,defaultTemplate:EVIDENCE_REPLY_TEMPLATES[definition.id]}));
+
 export const PROSPECT_TEMPLATE_KEYS = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map((row) => row.id);
 const PLACEHOLDERS = new Set(["first_name", "business_name", "asset_url", "portfolio_url", "specific_observation", "industry_angle", "industry_name", "source_name", "industry", "verified_observation", "recommended_improvement"]);
 
@@ -300,7 +303,7 @@ function effectiveProspectTemplate(key: ProspectEmailTemplateKey, template: Pros
   if (!template || validateProspectEmailTemplate(key,template)) return fallback;
   const legacy=(LEGACY_PREVIEW_LED_TEMPLATES as ProspectEmailOverrides)[key];
   const prior=(PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key];
-  return [legacy,prior,(PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key],key === "intro" ? PRE_SET_AB_NEUTRAL_INTRO : undefined].some(t=>t && template.subject===t.subject&&template.body===t.body) ? CONCISE_PROSPECT_EMAIL_TEMPLATES[key] : template;
+  return [legacy,prior,(PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES as ProspectEmailOverrides)[key],key === "intro" ? PRE_SET_AB_NEUTRAL_INTRO : undefined].some(t=>t && template.subject===t.subject&&template.body===t.body) ? EVIDENCE_REPLY_TEMPLATES[key] : template;
 }
 /** Only a source actually recorded in the verified research may be named. */
 export function prospectSourceName(value: unknown): string {
@@ -354,8 +357,7 @@ export function renderProspectEmailTemplate(
   let template = effectiveProspectTemplate(key,proposed,definition.defaultTemplate);
   // The close-out stays truthful even when a concept was never produced. Never substitute an audit URL for a sketch.
   if (!context.asset_url?.trim() && (key === "preview_existing_close" || key === "preview_no_site_close")) {
-    const fallback = SEGMENTED_PROSPECT_EMAIL_TEMPLATES[key];
-    template = { ...fallback, body: fallback.body.replace(/ The sketch (?:link is still live if you want it|is still available here): \{\{asset_url\}\}/, "") };
+    template = EVIDENCE_REPLY_TEMPLATES[key === "preview_existing_close" ? "day15_existing" : "day15_no_site"];
   }
   const profile = previewLedProfile(context.industry);
   const relevantPortfolio = template.body.includes("{{industry_angle}}") ? profile.portfolioUrl : (context.portfolio_url || PORTFOLIO_URL);
