@@ -37,8 +37,6 @@ export function ServicesSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
   <section className="s28-hero s28-services-hero s31-services-hero" aria-labelledby="s28-services-title">
    <div className="brand-shell s28-services-layout">
     <div className="s28-services-copy">
-     <p className="s31-eyebrow">Website design, launch & ongoing care</p>
-     
      <h1 id="s28-services-title">{cmsPage?.heroTitle || <>A professional website, without the technical workload.</>}</h1>
      <p className="s28-large-copy">{cmsPage?.heroDescription || "Strategy, design, build and ongoing care—so the right customers understand your offer and know what to do next."}</p>
      <div className="s28-hero-actions">
