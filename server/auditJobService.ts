@@ -2,7 +2,7 @@ import { generateProspectDesign } from "./prospectAssetJobs.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { finalizeSeoAuditCompletion } from "../server/seo/auditCompletion.js";
 import crypto from "crypto";
-import { selectEmailProvider } from "../server/emailProviders.js";
+import { managedEmailConfig } from "./environmentManager.js";
 import { loadTransactionalTemplate } from "./transactionalEmailTemplates.js";
 import { renderTransactionalTemplate } from "../src/lib/transactionalEmailTemplates.js";
 import { auditReportPath } from "../server/auditShareLinks.js";
@@ -232,29 +232,35 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
       // Failure to deliver email must not turn a completed, saved audit into a failed job.
       const reportUrl = `${publicAppUrl()}${auditReportPath(job)}`;
       let delivery: "sent" | "not_configured" | "failed" | "skipped" = "skipped";
+      let deliveryProviderId: string | null = null;
       if (job.payload?.leadEmail && job.payload?.leadId && job.payload?.reportAccessKey) {
-        try {
-          if (selectEmailProvider(getPlatformSettings()?.transactionalEmailProvider) === "hostinger") {
-            await loadHostingerSettings();
-          } else {
-            await getResendProvider("transactional");
-          }
-        } catch {
-          delivery = "not_configured";
-        }
-        if (delivery !== "not_configured") {
-          try {
-            const rendered = renderTransactionalTemplate("website_review", await loadTransactionalTemplate(supabaseAdmin,"website_review"), {website:String(job.payload?.businessName || report.analyzedUrl || "your website").slice(0,160)}, reportUrl);
-            const { data, error } = await sendConfiguredEmail("transactional", {
-              to: String(job.payload.leadEmail),
-              replyTo: process.env.SALES_REPLY_TO || undefined,
-              ...rendered,
-            }, `requested-website-audit-${job.id}`);
-            if (error || !data?.id) throw new Error("AUDIT_EMAIL_NOT_ACCEPTED");
-            delivery = "sent";
-          } catch (emailError: any) {
-            delivery = "failed";
-            console.warn(`[WebsiteAudit:${job.id}] Report email was not delivered:`, emailError?.message || emailError);
+        // Recheck the stored request and address before any requested report is sent.
+        const {data:requestLead,error:requestError}=await supabaseAdmin.from("leads").select("id,raw_fields").eq("id",job.payload.leadId).eq("email",job.payload.leadEmail).maybeSingle();
+        if(requestError)throw new Error("REVIEW_REQUEST_LOOKUP_FAILED");
+        if(requestLead){
+          const prior=requestLead.raw_fields||{};
+          if(prior.auditJobId===job.id&&prior.auditDeliveryStatus==="sent"){
+            delivery="sent";
+            deliveryProviderId=prior.auditDeliveryProviderId||null;
+          }else{
+            try { await getResendProvider("sales"); }
+            catch { delivery="not_configured"; }
+            if(delivery!=="not_configured"){
+              try{
+                const rendered=renderTransactionalTemplate("website_review",await loadTransactionalTemplate(supabaseAdmin,"website_review"),{website:String(job.payload?.businessName||report.analyzedUrl||"your website").slice(0,160)},reportUrl);
+                const {data,error}=await sendConfiguredEmail("sales",{
+                  to:String(job.payload.leadEmail),
+                  replyTo:(await managedEmailConfig(supabaseAdmin,"SALES_REPLY_TO"))||process.env.SALES_REPLY_TO||undefined,
+                  ...rendered,
+                },`requested-website-audit-${job.id}`);
+                if(error||!data?.id)throw new Error("AUDIT_EMAIL_NOT_ACCEPTED");
+                delivery="sent";
+                deliveryProviderId=String(data.id);
+              }catch{
+                delivery="failed";
+                console.warn(`[WebsiteAudit:${job.id}] Requested report email not confirmed by provider`);
+              }
+            }
           }
         }
       }
@@ -266,7 +272,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
           .maybeSingle();
         if (lead) {
           await supabaseAdmin.from("leads").update({
-            raw_fields: { ...(lead.raw_fields || {}), auditDeliveryStatus: delivery, auditJobId: job.id, auditReportReadyAt: new Date().toISOString() },
+            raw_fields: { ...(lead.raw_fields || {}), auditDeliveryStatus: delivery, auditJobId: job.id, auditDeliveryProviderId: deliveryProviderId, auditReportReadyAt: new Date().toISOString() },
           }).eq("id", lead.id).then(({error}) => { if (error) console.warn("Audit delivery status update failed", error.message); });
         }
         // Update the existing open lead-response task with real audit outcome.
@@ -303,7 +309,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
       if(job.payload?.prospectId&&!job.payload?.leadId&&captureProspectProfile){
         try{sourceProfile=await captureProspectProfile({websiteUrl:String(job.payload.url),businessName:job.payload.businessName});}catch{/* optional source cache; audit remains valid */}
       }
-      return { success: true, report, deliveryStatus: delivery, completedAt: new Date().toISOString(), ...(sourceProfile?{sourceProfile}:{}), aiCreditsUsed:0 };
+      return { success: true, report, deliveryStatus: delivery, deliveryProviderId, completedAt: new Date().toISOString(), ...(sourceProfile?{sourceProfile}:{}), aiCreditsUsed:0 };
     }
 
     if (job.job_type === "seo_audit") {
