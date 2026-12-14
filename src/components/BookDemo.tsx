@@ -195,6 +195,8 @@ export default function BookDemo() {
           landingPage: saved.attribution?.landingPage || saved.attribution?.sourcePage,
           service: saved.service,
           selectedProduct: requestedProduct,
+          customPackage: customPackage?.id,
+          acquisitionSource: searchParams.get("source")==="portfolio"?"portfolio":pilot?.id==="custom-wordpress"?"custom-websites":undefined,
           campaign: saved.campaign,
           utmSource: saved.attribution?.utmSource,
           utmMedium: saved.attribution?.utmMedium,

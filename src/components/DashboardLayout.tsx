@@ -210,7 +210,7 @@ export function DashboardLayout({
     ? [
         { label: "Overview", path: "/admin", icon: LayoutDashboard },
         { label: "Today", path: "/admin/daily_operations", icon: CalendarDays },
-        { label: "Leads", path: "/admin/inbound_leads", icon: Inbox },
+        { label: "CRM", path: "/admin/crm", icon: Inbox },
         { label: "Customers", path: "/admin/businesses", icon: Users },
       ]
     : [

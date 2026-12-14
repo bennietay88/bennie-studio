@@ -39,6 +39,7 @@ import { registerSalesInboxRoutes } from "../server/salesInboxRoutes.js";
 import { registerSalesTaskRoutes } from "../server/salesTaskRoutes.js";
 import { registerPlatformSiteCmsRoutes } from "../server/platformSiteCmsRoutes.js";
 import { registerPortfolioCmsRoutes } from "../server/portfolioCms/routes.js";
+import { registerUnifiedCrmRoutes } from "../server/unifiedCrmRoutes.js";
 import { registerBusinessOSRoutes } from "../server/businessos/routes.js";
 import { registerStudioShowcaseRoutes } from "../server/studioShowcaseRoutes.js";
 import { registerPublicSiteConfigRoutes } from "../server/publicSiteConfigRoutes.js";
@@ -888,6 +889,7 @@ async function startServer() {
   };
 
   registerBusinessOSRoutes(app,{authenticate,superAdminOnly,supabaseAdmin});
+  registerUnifiedCrmRoutes(app,{authenticate,superAdminOnly,supabaseAdmin});
   registerEnvironmentManagerRoutes(app, { authenticate, superAdminOnly, supabaseAdmin });
   registerVercelEnvironmentRoutes(app, { authenticate, superAdminOnly, rateLimit });
   registerRuntimeAiSecretRoutes(app, { authenticate, superAdminOnly, supabaseAdmin, rateLimit });

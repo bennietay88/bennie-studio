@@ -133,6 +133,7 @@ const OutreachLab = React.lazy(() => import("./SuperAdmin/OutreachLab").then((mo
 const ProposalsDeals = React.lazy(() => import("./SuperAdmin/ProposalsDeals").then((module) => ({ default: module.ProposalsDeals })));
 const ClientOnboarding = React.lazy(() => import("./SuperAdmin/ClientOnboarding").then((module) => ({ default: module.ClientOnboarding })));
 const Projects = React.lazy(() => import("./SuperAdmin/Projects").then((module) => ({ default: module.Projects })));
+const UnifiedCrm = React.lazy(() => import("./SuperAdmin/UnifiedCrm").then((module) => ({ default: module.UnifiedCrm })));
 const AdminLeadInbox = React.lazy(() => import("./SuperAdmin/AdminLeadInbox").then((module) => ({ default: module.AdminLeadInbox })));
 const DailyOperations = React.lazy(() => import("./SuperAdmin/DailyOperations").then((module) => ({ default: module.DailyOperations })));
 const OperationsControlCenter = React.lazy(() => import("./SuperAdmin/OperationsControlCenter").then((module) => ({ default: module.OperationsControlCenter })));
@@ -213,6 +214,7 @@ export default function SuperAdminDashboard() {
     if (last === "sales_home") return "sales_home";
     if (last === "email_templates") return "email_templates";
     if (last === "overdue_followups") return "overdue_followups";
+    if (last === "crm") return "crm";
     if (last === "inbound_leads") return "inbound_leads";
     if (last === "daily_operations") return "daily_operations";
     if (last === "growth_os_config") return "growth_os_config";
@@ -318,6 +320,7 @@ export default function SuperAdminDashboard() {
   const isPlatformStaff = profile?.role === "platform_staff";
   const canAccessActiveTab = React.useMemo(() => {
     if (isSuperAdmin || !isPlatformStaff || activeTab === "overview") return true;
+    if (activeTab === "crm") return false;
     if (activeTab === "overdue_followups") return Boolean(profile?.staffPermissions?.includes("sales"));
     if (activeTab === "daily_operations") {
       return ["sales", "customer_health"].some((permission) => profile?.staffPermissions?.includes(permission));
@@ -1445,6 +1448,7 @@ export default function SuperAdminDashboard() {
       {activeTab === "operations_control" && <OperationsControlCenter />}
       {activeTab === "website_operations" && <WebsiteOperationsAdmin key={profile?.uid || "admin"} />}
 
+      {activeTab === "crm" && isSuperAdmin && <UnifiedCrm />}
       {activeTab === "inbound_leads" && <AdminLeadInbox />}
       {activeTab === "prospect_explorer" && <ProspectExplorer />}
       {activeTab === "website_reviews" && <><WebsiteReleaseQueue /><WebsiteReviewAuditor /></>}
@@ -2313,7 +2317,7 @@ export default function SuperAdminDashboard() {
           {activeTab === "update_requests" && <MonthlyUpdateQueue />}
 
           {/* Catch-all for tabs that might not have specialized rendering yet or are in development */}
-          {!['overview', 'revenue_command', 'sales_home', 'email_templates', 'sales_automation', 'growth_operations', 'daily_operations', 'operations_control', 'website_operations', 'website_reviews', 'inbound_leads', 'prospect_explorer', 'neural_auditor', 'outreach_lab', 'proposals_deals', 'projects', 'client_onboarding', 'seo_management', 'local_seo', 'blog', 'studio_showcases', 'platform_site_cms', 'portfolio_cms', 'funnels', 'businesses', 'users', 'affiliates', 'growth_os_config', 'revenue', 'templates', 'plans', 'status', 'ecosystem_architect', 'traffic', 'settings', 'support', 'update_requests', 'policies', 'admin'].includes(activeTab) && (
+          {!['overview', 'revenue_command', 'sales_home', 'email_templates', 'sales_automation', 'growth_operations', 'daily_operations', 'operations_control', 'website_operations', 'website_reviews', 'crm', 'inbound_leads', 'prospect_explorer', 'neural_auditor', 'outreach_lab', 'proposals_deals', 'projects', 'client_onboarding', 'seo_management', 'local_seo', 'blog', 'studio_showcases', 'platform_site_cms', 'portfolio_cms', 'funnels', 'businesses', 'users', 'affiliates', 'growth_os_config', 'revenue', 'templates', 'plans', 'status', 'ecosystem_architect', 'traffic', 'settings', 'support', 'update_requests', 'policies', 'admin'].includes(activeTab) && (
             <div className="h-full flex items-center justify-center p-12">
                <Card className="p-24 flex flex-col items-center justify-center text-center rounded-[3rem] border-slate-100 bg-slate-50/50 max-w-2xl">
                   <div className="h-20 w-20 rounded-[2rem] bg-white shadow-xl shadow-slate-200 flex items-center justify-center text-indigo-600 mb-6">
