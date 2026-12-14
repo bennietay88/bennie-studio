@@ -209,6 +209,7 @@ export async function runSalesDelivery(input: {
   now?: Date;
   messageIds?: string[];
   scope?: "all"|"prospects"|"non-prospects";
+  stopOnSharedProviderFailure?: boolean;
 }) {
   const { db, send } = input;
   const now = (input.now || new Date()).toISOString();
@@ -424,6 +425,8 @@ export async function runSalesDelivery(input: {
           error: ["RESEND_CONFIG_ERROR", "RESEND_AUTH_REJECTED", "RESEND_SENDER_REJECTED", "EMAIL_RATE_LIMITED", "EMAIL_DELIVERY_FAILED"].includes(code)
             ? code : "EMAIL_DELIVERY_UNCERTAIN" });
         blocked ? result.deliveryBlocked++ : result.failed++;
+        // Do not consume unattempted local jobs during a shared outage or uncertain receipt.
+        if(input.stopOnSharedProviderFailure && !["EMAIL_RECIPIENT_REJECTED","CONTACT_SUPPRESSED","LOCAL_RECIPIENT_CHANGED"].includes(code)) break;
         continue;
       }
       // A provider success followed by a database failure stays 'sending'. Never
@@ -500,6 +503,7 @@ export async function runSalesDelivery(input: {
       }
       // Leave an accepted/uncertain send for operational review.
       result.deliveryBlocked++;
+      if(input.stopOnSharedProviderFailure)break;
     }
   }
   return result;
