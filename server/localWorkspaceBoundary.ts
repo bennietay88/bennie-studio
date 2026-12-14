@@ -5,6 +5,8 @@ export function localWorkspaceRequestAllowed(request:{host?:string;origin?:strin
 const id="[0-9a-fA-F-]{36}";
 const rules:[string,RegExp][]=[
  ["GET",/^\/api\/local-outreach\/status$/],
+ ["GET",/^\/api\/local-outreach\/automation$/],
+ ["POST",/^\/api\/local-outreach\/automation$/],
  ["POST",/^\/api\/local-outreach\/run$/],
  ["GET",/^\/api\/admin\/sales-inbox$/],
  ["GET",new RegExp("^/api/admin/prospects/"+id+"/engagement$")],

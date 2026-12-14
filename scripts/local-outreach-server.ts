@@ -1,3 +1,4 @@
+import {createLocalCampaignAutomation} from "../server/localCampaignAutomation.js";
 /** Dedicated loopback-only outreach workspace. No cloud cron, payment,
  * provisioning or public webhook endpoints are exposed by this server.
  * Browser holds only the public Supabase key; the server role stays here.
@@ -40,6 +41,7 @@ async function main(){
  if(!existsSync(html))throw Error("BUILD_LOCAL_FRONTEND_FIRST");
  const publicAppUrl=()=>"https://app.bennietay.com";
  const sender=createLocalResendSender(db,publicAppUrl());
+ const automation=createLocalCampaignAutomation(db,sender);
  const authenticateUser=createAuthenticateRequest(browserAuth);
  const {getProfileForUser}=createBusinessAccess(db);
  const authenticate:RequestHandler=(req,res,next)=>{void authenticateUser(req,res,async()=>{
@@ -86,6 +88,11 @@ async function main(){
  registerSalesExecutionRoutes(common);
  registerSalesAdministrationRoutes(common);
  let running=false;
+ app.get("/api/local-outreach/automation",authenticate,async(_req,res)=>{try{return res.json(await automation.status());}catch{return res.status(503).json({error:"Automation status unavailable"});}});
+ app.post("/api/local-outreach/automation",authenticate,rateLimit({windowMs:60000,max:6,keyPrefix:"local-campaign-control"}),async(req,res)=>{
+  const body=validateBody(z.object({action:z.enum(["enable","pause","resume","stop"]),confirm:z.literal("CHANGE LOCAL CAMPAIGN AUTOMATION"),mailbox:z.string().email().optional(),probeId:z.string().uuid().optional(),dailyLimit:z.number().int().min(1).max(20).optional()}).strict(),req,res);
+  if(!body)return;try{return res.json(await automation.configure(body,(req as any).user.id));}catch(e){return res.status(409).json({error:e instanceof Error&&/^[A-Z0-9_]+$/.test(e.message)?e.message:"CAMPAIGN_CONTROL_UNAVAILABLE"});}
+ });
  app.get("/api/local-outreach/status",authenticate,async(_req,res)=>{
   try{
    const mode=await salesExecutionMode(db);
@@ -114,6 +121,7 @@ async function main(){
  app.use(express.static(dist,{index:false,dotfiles:"deny"}));
  app.get("*",(_req,res)=>res.sendFile(html));
  app.use((_err:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{res.status(500).json({error:"Local request failed."});});
- app.listen(port,"127.0.0.1",()=>console.log("Bennie Outreach Workspace: "+origin));
+ const listener=app.listen(port,"127.0.0.1",()=>{automation.start();console.log("Bennie Outreach Workspace: "+origin);});
+ for(const signal of ["SIGINT","SIGTERM"])process.once(signal,()=>{automation.close();listener.close();});
 }
 main().catch(e=>{console.error(e instanceof Error&&/^[A-Z0-9_]+$/.test(e.message)?e.message:"LOCAL_WORKSPACE_START_FAILED");process.exitCode=1;});
