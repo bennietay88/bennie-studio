@@ -1,5 +1,11 @@
 # Architecture V2 implementation tracker
 
+## Local outreach browser workspace (2026-12-15)
+
+- PR111 extends local prospect email execution with independent Vite entry/build, loopback-only Express server, active owner login, shared existing prospect CSV importer, template editor, single and bulk composer, reminder management, inbox, history and explicit run dashboard. Public browser config validated and server/provider credentials excluded from frontend subprocess. Local prospect imports defer automatic website-audit jobs; the default hosted import is unchanged. Local mode is opt-in only; cloud delivery and unrelated app routes are unchanged. Existing provider quota, idempotency, suppression and receipt reconciliation paths retained.
+- Added local API allowlist, Host/Origin/socket checks, service-key rejection tests, CSV audit deferral test and isolated fixture bundle in CI. Local queue rollout, latest CI, authenticated Mac UI acceptance and provider acceptance remain pending. No actual email sent or database mode changed. New website auditing/design and conversion remain hosted; local runner is manually triggered and online-dependent. See docs/LOCAL_OUTREACH_WORKER.md.
+
+
 ## Hosting portability / environment consolidation (2026-12-14)
 
 - Production inventory read-only scan: 27 production Vercel variables, plus three branch-specific preview entries. AI/integration Vault registries and runtime override table were empty; one encrypted Resend account exists but neither purpose is assigned, Hostinger settings exist. No secret values read or printed, no deployment environment changes.
