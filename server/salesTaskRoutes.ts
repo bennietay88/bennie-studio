@@ -70,6 +70,11 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
       if (!canManageSalesOperations(profile)) {
         return res.status(403).json({ error: "Sales access required" });
       }
+      // Requested-review delivery is controlled by the actual audit delivery outcome.
+      // The generic task completion action must not hide an unsent report.
+      const {data:taskBefore,error:taskBeforeError}=await supabaseAdmin.from("sales_tasks").select("task_type").eq("id",taskId).maybeSingle();
+      if(taskBeforeError)throw taskBeforeError;
+      if(taskBefore?.task_type==="review_request_delivery")return res.status(409).json({error:"Resolve the website review's email delivery from the request. Its status updates from the recorded delivery outcome."});
       const { data, error } = await supabaseAdmin
         .from("sales_tasks")
         .update({ status: body.status, updated_at: new Date().toISOString() })
