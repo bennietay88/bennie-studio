@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "@playwright/test";
+import { validateCommercialFixture } from "./commercial-fixture-guard.mjs";
 
 const baseUrl = String(process.env.COMMERCIAL_E2E_BASE_URL || "").replace(/\/+$/, "");
 const supabaseUrl = process.env.COMMERCIAL_E2E_SUPABASE_URL;
@@ -27,13 +28,7 @@ const required = {
 const missing = Object.entries(required).filter(([,value]) => !value).map(([key]) => key);
 if (missing.length) throw new Error(`Missing commercial E2E env vars: ${missing.join(", ")}`);
 
-const host = new URL(baseUrl).hostname.toLowerCase();
-if (
-  (host === "app.bennietay.com" || host.endsWith(".bennietay.com"))
-  && process.env.ALLOW_PRODUCTION_COMMERCIAL_E2E !== "true"
-) {
-  throw new Error("Commercial live E2E refuses production by default. Use a preview/staging URL.");
-}
+validateCommercialFixture(process.env);
 if (!String(customerEmail).endsWith(".test") && !String(customerEmail).includes("+e2e@")) {
   throw new Error("Commercial live E2E requires an isolated test customer email.");
 }

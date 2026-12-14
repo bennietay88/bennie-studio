@@ -1,0 +1,33 @@
+name: Production public availability
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: studio-public-availability
+  cancel-in-progress: true
+jobs:
+  public-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check production without credentials or customer writes
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp=$(mktemp -d)
+          trap 'rm -rf "$temp"' EXIT
+          base=https://app.bennietay.com
+          check() {
+            local route="$1" file="$2" status
+            status=$(curl --silent --show-error --fail --retry 1 --retry-delay 2 --connect-timeout 5 --max-time 15 --proto '=https' --output "$file" --write-out '%{http_code}' "$base$route")
+            test "$status" = 200
+            printf 'OK %s HTTP %s\n' "$route" "$status"
+          }
+          check /api/health-check "$temp/health.json"
+          node -e 'const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));if(p.status!=="ok")process.exit(1)' "$temp/health.json"
+          check / "$temp/home.html"
+          check /pricing "$temp/pricing.html"
+          check /login "$temp/login.html"
+          for file in "$temp/"*.html; do grep -q 'id="root"' "$file"; done

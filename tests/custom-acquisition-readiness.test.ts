@@ -14,3 +14,17 @@ test("production vault readiness cannot leak a secret or enable preview",()=>{
  assert.equal(nativeConfigurationReadiness({VERCEL_ENV:"preview"},true,true).recoveryKeyConfigured,false);
  assert.equal(nativeConfigurationReadiness({VERCEL_ENV:"production",WORDPRESS_RECOVERY_ENCRYPTION_KEY:"invalid"},true,true).recoveryKeyConfigured,false);
 });
+
+test("qualification backlog separates unclassified prospects and overlapping evidence gaps",()=>{
+ const r=customAcquisitionMetrics([],[
+ {qualification_category:"tier_a",website_verified_at:"2026-12-01"},
+ {qualification_category:"tier_b",website_verified_at:"2026-12-01",contact_eligibility_reviewed_at:"2026-12-02"},
+ {qualification_category:"tier_c"},
+ {qualification_category:null,contact_eligibility_reviewed_at:"2026-12-02"}
+ ],[]);
+ assert.equal(r.unclassifiedProspects,1);
+ assert.equal(r.missingWebsiteEvidence,2);
+ assert.equal(r.missingContactReview,2);
+ assert.equal(r.qualifiedMissingReview,1);
+ assert.equal(r.qualifiedProspects,2);
+});
