@@ -160,7 +160,7 @@ export function ManualBulkProspectIntros({ open, selectedIds, onOpenChange, onCo
             <Mail className="h-5 w-5 text-indigo-600" /> Send introductions to new prospects
           </DialogTitle>
           <DialogDescription className="leading-6">
-            Review up to 25 selected prospects. Local outreach requires documented recipient permission under the active evidence-first policy and applicable provider terms. Only new, uncontacted prospects can qualify. The server rechecks contact history, suppression and duplicate protection before sending.
+            Review up to 25 selected prospects. Recipient permission is managed separately; no CRM consent record or upload is required for manually reviewed introductions. Only contact recipients permitted by applicable rules and provider terms. Only new, uncontacted prospects can qualify. The server rechecks contact history, suppression and duplicate protection before sending.
             Verified existing websites use Set A; verified website absence uses Set B. Without current evidence, a neutral introduction is prepared. Review website status before sending if you want a researched introduction.
             Existing outbound email history, replies, closed records or duplicate recipients are skipped.
             Opening this screen never sends an email.
