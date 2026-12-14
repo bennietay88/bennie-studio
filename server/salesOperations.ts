@@ -935,6 +935,12 @@ export async function sendDirectProspectOutreach(
     const { data: history } = checked(await db.from("sales_messages")
       .select("id,direction,channel,status,sent_at,created_at,reply_to_message_id,provider_payload")
       .eq("prospect_id", prospect.id).order("created_at", { ascending: true }).limit(100));
+    // Avoid a manual send racing a queued, claimed or uncertain automatic stage.
+    // The owner can stop a campaign to return its unsent stages to manual review.
+    const { data: automaticPending }=checked(await db.from("sales_messages").select("id")
+      .eq("prospect_id",prospect.id).contains("provider_payload",{localAutoFollowUp:true})
+      .in("status",["draft","queued","approved","sending","failed"]).limit(1).maybeSingle());
+    if(automaticPending)throw Error("LOCAL_AUTOMATIC_FOLLOWUP_OWNS_SEQUENCE");
     const next = chooseProspectFollowUp(prospect, history || [], new Date(now));
     if (next.kind !== "follow_up" || next.stage !== followUpStage) throw new Error("OUTREACH_FOLLOW_UP_STAGE_NOT_DUE");
     outreachPolicy=next.policy;campaignOffsets=next.offsets;
