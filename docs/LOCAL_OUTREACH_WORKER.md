@@ -30,3 +30,28 @@ Add `--include-approved` only to also process up to five previously approved due
 ## Rollback
  
 Stop local execution and submissions, reconcile every queued/processing record and in-flight sales message, verify receipts, then run `--enable-cloud --confirm-drained-and-deployed`. Cloud mode never silently takes over local requests. The mode switch is an operator-controlled maintenance action, not a distributed live-migration lock. Preserve the table and provider history. Do not toggle mode during concurrent sending. No automated local scheduler or heartbeat service is installed by this phase; check queue status manually. No real provider acceptance test has been run. Site audits, crawler, design generation, AI processing, SMTP pooling and workload router beyond prospect email are subsequent phases.
+
+
+## Local browser workspace
+
+The CLI worker is optional for day-to-day usage. This release adds a separate browser frontend at `http://127.0.0.1:4317` backed by a loopback-only Express server. It reuses the prospect explorer (including CSV upload/preview/duplicate detection), template editor, individual composer, bulk introductions/follow-ups, prospect conversation history, and saved follow-up plans. Dedicated local pages show the queue, inbox, follow-up tasks, and provider history. Changes use the same Supabase database and existing sales routes; the frontend sends no requests to Vercel for these supported workflows. Do not create a second Supabase project.
+
+After the release prerequisites above are complete, install the repository on your trusted Mac and add two public browser settings to the existing private worker.env file:
+
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_ANON_KEY=
+```
+
+The URL must exactly match `SUPABASE_URL` and `LOCAL_WORKER_PROJECT_REF`. The anon key must be the public anon JWT or publishable key, **not** the service role key. The rest of the private worker configuration from step 3 is still required. Keep the file outside the repository with chmod 600; never paste its contents into support chats or logs.
+
+```sh
+npm ci
+node --env-file="$HOME/.config/bennie-studio/worker.env" scripts/start-local-outreach.mjs
+```
+
+The launcher builds a separate frontend with only the public configuration, then starts the local server on 127.0.0.1. Open http://127.0.0.1:4317 (or the explicitly configured LOCAL_OUTREACH_PORT). Sign in with the existing active Super Admin account. The server checks role and access token, Host, Origin, and socket address. It exposes only outreach-related APIs; cloud cron, billing, webhook, and secret management APIs are not exposed. Do not tunnel or expose it to the public internet. Ctrl+C stops the server.
+
+Use Prospects & CSV upload → Import CSV for CSV files, including Excel exports saved as CSV. The existing importer validates fields, detects duplicate email/domain/business matches, scores the imported records and saves them to Supabase. The import does not imply marketing opt-in or send email. Unlike the hosted import, local imports deliberately skip automatic audit-job creation. Edit templates, prepare individual or bulk emails, review follow-up tasks and inbox, and explicitly approve sends. When local mode is active the requests are queued. On Dashboard & queue, refresh current queue status, type PROCESS APPROVED EMAILS and click Process next batch locally. The run is bounded and updates the same provider/CRM records; use the history and prospect conversation to reconcile results. Do not start another CLI worker concurrently. There is no automatic send loop, unattended daemon, or background retry in this release.
+
+New website audits, preview generation, customer conversion, and design-dependent preview verification remain hosted capabilities. The local UI guards these actions rather than performing them implicitly. This phase is not an offline database or a standalone copy of all Bennie Studio modules. The browser workspace requires internet connectivity to Supabase, authentication and Resend. No production queue migration, mode activation, or real delivery is performed by the launcher. A separate CI fixture frontend build and regression tests cover its code; actual Mac installation, authenticated UI smoke testing and provider acceptance remain necessary before activating local mode.
