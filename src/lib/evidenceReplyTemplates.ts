@@ -1,7 +1,7 @@
 import type {ProspectEmailTemplate,ProspectEmailTemplateKey} from "./prospectOutreachTemplates.js";
 
 export const EVIDENCE_PACK_VERSION="evidence-reply-v1";
-const mail=(subject:string,...paragraphs:string[]):ProspectEmailTemplate=>({subject,body:["Hi {{first_name}},",...paragraphs,"Bennie\nBennie Studio","If you prefer not to hear from me again, just reply and I will stop."].join("\n\n")});
+const mail=(subject:string,...paragraphs:string[]):ProspectEmailTemplate=>({subject,body:["Hi {{first_name}},",...paragraphs,"Bennie\nBennie Studio","If this isn't relevant or you prefer not to hear from me again, just reply and I will stop."].join("\n\n")});
 
 /** All 26 catalog entries. Evidence-dependent entries retain the existing
  * required tokens. No implied audit, completed asset, guaranteed results or
