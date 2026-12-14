@@ -19,8 +19,8 @@ export const ProductionBriefSchema=z.object({
  services:z.array(item).min(1).max(12),facts:z.array(line(400)).max(20),
  tone:line(100),email,phone:z.string().trim().regex(/^\+?[0-9 ()-]{7,24}$/).optional(),
  primary:color,accent:color,style:z.enum(["editorial","modern","minimal"]),
- extraRequirements:z.string().trim().max(2000).default(""),logo:asset.optional(),sourceUrl:asset.optional(),brandNotes:z.string().trim().max(2000).optional(),identityFacts:z.array(line(400)).max(20).optional(),heroImage:asset.optional(),heroAlt:line(160).optional()
-}).strict();
+ extraRequirements:z.string().trim().max(2000).default(""),logo:asset.optional(),sourceUrl:asset.optional(),brandNotes:z.string().trim().max(2000).optional(),typographyPreference:z.enum(["luxury_editorial","architectural","modern_professional","friendly_humanist","bold_contemporary","authority","premium_corporate"]).optional(),identityFacts:z.array(line(400)).max(20).optional(),heroImage:asset.optional(),heroAlt:line(160).optional()
+}).strict().superRefine((b,c)=>{if(b.heroImage&&!b.heroAlt)c.addIssue({code:"custom",message:"Approved hero image requires alt text",path:["heroAlt"]});});
 export const ProductionPlanSchema=z.object({
  version:z.literal(1),brand:line(100),primary:color,accent:color,style:z.enum(["editorial","modern","minimal"]),email,phone:z.string().trim().regex(/^\+?[0-9 ()-]{7,24}$/).optional(),
  art:PremiumArtSchema.optional(),logo:asset.optional(),pages:z.array(z.object({slug,title:line(100),description:line(160),sections:z.array(section).min(1).max(12)}).strict()).min(2).max(12),
