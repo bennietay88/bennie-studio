@@ -411,6 +411,13 @@ export async function runSalesDelivery(input: {
           }
         }
       }
+      // Re-rendered templates may require evidence or a manual recommendation.
+      // Never submit unresolved placeholders, even for a previously approved message.
+      if (/\{\{|\}\}|\[[^\]\n]{3,}\]/.test(String(message.subject||"")+"\n"+String(message.body_text||""))) {
+        await release({status:"draft",error:"Complete unresolved template fields before approving delivery."});
+        result.deliveryBlocked++;
+        continue;
+      }
       let receipt: { id: string; provider?: string; mailbox?: string; fromAddress?: string; replyToAddress?: string; templateVersion?: string; campaignId?: string };
       try {
         deliveryAttempted = true;

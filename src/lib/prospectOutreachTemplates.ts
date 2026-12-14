@@ -48,6 +48,7 @@ export type ProspectEmailContext = {
   asset_url?: string;
   portfolio_url?: string;
   specific_observation?: string;
+  recommended_improvement?: string;
   industry?: string | null;
   source_url?: string | null;
 };
@@ -272,7 +273,7 @@ export const PROSPECT_EMAIL_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] 
 ];
 
 export const PROSPECT_TEMPLATE_KEYS = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.map((row) => row.id);
-const PLACEHOLDERS = new Set(["first_name", "business_name", "asset_url", "portfolio_url", "specific_observation", "industry_angle", "industry_name", "source_name"]);
+const PLACEHOLDERS = new Set(["first_name", "business_name", "asset_url", "portfolio_url", "specific_observation", "industry_angle", "industry_name", "source_name", "industry", "verified_observation", "recommended_improvement"]);
 
 export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, template: ProspectEmailTemplate): string | null {
   const definition = PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.find((item) => item.id === key);
@@ -284,12 +285,12 @@ export function validateProspectEmailTemplate(key: ProspectEmailTemplateKey, tem
     for (const match of text.matchAll(/\{\{([^{}]+)\}\}/g)) {
       if (!PLACEHOLDERS.has(match[1].trim())) return "Unsupported variable: " + match[1].trim();
     }
-    if (/{{|}}/.test(text.replace(/\{\{(?:first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name)\}\}/g, ""))) {
+    if (/{{|}}/.test(text.replace(/\{\{(?:first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name|industry|verified_observation|recommended_improvement)\}\}/g, ""))) {
       return "Check incomplete or malformed template variables.";
     }
   }
   for (const token of definition.requiredTokens || []) {
-    if (!template.body.includes("{{" + token + "}}")) return "This template must include {{" + token + "}}.";
+    if (!template.body.includes("{{" + token + "}}") && !(token==="specific_observation" && template.body.includes("{{verified_observation}}"))) return "This template must include {{" + token + "}}.";
   }
   return null;
 }
@@ -366,9 +367,12 @@ export function renderProspectEmailTemplate(
     industry_angle: profile.angle,
     industry_name: String(context.industry || "service").trim().replace(/[\r\n{}]/g, " ").slice(0, 100) || "service",
     source_name: prospectSourceName(context.source_url),
+    industry: String(context.industry || "service").trim().replace(/[\r\n{}]/g, " ").slice(0,100) || "service",
+    verified_observation: context.specific_observation?.trim() || "{{verified_observation}}",
+    recommended_improvement: context.recommended_improvement?.trim() || "{{recommended_improvement}}",
     specific_observation: context.specific_observation || (key === "intro" && !template.body.includes("{{industry_angle}}") ? "I’m writing from Bennie Studio, which provides managed website services." : ""),
   };
-  const substitute = (text: string) => text.replace(/\{\{\s*(first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name)\s*\}\}/g,
+  const substitute = (text: string) => text.replace(/\{\{\s*(first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name|industry|verified_observation|recommended_improvement)\s*\}\}/g,
     (_match, token: string) => values[token] || "").split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean).join("\n\n");
   return { subject: substitute(template.subject), body_text: substitute(template.body) };
 }
