@@ -1,3 +1,4 @@
+import {NativeWordPressDelivery} from "./NativeWordPressDelivery";
 import {createCustomProjectAgreement,createBespokeProjectAgreement} from "../../lib/customProjectAgreement";
 import {packages as customPackages} from "../../lib/customWebsitePackages";
 import { SALES_PRODUCT_SLUGS, COMMERCIAL_PILOTS, verifiedProposalTerms, proposalMoney, proposalIsPaid, isSalesProduct } from "../../lib/commercialExecution";
@@ -219,6 +220,7 @@ export function ProposalsDeals() {
                 {native?.stage==="approved"&&agreement.balanceDue>0&&!native?.balance?.receipt&&<Button variant="outline" disabled={saving} onClick={()=>void customProjectAction(proposal,"checkout","balance")}>Prepare final balance</Button>}
                 {(nativeStages[native?.stage]||[]).map(next=><Button variant="outline" key={next} disabled={saving} onClick={()=>void customProjectAction(proposal,"advance",next)}>{next.replaceAll("_"," ")}</Button>)}
                 {native?.stage==="review"&&<p>Waiting for customer approval through the proposal link.</p>}</>}
+                <NativeWordPressDelivery key={proposal.id} proposal={proposal} onChanged={fetchData}/>
               </div>}{proposal.status==="Accepted" && !proposal.config?.customProjectAgreement && !proposalIsPaid(proposal.config) && <Button variant="outline" onClick={() => void createCheckout(proposal)} disabled={saving} className="rounded-xl"><CircleDollarSign className="mr-2 h-4 w-4" /> Create checkout</Button>}<Button variant="outline" size="icon" onClick={() => void copyLink(proposal)} className="rounded-xl" aria-label="Copy proposal link"><Copy className="h-4 w-4" /></Button><Button variant="ghost" size="icon" onClick={() => void remove(proposal.id)} className="rounded-xl text-rose-500" aria-label="Delete proposal"><Trash2 className="h-4 w-4" /></Button></div>
             </article>;
           })}</div>}
