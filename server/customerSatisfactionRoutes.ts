@@ -8,6 +8,7 @@ export function canRateTicket(ticket:any,userId:string){
  return Boolean(ticket&&ticket.user_id===userId&&["resolved","closed"].includes(ticket.status));
 }
 export function canRateNativeProject(row:any,secret:string,recipient:unknown){
+ if(!row)return false;
  const state=nativeProjectState(row,secret);
  return Boolean(state&&state.mode==="live"&&!state.hold&&["handed_over","closed"].includes(state.stage)&&state.recipient===normalizeEmail(recipient));
 }
