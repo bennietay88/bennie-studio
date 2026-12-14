@@ -421,3 +421,6 @@ export function AdminDashboardRoute(){
                     </DashboardLayout>
                   </ProtectedRoute>);
 }
+
+const BusinessOSRoutes=lazy(()=>import("../businessos/BusinessOSRoutes"));
+export function BusinessOSRoute(){return <ProtectedRoute allowedRoles={["super_admin"]}><BusinessOSRoutes/></ProtectedRoute>;}

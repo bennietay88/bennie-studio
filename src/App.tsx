@@ -55,6 +55,14 @@ const ComparisonGuidePage = lazy(loadComparisonGuidePage);
 const loadPublicMarketingPages = () => import("./components/PublicMarketingPages");
 const PublicMarketingPages = lazy(loadPublicMarketingPages);
 const PublicPortfolioPage = PublicMarketingPages;
+const loadUnifiedCommercial = () => import("./components/UnifiedCommercialPages");
+const loadNativePortfolioDemo = () => import("./portfolio-native/NativePortfolioDemo");
+const BusinessOSRoute=lazy(()=>import("./components/PrivateDashboardRoutes").then(m=>({default:m.BusinessOSRoute})));
+const NativePortfolioDemo=lazy(loadNativePortfolioDemo);
+const UnifiedPortfolio = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolio})));
+const UnifiedPortfolioStudy = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolioStudy})));
+const UnifiedPortfolioProject = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolioProject})));
+const CustomWebsiteServices = lazy(() => loadUnifiedCommercial().then(m => ({default:m.CustomWebsiteServices})));
 const loadStudioCaseStudyDetail = () => import("./components/StudioCaseStudyDetail");
 const StudioCaseStudyDetail = lazy(loadStudioCaseStudyDetail);
 const loadStudioShowcaseLivePreview = () => import("./components/StudioShowcasePreviewRouter");
@@ -120,6 +128,7 @@ function ScrollToTop() {
 }
 
 const PRIVATE_ROUTE_PREFIXES = [
+  "/businessos",
   "/admin",
   "/dashboard",
   "/login",
@@ -140,7 +149,7 @@ const PRIVATE_ROUTE_PREFIXES = [
 function RouteEnhancers() {
   const { pathname } = useLocation();
   const privateAppPrefixes = [
-    "/admin", "/dashboard", "/login", "/signup", "/forgot-password",
+    "/businessos", "/admin", "/dashboard", "/login", "/signup", "/forgot-password",
     "/reset-password", "/checkout", "/affiliate",
   ];
   if (pathname.startsWith("/design-lab/preview/")) return null;
@@ -328,6 +337,8 @@ const publicLoaders:Record<NonNullable<ReturnType<typeof publicRouteKind>>,()=>P
   "book":loadBookDemo,
   marketing:loadPublicMarketingPages,
   portfolio:loadPublicMarketingPages,
+  unified:loadUnifiedCommercial,
+  "portfolio-demo":loadNativePortfolioDemo,
 };
 function PublicNavigationPrefetch(){
   const {pathname}=useLocation();
@@ -394,10 +405,10 @@ function PublicRouteFallback(){
 function RouteRobotsMeta() {
   const { pathname } = useLocation();
   const privateRoute =
-    /^\/(admin|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile)(\/|$)/.test(pathname) ||
+    /^\/(admin|businessos|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile)(\/|$)/.test(pathname) ||
     /^\/(manage-call|proposal|preview\/(?:template|prospect)|w)(\/|$)/.test(pathname) ||
     /^\/affiliate\/(login|signup)(\/|$)/.test(pathname);
-  const illustrativePreview = /^\/case-studies\/showcase\/[^/]+\/preview(?:\/|$)/.test(pathname);
+  const illustrativePreview = /^\/case-studies\/showcase\/[^/]+\/preview(?:\/|$)/.test(pathname) || /^\/portfolio\/demo(?:\/|$)/.test(pathname);
   const host = window.location.hostname.toLowerCase();
   const isVercelPreview = host.endsWith(".vercel.app");
   const robots = privateRoute
@@ -642,7 +653,12 @@ export default function App() {
               <Route path="/website-subscription-service/:market" element={<Navigate to="/website-subscription-service" replace />} />
               <Route path="/managed-website-vs-diy" element={<ComparisonGuidePage kind="diy" />} />
               <Route path="/managed-website-vs-agency" element={<ComparisonGuidePage kind="agency" />} />
-              <Route path="/portfolio" element={<Navigate to="/examples" replace />} />
+              <Route path="/portfolio" element={<UnifiedPortfolio />} />
+              <Route path="/portfolio/client-work" element={<Navigate to="/portfolio" replace />} />
+              <Route path="/portfolio/studies/:slug" element={<UnifiedPortfolioStudy />} />
+              <Route path="/portfolio/project/:id" element={<UnifiedPortfolioProject />} />
+              <Route path="/portfolio/demo/:slug/:view?" element={<NativePortfolioDemo />} />
+              <Route path="/custom-websites" element={<CustomWebsiteServices />} />
               <Route path="/services" element={<PublicMarketingPages />} />
               <Route path="/about" element={<PublicMarketingPages />} />
               <Route path="/resources" element={<PublicMarketingPages />} />
@@ -719,6 +735,7 @@ export default function App() {
 
               <Route path="/dashboard/*" element={<CustomerDashboardRoute />} />
               <Route path="/admin/*" element={<AdminDashboardRoute />} />
+              <Route path="/businessos/*" element={<BusinessOSRoute />} />
 
               <Route path="*" element={<PublicNotFoundPage />} />
               </Routes>

@@ -120,10 +120,15 @@
   ],
   "routes": [
     {
-      "src": "^/(review|p|admin|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile|manage-call|proposal|w)(?:/.*)?$",
+      "src": "^/(review|p|admin|businessos|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile|manage-call|proposal|w)(?:/.*)?$",
       "headers": {
         "X-Robots-Tag": "noindex, nofollow"
       },
+      "continue": true
+    },
+    {
+      "src": "^/portfolio/demo(?:/.*)?$",
+      "headers": {"X-Robots-Tag": "noindex, follow"},
       "continue": true
     },
     {
@@ -159,6 +164,14 @@
     {
       "src": "^/resources/(plan-a-website-that-gets-results|website-elements-that-build-trust|website-copy-that-converts|measure-website-success|mobile-first-website-design|what-a-redesign-should-improve|website-launch-checklist|turn-more-visitors-into-customers|when-to-redesign-your-website)/?$",
       "dest": "/resources/$1/index.html"
+    },
+    {
+      "src": "^/(portfolio|custom-websites)/?$",
+      "dest": "/$1/index.html"
+    },
+    {
+      "src": "^/portfolio/studies/(renovation-consultation-funnel|professional-service-consultation-funnel|clinic-booking-funnel|form-and-field-architecture|ledgerline-advisory|solace-physiotherapy|citrine-neighbourhood-cafe|northstar-learning-academy|kinfolk-property-group|arcana-creative-agency|aurelia-skin-studio|harbor-law-partners|the-willow-house|forge-industrial-solutions|bloom-and-root-florist|peak-performance-studio|vaultcloud-saas|copperline-automotive|little-makers-lab|terra-landscape-works)/?$",
+      "dest": "/portfolio/studies/$1/index.html"
     },
     {
       "src": "^/portfolio/sample/dental/?$",

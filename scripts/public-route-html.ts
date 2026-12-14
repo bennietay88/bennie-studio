@@ -4,6 +4,7 @@ import { RESOURCE_ARTICLES } from "../src/content/resources";
 import { findOwnSalesSeoPage } from "../src/constants/ownSalesSeoPages";
 import { COMPARISON_GUIDES } from "../src/content/comparisonGuides";
 import { DEFAULT_PORTFOLIO_ITEMS } from "../src/lib/portfolioCatalog";
+import { WORK_SAMPLES } from "../src/lib/unifiedPortfolioStudies";
 import { portfolioSeoTitle, PERSONAL_PROFILE_SEO_TITLE, PERSONAL_PROFILE_SEO_DESCRIPTION, DENTAL_SAMPLE_SEO } from "../src/lib/publicSeoTitles";
 
 function escapeHtml(value: string) {
@@ -40,6 +41,10 @@ export function publicDocumentSummary(html: string, pathname: string) {
   let body = "";
   if (article) body = "<h1>" + escapeHtml(article.title) + "</h1>" + paragraph(article.excerpt) + paragraph(article.intro) + article.sections.map(item => section(item.heading,item.body)).join("") + '<p><a href="/resources">More website guides</a></p>';
   if (study) body = "<h1>" + escapeHtml(study.headline) + "</h1>" + paragraph("Illustrative website design concept by Bennie Studio, not a commissioned customer project.") + section("The business challenge",study.challenge) + section("Our design approach",study.approach) + section("Primary enquiry goal",study.goal) + "<h2>Website sections</h2><ul>" + study.sections.map(item => "<li>" + escapeHtml(item) + "</li>").join("") + '</ul><p><a href="/examples">Browse website examples</a></p>';
+  const importedStudy = WORK_SAMPLES.find(item => pathname === "/portfolio/studies/" + item.id);
+  if (importedStudy) body = "<h1>" + escapeHtml(importedStudy.title) + "</h1>" + paragraph("Independent concept study, not commissioned client work.") + paragraph(importedStudy.description) + section("The brief", importedStudy.challenge || "") + section("Design approach", importedStudy.approach || "") + '<p><a href="/portfolio">Browse portfolio</a> · <a href="/book-demo">Discuss a similar website</a></p>';
+  if (pathname === "/portfolio") body = "<h1>Explore our website work.</h1>" + paragraph("Independent design studies, not commissioned client work.") + WORK_SAMPLES.map(item => '<h2><a href="/portfolio/studies/' + escapeHtml(item.id) + '">' + escapeHtml(item.title) + "</a></h2>" + paragraph(item.description)).join("") + '<p><a href="/examples">Managed website examples</a></p>';
+  if (pathname === "/custom-websites") body = "<h1>A custom website built around your business.</h1>" + paragraph("Custom WordPress projects with an agreed scope and ownership handover.") + '<p><a href="/book-demo">Discuss your project</a> · <a href="/portfolio">Explore our portfolio</a> · <a href="/pricing">Compare managed plans</a></p>';
   if (pathname === "/resources") body = "<h1>Make better decisions about your website.</h1>" + RESOURCE_ARTICLES.map(item => '<h2><a href="/resources/' + escapeHtml(item.slug) + '">' + escapeHtml(item.title) + "</a></h2>" + paragraph(item.excerpt)).join("");
   if (pathname === "/design-lab") body = "<h1>One business brief. Three design directions.</h1>" + paragraph("Explore real renderer outputs across ten industries. These are illustrative concepts, not commissioned client projects or proof of commercial results.") + '<p><a href="/examples">Browse website examples</a> · <a href="/generate-preview">Request a free website preview</a></p>';
   const fallback = /<noscript\b[^>]*>([\s\S]*?)<\/noscript>/i;
@@ -112,6 +117,9 @@ export function publicRouteHtml(fetcher: typeof fetch = fetch): Plugin {
         const template = bundle["resources/index.html"];
         if (!template || template.type !== "asset") throw Error("Missing built resources entry");
         const pages = [
+          { path: "/portfolio", title: "Website Design Portfolio | Bennie Studio", description: "Explore independent website concepts and approved published work from Bennie Studio." },
+          { path: "/custom-websites", title: "Custom WordPress Websites | Bennie Studio", description: "Custom website projects, WordPress design, agreed scope and ownership handover." },
+          ...WORK_SAMPLES.map(item=>({path:"/portfolio/studies/"+item.id,title:portfolioSeoTitle(item.id,item.title),description:item.description})),
           DENTAL_SAMPLE_SEO,
           { path: "/design-lab", title: "Website Design Studies | Bennie Studio", description: publicAuditDescription("/design-lab", "") },
           { path: "/personal-profile", title: PERSONAL_PROFILE_SEO_TITLE, description: PERSONAL_PROFILE_SEO_DESCRIPTION },

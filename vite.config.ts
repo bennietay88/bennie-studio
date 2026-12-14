@@ -1,4 +1,5 @@
 import { publicRouteHtml } from "./scripts/public-route-html";
+import { unifiedPortfolioArtwork } from "./scripts/unified-portfolio-artwork";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
@@ -36,6 +37,7 @@ export default defineConfig(({ mode }) => {
           return path.resolve(__dirname, "src/lib/managedHelmet.tsx");
         },
       },
+      unifiedPortfolioArtwork(),
       publicRouteHtml(),
       react(),
       tailwindcss(),

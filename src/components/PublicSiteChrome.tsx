@@ -14,9 +14,9 @@ import { usePublishedPlatformCms } from "../lib/platformSiteCms";
 
 const publicNavItems = [
   { label: "Services", href: "/services" },
-  { label: "Website Examples", href: "/examples" },
+  { label: "Portfolio", href: "/portfolio" },
   { label: "Pricing", href: "/pricing" },
-  { label: "How it works", href: "/how-it-works" },
+  { label: "Custom Websites", href: "/custom-websites" },
   { label: "About", href: "/about" },
 ] as const;
 
@@ -39,7 +39,7 @@ const footerGroups = [
     { label: "About Bennie Studio", href: "/about" },
     { label: "Contact", href: "/contact" },
     { label: "Discuss your website", href: "/book-demo" },
-    { label: "One-time WordPress builds · SiteFoundry", href: "https://web.bennietay.com/#packages", external: true },
+    { label: "Custom WordPress websites", href: "/custom-websites" },
     { label: "Bennie Tay Insights", href: BENNIE_ECOSYSTEM_LINKS.find((link) => link.id === "main")?.url || "https://bennietay.com", external: true },
   ]],
   ["Legal", [

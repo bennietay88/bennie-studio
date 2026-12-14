@@ -1,3 +1,4 @@
+import { packages as customPackages } from "../lib/customWebsitePackages";
 import { COMMERCIAL_PILOTS, INDUSTRY_SOLUTIONS,isSalesProduct } from "../lib/commercialExecution";
 import React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -96,6 +97,8 @@ export default function BookDemo() {
   const saved = React.useMemo(readSavedContext, []);
   const requested=searchParams.get("product");
   const pilot=COMMERCIAL_PILOTS.find(p=>p.id===requested);
+  const customId=searchParams.get("package");
+  const customPackage=pilot?.id==="custom-wordpress"&&(customId==="landing"||customId==="corporate"||customId==="ecommerce")?customPackages[customId]:null;
   const solution=INDUSTRY_SOLUTIONS.find(p=>p.id===searchParams.get("solution"));
   const requestedProduct = pilot?.id|| (isSalesProduct(requested)?requested:solution?.product||(isSalesProduct(saved.recommendedProduct)?saved.recommendedProduct:"managed-website"));
   const isGrowthPartner = requestedProduct === "growth-partner";
@@ -184,7 +187,7 @@ export default function BookDemo() {
           industry: form.industry,
           country: form.market === "US" ? "INTL" : form.market,
           leadType: isGrowthPartner ? "growth_partner_consultation" : "managed_website_review",
-          formName: pilot?pilot.name+" interest":solution?solution.name+" consultation":isGrowthPartner ? "Growth Partner Consultation" : "Managed Website Review",
+          formName: pilot?(customPackage?.name||pilot.name)+" interest":solution?solution.name+" consultation":isGrowthPartner ? "Growth Partner Consultation" : "Managed Website Review",
           sourcePage: "/book-demo",
           previewId: saved.previewId,
           market: form.market === "US" ? "INTL" : form.market,
@@ -203,6 +206,7 @@ export default function BookDemo() {
             requestFollowUp ? "No available calendar slot; personal follow-up requested, not a confirmed booking." : `Preferred slot (awaiting confirmation): ${form.selectedSlot}`,
             `Market: ${REVENUE_MARKETS[form.market].label}`,
             pilot?"Pilot interest: "+pilot.name+" — availability and individual quotation subject to approval.":null,
+            customPackage?"Requested WordPress package: "+customPackage.name+" (reference "+customPackage.displayPrice+"); final quotation required.":null,
             solution?"Industry solution: "+solution.name:null,
             saved.location ? `Location: ${saved.location}` : null,
             saved.service ? `Primary service: ${saved.service}` : null,
@@ -283,7 +287,7 @@ export default function BookDemo() {
               
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#1741ed]">Start with a conversation · Bennie Studio</p>
                <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-[1.08] tracking-tight text-[#15191f] sm:text-5xl">
-                {pilot? "Discuss "+pilot.name+".":solution?solution.name:isGrowthPartner ? "Plan the next stage of your website growth." : "Get clarity on your website, scope and costs."}
+                {pilot? "Discuss "+(customPackage?.name||pilot.name)+".":solution?solution.name:isGrowthPartner ? "Plan the next stage of your website growth." : "Get clarity on your website, scope and costs."}
               </h1>
               <p className="mt-6 max-w-2xl text-lg font-semibold leading-8 text-[#526071]">
                 {isGrowthPartner ? "Bring your current website, traffic sources, enquiry baseline and growth priorities. We’ll scope conversion work, landing pages, local SEO expansion, experiments, implementation priorities and commercial fit." : "Tell us a little about your business and website needs. We’ll discuss the scope, what we can manage for you, and the costs before you decide. No payment and no account are required to enquire."}

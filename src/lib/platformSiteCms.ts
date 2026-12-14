@@ -97,7 +97,7 @@ export const DEFAULT_PLATFORM_CMS: PlatformSiteCms = {
     groups: [
       { title: "Explore", links: [{ label: "Website Services", href: "/services" }, { label: "Website Examples", href: "/case-studies" }, { label: "Pricing", href: "/pricing" }, { label: "How it works", href: "/how-it-works" }] },
       { title: "Resources", links: [{ label: "Insights", href: "/resources" }, { label: "Website Review", href: "/website-audit" }, { label: "Design Directions", href: "/templates" }, { label: "Try a Website Direction", href: "/generate-preview" }] },
-      { title: "Company", links: [{ label: "About Bennie Studio", href: "/about" }, { label: "Contact", href: "/contact" }, { label: "Discuss your website", href: "/book-demo" }, { label: "One-time WordPress builds · SiteFoundry", href: "https://web.bennietay.com/#packages", external: true }, { label: "Bennie Tay Insights", href: "https://bennietay.com", external: true }] },
+      { title: "Company", links: [{ label: "About Bennie Studio", href: "/about" }, { label: "Contact", href: "/contact" }, { label: "Discuss your website", href: "/book-demo" }, { label: "Custom WordPress websites", href: "/custom-websites" }, { label: "Bennie Tay Insights", href: "https://bennietay.com", external: true }] },
       { title: "Legal", links: [{ label: "Privacy Policy", href: "/privacy" }, { label: "Cookie Policy", href: "/cookie-policy" }, { label: "Terms of Service", href: "/terms" }] },
     ],
   },
