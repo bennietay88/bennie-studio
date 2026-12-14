@@ -1,3 +1,4 @@
+import {isProjectOfferId,projectOffers} from "../lib/customProjectOffers";
 import { packages as customPackages, customProjectQuoteInterest } from "../lib/customWebsitePackages";
 import { COMMERCIAL_PILOTS, INDUSTRY_SOLUTIONS,isSalesProduct } from "../lib/commercialExecution";
 import React from "react";
@@ -98,6 +99,7 @@ export default function BookDemo() {
   const requested=searchParams.get("product");
   const pilot=COMMERCIAL_PILOTS.find(p=>p.id===requested);
   const customId=searchParams.get("package");
+  const customOffer=pilot?.id==="custom-wordpress"&&isProjectOfferId(customId)?projectOffers[customId]:null;
   const customPackage=pilot?.id==="custom-wordpress"&&(customId==="landing"||customId==="corporate"||customId==="ecommerce")?customPackages[customId]:null;
   const solution=INDUSTRY_SOLUTIONS.find(p=>p.id===searchParams.get("solution"));
   const requestedProduct = pilot?.id|| (isSalesProduct(requested)?requested:solution?.product||(isSalesProduct(saved.recommendedProduct)?saved.recommendedProduct:"managed-website"));
@@ -191,7 +193,7 @@ export default function BookDemo() {
           industry: form.industry,
           country: form.market === "US" ? "INTL" : form.market,
           leadType: isGrowthPartner ? "growth_partner_consultation" : "managed_website_review",
-          formName: pilot?(customPackage?.name||pilot.name)+" interest":solution?solution.name+" consultation":isGrowthPartner ? "Growth Partner Consultation" : "Managed Website Review",
+          formName: pilot?(customOffer?.name||customPackage?.name||pilot.name)+" interest":solution?solution.name+" consultation":isGrowthPartner ? "Growth Partner Consultation" : "Managed Website Review",
           sourcePage: "/book-demo",
           previewId: saved.previewId,
           market: form.market === "US" ? "INTL" : form.market,
@@ -199,7 +201,7 @@ export default function BookDemo() {
           landingPage: saved.attribution?.landingPage || saved.attribution?.sourcePage,
           service: saved.service,
           selectedProduct: requestedProduct,
-          customPackage: customPackage?.id,
+          customPackage: customOffer?.id||customPackage?.id,
           customPaymentPlan: customQuoteReference?.paymentPlan,
           acquisitionSource: searchParams.get("source")==="portfolio"?"portfolio":pilot?.id==="custom-wordpress"?"custom-websites":undefined,
           campaign: saved.campaign,
@@ -213,7 +215,7 @@ export default function BookDemo() {
             requestFollowUp ? "No available calendar slot; personal follow-up requested, not a confirmed booking." : `Preferred slot (awaiting confirmation): ${form.selectedSlot}`,
             `Market: ${REVENUE_MARKETS[form.market].label}`,
             pilot?"Pilot interest: "+pilot.name+" — availability and individual quotation subject to approval.":null,
-            customPackage?"Requested WordPress package: "+customPackage.name+" (reference "+customPackage.displayPrice+"); final quotation required.":null,
+            customOffer?"Requested custom project: "+customOffer.name+" (from "+customOffer.displayPrice+"); final quotation required.":customPackage?"Requested WordPress package: "+customPackage.name+" (reference "+customPackage.displayPrice+"); final quotation required.":null,
             solution?"Industry solution: "+solution.name:null,
             saved.location ? `Location: ${saved.location}` : null,
             saved.service ? `Primary service: ${saved.service}` : null,
@@ -294,7 +296,7 @@ export default function BookDemo() {
               
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#1741ed]">Start with a conversation · Bennie Studio</p>
                <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-[1.08] tracking-tight text-[#15191f] sm:text-5xl">
-                {pilot? "Discuss "+(customPackage?.name||pilot.name)+".":solution?solution.name:isGrowthPartner ? "Plan the next stage of your website growth." : "Get clarity on your website, scope and costs."}
+                {pilot? "Discuss "+(customOffer?.name||customPackage?.name||pilot.name)+".":solution?solution.name:isGrowthPartner ? "Plan the next stage of your website growth." : "Get clarity on your website, scope and costs."}
               </h1>
               <p className="mt-6 max-w-2xl text-lg font-semibold leading-8 text-[#526071]">
                 {isGrowthPartner ? "Bring your current website, traffic sources, enquiry baseline and growth priorities. We’ll scope conversion work, landing pages, local SEO expansion, experiments, implementation priorities and commercial fit." : "Tell us a little about your business and website needs. We’ll discuss the scope, what we can manage for you, and the costs before you decide. No payment and no account are required to enquire."}
@@ -344,7 +346,7 @@ export default function BookDemo() {
                     <Field icon={Phone} label="WhatsApp / phone (optional)" id="call-phone"><Input id="call-phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="Optional" className="h-12 rounded-xl border-[#E2E8F0] bg-white text-slate-950" /></Field>
                   </div>
                   <Field icon={Globe2} label="Business location" id="call-market"><select id="call-market" value={form.market} onChange={(e) => update("market", e.target.value as RevenueMarket)} className="h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-slate-950">{Object.entries(REVENUE_MARKETS).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}</select></Field>
-                  {customPackage && form.market === "MY" && <Field icon={Globe2} label="Payment preference (optional)" id="custom-payment-plan">
+                  {customOffer&&form.market==="MY"&&<p className="text-sm text-slate-600">Starting budget: {customOffer.displayPrice}. Final scope, price and payment terms will be quoted after consultation.</p>}{customPackage && form.market === "MY" && <Field icon={Globe2} label="Payment preference (optional)" id="custom-payment-plan">
                     <select id="custom-payment-plan" value={customPaymentPlan} onChange={e => setCustomPaymentPlan(e.target.value === "deposit" || e.target.value === "full" ? e.target.value : "")} className="h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-slate-950">
                       <option value="">Discuss with Bennie Studio</option><option value="deposit">50% deposit, balance after approval</option><option value="full">Full payment</option>
                     </select>
