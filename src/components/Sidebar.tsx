@@ -156,6 +156,7 @@ export function Sidebar({
             { to: "/admin/daily_operations", icon: CalendarIcon, label: "Daily Operations" },
             { to: "/admin/crm", icon: Users, label: "Unified CRM" },
             { to: "/admin/prospect_explorer", icon: Users, label: "Prospect Outreach" },
+            { to: "/admin/inbound_leads", icon: Inbox, label: "Inbound Enquiries" },
             { to: "/admin/overdue_followups", icon: CalendarIcon, label: "Prospect Follow-ups" },
             { to: "/businessos", icon: Rocket, label: "Business Growth OS" },
             { to: "/admin/website_reviews", icon: Globe, label: "Website Reviews", moduleId: "website_reviews" },
