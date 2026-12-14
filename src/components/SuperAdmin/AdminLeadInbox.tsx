@@ -25,6 +25,9 @@ type AdminLead = {
   lastFollowUpAt?: string;
   lossReason?: string;
   createdAt: string;
+  isReviewRequest: boolean;
+  reviewDelivery: string;
+  firstResponseAt: string;
 };
 
 const LEAD_STATUSES = ["new", "contacted", "qualified", "meeting", "proposal", "won", "lost"] as const;
@@ -45,13 +48,16 @@ const mapLead = (lead: any): AdminLead => ({
   lastFollowUpAt: lead.last_follow_up_at || "",
   lossReason: lead.raw_fields?.lossReason || "",
   createdAt: lead.created_at || new Date().toISOString(),
+  isReviewRequest: lead.raw_fields?.leadType==="website_audit" || String(lead.source_page||lead.raw_fields?.sourcePage||"").includes("website-audit"),
+  reviewDelivery: String(lead.raw_fields?.auditDeliveryStatus||"unknown"),
+  firstResponseAt: lead.first_response_at || "",
 });
 
 export function AdminLeadInbox() {
   const [leads, setLeads] = useState<AdminLead[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get("filter") === "overdue" ? "overdue" : "all");
+  const [status, setStatus] = useState(() => ["overdue","reviews"].includes(new URLSearchParams(window.location.search).get("filter")||"") ? new URLSearchParams(window.location.search).get("filter")! : "all");
   const focusedLeadId = new URLSearchParams(window.location.search).get("lead");
   const [savingLeadId, setSavingLeadId] = useState("");
   const [deletingLeadId, setDeletingLeadId] = useState("");
@@ -93,13 +99,13 @@ export function AdminLeadInbox() {
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return leads.filter((lead) => {
-      const matchesStatus = status === "all" || (status === "overdue" ? Boolean(lead.nextFollowUpAt && new Date(lead.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost"].includes(lead.status)) : lead.status === status);
+      const matchesStatus = status === "reviews" ? lead.isReviewRequest : status === "all" || (status === "overdue" ? Boolean(lead.nextFollowUpAt && new Date(lead.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost"].includes(lead.status)) : lead.status === status);
       const matchesSearch = !query || [lead.name, lead.email, lead.phone, lead.businessName, lead.websiteUrl]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
       return matchesStatus && matchesSearch && (!focusedLeadId || lead.id === focusedLeadId);
     }).sort((a, b) => {
-      const risk = (item: AdminLead) => item.nextFollowUpAt && new Date(item.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost"].includes(item.status) ? 2 : item.status === "new" ? 1 : 0;
+      const risk = (item: AdminLead) => item.isReviewRequest && item.reviewDelivery!=="sent" ? 4 : item.isReviewRequest && !item.firstResponseAt ? 3 : item.nextFollowUpAt && new Date(item.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost"].includes(item.status) ? 2 : item.status === "new" ? 1 : 0;
       return risk(b) - risk(a) || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     });
   }, [leads, search, status, focusedLeadId]);
@@ -239,6 +245,7 @@ export function AdminLeadInbox() {
               <select aria-label="Filter leads by status" value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 dark:bg-slate-900 dark:text-slate-200">
                 <option value="all">All statuses</option>
                 <option value="overdue">Overdue follow-ups</option>
+                <option value="reviews">Website review requests</option>
                 {LEAD_STATUSES.map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}
               </select>
             </div>
@@ -259,6 +266,7 @@ export function AdminLeadInbox() {
                       <div className="flex flex-wrap items-center gap-2"><h2 className="truncate font-black text-slate-950 dark:text-white">{lead.businessName || lead.name}</h2>{lead.status === "new" && <Badge className="border-0 bg-indigo-50 text-indigo-700">New</Badge>}
                         {lead.nextFollowUpAt && new Date(lead.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost"].includes(lead.status) && <Badge className="border-0 bg-rose-100 text-rose-800">Overdue {Math.max(0, Math.floor((Date.now() - new Date(lead.nextFollowUpAt).getTime()) / 86_400_000))}d</Badge>}
                         {lead.status === "new" && Date.now() - new Date(lead.createdAt).getTime() >= 7 * 86_400_000 && <Badge className="border-0 bg-amber-100 text-amber-900">Unanswered {Math.floor((Date.now() - new Date(lead.createdAt).getTime()) / 86_400_000)}d</Badge>}</div>
+                      {lead.isReviewRequest && <div className="mt-2 flex flex-wrap gap-2"><Badge variant="outline">Website review request</Badge><Badge className={lead.reviewDelivery==="sent"?"bg-emerald-100 text-emerald-800":"bg-amber-100 text-amber-900"}>{lead.reviewDelivery==="sent"?"Report submission recorded":"Report email not confirmed"}</Badge><Badge variant="outline">{lead.firstResponseAt?"Personal response logged":"Personal response needed"}</Badge></div>}
                       {lead.businessName && <p className="mt-1 text-xs font-semibold text-slate-500">Contact: {lead.name}</p>}
                       <p className="mt-1 text-xs text-slate-400">{formatDistanceToNow(new Date(lead.createdAt), { addSuffix: true })} · {lead.source}</p>
                       <p className="mt-2 text-xs font-semibold text-slate-600">Next: {lead.nextAction?.trim() || (lead.status === "new" ? "Respond to enquiry and record first contact" : "Review and set next action")}</p>
