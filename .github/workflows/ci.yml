@@ -377,6 +377,9 @@ jobs:
           for file in supabase/rollout/custom_project_economics.sql supabase/rollout/tests/custom_project_economics_assertions.sql; do
             psql -h 127.0.0.1 -U postgres -d custom_delivery_satisfaction_test -v ON_ERROR_STOP=1 -f "$file"
           done
+          for file in supabase/rollout/custom_website_production_engine.sql supabase/rollout/tests/custom_website_production_engine_assertions.sql; do
+            psql -h 127.0.0.1 -U postgres -d custom_delivery_satisfaction_test -v ON_ERROR_STOP=1 -f "$file"
+          done
 
   production-access-smoke:
     # Read-only production access check after full CI, with no credentials.
