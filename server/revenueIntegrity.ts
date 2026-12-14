@@ -13,7 +13,7 @@ export async function completeRevenueRows<T extends {id:string}>(build:(count:bo
    if(!Number.isSafeInteger(page.count)||page.count<0||page.count>maxRows)throw Error("REVENUE_COUNT_UNAVAILABLE_OR_LIMIT");
    expected=page.count;
   }
-  if(!Array.isArray(page.data))throw Error("REVENUE_ROWS_UNAVAILABLE");
+  if(expected===undefined||!Array.isArray(page.data))throw Error("REVENUE_ROWS_UNAVAILABLE");
   if(page.data.length===0&&data.length<expected)throw Error("REVENUE_SCAN_CHANGED");
   for(const row of page.data){
    if(!row.id||ids.has(row.id))throw Error("REVENUE_SCAN_CHANGED");
