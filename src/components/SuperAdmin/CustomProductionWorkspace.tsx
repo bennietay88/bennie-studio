@@ -1,3 +1,4 @@
+import {ProductionPreview} from "../ProductionPreview";
 import React from "react";
 import {supabase} from "../../lib/supabase";
 import {Button} from "../ui/button";
@@ -18,12 +19,6 @@ function parseBrief(form:BriefForm){
 }
 async function headers(){const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw Error("Sign in again.");return {Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"};}
 function downloadBlob(blob:Blob,name:string){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-export function ProductionPreview({pages}:{pages:Preview[]}){
- const [page,setPage]=React.useState("home"),[mobile,setMobile]=React.useState(false);
- const current=pages.find(x=>x.slug===page)||pages[0];
- if(!current)return null;
- return <div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><label className="text-xs">Page <select className="rounded border p-2" value={current.slug} onChange={e=>setPage(e.target.value)}>{pages.map(p=><option value={p.slug} key={p.slug}>{p.title}</option>)}</select></label><Button size="sm" variant="outline" aria-pressed={mobile} onClick={()=>setMobile(v=>!v)}>{mobile?"Switch to desktop":"Switch to mobile"}</Button></div><iframe title={"Website draft — "+current.title} sandbox="" referrerPolicy="no-referrer" srcDoc={current.html} className="mx-auto block rounded border bg-white" style={{height:560,width:mobile?"min(100%,375px)":"100%"}}/><p className="text-xs text-slate-500">Static preview of this generated revision. Page switching is above; WordPress navigation, plugins and integrations must be tested after installation.</p></div>;
-}
 export function CustomProductionWorkspace({proposal,lead}:{proposal:any;lead?:any}){
  const [open,setOpen]=React.useState(false),[loaded,setLoaded]=React.useState(false),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(""),[status,setStatus]=React.useState(""),[form,setForm]=React.useState(()=>defaultBrief(proposal,lead)),[planText,setPlanText]=React.useState(""),[pages,setPages]=React.useState<Preview[]>([]),[qa,setQa]=React.useState<any>(null),[build,setBuild]=React.useState<any>(null),[feedback,setFeedback]=React.useState<any[]>([]),[history,setHistory]=React.useState<any[]>([]),[canDraft,setCanDraft]=React.useState(false),[note,setNote]=React.useState(""),[minutes,setMinutes]=React.useState<ProductionMinutes>(emptyProductionMinutes),[timeVersion,setTimeVersion]=React.useState(0),[timeEvidence,setTimeEvidence]=React.useState(""),[timerStage,setTimerStage]=React.useState<typeof STAGES[number]>("build"),[timer,setTimer]=React.useState<{stage:typeof STAGES[number];started:number}|null>(null),[scope,setScope]=React.useState("");
  const base="/api/admin/custom-projects/"+encodeURIComponent(proposal.id)+"/production";
