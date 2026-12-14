@@ -1,3 +1,4 @@
+import {LOCAL_AUTO_VERSION,autoFollowUpCopy,autoCopyHash} from "./localCampaignPolicy.js";
 import {EVIDENCE_PACK_VERSION} from "../src/lib/evidenceReplyTemplates.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
@@ -211,6 +212,7 @@ export async function runSalesDelivery(input: {
   messageIds?: string[];
   scope?: "all"|"prospects"|"non-prospects";
   stopOnSharedProviderFailure?: boolean;
+  automaticFollowUpGuard?: (message:Row)=>Promise<{decision:"send"|"defer"|"cancel";reason:string;threadId?:string}>;
 }) {
   const { db, send } = input;
   const now = (input.now || new Date()).toISOString();
@@ -220,6 +222,7 @@ export async function runSalesDelivery(input: {
   const due = (query: any) => {
     let result = query.in("status", ["approved", "queued"]).eq("direction", "outbound")
       .eq("channel", "email").lte("scheduled_at", now);
+    if(input.automaticFollowUpGuard)result=result.contains("provider_payload",{localAutoFollowUp:true}).is("enrollment_id",null);
     if(input.scope==="prospects")result=result.not("prospect_id","is",null).is("lead_id",null);
     if(input.scope==="non-prospects")result=result.or("prospect_id.is.null,lead_id.not.is.null");
     if (input.messageIds?.length) result = result.in("id", input.messageIds);
@@ -234,6 +237,8 @@ export async function runSalesDelivery(input: {
     .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at)).slice(0, limit);
   const result = { processed: candidates.length, sent: 0, suppressed: 0, failed: 0, deliveryBlocked: 0, deferred: 0 };
   for (const candidate of candidates) {
+    if(candidate.provider_payload?.localAutoFollowUp===true&&!input.automaticFollowUpGuard)continue;
+    if(input.automaticFollowUpGuard&&candidate.provider_payload?.localAutoFollowUp!==true)continue;
     // UPDATE + returned row is the claim. An unsuccessful claim must never send.
     const { data: message } = checked(await db.from("sales_messages").update({ status: "sending", attempted_at: now, updated_at: now })
       .eq("id", candidate.id).in("status", ["approved", "queued"]).select("*").maybeSingle());
@@ -244,7 +249,7 @@ export async function runSalesDelivery(input: {
     try {
       // Direct prospect follow-ups are manual-only. Never let a legacy queued
       // message (or an approved draft) be dispatched by the scheduled worker.
-      if (message.provider_payload?.directProspectFollowUp) {
+      if (message.provider_payload?.directProspectFollowUp && !(input.automaticFollowUpGuard&&message.provider_payload?.localAutoFollowUp===true)) {
         await release({ status: "draft", error: "Manual review and send required; automatic follow-ups are disabled." });
         result.deferred++;
         continue;
@@ -265,7 +270,7 @@ export async function runSalesDelivery(input: {
         const table = message.prospect_id ? "prospects" : "leads";
         const id = message.prospect_id || message.lead_id;
         const { data: contact } = checked(await db.from(table).select("*").eq("id", id).maybeSingle());
-        if (!contact || contact.outreach_exhausted_at || [contact.status, contact.outreach_status].some((state) =>
+        if (!contact || contact.deleted_at || contact.archived_at || (input.automaticFollowUpGuard&&normalizeSalesEmail(contact.contact_email)!==email) || contact.outreach_exhausted_at || [contact.status, contact.outreach_status].some((state) =>
           ["won", "lost", "closed", "converted", "paid", "unsubscribed", "replied", "call_booked"].includes(String(state || "").toLowerCase()))) {
           await release({ status: "cancelled", error: "Contact is closed or unavailable" });
           result.deferred++;
@@ -322,6 +327,7 @@ export async function runSalesDelivery(input: {
           }
           // Prepare stage-specific copy at the moment of delivery: a later saved
           // concept/review replaces the portfolio fallback without inventing audit findings.
+          if(message.provider_payload?.localAutoFollowUp!==true){
           const directPolicy=message.provider_payload?.outreachPolicy;
           const required=requiredFollowUpAssetKind(directPolicy,stage as 1|2|3);
           const asset=required?await verifiedStageAsset(db,contact,required,new Date(now).getTime()):directPolicy===REVIEW_FIRST_POLICY?null:resolveProspectFollowUpAsset(contact);
@@ -338,6 +344,7 @@ export async function runSalesDelivery(input: {
             ...message.provider_payload, reviewAssetKind: asset?.kind || (stage === 1 && directPolicy!==REVIEW_FIRST_POLICY ? "portfolio" : null),
             reviewAssetUrl: asset?.url || (stage === 1 && directPolicy!==REVIEW_FIRST_POLICY ? BENNIE_STUDIO_PORTFOLIO_URL : null),
           } });
+          }
         }
       }
       if (message.enrollment_id) {
@@ -418,6 +425,15 @@ export async function runSalesDelivery(input: {
         await release({status:"draft",error:"Complete unresolved template fields before approving delivery."});
         result.deliveryBlocked++;
         continue;
+      }
+      if(input.automaticFollowUpGuard){
+        const gate=await input.automaticFollowUpGuard(message);
+        if(gate.decision!=="send"||!gate.threadId){
+          await release({status:gate.decision==="cancel"?"cancelled":candidate.status,error:gate.reason});result.deferred++;
+          if(gate.decision==="defer")break;
+          continue;
+        }
+        message.provider_payload={...message.provider_payload,localThreadId:gate.threadId};
       }
       let receipt: { id: string; provider?: string; mailbox?: string; fromAddress?: string; replyToAddress?: string; templateVersion?: string; campaignId?: string };
       try {
@@ -788,6 +804,7 @@ export async function sendDirectProspectOutreach(
     requestId: string;
     actorId: string;
     expectedRecipient?: string;
+    localAutoPolicyId?: string;
     deliver: (message: Row) => Promise<{ id: string }>;
   },
   now: string,
@@ -968,6 +985,7 @@ export async function sendDirectProspectOutreach(
     const savedOffsets=firstMessage.provider_payload?.outreachOffsets;
     const offsets=configuredOutreachOffsets(policy,savedOffsets);
     const gaps=outreachGaps(policy,savedOffsets);
+    const automatic=Boolean(input.localAutoPolicyId && evidencePackActive && policy===PREVIEW_LED_POLICY && gaps.length===2 && firstMessage.provider_name==="resend" && firstMessage.provider_accepted_at && !salesEmailPermissionBlockReason(contact,new Date(now)) && !input.experimentId);
     const stages = offsets.map((day, i) => ({
       day,
       delayHours: gaps[i]*24,
@@ -975,13 +993,14 @@ export async function sendDirectProspectOutreach(
     }));
     for (let i = 0; i < stages.length; i++) {
       const stage = stages[i];
+      const auto=automatic?autoFollowUpCopy((i+1) as 1|2,String(firstMessage.subject||"Website enquiry")):null;
       const followUpKey = "direct-prospect-follow-up:" + input.requestId + ":" + (i + 1);
       const { error } = await db.from("sales_messages").upsert({
         id: salesRecordId(followUpKey), idempotency_key: followUpKey,
         prospect_id: contact.id, direction: "outbound", channel: "email",
         recipient: normalizeSalesEmail(contact.contact_email),
-        subject: stage.subject.slice(0, 500), body_text: stage.body_text,
-        status: "draft",
+        subject: (auto?.subject||stage.subject).slice(0, 500), body_text: auto?.body_text||stage.body_text,
+        status: automatic&&i===0?"queued":"draft",
         scheduled_at: new Date(startMs + stage.day * 86_400_000).toISOString(),
         provider_payload: {
           directProspectFollowUp: true,
@@ -992,13 +1011,14 @@ export async function sendDirectProspectOutreach(
           ...(policy===REVIEW_FIRST_POLICY||Array.isArray(savedOffsets)?{outreachOffsets:[...offsets]}:{}),
           delayHours: stage.delayHours, reviewUrl: reviewUrl || null,
           reviewAssetKind: i === 0 ? asset?.kind || "portfolio" : null,
-          autoSendEligible: false, awaitingPriorStage: i > 0,
+          autoSendEligible: automatic, awaitingPriorStage: i > 0,
+          ...(auto?{localAutoFollowUp:true,localAutoVersion:LOCAL_AUTO_VERSION,localAutoPolicyId:input.localAutoPolicyId,approvedCopyHash:autoCopyHash(auto.subject,auto.body_text),templateFamily:LOCAL_AUTO_VERSION+":"+String(i+1),templateRevision:auto.revision}:{}),
         }, updated_at: now,
       }, { onConflict: "idempotency_key", ignoreDuplicates: true });
       if (error) throw error;
     }
     return { scheduledAt: new Date(startMs + offsets[0] * 86_400_000).toISOString(),
-      status: "draft", stages: gaps.length };
+      status: automatic?"queued":"draft", stages: gaps.length };
   };
   const { data: prior } = checked(
     await db

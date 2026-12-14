@@ -1,3 +1,4 @@
+import {readLocalCampaignPolicy} from "./localCampaignPolicy.js";
 import {createHash} from "node:crypto";
 import {z} from "zod";
 import type {SupabaseClient} from "@supabase/supabase-js";
@@ -77,7 +78,9 @@ export async function processLocalOutreach(db:Db,deliver:Deliver,limit=5,env:Nod
    const {data:profile,error:profileError}=await db.from("profiles").select("role,status,staff_permissions").eq("id",job.actor_id).maybeSingle();
    if(profileError||!canManageSalesOperations(profile))throw Error("SALES_ACCESS_REQUIRED");
    if(input.recipientEvidence&&profile?.role!=="super_admin")throw Error("OUTREACH_EXTERNAL_EVIDENCE_FORBIDDEN");
-   const outcome=await sendDirectProspectOutreach(db,{...input,expectedRecipient:job.recipient,deliver:async message=>{
+   const policy=await readLocalCampaignPolicy(db);
+   const localAutoPolicyId=policy?.state==="active"&&Date.parse(job.created_at)>=Date.parse(policy.activatedAt)?policy.id:undefined;
+   const outcome=await sendDirectProspectOutreach(db,{...input,localAutoPolicyId,expectedRecipient:job.recipient,deliver:async message=>{
     if(await salesExecutionMode(db,env)!=="local")throw Error("LOCAL_EXECUTION_NOT_ENABLED");
     const {data:current,error:contactError}=await db.from("prospects").select("contact_email,deleted_at,archived_at,marketing_consent,consent_timestamp,outreach_status,status").eq("id",job.prospect_id).maybeSingle();
     if(contactError||!current||current.deleted_at||current.archived_at||normalizeSalesEmail(current.contact_email)!==job.recipient||normalizeSalesEmail(message.recipient)!==job.recipient)throw Error("LOCAL_RECIPIENT_CHANGED");
