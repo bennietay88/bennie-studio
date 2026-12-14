@@ -370,6 +370,10 @@ jobs:
           for file in supabase/rollout/tests/native_project_guard_fixture.sql supabase/rollout/native_project_guard.sql supabase/rollout/tests/native_project_guard_assertions.sql; do
             psql -h 127.0.0.1 -U postgres -d native_project_guard_test -v ON_ERROR_STOP=1 -f "$file"
           done
+          createdb -h 127.0.0.1 -U postgres custom_delivery_satisfaction_test
+          for file in supabase/rollout/tests/custom_delivery_satisfaction_fixture.sql supabase/rollout/custom_delivery_and_satisfaction.sql supabase/rollout/tests/custom_delivery_satisfaction_assertions.sql; do
+            psql -h 127.0.0.1 -U postgres -d custom_delivery_satisfaction_test -v ON_ERROR_STOP=1 -f "$file"
+          done
 
   production-access-smoke:
     # Read-only production access check after full CI, with no credentials.
