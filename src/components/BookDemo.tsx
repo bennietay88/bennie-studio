@@ -1,4 +1,4 @@
-import { packages as customPackages } from "../lib/customWebsitePackages";
+import { packages as customPackages, customProjectQuoteInterest } from "../lib/customWebsitePackages";
 import { COMMERCIAL_PILOTS, INDUSTRY_SOLUTIONS,isSalesProduct } from "../lib/commercialExecution";
 import React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -129,6 +129,10 @@ export default function BookDemo() {
     investment: "",
   });
 
+  const [customPaymentPlan, setCustomPaymentPlan] = React.useState<"" | "deposit" | "full">("");
+  const customQuoteReference = customProjectQuoteInterest({selectedProduct:requestedProduct, market:form.market, customPackage:customPackage?.id, customPaymentPlan});
+  const customMoney = (minor:number) => new Intl.NumberFormat("en-MY",{style:"currency",currency:"MYR",maximumFractionDigits:2}).format(minor/100);
+
   const loadAvailability = React.useCallback(() => {
     setAvailabilityError("");
     fetch("/api/public/call-availability", { cache: "no-store" }).then(async (response) => {
@@ -191,11 +195,12 @@ export default function BookDemo() {
           sourcePage: "/book-demo",
           previewId: saved.previewId,
           market: form.market === "US" ? "INTL" : form.market,
-          currency: "USD",
+          currency: requestedProduct === "custom-wordpress" && form.market === "MY" ? "MYR" : "USD",
           landingPage: saved.attribution?.landingPage || saved.attribution?.sourcePage,
           service: saved.service,
           selectedProduct: requestedProduct,
           customPackage: customPackage?.id,
+          customPaymentPlan: customQuoteReference?.paymentPlan,
           acquisitionSource: searchParams.get("source")==="portfolio"?"portfolio":pilot?.id==="custom-wordpress"?"custom-websites":undefined,
           campaign: saved.campaign,
           utmSource: saved.attribution?.utmSource,
@@ -339,6 +344,12 @@ export default function BookDemo() {
                     <Field icon={Phone} label="WhatsApp / phone (optional)" id="call-phone"><Input id="call-phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="Optional" className="h-12 rounded-xl border-[#E2E8F0] bg-white text-slate-950" /></Field>
                   </div>
                   <Field icon={Globe2} label="Business location" id="call-market"><select id="call-market" value={form.market} onChange={(e) => update("market", e.target.value as RevenueMarket)} className="h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-slate-950">{Object.entries(REVENUE_MARKETS).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}</select></Field>
+                  {customPackage && form.market === "MY" && <Field icon={Globe2} label="Payment preference (optional)" id="custom-payment-plan">
+                    <select id="custom-payment-plan" value={customPaymentPlan} onChange={e => setCustomPaymentPlan(e.target.value === "deposit" || e.target.value === "full" ? e.target.value : "")} className="h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-slate-950">
+                      <option value="">Discuss with Bennie Studio</option><option value="deposit">50% deposit, balance after approval</option><option value="full">Full payment</option>
+                    </select>
+                    {customQuoteReference && <p role="status" className="mt-2 text-sm text-[#475569]">Reference total {customMoney(customQuoteReference.totalPayable)} · Initial {customMoney(customQuoteReference.initialPaymentAmount)} · Balance {customMoney(customQuoteReference.balanceDue)}. Final written quote required. No payment is collected here.</p>}
+                  </Field>}
                   <Field icon={MessageSquare} label="What would you like your website to do? (optional)" id="call-message"><Textarea id="call-message" value={form.message} onChange={(e) => update("message", e.target.value)} placeholder="For example: explain our services clearly and help customers ask for a quote" className="min-h-24 rounded-xl border-[#E2E8F0] bg-white text-slate-950" /></Field>
                   <details className="group rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-4">
                     <summary className="cursor-pointer list-item text-sm font-semibold text-[#475569] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
