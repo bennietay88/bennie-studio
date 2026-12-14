@@ -1,0 +1,11 @@
+import React from "react";
+import {Button} from "../ui/button";
+import {supabase} from "../../lib/supabase";
+type Metrics={savedBuilds:number;projectsWithBuilds:number;revisionFeedback:number;projectsWithTime:number;completeTimeSamples:number;averageCompleteHours:number|null;stageBreakdown:{stage:string;samples:number;average_minutes:number|null}[]};
+export function CustomProductionMetrics(){
+ const [data,setData]=React.useState<Metrics|null>(null),[busy,setBusy]=React.useState(false),[error,setError]=React.useState("");
+ const load=async()=>{setBusy(true);setError("");try{const {data:{session}}=await supabase.auth.getSession();if(!session)throw Error("Sign in again.");const r=await fetch("/api/admin/custom-production/metrics",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});const p=await r.json();if(!r.ok)throw Error(p.error||"Metrics unavailable");setData(p);}catch(e:any){setData(null);setError(e.message);}finally{setBusy(false);}};
+ return <details className="space-y-3 rounded-xl border p-4"><summary className="cursor-pointer font-semibold">Custom website production performance</summary><p className="text-sm text-slate-500">Actual saved build and staff-time records, not projected savings. Only complete seven-stage time records contribute to the average; recording time is not proof of customer handover.</p><Button variant="outline" size="sm" disabled={busy} onClick={()=>void load()}>{busy?"Loading…":"Load production metrics"}</Button>{error&&<p role="alert" className="text-sm text-rose-600">{error}</p>}
+ {data&&<><div className="grid gap-2 sm:grid-cols-3">{[["Projects with saved builds",data.projectsWithBuilds],["Saved build revisions",data.savedBuilds],["Customer feedback records",data.revisionFeedback],["Projects with time records",data.projectsWithTime],["Complete time samples",data.completeTimeSamples],["Average complete recorded hours",data.averageCompleteHours??"No complete sample"]].map(([k,v])=><div className="rounded border p-3" key={k}><p className="text-xs text-slate-500">{k}</p><p className="font-semibold text-lg">{v}</p></div>)}</div><div className="space-y-1 text-sm">{data.stageBreakdown.map(s=><p key={s.stage}>{s.stage}: {s.average_minutes===null?"Not recorded":s.average_minutes+" min average"} · {s.samples} samples</p>)}</div></>}
+ </details>;
+}
