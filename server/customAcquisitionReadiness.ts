@@ -10,6 +10,10 @@ export function customAcquisitionMetrics(leads:any[],prospects:any[],proposals:a
  qualifiedProspects:prospects.filter(p=>["tier_a","tier_b"].includes(p.qualification_category)).length,
  websiteEvidenceRecorded:prospects.filter(p=>Boolean(p.website_verified_at)).length,
  eligibilityReviewRecorded:prospects.filter(p=>Boolean(p.contact_eligibility_reviewed_at)).length,
+ unclassifiedProspects:prospects.filter(p=>!["tier_a","tier_b","tier_c"].includes(p.qualification_category)).length,
+ missingWebsiteEvidence:prospects.filter(p=>!p.website_verified_at).length,
+ missingContactReview:prospects.filter(p=>!p.contact_eligibility_reviewed_at).length,
+ qualifiedMissingReview:prospects.filter(p=>["tier_a","tier_b"].includes(p.qualification_category)&&(!p.website_verified_at||!p.contact_eligibility_reviewed_at)).length,
  activeProspects:prospects.length};
 }
 export function nativeConfigurationReadiness(env:NodeJS.ProcessEnv=process.env,guard:boolean|null=null,vaultKeyReady=false){
