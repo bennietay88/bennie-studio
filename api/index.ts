@@ -1,3 +1,4 @@
+import {salesExecutionMode} from "../server/localOutreachQueue.js";
 import { registerPortableConfigRoutes } from "../server/portableConfigBackup.js";
 import { registerDeploymentProfileRoutes } from "../server/deploymentProfileRoutes.js";
 import { registerIntegrationSecretRoutes, resolveIntegrationSecret } from "../server/runtimeIntegrationSecrets.js";
@@ -1235,7 +1236,8 @@ async function startServer() {
   };
 
 
-  const processDueSalesMessages = (limit = 40, messageIds?: string[]) => runSalesDelivery({
+  const processDueSalesMessages = async (limit = 40, messageIds?: string[]) => runSalesDelivery({
+    scope: (await salesExecutionMode(supabaseAdmin))==="local"?"non-prospects":"all",
     db: supabaseAdmin,
     limit,
     messageIds,
