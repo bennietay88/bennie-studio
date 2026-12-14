@@ -38,4 +38,20 @@ Bennie Studio$body$)
 where s.id='c4a71282-cc29-44de-b4f5-ae2ea14c067b' and s.status='draft' and s.settings->>'studioPermissionNurture'='true'
 on conflict (sequence_id,step_order) do nothing;
 
+-- Append-only owner work log, distinct from CRM outcomes and revenue evidence.
+create table if not exists public.studio_daily_work_log (
+ id uuid primary key default gen_random_uuid(),
+ day date not null,
+ action_key text not null check (char_length(action_key) between 1 and 100),
+ outcome text not null check (outcome in ('completed','blocked','reviewed')),
+ note text not null check (char_length(note) between 10 and 700),
+ actor_id uuid not null,
+ recorded_at timestamptz not null default now(),
+ constraint studio_daily_work_day check (day=(recorded_at at time zone 'Asia/Kuala_Lumpur')::date)
+);
+alter table public.studio_daily_work_log enable row level security;
+revoke all on table public.studio_daily_work_log from public,anon,authenticated,service_role;
+grant select,insert on table public.studio_daily_work_log to service_role;
+create index if not exists studio_daily_work_log_day_idx on public.studio_daily_work_log(day,recorded_at desc,id desc);
+
 commit;
