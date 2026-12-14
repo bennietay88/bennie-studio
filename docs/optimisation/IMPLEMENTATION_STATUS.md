@@ -1,5 +1,13 @@
 # Architecture V2 implementation tracker
 
+## Commercial acceptance and resilience follow-up (2026-12-14)
+
+- P0: PR #105 merged as `89fe3980e60cc74ebaaf6957f27424a9206ef6a8`; original corrected head CI and Native WordPress integration passed (49254656284, 49254656177). Applied reviewed premium production design rollout to canonical project; checked RLS, denied anon/authenticated SELECT and RPC EXECUTE, service-only RPC and empty metrics. Live provider acceptance remains unverified.
+- P1: existing production workspace now drafts missing public information/asset requests and explicit Online Store catalogue, shipping, payment and fulfilment requirements; no customer email is sent. Added fixture guard requiring separate exact hosted Supabase ref and confirmation of isolated app target; known production URLs are rejected. New tests cover intake and isolation. No new hosting or WooCommerce provisioning implementation.
+- P2: read-only production counts: 1494 active prospects, 0 Tier A/B, 5 unanswered new leads, 1344 overdue open tasks (open/pending/todo status filter), 0 proposals/orders/finance transactions/builds. Acquisition metrics now show unclassified and evidence gaps. Regression added; no prospect classification or sending permissions modified.
+- P3: credential-free public health, homepage, pricing and login checks on a proposed two-hour GitHub schedule with bounded request/job times. GitHub failure status is not verified notification delivery. Security advisor reported 66 INFO no-policy RLS tables (review private service-only intent individually), 6 WARN authenticated security-definer prospect routines with existing role checks, and leaked-password protection warning. Do not revoke required staff access blindly; isolated actor/tenant acceptance, backup restore drill, alert delivery and Auth configuration remain gates. No recovery drill claimed.
+- Verification for this follow-up: tests and workflow added, fresh branch CI/preview and first scheduled check pending; do not describe as deployed before verification.
+
 ## Premium production design checkpoint (2026-12-14)
 
 - Integration: PR #105 bridges the approved design packs, design director, composition/ranking and structural QA into the Super Admin custom production workspace, server production routes, preview/theme CSS and private production metrics. Reusable recipes preserve project content and match repeated section kinds by occurrence.
