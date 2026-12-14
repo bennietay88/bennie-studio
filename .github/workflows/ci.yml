@@ -133,6 +133,12 @@ jobs:
         run: |
           set -o pipefail
           env VITE_SUPABASE_URL=https://e2e.supabase.co VITE_SUPABASE_ANON_KEY=e2e-anon-key npm run build 2>&1 | tee /tmp/bennie-ci-build.log
+      - name: Build isolated local outreach frontend with non-production fixture config
+        if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
+        run: |
+          set -o pipefail
+          env LOCAL_WORKER_PROJECT_REF=aaaaaaaaaaaaaaaaaaaa VITE_SUPABASE_URL=https://aaaaaaaaaaaaaaaaaaaa.supabase.co VITE_SUPABASE_ANON_KEY=sb_publishable_fixture node node_modules/vite/bin/vite.js build --config vite.local-outreach.config.ts 2>&1 | tee /tmp/bennie-ci-local-outreach-build.log
+          test -f dist-local-outreach/local-outreach.html
       - name: Refresh architecture inventory on full verification
         if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
         run: |
