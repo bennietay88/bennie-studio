@@ -8,7 +8,7 @@ This is the local browser app, not a second business database.
 5. Double-click the launcher again. It installs dependencies locally if needed, builds the frontend, starts the loopback server and opens your browser at http://127.0.0.1:4317. Sign in with the existing active owner account.
 6. Keep the launcher window open. Stop it with Ctrl+C or close it when you finish.
 
-IMPORTANT: local sending requires PR #111 to pass verification, the queue SQL to be applied, the hosted routing release deployed, and local mode explicitly activated. Starting the app does not activate local mode or send email. See docs/LOCAL_OUTREACH_WORKER.md for the controlled cutover.
+IMPORTANT: Use the default shared routing mode for both hosted and local direct sends; no manual mode switch. With owner-authorized automatic setup requested, the local worker checks the configured reply route and may send one internal verification message. Only the local machine executes automatic prospect follow-ups after successful verification. Keep it running. If reply routing is unavailable, no automatic follow-up will be sent. See docs/LOCAL_OUTREACH_WORKER.md.
 
 The folder is portable across trusted computers with Node.js 26 installed. On another computer configure the private worker.env again. Dependencies are reinstalled if the platform/architecture changes. Do not copy node_modules between operating systems. This source package is not a signed native executable or a self-contained runtime. Internet access is required for first install and to access Supabase and the existing email provider.
 
