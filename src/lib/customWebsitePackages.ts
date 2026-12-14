@@ -88,3 +88,14 @@ export function recommendCommercialOffer(input: Parameters<typeof recommendPacka
  if(selected==="shopify"||selected==="brand"||selected==="growth"||selected==="online-store")return selected;
  return recommendPackage(input);
 }
+
+/** Non-binding lead intake reference. Accepted quotes and settlements must use a
+ * server-side immutable agreement, not a current catalogue or a client total. */
+export function customProjectQuoteInterest(input: { selectedProduct?: unknown; market?: unknown; customPackage?: unknown; customPaymentPlan?: unknown }) {
+  if (input.selectedProduct !== "custom-wordpress" || input.market !== "MY") return null;
+  const packageId = input.customPackage;
+  if (packageId !== "landing" && packageId !== "corporate" && packageId !== "ecommerce") return null;
+  const plan = input.customPaymentPlan;
+  if (plan !== "full" && plan !== "deposit") return null;
+  return { packageId, paymentPlan: plan, currency: "MYR" as const, nonBinding: true as const, ...paymentQuote(packageId, plan) };
+}
