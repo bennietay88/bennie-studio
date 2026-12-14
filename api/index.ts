@@ -23,6 +23,7 @@ import { registerOtcWaiverRoutes } from "../server/otcWaiverRoutes.js";
 import { registerAdminContractRoutes } from "../server/adminContractRoutes.js";
 import { proposalExpired, proposalCharge, quoteSignature, approvedPilot, proposalCanShare, proposalPaymentMatches, nextPilotStage } from "../server/commercialProposal.js";
 import { registerProposalRoutes } from "../server/proposalRoutes.js";
+import {registerNativeProjectRoutes} from "../server/nativeCustomProjectRoutes.js";
 import { registerCustomDomainResolveRoutes } from "../server/customDomainResolveRoutes.js";
 import { choosePrimaryWebsite } from "../src/lib/primaryWebsite.js";
 import { registerWebsiteAddonRoutes } from "../server/websiteAddonRoutes.js";
@@ -1815,6 +1816,7 @@ async function startServer() {
 
   registerAdminLeadReadRoutes({ app, authenticate, rateLimit, getClientIp, getProfileForUser, canManageLeadInbox, supabaseAdmin, UUID_SCHEMA, validateBody, handleAccessError });
 
+  registerNativeProjectRoutes({app,supabaseAdmin,authenticate,superAdminOnly,rateLimit,previewClaimSecret,getPilotRelease,publicAppUrl,uuidSchema:UUID_SCHEMA,emailSchema:EMAIL_SCHEMA,insertFinanceTransaction});
   registerProposalRoutes({
     app,
     supabaseAdmin,
