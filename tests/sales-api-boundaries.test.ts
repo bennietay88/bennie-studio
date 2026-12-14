@@ -22,9 +22,14 @@ test("sales API rejects unauthorized callers and malformed privileged actions", 
   let leadReads = 0;
   let catalogueReads = 0;
   let writes = 0;
+  let quotaWrites = 0;
+  const unexpectedWrites:string[]=[];
   const database = createServer((req, res) => {
     res.setHeader("Content-Type", "application/json");
-    if (req.method !== "GET") writes++;
+    // The two authenticated growth calls legitimately consume an abuse quota.
+    // Exclude only that exact RPC from domain-write checks, not arbitrary POSTs.
+    if(req.method==="POST" && req.url==="/rest/v1/rpc/bs_consume_abuse_quota"){quotaWrites++;return res.end(JSON.stringify([1,1,60000]));}
+    if (req.method !== "GET" && req.method !== "HEAD"){writes++;unexpectedWrites.push(req.method+" "+req.url);}
     if (req.url?.startsWith("/auth/v1/user")) return res.end(JSON.stringify({ id, email: "fixture@example.test" }));
     if (req.url?.startsWith("/rest/v1/profiles")) return res.end(JSON.stringify({ id, role, status, staff_permissions: ["sales"] }));
     if (req.url?.startsWith("/rest/v1/leads")) leadReads++;
@@ -50,7 +55,7 @@ test("sales API rejects unauthorized callers and malformed privileged actions", 
   child.stderr.on("data", (chunk) => { output += chunk; });
   const base = `http://127.0.0.1:${port}`;
   const paths = [
-    ["POST", "/api/admin/prospects/import"], ["POST", `/api/admin/prospects/${id}/convert`], ["POST", `/api/admin/prospects/${id}/outreach`],
+    ["POST", "/api/admin/growth/refresh-scores"], ["POST", "/api/admin/prospects/import"], ["POST", `/api/admin/prospects/${id}/convert`], ["POST", `/api/admin/prospects/${id}/outreach`],
     ["POST", "/api/admin/sales-preview-intake"], ["POST", "/api/admin/sales-preview-site"],
     ["POST", "/api/admin/sales-automation/enroll"], ["POST", "/api/admin/sales-automation/run"],
     ["POST", `/api/admin/sales-automation/messages/${id}/approve`], ["PATCH", `/api/admin/sales-automation/bookings/${id}`],
@@ -69,22 +74,29 @@ test("sales API rejects unauthorized callers and malformed privileged actions", 
       const customer = await fetch(base + route, { method, headers: { "Content-Type": "application/json", Authorization: "Bearer fixture-user" }, body: "{}" });
       assert.equal(customer.status, 403, `Customer role: ${route}`);
     }
+    assert.equal((await fetch(`${base}/api/admin/growth/snapshot`)).status, 401);
+    assert.equal((await fetch(`${base}/api/admin/growth/snapshot`, {headers:{Authorization:"Bearer fixture-user"}})).status, 403);
     assert.equal((await fetch(`${base}/api/cron/sales-automation`)).status, 401);
     role = "super_admin";
     for (const [method, route] of paths.filter(([, route]) => !route.endsWith("/run") && !route.startsWith("/api/admin/businesses/"))) {
       const response = await fetch(base + route, { method, headers: { "Content-Type": "application/json", Authorization: "Bearer fixture-admin" }, body: JSON.stringify({ csv: 'name,email\nExample,invalid', bodyText: "" }) });
       assert.equal(response.status, 400, `Invalid action: ${route}`);
     }
+    const snapshot = await fetch(`${base}/api/admin/growth/snapshot`, {headers:{Authorization:"Bearer fixture-admin"}});
+    assert.equal(snapshot.status,200);
+    assert.equal((await snapshot.json()).partial,true, "Missing exact counts must stay unavailable");
     const worker = await fetch(`${base}/api/cron/sales-automation`, { headers: { Authorization: "Bearer fixture-cron-secret" } });
     assert.equal(worker.status, 200);
     assert.equal((await worker.json()).sent, 0);
-    assert.equal(writes, 0, "No database writes or outbound messages during boundary checks");
+    assert.equal(quotaWrites,2,"Only authorised rate-limited growth requests consume quota");
+    assert.equal(writes, 0, "No domain mutations or outbound messages: "+unexpectedWrites.join(", "));
 
+    const leadReadsBeforeSuspended = leadReads;
     role = "platform_staff";
     status = "suspended";
     const suspendedStaff = await fetch(`${base}/api/admin/leads`, { headers: { Authorization: "Bearer fixture-staff" } });
     assert.equal(suspendedStaff.status, 403, "Suspended sales staff are denied");
-    assert.equal(leadReads, 0, "Suspended sales staff are denied before lead reads");
+    assert.equal(leadReads, leadReadsBeforeSuspended, "Suspended sales staff are denied before lead reads");
 
     role = "super_admin";
     status = "pending";

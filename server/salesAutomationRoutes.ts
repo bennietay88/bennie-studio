@@ -9,6 +9,7 @@ import { manualRecipientEvidenceSchema } from "../src/lib/manualRecipientEvidenc
 import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES, REVIEW_FIRST_POLICY, REVIEW_FIRST_OFFSETS, validReviewFirstOffsets } from "../src/lib/previewLedOutreach.js";
 import { PROSPECT_TEMPLATE_KEYS, validateProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.js";
 import type { ProspectEmailTemplateKey, ProspectEmailOverrides } from "../src/lib/prospectOutreachTemplates.js";
+import { studioGrowthSnapshot,refreshStudioProspectScores } from "./studioGrowth.js";
 import { processDueFunnelWorkflowRuns } from "../server/funnelAutomation.js";
 import { processFunnelTriggerQueue } from "../server/funnelTriggerQueue.js";
 type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean};
@@ -322,9 +323,20 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       }));
 
       const completedHealth = healthResults.filter(Boolean);
+      // Independent of delivery/payment execution; no discovery spend or emails.
+      let growth:unknown={status:"unavailable"};
+      try {
+        const scoring=await refreshStudioProspectScores(supabaseAdmin);
+        const snapshot=await studioGrowthSnapshot(supabaseAdmin);
+        growth={status:scoring.failed||snapshot.partial?"partial":"completed",scoring,generatedAt:snapshot.generatedAt};
+        structuredLog("info","studio_growth_daily",{scoring,counts:snapshot.counts,generatedAt:snapshot.generatedAt,partial:snapshot.partial});
+      } catch {
+        structuredLog("warn","studio_growth_daily_unavailable",{});
+      }
       return res.json({
         success: true,
         ...sales,
+        growth,
         funnelWorkflowRuns: funnelRuns.length,
         funnelTriggerQueue: funnelQueue,
         websiteHealthChecks: {
