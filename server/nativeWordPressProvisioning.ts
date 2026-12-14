@@ -19,12 +19,21 @@ function encryptSnapshot(snapshot:any,key:string){
  const encrypted=Buffer.concat([cipher.update(raw,"utf8"),cipher.final()]);
  return {recovery_encrypted:["v1",iv.toString("base64"),cipher.getAuthTag().toString("base64"),encrypted.toString("base64")].join("."),recovery_sha256:createHash("sha256").update(raw).digest("hex")};
 }
+/** Existing deployment keys take precedence; Vault is a stable production-only
+ * fallback. Never expose or log the result. Preview cannot borrow production key. */
+export async function resolveNativeWordPressRecoveryKey(db:any,env:NodeJS.ProcessEnv=process.env):Promise<string|undefined>{
+ const fallback=env.WORDPRESS_RECOVERY_ENCRYPTION_KEY?.trim();
+ if(fallback)return /^[A-Za-z0-9+/]{43}=$/.test(fallback)&&Buffer.from(fallback,"base64").length===32?fallback:undefined;
+ if(env.VERCEL_ENV!=="production")return undefined;
+ try{const {data,error}=await db.rpc("get_native_wordpress_recovery_key");if(!error&&typeof data==="string"&&/^[A-Za-z0-9+/]{43}=$/.test(data)&&Buffer.from(data,"base64").length===32)return data;}catch{}
+ return undefined;
+}
 export async function provisionApprovedWordPress(d:Dependencies,input:any){
  const artifact=parseWordPressArtifact(d.artifact);
  if(!artifact||input?.confirm!==true||input?.isolated!==true||typeof input.username!=="string"||typeof input.applicationPassword!=="string"||!input.username.trim()||!input.applicationPassword.trim()||input.username.length>200||input.applicationPassword.length>200||input.username.includes(":"))return fail("WP_DESTINATION_CONFIRMATION_REQUIRED");
  const host=assertPublicHttpsTarget(new URL(artifact.siteUrl));
  approvedWordPressZip(artifact,input.themeZipBase64);
- const key=d.encryptionKey||process.env.WORDPRESS_RECOVERY_ENCRYPTION_KEY||"";
+ const key=d.encryptionKey||await resolveNativeWordPressRecoveryKey(d.db)||"";
  if(Buffer.from(key,"base64").length!==32)return fail("WP_RECOVERY_KEY_REQUIRED");
  const request=d.request||wordpressHttp;
  const auth="Basic "+Buffer.from(input.username.trim()+":"+input.applicationPassword.trim()).toString("base64");
