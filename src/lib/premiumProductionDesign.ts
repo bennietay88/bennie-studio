@@ -68,7 +68,7 @@ export function premiumQuality(plan:ProductionPlan){
  const home=plan.pages[0].sections;
  const cardWall=home.filter(s=>s.kind==="cards"&&["cards","image_grid","media_cards","bento"].includes(s.layout||"cards")).length/home.length>.45;
  const requiredChecks=q.checks.filter(c=>["headline_length","proof_integrity","placeholders","seo","navigation"].includes(c.key)&&!c.pass);
- return {score:q.score,checks:q.checks.filter(c=>["headline_length","rhythm","anti_ai_copy","anti_card_wall","variant_direction","alignment_variety","proof_integrity","placeholders","seo","navigation"].includes(c.key)),metrics:q.metrics,fingerprint:premiumFingerprint(plan),blockers:[...requiredChecks.map(c=>c.note),...(clichés?["Rewrite generic AI or internal agency copy."]:[]),...(cardWall?["Too much of the homepage is repetitive card grids. Change the composition."]:[]),...(!plan.art?["Choose a reviewed premium design direction."]:[])],warnings:q.checks.filter(c=>!c.pass&&c.severity!=="high").map(c=>c.note)};
+ return {score:q.score,checks:q.checks.filter(c=>["headline_length","rhythm","anti_ai_copy","anti_card_wall","variant_direction","alignment_variety","proof_integrity","placeholders","seo","navigation"].includes(c.key)),metrics:q.metrics,fingerprint:premiumFingerprint(plan),blockers:[...requiredChecks.map(c=>c.note),...(clichés?["Rewrite generic AI or internal agency copy."]:[]),...(cardWall?["Too much of the homepage is repetitive card grids. Change the composition."]:[]),...(!plan.art?["Choose a reviewed premium design direction."]:[]),...(plan.art&&visible.some(s=>!s.layout)?["Assign an approved composition to each section before packaging."]:[])],warnings:q.checks.filter(c=>!c.pass&&c.severity!=="high").map(c=>c.note)};
 }
 export function premiumConcepts(brief:ProductionBrief,base:ProductionPlan,creative?:DesignDirection){
  const ids=recommendProductionPacks(brief);
@@ -85,13 +85,14 @@ export function structuralSimilarity(a:string,b:string){
 }
 export function makeProductionPreset(plan:ProductionPlan){
  if(!plan.art)throw Error("Premium direction required");
- return {version:1 as const,packId:plan.art.packId,packVersion:plan.art.packVersion,sections:plan.pages[0].sections.map(s=>({kind:s.kind,layout:s.layout||""}))};
+ const {rationale,reviewNotes,...direction}=plan.art.direction;
+ return {version:1 as const,packId:plan.art.packId,packVersion:plan.art.packVersion,direction,sections:plan.pages[0].sections.map(s=>({kind:s.kind,layout:s.layout||""}))};
 }
-export const ProductionPresetSchema=z.object({version:z.literal(1),packId:z.enum(packIds),packVersion:z.string(),sections:z.array(z.object({kind:z.enum(["hero","cards","text","image","faq","contact"]),layout:z.string().max(80)}).strict()).min(1).max(12)}).strict();
+export const ProductionPresetSchema=z.object({version:z.literal(1),packId:z.enum(packIds),packVersion:z.string(),direction:DesignDirectionSchema.omit({rationale:true,reviewNotes:true}).optional(),sections:z.array(z.object({kind:z.enum(["hero","cards","text","image","faq","contact"]),layout:z.string().max(80)}).strict()).min(1).max(12)}).strict();
 export function applyProductionPreset(plan:ProductionPlan,value:unknown){
  const preset=ProductionPresetSchema.parse(value);
  if(DESIGN_PACKS[preset.packId].version!==preset.packVersion)throw Error("Preset requires review against updated pack");
- const next=applyProductionArt(plan,preset.packId);
+ const next=applyProductionArt(plan,preset.packId,preset.direction?parseDesignDirection({...preset.direction,rationale:["Approved reusable composition"],reviewNotes:["Review against the new customer brief."]}):undefined);
  const rank=(s:Section)=>{const i=preset.sections.findIndex(x=>x.kind===s.kind);return s.kind==="hero"?-1:i<0?100:i;};
  next.pages[0].sections=next.pages[0].sections.map(s=>{const v=preset.sections.find(x=>x.kind===s.kind)?.layout;return v&&isProductionVariant(s.kind,v)?{...s,layout:v}:s;}).sort((a,b)=>rank(a)-rank(b));
  return next;
