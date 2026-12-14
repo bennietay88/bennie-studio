@@ -1,3 +1,4 @@
+import {studioGrowthSnapshot,refreshStudioProspectScores} from "./studioGrowth.js";
 import {customAcquisitionMetrics,nativeConfigurationReadiness} from "./customAcquisitionReadiness.js";
 import {createHash} from "node:crypto";
 import {completeRevenueRows,exactRevenueCount,missingResponseLeads,replyReviewCounts} from "./revenueIntegrity.js";
@@ -26,6 +27,17 @@ export function registerAdminRevenueHealthRoutes({
   supabaseAdmin,
   structuredLog,
 }: Dependencies) {
+  app.get("/api/admin/growth/snapshot",authenticate,superAdminOnly,rateLimit({windowMs:60000,max:12,keyPrefix:"studio-growth-snapshot",key:req=>req.user?.id||getClientIp(req)}),async(_req:any,res:any)=>{
+    res.setHeader("Cache-Control","no-store");
+    try{return res.json(await studioGrowthSnapshot(supabaseAdmin));}
+    catch{return res.status(503).json({error:"Growth reporting unavailable"});}
+  });
+  app.post("/api/admin/growth/refresh-scores",authenticate,superAdminOnly,rateLimit({windowMs:3600000,max:3,keyPrefix:"studio-growth-scores",key:req=>req.user?.id||getClientIp(req)}),async(req:any,res:any)=>{
+    res.setHeader("Cache-Control","no-store");
+    if(req.body?.confirm!==true)return res.status(400).json({error:"Confirm bounded evidence-based score refresh"});
+    try{return res.json(await refreshStudioProspectScores(supabaseAdmin));}
+    catch{return res.status(503).json({error:"Score refresh unavailable; no new evidence or permission was created"});}
+  });
   // CRM-wide overdue task queue. Uses the identical open/due predicate as the
   // revenue-health headline, with exact count and pagination (not an arbitrary
   // latest-prospects-only subset). Read-only; never edits or sends on click.
