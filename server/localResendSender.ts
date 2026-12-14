@@ -1,0 +1,44 @@
+import {createHash} from "node:crypto";
+import {Resend} from "resend";
+import type {SupabaseClient} from "@supabase/supabase-js";
+import {managedEmailConfig} from "./environmentManager.js";
+import {classifyResendSendError} from "./emailProviders.js";
+import {isSalesSuppressed,normalizeSalesEmail} from "./salesOperations.js";
+import {salesExecutionMode} from "./localOutreachQueue.js";
+const escapeHtml=(value:unknown)=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
+export function createLocalResendSender(db:SupabaseClient,appUrl:string,env:NodeJS.ProcessEnv=process.env){
+ let cache:{client:Resend;from:string;replyTo:string|undefined;expires:number}|undefined;
+ async function configuration(){
+  if(cache&&cache.expires>Date.now())return cache;
+  const [{data,error},{data:settings,error:settingsError}]=await Promise.all([
+   db.rpc("get_resend_provider_credentials_for_purpose",{p_purpose:"sales"}),
+   db.from("settings").select("content").eq("id","platform").maybeSingle()
+  ]);
+  if(error||settingsError)throw Error("RESEND_CONFIG_ERROR");
+  const portal=Array.isArray(data)?data[0]:null;
+  const key=String(portal?.api_key||env.RESEND_API_KEY||"").trim();
+  const from=String(portal?.from_address||await managedEmailConfig(db,"RESEND_FROM_EMAIL")||env.RESEND_FROM_EMAIL||settings?.content?.emailFrom||"").trim();
+  const replyTo=(await managedEmailConfig(db,"SALES_REPLY_TO"))||env.SALES_REPLY_TO||settings?.content?.supportEmail||undefined;
+  if(!key.startsWith("re_")||key.includes("TODO")||!from)throw Error("RESEND_CONFIG_ERROR");
+  cache={client:new Resend(key),from,replyTo,expires:Date.now()+15000};
+  return cache;
+ }
+ async function send(message:Record<string,any>){
+  if(await salesExecutionMode(db,env)!=="local")throw Error("LOCAL_EXECUTION_NOT_ENABLED");
+  const target=normalizeSalesEmail(message.recipient);
+  if(!target||await isSalesSuppressed(db,target))throw Error("CONTACT_SUPPRESSED");
+  if(!message.id||!message.unsubscribe_token||!message.idempotency_key)throw Error("LOCAL_MESSAGE_INCOMPLETE");
+  if(message.provider_payload?.directSend&&!message.reply_to_message_id&&message.provider_payload?.manualProspectEmail!==true&&message.provider_payload?.recipientPermissionVerified!==true)throw Error("CONTACT_PERMISSION_NOT_VERIFIED");
+  const provider=await configuration();
+  const unsubscribeUrl=appUrl+"/api/public/unsubscribe/"+encodeURIComponent(message.unsubscribe_token);
+  const html='<div style="font-family:Arial,sans-serif;line-height:1.65;color:#172033">'+escapeHtml(message.body_text).replace(/\n/g,"<br>")+'<p style="margin-top:24px;font-size:12px;color:#64748b"><a href="'+unsubscribeUrl+'">Stop receiving these emails</a></p></div>';
+  const {data,error}=await provider.client.emails.send({from:provider.from,to:target,subject:message.subject||"A note from Bennie Studio",html,text:message.body_text+"\n\nStop receiving these emails: "+unsubscribeUrl,replyTo:provider.replyTo,headers:{"List-Unsubscribe":"<"+unsubscribeUrl+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"},tags:[{name:"sales_message_id",value:message.id}]},{idempotencyKey:message.idempotency_key});
+  if(error){
+   const kind=classifyResendSendError(error);
+   throw Error(kind.category==="quota"||kind.category==="throttled"?"EMAIL_RATE_LIMITED":kind.category==="authentication"?"RESEND_AUTH_REJECTED":kind.category==="sender"?"RESEND_SENDER_REJECTED":kind.category==="recipient"?"EMAIL_RECIPIENT_REJECTED":"EMAIL_DELIVERY_FAILED");
+  }
+  if(!data?.id)throw Error("EMAIL_DELIVERY_FAILED");
+  return {id:data.id,provider:"resend",mailbox:provider.from,fromAddress:provider.from,replyToAddress:provider.replyTo,templateVersion:createHash("sha256").update((message.subject||"")+"\n"+(message.body_text||"")).digest("hex"),campaignId:message.campaign_id||message.provider_payload?.campaignId||undefined};
+ }
+ return {send,check:async()=>{await configuration();return {configured:true};}};
+}
