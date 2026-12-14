@@ -222,7 +222,7 @@ export function SalesAutomation() {
         <Metric icon={Clock3} label="Open actions" value={openTasks.length} note="Real follow-ups and preparation" />
       </div>
 
-      <Tabs defaultValue={new URLSearchParams(window.location.search).get("tab") === "templates" ? "templates" : "today"}>
+      <Tabs defaultValue={new URLSearchParams(window.location.search).get("tab") === "completion" ? "completion" : new URLSearchParams(window.location.search).get("tab") === "templates" ? "templates" : "today"}>
         <TabsList className="h-auto flex-wrap rounded-2xl bg-slate-100 p-1"><TabsTrigger value="today" className="rounded-xl">Today {todayActionCount > 0 && <Badge className="ml-2 border-none bg-indigo-600 text-white">{todayActionCount}</Badge>}</TabsTrigger><TabsTrigger value="control" className="rounded-xl">Sequences</TabsTrigger><TabsTrigger value="templates" className="rounded-xl">Email templates</TabsTrigger><TabsTrigger value="queue" className="rounded-xl">Approval queue</TabsTrigger><TabsTrigger value="calls" className="rounded-xl">Calls & follow-ups</TabsTrigger><TabsTrigger value="insights" className="rounded-xl">Sales learning</TabsTrigger><TabsTrigger value="completion" className="rounded-xl">Outreach intelligence</TabsTrigger></TabsList>
 
         <TabsContent value="today" className="mt-6 space-y-6">
