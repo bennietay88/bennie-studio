@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {studioDay,responseTaskId,recoverStudioEnquiries,recordStudioMonetisationDay,studioResearchQueue} from "../server/studioMonetisation";
+import {studioDay,responseTaskId,recoverStudioEnquiries,recordStudioMonetisationDay,studioResearchQueue,studioMonetisationSnapshot} from "../server/studioMonetisation";
 import {articleIdentity,studioArticleInput,parseStudioArticle} from "../server/studioArticleDraft";
 import {studioQuoteEconomics,STUDIO_OFFER_LADDER,studioPartnerBrief} from "../src/lib/studioMonetisationPlanning";
 import {STUDIO_NURTURE_ID,STUDIO_NURTURE_NAME,isStudioNurture,STUDIO_NURTURE_STEPS} from "../src/lib/studioNurture";
@@ -79,4 +79,15 @@ test("commercial actions are super-admin only with distinct quota gates and expl
  assert.ok(routes.includes("confirmation.safeParse"));
  assert.ok(auth.includes("registerStudioMonetisationRoutes({app,authenticate,superAdminOnly"));
  assert.ok(abuse.includes("studio-monetisation-"));
+});
+
+test("approved affiliate metrics include active partners without mixing tenant records",async()=>{
+ const calls:any[]=[];
+ const db={from(table:string){const ops:any[]=[];const q:any={};for(const m of ["select","is","eq","in","gte","lte","not"])q[m]=(...args:any[])=>{ops.push([m,...args]);return q;};q.then=(resolve:any)=>{calls.push({table,ops});return Promise.resolve({count:1,error:null}).then(resolve);};return q;}};
+ const snapshot=await studioMonetisationSnapshot(db,now);
+ assert.equal(snapshot.counts.platformApprovedAffiliates,1);
+ const approved=calls.find(c=>c.table==="affiliates"&&c.ops.some((o:any[])=>o[0]==="in"&&o[1]==="status"));
+ assert.ok(approved);
+ assert.deepEqual(approved.ops.find((o:any[])=>o[0]==="in"),["in","status",["active","approved"]]);
+ assert.ok(approved.ops.some((o:any[])=>o[0]==="is"&&o[1]==="business_id"&&o[2]===null));
 });
