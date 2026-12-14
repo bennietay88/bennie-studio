@@ -32,7 +32,7 @@ test("theme archives are deterministic, version-specific, bounded and compatible
 test("rendered components escape arbitrary content and reject unsafe assets and invalid page structure",()=>{
  const p=createFoundation(brief);p.pages[0].sections[0].title='<script>alert("x")</script>';const html=previewProductionPages(p)[0].html;
  assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>/);
- p.pages[0].sections[0].title="[untrusted_shortcode]";const escaped=previewProductionPages(p)[0].html;assert.match(escaped,/&#91;untrusted_shortcode&#93;/);assert.doesNotMatch(escaped,/\\[untrusted_shortcode\\]/);
+ p.pages[0].sections[0].title="[untrusted_shortcode]";const escaped=previewProductionPages(p)[0].html;assert.match(escaped,/&#91;untrusted_shortcode&#93;/);assert.ok(!escaped.includes("[untrusted_shortcode]"));
  const plan=createFoundation(brief),hero=plan.pages[0].sections[0];if(hero.kind!=="hero")throw Error("fixture");
  for(const image of ["javascript:alert(1)","http://example.com/x.jpg","https://127.0.0.1/x.jpg","https://private.local/x.jpg"]){assert.equal(ProductionPlanSchema.safeParse({...plan,pages:[{...plan.pages[0],sections:[{...hero,image,alt:"Approved image"},...plan.pages[0].sections.slice(1)]},...plan.pages.slice(1)]}).success,false);}
  plan.pages[1].slug="home";assert.equal(ProductionPlanSchema.safeParse(plan).success,false);
