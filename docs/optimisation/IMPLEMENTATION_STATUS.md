@@ -1,5 +1,14 @@
 # Architecture V2 implementation tracker
 
+## Evidence-first outreach pack and reply progression (2026-12-15)
+
+- New canonical 26-entry default library (evidence-reply-v1) with recipient-specific proof tokens, neutral introductions without fabricated findings, and verified asset or neutral fallback copy. Historical stored overrides are preserved until owner explicitly applies the pack. Existing direct campaigns retain recorded policy/offsets; current copy may affect future drafts.
+- Owner-only, paused/draft sequence activation via existing optimistic template save. Existing managed enrollments block activation. One atomic settings update stores original overrides/policy/cadence and selects the existing 0/4/10 direct policy; original backup cannot be overwritten by reapplying the pack and can be downloaded as JSON. No email or managed sequence activation occurs. Production customisations unchanged pending release and explicit owner activation.
+- Evidence-pack non-reply direct sends require recipient-bound permission, suppression/recipient/closed-contact recheck before dispatch, bound review/design verification, and unresolved-token blocking. Replies retain existing manual review and cold follow-up stop; tasks identify preview preparation, timing, objection, question and automated reply review. No unsolicited or automatic reply sending introduced.
+- P1 actual-prospect preview uses authenticated bounded search, current verified context and prospect-bound assets. Six reply-only editable objection/closing starters appear in the existing individual composer. Existing A/B experiments, template revision/receipt metadata and payment attribution are retained, but three-way assignment, full per-version verified conversion and cost joins, and paid-customer/CAC ranking remain unimplemented in this pass. Do not infer paid conversion from opens/replies.
+- Focused outreach regression initially failed solely on changed opt-out phrasing; restored expected explicit opt-out wording. Added pack tests for 26 definitions, validator, neutral fallback, historic cadence and guarded activation. Latest complete CI and authenticated acceptance pending. No live sends, template replacement, production migration or deployment performed.
+
+
 ## Local outreach browser workspace (2026-12-15)
 
 - PR111 extends local prospect email execution with independent Vite entry/build, loopback-only Express server, active owner login, shared existing prospect CSV importer, template editor, single and bulk composer, reminder management, inbox, history and explicit run dashboard. Public browser config validated and server/provider credentials excluded from frontend subprocess. Local prospect imports defer automatic website-audit jobs; the default hosted import is unchanged. Local mode is opt-in only; cloud delivery and unrelated app routes are unchanged. Existing provider quota, idempotency, suppression and receipt reconciliation paths retained.
