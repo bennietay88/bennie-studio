@@ -1,3 +1,7 @@
+import {applyProductionArt} from "../../src/lib/premiumProductionDesign.ts";
+import {DESIGN_PACK_LIST} from "../../src/lib/designPacks.ts";
+import {previewProductionPages} from "../../server/customProductionTheme.ts";
+import {mkdir} from "node:fs/promises";
 import {buildProductionTheme} from "../../server/customProductionTheme.ts";
 import {ProductionBriefSchema,createFoundation} from "../../src/lib/customProductionPlan.ts";
 import assert from "node:assert/strict";
@@ -12,7 +16,7 @@ const password=process.env.PILOT_APP_PASSWORD;
 assert.ok(password);
 const generated=process.env.PILOT_THEME==="generated";
 const projectId=generated?"00000000-0000-4000-8000-000000000001":"native-pilot";
-const draft=generated?buildProductionTheme(projectId,1,createFoundation(ProductionBriefSchema.parse({brand:"Bennie Studio generated pilot",industry:"Professional services",audience:"Business owners",goal:"Discuss your project requirements",services:[{title:"Consultation",body:"Plan a bespoke website."}],facts:["Consultations by appointment."],tone:"Professional",email:"pilot@example.com",primary:"#18304d",accent:"#ffc075",style:"editorial",extraRequirements:""}))):null;
+const draft=generated?buildProductionTheme(projectId,1,applyProductionArt(createFoundation(ProductionBriefSchema.parse({brand:"Bennie Studio generated pilot",industry:"Professional services",audience:"Business owners",goal:"Discuss your project requirements",services:[{title:"Consultation",body:"Plan a bespoke website."}],facts:["Consultations by appointment."],tone:"Professional",email:"pilot@example.com",primary:"#18304d",accent:"#ffc075",style:"editorial",extraRequirements:""})),"editorial_authority")):null;
 const bytes=draft?Buffer.from(draft.zipBase64,"base64"):await readFile("/tmp/sitefoundry-pilot.zip");
 const artifact={siteUrl:origin,themeSlug:draft?.slug||"sitefoundry-pilot",sha256:createHash("sha256").update(bytes).digest("hex")};
 const request=async(input:string,init:RequestInit={})=>{
@@ -59,6 +63,8 @@ if(generated){
   const page=await browser.newPage({viewport:{width:375,height:812}});
   await page.goto(local+"/",{waitUntil:"networkidle"});
   assert.equal(await page.locator("main h1").count(),1);
+  assert.equal(await page.locator("main .bs-hero.bs-v-editorial_split").count(),1);
+  assert.equal(await page.locator("main .bs-v-editorial_list").count()>0,true);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"Mobile page overflow");
   assert.equal(await page.locator('main a[href="mailto:pilot@example.com"]').count()>0,true);
   await page.getByRole("navigation",{name:"Main navigation"}).getByRole("link",{name:"Services",exact:true}).click();
@@ -70,6 +76,16 @@ if(generated){
   assert.equal(await page.locator('main a[href="mailto:pilot@example.com"]').count(),1);
   assert.ok(await page.locator('meta[name="description"]').count()>0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"Desktop overflow");
+  const fixture=createFoundation(ProductionBriefSchema.parse({brand:"Bennie Studio study",industry:"Professional services",audience:"Business owners",goal:"Discuss your next project",services:[{title:"Planning",body:"Discuss the proposed requirements."},{title:"Design",body:"Agree the website direction."},{title:"Development",body:"Deliver the agreed project scope."}],facts:["Consultations by appointment."],tone:"Professional",email:"pilot@example.com",primary:"#18304d",accent:"#ffc075",style:"editorial"}));
+  await mkdir("/tmp/premium-production-captures",{recursive:true});
+  const signatures=new Set<string>();
+  for(const pack of DESIGN_PACK_LIST){const plan=applyProductionArt(fixture,pack.id),html=previewProductionPages(plan)[0].html;for(const width of [375,1280]){
+   await page.setViewportSize({width,height:900});await page.setContent(html,{waitUntil:"load"});await page.evaluate(()=>document.fonts.ready);
+   assert.equal(await page.locator("main h1").count(),1,pack.id);assert.equal(await page.locator("main .bs-v-"+plan.pages[0].sections[0].layout).count()>0,true,pack.id);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),pack.id+" overflow at "+width);
+   const signature=await page.locator("main").evaluate(el=>Array.from(el.children).map(s=>s.className+":"+Math.round(s.getBoundingClientRect().height)).join("|"));if(width===1280)signatures.add(signature);
+   await page.screenshot({path:"/tmp/premium-production-captures/"+pack.id+"-"+width+".png",fullPage:true});
+  }}
+  assert.ok(signatures.size>=10,"Rendered structure variation required");console.log("24 premium pack desktop/mobile preview renders verified; screenshot captures retained.");
  }finally{await browser.close();}
  console.log("Generated theme: actual WordPress multi-page navigation, metadata, contact action and mobile/desktop rendering verified.");
 }
