@@ -2,6 +2,7 @@ import {DESIGN_PACK_LIST} from "../../lib/designPacks";
 import {ProductionPlanEditor,editableProductionPlan} from "./ProductionPlanEditor";
 import {ProductionPreview} from "../ProductionPreview";
 import React from "react";
+import {productionIntakeRequest} from "../../lib/productionIntakeRequest";
 import {supabase} from "../../lib/supabase";
 import {Button} from "../ui/button";
 import {Input} from "../ui/input";
@@ -46,6 +47,7 @@ export function CustomProductionWorkspace({proposal,lead}:{proposal:any;lead?:an
  const saveTime=()=>run(async()=>{if(timer)throw Error("Stop the running timer before saving.");const p=ProductionMinutesSchema.parse(minutes);const result=await request("/time",{stageMinutes:p,evidence:timeEvidence,expectedRevision:timeVersion,confirm:true});setTimeVersion(result.timing.revision);setStatus("Actual staff-time snapshot saved; approved archive unchanged.");});
  const stopTimer=()=>{if(!timer)return;const elapsed=Math.max(1,Math.round((Date.now()-timer.started)/60000));setMinutes(m=>({...m,[timer.stage]:Math.min(100000,(m[timer.stage]??0)+elapsed)}));setTimer(null);};
  const handover=()=>run(async()=>{const p=await request("/handover");downloadBlob(new Blob([p.document],{type:"text/markdown;charset=utf-8"}),"website-handover.md");});
+ const intake=productionIntakeRequest(form,proposal.config?.customProjectAgreement?.packageId);
  const timing=totalRecordedMinutes(minutes);
  const target=({brand:[360,480],growth:[600,900],"online-store":[900,1200]} as Record<string,number[]>)[proposal.config?.customProjectAgreement?.packageId];
  return <section className="space-y-3 rounded-lg border p-3" aria-label="Custom website production engine"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Custom website production engine</h3><Button size="sm" variant="outline" onClick={()=>{if(open&&timer){setError("Stop the timer before closing.");return;}setOpen(v=>!v);if(!open&&!loaded)void load();}}>{open?"Hide workspace":"Open production workspace"}</Button></div>
@@ -54,6 +56,7 @@ export function CustomProductionWorkspace({proposal,lead}:{proposal:any;lead?:an
  <Button size="sm" variant="outline" disabled={busy||!!timer} onClick={()=>{if(!loaded||window.confirm("Reload saved workspace? Unsaved edits will be lost."))void load();}}>Reload saved workspace</Button>
  {loaded&&<><details open={canDraft}><summary className="cursor-pointer font-semibold">1. Verified customer brief</summary><div className="mt-3 space-y-3">
  {scope&&<p className="whitespace-pre-wrap rounded border p-2 text-xs">Quoted scope: {scope}</p>}
+ <div className="rounded border p-3 space-y-2 text-xs"><p className="font-semibold">Customer information request</p><p>{intake.missing.length} missing or unconfirmed brief items. A filled field is not independent evidence of approval.</p>{intake.missing.length>0&&<ul className="list-disc pl-4">{intake.missing.map(item=><li key={item}>{item}</li>)}</ul>}{intake.commerce.length>0&&<><p className="font-semibold">Online Store — separate acceptance</p><ul className="list-disc pl-4">{intake.commerce.map(item=><li key={item}>{item}</li>)}</ul></>}<Button size="sm" variant="outline" onClick={()=>downloadBlob(new Blob([intake.document],{type:"text/markdown;charset=utf-8"}),"website-information-request.md")}>Download information request draft</Button><p className="text-slate-500">Review before sharing. Nothing is sent automatically.</p></div>
  <div className="grid gap-2 sm:grid-cols-2">{([["brand","Business / brand name"],["industry","Industry"],["audience","Target audience"],["goal","Primary website objective"],["tone","Brand tone"],["email","Verified public contact email"],["phone","Verified public phone (optional)"]] as const).map(([k,label])=><label key={k} className="space-y-1 text-xs">{label}<Input value={form[k]} disabled={!canDraft||busy} onChange={e=>change(k,e.target.value)}/></label>)}</div>
  <label className="block space-y-1 text-xs">Verified services, one per line (name | description)<Textarea value={form.services} disabled={!canDraft||busy} onChange={e=>change("services",e.target.value)} placeholder={"Service name | Accurate description"}/></label>
  <label className="block space-y-1 text-xs">Verified facts, one per line (no invented reviews or credentials)<Textarea value={form.facts} disabled={!canDraft||busy} onChange={e=>change("facts",e.target.value)}/></label>
