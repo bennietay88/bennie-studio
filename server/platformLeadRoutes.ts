@@ -97,7 +97,7 @@ export function registerPlatformLeadRoutes({
           landingPage: z.string().trim().max(500).optional().nullable(),
           service: z.string().trim().max(160).optional().nullable(),
           selectedProduct: z.string().trim().max(80).optional().nullable(),
-          customPackage: z.enum(["landing","corporate","ecommerce"]).optional().nullable(),
+          customPackage: z.enum(["landing","corporate","ecommerce","brand","growth","online-store"]).optional().nullable(),
           customPaymentPlan: z.enum(["full","deposit"]).optional().nullable(),
           acquisitionSource: z.enum(["portfolio","custom-websites"]).optional().nullable(),
           turnstileToken: z.string().trim().max(4096).optional().nullable(),

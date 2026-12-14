@@ -1,0 +1,208 @@
+<?php
+/**
+ * Plugin Name: SiteFoundry Connector
+ * Description: Allows an authenticated SiteFoundry deployment to install and activate an approved generated theme.
+ * Version: 1.4.0
+ */
+
+if (!defined('ABSPATH')) exit;
+
+/**
+ * Content-only role: may edit standard content and upload media, but cannot
+ * administer themes, plugins, users, settings or WordPress core.
+ * Existing administrator accounts remain unchanged.
+ */
+function sitefoundry_register_content_editor() {
+  $caps = [
+    'read' => true, 'edit_posts' => true, 'edit_published_posts' => true,
+    'publish_posts' => true, 'edit_pages' => true,
+    'edit_published_pages' => true, 'edit_others_pages' => true, 'publish_pages' => true,
+    'upload_files' => true
+  ];
+  $role = get_role('sitefoundry_content_editor');
+  if (!$role) { add_role('sitefoundry_content_editor', 'SiteFoundry Content Editor', $caps); return; }
+  foreach ($caps as $cap => $granted) { if (!$role->has_cap($cap)) $role->add_cap($cap, $granted); }
+}
+register_activation_hook(__FILE__, 'sitefoundry_register_content_editor');
+add_action('init', 'sitefoundry_register_content_editor');
+
+/* Do not permit a content editor to disable the block-content structure locks. */
+add_filter('block_editor_settings_all', function($settings, $context) {
+  $user = wp_get_current_user();
+  if (in_array('sitefoundry_content_editor', (array) $user->roles, true)) {
+    $settings['canLockBlocks'] = false;
+    $settings['codeEditingEnabled'] = false;
+  }
+  return $settings;
+}, 10, 2);
+
+
+add_action('rest_api_init', function () {
+  register_rest_route('sitefoundry/v1', '/provision', [
+    'methods' => 'POST',
+    'permission_callback' => function () { return current_user_can('manage_options'); },
+    'callback' => 'sitefoundry_connector_provision',
+  ]);
+  register_rest_route('sitefoundry/v1', '/seed', [
+    'methods' => 'POST',
+    'permission_callback' => function () { return current_user_can('manage_options'); },
+    'callback' => 'sitefoundry_connector_seed',
+  ]);
+  foreach (['backup'=>'sitefoundry_connector_backup','restore'=>'sitefoundry_connector_restore','owner'=>'sitefoundry_connector_owner','revoke'=>'sitefoundry_connector_revoke'] as $route=>$callback) {
+    register_rest_route('sitefoundry/v1', '/'.$route, ['methods'=>'POST','permission_callback'=>function(){return current_user_can('manage_options') && current_user_can('switch_themes');},'callback'=>$callback]);
+  }
+  register_rest_route('sitefoundry/v1', '/health', [
+    'methods' => 'GET',
+    'permission_callback' => function () { return current_user_can('manage_options'); },
+    'callback' => 'sitefoundry_connector_health',
+  ]);
+});
+
+function sitefoundry_connector_provision(WP_REST_Request $request) {
+  if (!function_exists('unzip_file')) require_once ABSPATH . 'wp-admin/includes/file.php';
+  if (!current_user_can('switch_themes')) return new WP_Error('forbidden', 'Theme activation permission is required.', ['status' => 403]);
+  $body = $request->get_json_params();
+  $project = sanitize_text_field($body['projectId'] ?? '');
+  $bound_project = (string) get_option('sitefoundry_last_provisioned_project', '');
+  if (!$project || ($bound_project && $bound_project !== $project)) return new WP_Error('project_mismatch', 'This WordPress installation belongs to a different project.', ['status' => 409]);
+  if (!$bound_project) {
+    // First provisioning is only for a clean dedicated installation; never take
+    // over an unrelated populated WordPress site using a scoped recovery point.
+    $types=array_values(array_unique(array_merge(['post','page','attachment','product'],array_values(get_post_types(['public'=>true],'names')))));
+    $existing=get_posts(['post_type'=>$types,'post_status'=>['publish','future','draft','pending','private','inherit'],'numberposts'=>1,'fields'=>'ids','suppress_filters'=>true]);
+    if ($existing) return new WP_Error('site_not_empty','Use a clean dedicated WordPress installation; migrate populated sites with a full hosting backup.',['status'=>409]);
+  }
+  $encoded = isset($body['themeZipBase64']) ? preg_replace('/\s+/', '', (string) $body['themeZipBase64']) : '';
+  $slug = sanitize_key($body['themeSlug'] ?? '');
+  if (strpos($slug, 'sitefoundry-') !== 0) return new WP_Error('invalid_theme', 'Only SiteFoundry generated themes can be provisioned.', ['status' => 400]);
+  if (!$encoded || !$slug) return new WP_Error('invalid_payload', 'themeZipBase64 and themeSlug are required.', ['status' => 400]);
+  $zip = base64_decode($encoded, true);
+  if ($zip === false || strlen($zip) > 25 * 1024 * 1024) return new WP_Error('invalid_theme', 'Theme archive is invalid or too large.', ['status' => 400]);
+  $ticket = get_option('sitefoundry_backup_ticket', []);
+  if (!is_array($ticket) || empty($ticket['id']) || !hash_equals($ticket['id'], (string)($body['backupTicket'] ?? '')) || $ticket['project'] !== $project || $ticket['expires'] < time()) return new WP_Error('backup_required','A fresh recovery point is required before deployment.',['status'=>409]);
+  delete_option('sitefoundry_backup_ticket');
+  $tmp = wp_tempnam('sitefoundry-theme.zip');
+  if (!$tmp || file_put_contents($tmp, $zip) === false) return new WP_Error('write_failed', 'Could not write the theme archive.', ['status' => 500]);
+  require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+  $upgrader = new Theme_Upgrader(new Automatic_Upgrader_Skin());
+  $result = $upgrader->install($tmp, ['overwrite_package' => true]);
+  @unlink($tmp);
+  if (is_wp_error($result)) return $result;
+  if (!$result) return new WP_Error('theme_install_failed', 'WordPress theme installation failed.', ['status' => 500]);
+  $theme = wp_get_theme($slug);
+  if (!$theme->exists()) return new WP_Error('theme_missing', 'The extracted theme was not found.', ['status' => 500]);
+  switch_theme($slug);
+  update_option('sitefoundry_last_provisioned_project', sanitize_text_field($body['projectId'] ?? ''));
+  return ['ok' => true, 'themeSlug' => $slug, 'activeTheme' => get_stylesheet(), 'siteUrl' => home_url('/')];
+}
+
+function sitefoundry_connector_seed(WP_REST_Request $request) {
+  $slug = sanitize_key($request->get_param('themeSlug') ?? '');
+  if (!$slug || strpos($slug, 'sitefoundry-') !== 0 || get_stylesheet() !== $slug) {
+    return new WP_Error('theme_mismatch', 'The approved SiteFoundry theme must be active before seeding.', ['status' => 409]);
+  }
+  if (!function_exists('sitefoundry_seed_pages')) {
+    return new WP_Error('seed_missing', 'The active theme has no page seeding function.', ['status' => 409]);
+  }
+  sitefoundry_seed_pages();
+  return ['ok' => true, 'activeTheme' => get_stylesheet(), 'homePageId' => (int) get_option('page_on_front')];
+}
+function sitefoundry_connector_health() {
+  return ['ok' => true, 'siteUrl' => home_url('/'), 'activeTheme' => get_stylesheet(), 'connectorVersion' => '1.4.0', 'projectId' => (string) get_option('sitefoundry_last_provisioned_project', '')];
+}
+
+/* Only the active generated theme and page content/settings are captured.
+ * Full database, uploads, plugins, DNS and hosting backups are separate. */
+function sitefoundry_connector_backup(WP_REST_Request $request) {
+  $project = sanitize_text_field($request->get_param('projectId') ?? '');
+  $bound = (string)get_option('sitefoundry_last_provisioned_project','');
+  if (!$project || ($bound && $bound !== $project)) return new WP_Error('project_mismatch','Project does not own this site.',['status'=>409]);
+  $slug = get_stylesheet();
+  $archive = '';
+  if (strpos($slug,'sitefoundry-') === 0) {
+    if (!class_exists('ZipArchive')) return new WP_Error('zip_unavailable','ZIP extension required for recovery.',['status'=>409]);
+    require_once ABSPATH.'wp-admin/includes/file.php';
+    $tmp=wp_tempnam('sitefoundry-recovery.zip'); $zip=new ZipArchive();
+    if (!$tmp || $zip->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) return new WP_Error('backup_failed','Cannot create theme snapshot.',['status'=>500]);
+    $root=realpath(get_stylesheet_directory()); $bytes=0; $count=0;
+    try {
+      foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS)) as $file) {
+        if ($file->isLink() || !$file->isFile()) throw new Exception('Unsupported theme file.');
+        $path=$file->getRealPath();
+        if (!$path || strpos($path,$root.DIRECTORY_SEPARATOR)!==0) throw new Exception('Invalid file path.');
+        $bytes+=$file->getSize(); $count++;
+        if ($bytes>3*1024*1024 || $count>500) throw new Exception('Theme exceeds recovery limit.');
+        if (!$zip->addFile($path,$slug.'/'.str_replace(DIRECTORY_SEPARATOR,'/',substr($path,strlen($root)+1)))) throw new Exception('Cannot add theme file.');
+      }
+      if (!$zip->close()) throw new Exception('Cannot close snapshot.');
+      $raw=file_get_contents($tmp); if ($raw===false || strlen($raw)>3*1024*1024) throw new Exception('Invalid snapshot.');
+      $archive=base64_encode($raw);
+    } catch (Throwable $e) { @$zip->close(); @unlink($tmp); return new WP_Error('backup_failed','Theme snapshot failed.',['status'=>409]); }
+    @unlink($tmp);
+  }
+  $posts=get_posts(['post_type'=>'page','post_status'=>'any','numberposts'=>101,'orderby'=>'ID','order'=>'ASC','suppress_filters'=>true]);
+  if (count($posts)>100) return new WP_Error('backup_limit','More than 100 pages; use a hosting-level backup.',['status'=>409]);
+  $pages=[];
+  foreach($posts as $p) $pages[]=['id'=>(int)$p->ID,'slug'=>$p->post_name,'title'=>$p->post_title,'content'=>$p->post_content,'excerpt'=>$p->post_excerpt,'managedHash'=>(string)get_post_meta($p->ID,'_sitefoundry_managed_content_hash',true)];
+  $options=[];foreach(['show_on_front','page_on_front','page_for_posts','permalink_structure','sitefoundry_og_image','sitefoundry_seeded_'.$slug] as $key)$options[$key]=get_option($key,null);
+  $snapshot=['schema'=>1,'projectId'=>$project,'theme'=>$slug,'themeZipBase64'=>$archive,'pages'=>$pages,'options'=>$options,'themeMods'=>get_theme_mods()];
+  if (strlen(wp_json_encode($snapshot))>5*1024*1024) return new WP_Error('backup_limit','Snapshot exceeds recovery limit.',['status'=>409]);
+  $ticket=wp_generate_uuid4();update_option('sitefoundry_backup_ticket',['id'=>$ticket,'project'=>$project,'expires'=>time()+900],false);
+  return ['ok'=>true,'ticket'=>$ticket,'snapshot'=>$snapshot];
+}
+function sitefoundry_connector_restore(WP_REST_Request $request) {
+  $project=sanitize_text_field($request->get_param('projectId')??'');
+  $s=$request->get_param('snapshot');$ticket=get_option('sitefoundry_backup_ticket',[]);
+  if (!$project || (string)get_option('sitefoundry_last_provisioned_project','')!==$project || !is_array($s) || ($s['schema']??0)!==1 || ($s['projectId']??'')!==$project) return new WP_Error('project_mismatch','Recovery point is not for this site.',['status'=>409]);
+  if (empty($ticket['id']) || !hash_equals($ticket['id'],(string)$request->get_param('backupTicket')) || $ticket['project']!==$project || $ticket['expires']<time()) return new WP_Error('backup_required','Create a new recovery point before rollback.',['status'=>409]);
+  $slug=sanitize_key($s['theme']??'');
+  if (!$slug || count($s['pages']??[])>100) return new WP_Error('bad_snapshot','Invalid recovery point.',['status'=>400]);
+  delete_option('sitefoundry_backup_ticket');
+  if (!empty($s['themeZipBase64'])) {
+    if (strpos($slug,'sitefoundry-')!==0) return new WP_Error('bad_theme','Only generated themes can be restored from archive.',['status'=>400]);
+    $zip=base64_decode($s['themeZipBase64'],true);
+    if ($zip===false || strlen($zip)>3*1024*1024) return new WP_Error('bad_snapshot','Invalid theme archive.',['status'=>400]);
+    require_once ABSPATH.'wp-admin/includes/file.php';require_once ABSPATH.'wp-admin/includes/class-wp-upgrader.php';
+    $tmp=wp_tempnam('sitefoundry-restore.zip');
+    if (!$tmp || file_put_contents($tmp,$zip)===false) return new WP_Error('restore_failed','Unable to stage archive.',['status'=>500]);
+    $upgrader=new Theme_Upgrader(new Automatic_Upgrader_Skin());$result=$upgrader->install($tmp,['overwrite_package'=>true]);@unlink($tmp);
+    if (is_wp_error($result)||!$result) return new WP_Error('restore_failed','Theme restoration failed; inspect remote site.',['status'=>500]);
+  }
+  if (!wp_get_theme($slug)->exists()) return new WP_Error('theme_missing','Previous theme must be installed on this site.',['status'=>409]);
+  $restored=0;$preserved=0;
+  foreach (($s['pages']??[]) as $p) {
+    $current=get_post((int)$p['id']);
+    if (!$current || $current->post_type!=='page' || $current->post_name!==$p['slug']) {$preserved++;continue;}
+    $managed=(string)get_post_meta($current->ID,'_sitefoundry_managed_content_hash',true);
+    // Never overwrite a manually changed page, or an unrelated page.
+    if (!$managed || !hash_equals($managed,hash('sha256',(string)$current->post_content))) {$preserved++;continue;}
+    wp_save_post_revision($current->ID);
+    $result=wp_update_post(wp_slash(['ID'=>$current->ID,'post_title'=>$p['title'],'post_content'=>$p['content'],'post_excerpt'=>$p['excerpt']]),true);
+    if (is_wp_error($result)) return new WP_Error('restore_partial','A page could not be restored; review the site.',['status'=>500]);
+    if (!empty($p['managedHash'])) update_post_meta($current->ID,'_sitefoundry_managed_content_hash',$p['managedHash']);else delete_post_meta($current->ID,'_sitefoundry_managed_content_hash');
+    $restored++;
+  }
+  // Set seed marker before switching; prevent automatic overwrite by restored theme.
+  foreach (['show_on_front','page_on_front','page_for_posts','permalink_structure','sitefoundry_og_image','sitefoundry_seeded_'.$slug] as $key) if (array_key_exists($key,$s['options']??[])) {if ($s['options'][$key]===null)delete_option($key);else update_option($key,$s['options'][$key]);}
+  if (is_array($s['themeMods']??null)) update_option('theme_mods_'.$slug,$s['themeMods']);
+  switch_theme($slug);flush_rewrite_rules(false);
+  return ['ok'=>true,'activeTheme'=>get_stylesheet(),'restoredPages'=>$restored,'preservedPages'=>$preserved];
+}
+add_action('application_password_did_authenticate',function($user,$item){$GLOBALS['sitefoundry_app_password_uuid']=$item['uuid']??'';},10,2);
+function sitefoundry_connector_owner(WP_REST_Request $request) {
+  $project=sanitize_text_field($request->get_param('projectId')??'');
+  if (!$project || (string)get_option('sitefoundry_last_provisioned_project','')!==$project) return new WP_Error('project_mismatch','Project does not own this site.',['status'=>409]);
+  $owner=get_user_by('email',sanitize_email($request->get_param('email')??''));
+  if (!$owner || $owner->ID===get_current_user_id() || !user_can($owner,'manage_options') || !user_can($owner,'switch_themes')) return new WP_Error('owner_not_ready','A separate customer administrator account is required.',['status'=>409]);
+  return ['ok'=>true,'userId'=>(int)$owner->ID];
+}
+function sitefoundry_connector_revoke(WP_REST_Request $request) {
+  $owner=sitefoundry_connector_owner($request);
+  if (is_wp_error($owner)) return $owner;
+  if ((int)$request->get_param('userId')!==$owner['userId']) return new WP_Error('owner_changed','Customer administrator changed.',['status'=>409]);
+  $uuid=$GLOBALS['sitefoundry_app_password_uuid']??'';
+  if (!$uuid || !class_exists('WP_Application_Passwords')) return new WP_Error('app_password_required','Authenticate using the exact service application password.',['status'=>409]);
+  $result=WP_Application_Passwords::delete_application_password(get_current_user_id(),$uuid);
+  if (is_wp_error($result)||!$result) return new WP_Error('revoke_failed','Unable to revoke service credential.',['status'=>409]);
+  return ['ok'=>true,'revoked'=>true];
+}

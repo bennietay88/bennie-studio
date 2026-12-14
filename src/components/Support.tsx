@@ -1,3 +1,4 @@
+import {SatisfactionForm} from "./SatisfactionForm";
 import { loadSupportMessages, sortSupportTickets, type SupportMessage as Message } from "../lib/supportTicketUtils";
 import React, { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
@@ -241,6 +242,7 @@ export function Support() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-8">
+      {selectedTicket&&["resolved","closed"].includes(selectedTicket.status)&&<SatisfactionForm key={selectedTicket.id} ticketId={selectedTicket.id}/>}
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">

@@ -32,7 +32,9 @@ test("entry point excludes webhook bytes from JSON parsing and registers each do
  const webhook=readFileSync("server/stripeWebhookRoutes.ts","utf8");
  assert.equal((api.match(/registerStripeWebhookRoutes\(\{/g)||[]).length,1);
  assert.equal((api.match(/registerPublicFunnelRoutes\(\{/g)||[]).length,1);
- assert.match(api,/if \(req\.path === "\/api\/webhook" \|\| req\.path === "\/api\/webhooks\/resend"\) return next\(\);\s*return jsonBodyParser\(req, res, next\);/);
+ assert.match(api,/if \(req\.path === "\/api\/webhook" \|\| req\.path === "\/api\/webhooks\/resend"\) return next\(\);/);
+ assert.ok(api.indexOf('return next();',api.indexOf('if (req.path === "/api/webhook"'))<api.indexOf('return express.json({limit:"3mb"})'));
+ assert.match(api,/if\(req\.method==="POST"&&.*wordpress.*\)return express\.json\(\{limit:"3mb"\}\)\(req,res,next\);\s*return jsonBodyParser\(req, res, next\);/);
  assert.match(webhook,/express\.raw\(\{ type: "application\/json" \}\)/);
  assert.doesNotMatch(api,/app\.post\(\s*"\/api\/webhook"/);
 });

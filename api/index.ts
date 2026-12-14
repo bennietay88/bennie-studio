@@ -24,6 +24,7 @@ import { registerAdminContractRoutes } from "../server/adminContractRoutes.js";
 import { proposalExpired, proposalCharge, quoteSignature, approvedPilot, proposalCanShare, proposalPaymentMatches, nextPilotStage } from "../server/commercialProposal.js";
 import { registerProposalRoutes } from "../server/proposalRoutes.js";
 import {registerNativeProjectRoutes} from "../server/nativeCustomProjectRoutes.js";
+import {registerCustomerSatisfactionRoutes} from "../server/customerSatisfactionRoutes.js";
 import { registerCustomDomainResolveRoutes } from "../server/customDomainResolveRoutes.js";
 import { choosePrimaryWebsite } from "../src/lib/primaryWebsite.js";
 import { registerWebsiteAddonRoutes } from "../server/websiteAddonRoutes.js";
@@ -454,6 +455,7 @@ const jsonBodyParser = express.json({
 // Deployment-safe body parsing hotfix verified for production admin actions.
 app.use((req, res, next) => {
   if (req.path === "/api/webhook" || req.path === "/api/webhooks/resend") return next();
+  if(req.method==="POST"&&/^\/api\/admin\/custom-projects\/[a-f0-9-]{36}\/wordpress$/i.test(req.path))return express.json({limit:"3mb"})(req,res,next);
   return jsonBodyParser(req, res, next);
 });
 
@@ -1816,6 +1818,7 @@ async function startServer() {
 
   registerAdminLeadReadRoutes({ app, authenticate, rateLimit, getClientIp, getProfileForUser, canManageLeadInbox, supabaseAdmin, UUID_SCHEMA, validateBody, handleAccessError });
 
+  registerCustomerSatisfactionRoutes({app,supabaseAdmin,authenticate,superAdminOnly,rateLimit,previewClaimSecret,uuidSchema:UUID_SCHEMA,emailSchema:EMAIL_SCHEMA});
   registerNativeProjectRoutes({app,supabaseAdmin,authenticate,superAdminOnly,rateLimit,previewClaimSecret,getPilotRelease,publicAppUrl,uuidSchema:UUID_SCHEMA,emailSchema:EMAIL_SCHEMA,insertFinanceTransaction});
   registerProposalRoutes({
     app,

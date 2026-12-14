@@ -1,3 +1,4 @@
+import {CustomerSatisfactionPanel} from "./SuperAdmin/CustomerSatisfactionPanel";
 import { loadSupportMessages, sortSupportTickets, type SupportMessage as Message } from "../lib/supportTicketUtils";
 import React, { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
@@ -263,6 +264,7 @@ export function AdminSupport() {
         </div>
       </div>
 
+      <CustomerSatisfactionPanel/>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Ticket List */}
         <div
