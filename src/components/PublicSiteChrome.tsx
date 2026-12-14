@@ -23,7 +23,7 @@ const publicNavItems = [
 const footerGroups = [
   ["Explore", [
     { label: "Website Services", href: "/services" },
-    { label: "Website Examples", href: "/examples" },
+    { label: "Portfolio & examples", href: "/portfolio" },
     { label: "Pricing", href: "/pricing" },
     { label: "How it works", href: "/how-it-works" },
   ]],

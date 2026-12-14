@@ -58,7 +58,7 @@ export default function GrowthWorkspace(){
  }
  const current=kinds.find(k=>k.id===tab)!;
  const items=data?.items.filter(i=>i.kind===tab&&(!business||i.business_id===business)&&(!stage||i.stage===stage)&&(!query||[i.title,i.evidence,i.business_name].join(" ").toLowerCase().includes(query.toLowerCase())))||[];
- return <div className="bos-shell"><main className="bos-main">
+ return <div className="bos-shell"><div className="bos-main">
   <header className="bos-topbar"><Link className="bos-secondary" href="/businessos"><ArrowLeft size={16}/> Business OS</Link><strong>Growth centre</strong><button className="bos-secondary" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></header>
   <div className="bos-content">
    <div className="bos-heading"><div><p className="bos-kicker">BOS-06 / BOS-07 / BOS-08</p><h1>Acquisition pipeline</h1><p>Research, qualify, plan and test growth ideas across your businesses.</p></div><button className="bos-primary" disabled={busy||!data} onClick={openNew}><Plus size={16}/> New record</button></div>
@@ -67,7 +67,7 @@ export default function GrowthWorkspace(){
    {!data&&!error&&<p role="status">Loading growth records…</p>}
    <nav className="bos-actions" aria-label="Growth categories">{kinds.map(k=><button key={k.id} className={tab===k.id?"bos-primary":"bos-secondary"} aria-pressed={tab===k.id} disabled={busy} onClick={()=>{setTab(k.id);setDraft(null);setEditId(null);}}>{k.label}</button>)}</nav>
    <section className="bos-card"><h2>{current.label}</h2><p>{current.description}</p><p>Evidence and metrics are owner-entered planning data, not verified market findings. Draft tasks cannot execute outreach, publishing, spending or live research.</p></section>
-   {tab==="prospect"&&<section className="bos-card"><h2>Existing SiteFoundry outreach CRM</h2><p>Read-only stage counts from the existing lead table. These are SiteFoundry CRM records; they are not assigned to other businesses automatically.</p>
+   {tab==="prospect"&&<section className="bos-card"><h2>Unified Studio CRM</h2><p>Read-only stage counts from the existing lead table. These are Studio CRM records; they are not assigned to unrelated businesses automatically.</p>
     {data?.outreach===null?<p>CRM data unavailable. Check the existing outreach schema.</p>:data?.outreach&&<div style={{overflowX:"auto"}}><table className="bos-table"><thead><tr><th>Stage</th><th>Leads</th><th>Suppressed</th><th>Due follow-ups</th></tr></thead><tbody>{data.outreach.map(r=><tr key={r.stage??"unknown"}><td>{r.stage||"Unknown"}</td><td>{r.total}</td><td>{r.suppressed}</td><td>{r.due}</td></tr>)}</tbody></table></div>}
     <p>Manage contact information and sending permissions in the existing admin outreach workspace; do not duplicate personal contact details in these research records.</p><Link href="/admin?view=outreach" className="bos-secondary">Open existing outreach admin</Link>
    </section>}
@@ -98,5 +98,5 @@ export default function GrowthWorkspace(){
     <div className="bos-actions"><button className="bos-secondary" disabled={busy} onClick={()=>openEdit(i)}>Edit</button><button className="bos-primary" disabled={busy||i.stage==="archived"||i.stage==="completed"} onClick={()=>void mutate({action:"draft",id:i.id},"Draft queued. Review its output in Task centre.")}><Sparkles size={15}/> Queue AI brief</button></div>
    </article>)}</div>
   </div>
- </main></div>;
+ </div></div>;
 }
