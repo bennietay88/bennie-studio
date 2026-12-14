@@ -67,11 +67,12 @@ export function premiumQuality(plan:ProductionPlan){
  const clichés=/\b(elevate your|unlock the power|trusted partner|tailored solutions|transform your business|take your business to the next level|next-level|capability system|business-supplied evidence)\b/i.test(copy);
  const home=plan.pages[0].sections;
  const cardWall=home.filter(s=>s.kind==="cards"&&["cards","image_grid","media_cards","bento"].includes(s.layout||"cards")).length/home.length>.45;
- return {score:q.score,checks:q.checks.filter(c=>["headline_length","rhythm","anti_ai_copy","anti_card_wall","variant_direction","alignment_variety","proof_integrity","placeholders","seo","navigation"].includes(c.key)),metrics:q.metrics,fingerprint:premiumFingerprint(plan),blockers:[...(clichés?["Rewrite generic AI or internal agency copy."]:[]),...(cardWall?["Too much of the homepage is repetitive card grids. Change the composition."]:[]),...(!plan.art?["Choose a reviewed premium design direction."]:[])],warnings:q.checks.filter(c=>!c.pass&&c.severity!=="high").map(c=>c.note)};
+ const requiredChecks=q.checks.filter(c=>["headline_length","proof_integrity","placeholders","seo","navigation"].includes(c.key)&&!c.pass);
+ return {score:q.score,checks:q.checks.filter(c=>["headline_length","rhythm","anti_ai_copy","anti_card_wall","variant_direction","alignment_variety","proof_integrity","placeholders","seo","navigation"].includes(c.key)),metrics:q.metrics,fingerprint:premiumFingerprint(plan),blockers:[...requiredChecks.map(c=>c.note),...(clichés?["Rewrite generic AI or internal agency copy."]:[]),...(cardWall?["Too much of the homepage is repetitive card grids. Change the composition."]:[]),...(!plan.art?["Choose a reviewed premium design direction."]:[])],warnings:q.checks.filter(c=>!c.pass&&c.severity!=="high").map(c=>c.note)};
 }
 export function premiumConcepts(brief:ProductionBrief,base:ProductionPlan,creative?:DesignDirection){
  const ids=recommendProductionPacks(brief);
- const candidates=ids.map((id,i)=>{const plan=applyProductionArt(base,id,i===0?creative:undefined);return {plan,website:asDesignWebsite(plan),rank:ids.length-i};});
+ const candidates=ids.map((id,i)=>{const direction=i===0&&creative?creative:packDirection(id).direction;const plan=applyProductionArt(base,id,brief.typographyPreference?{...direction,typographyProfile:brief.typographyPreference}:direction);return {plan,website:asDesignWebsite(plan),rank:ids.length-i};});
  return selectDistinctConcepts(candidates,()=>true,3).map(c=>({plan:c.plan,label:DESIGN_PACKS[c.plan.art!.packId].label,quality:premiumQuality(c.plan)}));
 }
 // Order-sensitive similarity over structural tokens; deliberately excludes
@@ -103,6 +104,7 @@ export function assessBrandIdentity(brief:ProductionBrief,plan:ProductionPlan){
  const missing=required.filter(f=>!publicCopy.includes(normal(f)));
  const blockers:string[]=[];
  if(plan.logo!==brief.logo)blockers.push("Preserve the verified brand logo.");
+ if(brief.typographyPreference&&plan.art?.direction.typographyProfile!==brief.typographyPreference)blockers.push("Preserve the selected verified typography direction.");
  if(brief.sourceUrl&&(brief.primary!==plan.primary||brief.accent!==plan.accent))blockers.push("Match the verified source brand colours; update the approved brief if rebranding.");
  if(brief.heroImage&&!plan.pages.some(p=>p.sections.some(s=>"image" in s&&s.image===brief.heroImage)))blockers.push("Preserve the approved hero asset.");
  if(missing.length)blockers.push("Retain the "+missing.length+" required source identity fact(s) in customer-facing content.");
