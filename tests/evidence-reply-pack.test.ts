@@ -31,7 +31,9 @@ test("activation preserves a backup in optimistic update, and real preview is re
  assert.match(routes,/\.eq\("updated_at", existing\.updated_at\)/);
  assert.match(routes,/app\.get\("\/api\/admin\/sales-automation\/template-context/);
  const engine=readFileSync("server/salesOperations.ts","utf8");
- assert.match(engine,/evidencePackActive \|\| !manualProspectEmail \|\| externalEvidence/);
+ assert.match(engine,/!input.replyToMessageId && \(!manualProspectEmail \|\| externalEvidence\)/);
+ assert.match(engine,/prospect.marketing_consent === false && prospect.consent_timestamp/);
+ assert.match(engine,/const automatic=Boolean\([^\n]+!salesEmailPermissionBlockReason\(contact,new Date\(now\)\)/);
  assert.match(engine,/const liveEvidence=input\.recipientEvidence/);
  assert.match(engine,/nextAction:positive\?"prepare_preview"/);
  assert.equal(SALES_REPLY_DRAFTS.length,6);
