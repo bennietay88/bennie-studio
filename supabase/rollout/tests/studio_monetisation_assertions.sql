@@ -15,3 +15,18 @@ do $$ begin
   raise exception 'invalid Malaysia date accepted';
  exception when check_violation then null; end;
 end $$;
+
+do $$ begin
+ if not (select relrowsecurity from pg_class where oid='public.studio_daily_work_log'::regclass) then raise exception 'work log RLS missing'; end if;
+ if has_table_privilege('anon','public.studio_daily_work_log','SELECT') or has_table_privilege('authenticated','public.studio_daily_work_log','SELECT') or has_table_privilege('authenticated','public.studio_daily_work_log','INSERT') then raise exception 'work log client access'; end if;
+ if not has_table_privilege('service_role','public.studio_daily_work_log','SELECT') or not has_table_privilege('service_role','public.studio_daily_work_log','INSERT') or has_table_privilege('service_role','public.studio_daily_work_log','UPDATE') or has_table_privilege('service_role','public.studio_daily_work_log','DELETE') then raise exception 'work log grants'; end if;
+end $$;
+insert into public.studio_daily_work_log(day,action_key,outcome,note,actor_id,recorded_at) values ('2026-12-15','qualify','blocked','Review requires verified evidence','00000000-0000-4000-8000-000000000001','2026-12-14 16:01:00+00');
+insert into public.studio_daily_work_log(day,action_key,outcome,note,actor_id,recorded_at) values ('2026-12-15','qualify','completed','Reviewed five actual records','00000000-0000-4000-8000-000000000001','2026-12-14 17:01:00+00');
+do $$ begin
+ if (select count(*) from public.studio_daily_work_log where action_key='qualify')<>2 then raise exception 'outcome history lost'; end if;
+ begin
+  insert into public.studio_daily_work_log(day,action_key,outcome,note,actor_id,recorded_at) values ('2026-12-14','qualify','completed','Reviewed five actual records','00000000-0000-4000-8000-000000000001','2026-12-14 17:01:00+00');
+  raise exception 'invalid Malaysia date accepted';
+ exception when check_violation then null; end;
+end $$;
