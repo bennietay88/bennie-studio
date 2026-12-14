@@ -1,3 +1,4 @@
+import {isProductionConfigProfile} from "./appConfigProfile.js";
 import type { Application } from "express";
 
 export const integrationKeys=["STRIPE_SECRET_KEY","STRIPE_WEBHOOK_SECRET","RESEND_WEBHOOK_SECRET","HOSTINGER_MAIL_WEBHOOK_SECRET","RESEND_RECEIVING_API_KEY"] as const;
@@ -12,7 +13,7 @@ export function validIntegrationSecret(key:IntegrationKey,value:unknown):value i
 }
 export async function resolveIntegrationSecret(db:Store,key:IntegrationKey,env:NodeJS.ProcessEnv=process.env):Promise<string|undefined>{
   const fallback=env[key]?.trim()||undefined;
-  if(env.VERCEL_ENV!=="production"||env.E2E_TEST==="true")return fallback;
+  if(!isProductionConfigProfile(env))return fallback;
   try{
     const {data,error}=await db.rpc("get_app_integration_secret",{p_key:key});
     if(!error&&validIntegrationSecret(key,data))return data;
@@ -35,7 +36,7 @@ export function registerIntegrationSecretRoutes(app:Application,{authenticate,su
   const prefix="/api/admin/environment-manager/integrations";
   app.get(prefix,authenticate,superAdminOnly,async(_req:any,res:any)=>{
     res.set("Cache-Control","private, no-store");
-    if(process.env.VERCEL_ENV!=="production")return res.json({production:false,rows:[]});
+    if(!isProductionConfigProfile())return res.json({production:false,rows:[]});
     try{
       const {data,error}=await supabaseAdmin.from("app_integration_secret_registry").select("key,enabled,updated_at");
       if(error)throw Error("Registry unavailable");
@@ -44,7 +45,7 @@ export function registerIntegrationSecretRoutes(app:Application,{authenticate,su
   });
   app.put(prefix+"/:key",authenticate,superAdminOnly,rateLimit({windowMs:60000,max:6,keyPrefix:"integration-credential-write"}),async(req:any,res:any)=>{
     res.set("Cache-Control","private, no-store");
-    if(process.env.VERCEL_ENV!=="production"||!hasMfa(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});
+    if(!isProductionConfigProfile()||!hasMfa(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});
     const key=String(req.params.key) as IntegrationKey;
     if(!integrationKeys.includes(key)||req.body?.confirmKey!==key)return res.status(400).json({error:"Confirm the exact credential name."});
     const action=req.body?.action;
