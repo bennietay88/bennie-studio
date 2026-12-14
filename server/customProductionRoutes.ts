@@ -47,10 +47,23 @@ export function registerCustomProductionRoutes(d:Deps){
   privateCache(res);if(!valid(req.params.id))return res.status(400).json({error:"Invalid project"});
   try{
    const row=await proposal(req.params.id);if(!row)return res.status(404).json({error:"Custom project unavailable"});
-   const [build,feedback,history]=await Promise.all([latest(row.id),db.from("custom_project_review_feedback").select("build_revision,review_at,feedback,recorded_at").eq("proposal_id",row.id).order("recorded_at",{ascending:false}).limit(30),db.from("custom_project_builds").select("revision,artifact_sha256,stage_minutes,recorded_at").eq("proposal_id",row.id).order("revision",{ascending:false}).limit(30)]);
-   if(feedback.error||history.error)throw Error("PRODUCTION_READ_FAILED");
-   return res.json({build,feedback:feedback.data??[],history:history.data??[],canDraft:canDraft(row),agreement:customProjectAgreementForProposal(row),scope:row.config?.scopeNotes||"",time:build?totalRecordedMinutes(ProductionMinutesSchema.parse(build.stage_minutes)):null});
+   const [build,feedback,history,timing]=await Promise.all([latest(row.id),db.from("custom_project_review_feedback").select("build_revision,review_at,feedback,recorded_at").eq("proposal_id",row.id).order("recorded_at",{ascending:false}).limit(30),db.from("custom_project_builds").select("revision,artifact_sha256,stage_minutes,recorded_at").eq("proposal_id",row.id).order("revision",{ascending:false}).limit(30),db.from("custom_project_time_snapshots").select("revision,stage_minutes,evidence,recorded_at").eq("proposal_id",row.id).order("revision",{ascending:false}).limit(1).maybeSingle()]);
+   if(feedback.error||history.error||timing.error)throw Error("PRODUCTION_READ_FAILED");
+   return res.json({build,feedback:feedback.data??[],history:history.data??[],timing:timing.data??null,canDraft:canDraft(row),agreement:customProjectAgreementForProposal(row),scope:row.config?.scopeNotes||"",time:build?totalRecordedMinutes(ProductionMinutesSchema.parse(build.stage_minutes)):null});
   }catch{return res.status(503).json({error:"Production workspace unavailable"});}
+ });
+ d.app.post(prefix+"/time",...gate,async(req:any,res:any)=>{
+  privateCache(res);const minutes=ProductionMinutesSchema.safeParse(req.body?.stageMinutes),version=req.body?.expectedRevision;
+  const evidence=typeof req.body?.evidence==="string"?req.body.evidence.trim():"";
+  if(!valid(req.params.id)||!minutes.success||!Number.isInteger(version)||version<0||version>=1000000||evidence.length<5||evidence.length>1000||req.body?.confirm!==true)return res.status(400).json({error:"Enter valid cumulative minutes and evidence"});
+  try{
+   const row=await proposal(req.params.id);if(!row)return res.status(404).json({error:"Project unavailable"});
+   const {data:current,error:readError}=await db.from("custom_project_time_snapshots").select("revision").eq("proposal_id",row.id).order("revision",{ascending:false}).limit(1).maybeSingle();
+   if(readError)throw Error("TIME_UNAVAILABLE");if((current?.revision??0)!==version)return res.status(409).json({error:"Time revision changed; reload"});
+   const {data,error}=await db.from("custom_project_time_snapshots").insert({proposal_id:row.id,revision:version+1,stage_minutes:minutes.data,evidence,recorded_by:req.user.id}).select("revision,stage_minutes,evidence,recorded_at").single();
+   if(error?.code==="23505")return res.status(409).json({error:"Time revision changed; reload"});
+   if(error||!data)throw Error("TIME_UNAVAILABLE");return res.status(201).json({timing:data,time:totalRecordedMinutes(minutes.data)});
+  }catch{return res.status(503).json({error:"Time snapshot unavailable"});}
  });
  d.app.post(prefix+"/generate",...gate,async(req:any,res:any)=>{
   privateCache(res);const parsed=ProductionBriefSchema.safeParse(req.body?.brief);
