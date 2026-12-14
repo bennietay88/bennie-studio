@@ -51,7 +51,8 @@ export async function studioMonetisationSnapshot(db:any,now=new Date(),growth?:A
  };
  const keys=Object.keys(queries) as (keyof typeof queries)[];
  const [base,results]=await Promise.all([growth?Promise.resolve(growth):studioGrowthSnapshot(db,now),Promise.allSettled(keys.map(k=>exactRevenueCount(queries[k])))]);
- const counts={...base.counts,...Object.fromEntries(keys.map((k,i)=>[k,results[i].status==="fulfilled"?(results[i] as PromiseFulfilledResult<number>).value:null]))};
+ const extraCounts=Object.fromEntries(keys.map((k,i)=>[k,results[i].status==="fulfilled"?(results[i] as PromiseFulfilledResult<number>).value:null])) as Record<keyof typeof queries,number|null>;
+ const counts={...base.counts,...extraCounts};
  return {day:studioDay(now),generatedAt:at,since,counts,partial:base.partial||results.some(x=>x.status==="rejected")};
 }
 /** Review queue only, not new verified evidence or consent. */
