@@ -230,5 +230,11 @@ test("live commercial smoke is isolated and verifies the rendered website at lau
   assert.match(commercialLiveSmoke, /data-website-page-nav/);
   assert.match(commercialLiveSmoke, /brokenImages/);
   assert.match(commercialLiveSmoke, /horizontal overflow/);
-  assert.match(commercialLiveSmoke, /ALLOW_PRODUCTION_COMMERCIAL_E2E/);
+  assert.match(commercialLiveSmoke, /validateCommercialFixture\(process\.env\)/);
+  assert.ok(commercialLiveSmoke.indexOf("validateCommercialFixture(process.env)") < commercialLiveSmoke.indexOf("const adminToken = await signIn"));
+  assert.doesNotMatch(commercialLiveSmoke, /ALLOW_PRODUCTION_COMMERCIAL_E2E/);
+  const guard = readFileSync("scripts/commercial-fixture-guard.mjs", "utf8");
+  assert.match(guard, /COMMERCIAL_E2E_ISOLATED_PROJECT_REF/);
+  assert.match(guard, /COMMERCIAL_E2E_CONFIRMED_ISOLATED/);
+  assert.match(guard, /fxwjwnnqaczdhschqgef/);
 });
