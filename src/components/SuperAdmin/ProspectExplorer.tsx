@@ -1579,7 +1579,7 @@ export function ProspectExplorer() {
               )}
             </div>
             <p className="mt-1 text-sm font-medium text-slate-500">
-              Recent inbound conversations, reply classification, delivery state, and next follow-up in one queue.
+              Recent inbound conversations, reply classification, delivery state, and next follow-up in one queue. For emails not yet linked to a prospect, open the unmatched reply review.
             </p>
           </div>
           <Button
@@ -1591,6 +1591,7 @@ export function ProspectExplorer() {
           >
             View all replied prospects
           </Button>
+          <a className="text-sm font-semibold text-indigo-700 underline" href="/admin/sales_automation?tab=completion">Review unmatched replies</a>
         </div>
         <CardContent className="p-0">
           {loading ? (
