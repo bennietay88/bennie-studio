@@ -6,7 +6,7 @@ import { kindSchema,recordId,validateRecord,publicContent,eventContract,type Cms
 type Dependencies={supabaseAdmin:any;authenticate:any;superAdminOnly:any;rateLimit:any};
 const TABLE="portfolio_cms_records",REVISIONS="portfolio_cms_revisions",ORIGIN="https://portfolio.bennietay.com",BUCKET="portfolio-showcase-media";
 const status=(res:Response,code:number,error:string)=>res.status(code).json({error});
-const cache=(res:Response)=>res.setHeader("Cache-Control","public, max-age=30, stale-while-revalidate=60");
+const cache=(res:Response)=>{res.setHeader("Cache-Control","public, max-age=30, stale-while-revalidate=60");res.setHeader("Vercel-CDN-Cache-Control","public, s-maxage=30, stale-while-revalidate=60");};
 const noStore=(res:Response)=>res.setHeader("Cache-Control","no-store");
 function cors(req:Request,res:Response,next:()=>void){
  res.setHeader("Vary","Origin");

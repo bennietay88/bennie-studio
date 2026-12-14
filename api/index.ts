@@ -237,6 +237,7 @@ const abuseProtection = new SharedAbuseProtection({
 
 let platformSettings: any = null;
 let platformSettingsLoadedAt = 0;
+let platformSettingsRefresh: Promise<void> | null = null;
 const PLATFORM_SETTINGS_TTL_MS = 60_000;
 let launchFlags: LaunchFlags = DEFAULT_LAUNCH_FLAGS;
 let launchFlagsLoadedAt = 0;
@@ -265,6 +266,8 @@ async function refreshPlatformSettings(force = false) {
   if (process.env.E2E_TEST === "true") return;
   if (!serverSupabaseEnvironment.configured) return;
   if (!force && Date.now() - platformSettingsLoadedAt < PLATFORM_SETTINGS_TTL_MS) return;
+  if (platformSettingsRefresh) return platformSettingsRefresh;
+  platformSettingsRefresh = (async () => {
   try {
     const { data, error } = await supabaseAdmin
       .from("settings")
@@ -282,7 +285,11 @@ async function refreshPlatformSettings(force = false) {
     platformSettingsLoadedAt = Date.now();
   } catch (err) {
     captureServerError(err, { phase: "platform_settings_refresh" });
+  } finally {
+    platformSettingsRefresh = null;
   }
+  })();
+  return platformSettingsRefresh;
 }
 
 refreshPlatformSettings().catch((error) => captureServerError(error, { phase: "platform_settings_initial_load" }));
@@ -1095,8 +1102,13 @@ async function startServer() {
   // The shared JSON parser explicitly bypasses Stripe webhook bytes.
   registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSettings,getStripe,UUID_SCHEMA,previewClaimSecret,safeErrorMessage,stripeTimestampToIso,billingGraceUntil,resolveBusinessForStripe,syncUserSubscriptionByStripe,insertBillingLifecycleEvent,insertFinanceTransaction,UNIFIED_FUNNEL_TIERS_ENABLED,getPlatformSettings:()=>platformSettings,sendFunnelEmail:input=>sendFunnelEmail(input)});
 
-  app.use(async (_req, _res, next) => {
-    await refreshPlatformSettings();
+  app.use(async (req, _res, next) => {
+    // Anonymous public content reads use their own bounded queries. They do
+    // not require integration secrets or the global platform settings refresh.
+    // Keep cross-origin requests on the existing CORS/configuration path.
+    const independentPublicRead = req.method === "GET" && !req.headers.origin
+      && ["/api/public/site-config", "/api/public/platform-site-cms", "/api/public/portfolio-cms/portfolio"].includes(req.path);
+    if (!independentPublicRead) await refreshPlatformSettings();
     next();
   });
   app.use(cors({
