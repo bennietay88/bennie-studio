@@ -92,9 +92,15 @@ export const ProductionPresetSchema=z.object({version:z.literal(1),packId:z.enum
 export function applyProductionPreset(plan:ProductionPlan,value:unknown){
  const preset=ProductionPresetSchema.parse(value);
  if(DESIGN_PACKS[preset.packId].version!==preset.packVersion)throw Error("Preset requires review against updated pack");
- const next=applyProductionArt(plan,preset.packId,preset.direction?parseDesignDirection({...preset.direction,rationale:["Approved reusable composition"],reviewNotes:["Review against the new customer brief."]}):undefined);
- const rank=(s:Section)=>{const i=preset.sections.findIndex(x=>x.kind===s.kind);return s.kind==="hero"?-1:i<0?100:i;};
- next.pages[0].sections=next.pages[0].sections.map(s=>{const v=preset.sections.find(x=>x.kind===s.kind)?.layout;return v&&isProductionVariant(s.kind,v)?{...s,layout:v}:s;}).sort((a,b)=>rank(a)-rank(b));
+ const next=applyProductionArt(plan,preset.packId,preset.direction?parseDesignDirection({...preset.direction,rationale:["Approved reusable composition"],reviewNotes:["Review against the new customer brief."]}):undefined,true);
+ // Match each target occurrence to its own recipe slot, preserving target copy.
+ const slots=new Map<Section["kind"],number[]>();
+ preset.sections.forEach((s,i)=>{const indices=slots.get(s.kind)||[];indices.push(i);slots.set(s.kind,indices);});
+ next.pages[0].sections=next.pages[0].sections.map((s,index)=>{
+  const slot=slots.get(s.kind)?.shift();
+  const v=slot===undefined?undefined:preset.sections[slot].layout;
+  return {section:v&&isProductionVariant(s.kind,v)?{...s,layout:v}:s,rank:s.kind==="hero"?-1:slot??preset.sections.length+index,index};
+ }).sort((a,b)=>a.rank-b.rank||a.index-b.index).map(x=>x.section);
  return next;
 }
 
