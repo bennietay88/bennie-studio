@@ -949,23 +949,24 @@ export async function sendDirectProspectOutreach(
   }
 
   // Experiment assignment is resolved server-side; callers cannot choose a variant or forge attribution.
-  let experimentIdentity: {id:string;variant:"A"|"B"} | null = null;
+  let experimentIdentity: {id:string;variant:"A"|"B"|"C";revision:string} | null = null;
   if (input.experimentId) {
     if (input.channel !== "email" || input.replyToMessageId || followUpStage)
       throw new Error("OUTREACH_EXPERIMENT_FIRST_EMAIL_ONLY");
     const { data: experiment } = checked(await db.from("outreach_experiments")
-      .select("id,name,status,segment,variant_a,variant_b").eq("id", input.experimentId).maybeSingle());
+      .select("id,name,status,segment,variant_a,variant_b,variant_c").eq("id", input.experimentId).maybeSingle());
     const { data: assignment } = checked(await db.from("outreach_experiment_assignments")
       .select("variant").eq("experiment_id", input.experimentId).eq("prospect_id", prospect.id).maybeSingle());
-    if (!experiment || !assignment || !["A","B"].includes(String(assignment.variant)))
+    if (!experiment || !assignment || !["A","B",...(experiment?.variant_c?["C"]:[])].includes(String(assignment.variant)))
       throw new Error("OUTREACH_EXPERIMENT_ASSIGNMENT_MISSING");
-    const variant = assignment.variant as "A"|"B";
+    const variant = assignment.variant as "A"|"B"|"C";
     const copy = prepareExperimentCopy(experiment, variant, prospect);
     if (String(input.subject || "").trim() !== copy.subject ||
         String(input.bodyText || "").trim() !== copy.body ||
         String(input.observation || "").trim() !== copy.observation)
       throw new Error("OUTREACH_EXPERIMENT_COPY_CHANGED");
-    experimentIdentity = { id: experiment.id, variant };
+    const rawVariant=variant==="A"?experiment.variant_a:variant==="B"?experiment.variant_b:experiment.variant_c;
+    experimentIdentity = { id: experiment.id, variant,revision:createHash("sha256").update(rawVariant.subject+"\n"+rawVariant.body).digest("hex").slice(0,16) };
   }
 
   const recipient = input.channel === "email" ? email : phone;
@@ -1155,6 +1156,7 @@ export async function sendDirectProspectOutreach(
       templateId: input.templateId || null,
       experimentId: experimentIdentity?.id || null,
       experimentVariant: experimentIdentity?.variant || null,
+      ...(experimentIdentity?{templateFamily:"experiment:"+experimentIdentity.id+":"+experimentIdentity.variant,templateRevision:experimentIdentity.revision}:{}),
       ...(campaignOffsets?{outreachOffsets:campaignOffsets}:{}),
       ...(outreachPolicy ? {outreachPolicy,templateFamily:outreachPolicy+":"+String(input.templateId||"intro"),templateRevision} : {}),
       ...(followUpStage ? { directStage: followUpStage, followUpStage: "FOLLOW_UP_" + followUpStage + "_OF_" + outreachGaps(outreachPolicy,campaignOffsets).length } : {}),

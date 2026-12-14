@@ -1,3 +1,4 @@
+import {registerOutreachCompletionRoutes} from "../server/outreachCompletionRoutes.js";
 import {createLocalCampaignAutomation} from "../server/localCampaignAutomation.js";
 /** Dedicated loopback-only outreach workspace. No cloud cron, payment,
  * provisioning or public webhook endpoints are exposed by this server.
@@ -87,6 +88,7 @@ async function main(){
  registerSalesTaskRoutes({...common,uuidSchema:UUID_SCHEMA});
  registerSalesExecutionRoutes(common);
  registerSalesAdministrationRoutes(common);
+ registerOutreachCompletionRoutes({app,db,authenticate,getProfileForUser,getStripe:blocked,rateLimit});
  let running=false;
  app.get("/api/local-outreach/automation",authenticate,async(_req,res)=>{try{return res.json(await automation.status());}catch{return res.status(503).json({error:"Automation status unavailable"});}});
  app.post("/api/local-outreach/automation",authenticate,rateLimit({windowMs:60000,max:6,keyPrefix:"local-campaign-control"}),async(req,res)=>{

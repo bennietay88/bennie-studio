@@ -61,6 +61,7 @@ const experimentSchema=z.object({
   primaryMetric:z.enum(["human_reply","positive_reply","meeting","verified_payment"]).default("human_reply"),
   variantA:z.object({subject:z.string().trim().min(4).max(160).regex(/^[^\r\n]+$/),body:z.string().trim().min(20).max(12000)}),
   variantB:z.object({subject:z.string().trim().min(4).max(160).regex(/^[^\r\n]+$/),body:z.string().trim().min(20).max(12000)}),
+  variantC:z.object({subject:z.string().trim().min(4).max(160).regex(/^[^\r\n]+$/),body:z.string().trim().min(20).max(12000)}).optional(),
 });
 const manualAttribution=z.object({
   prospectId:oneId.optional(),
@@ -146,17 +147,17 @@ export function registerOutreachCompletionRoutes({app,db,authenticate,getProfile
           // out of report reads. Source rows remain in Supabase; only aggregates return.
           const [prospects,messages,tasks,leads,bookings,proposals,businesses,attribution,experiments,assignments,suppressions,costs]=await Promise.all([
             getAll(db,"prospects","id,name,industry,contact_email,status,outreach_status,website_status,website_verified_at,qualification_score_version,qualification_category,contact_jurisdiction,tags,marketing_consent,consent_email,consent_timestamp,consent_source,contact_recipient_type,contact_lawful_basis,converted_business_id,preview_generated_at,design_preview_url,archived_at,deleted_at,created_at"),
-            getAll(db,"sales_messages","id,prospect_id,lead_id,direction,channel,subject,classification,delivery_state,delivery_confirmed_at,provider_accepted_at,status,provider_name,sent_at,attempted_at,created_at,reply_to_message_id,provider_payload,campaign_id,outreach_experiment_id,outreach_experiment_variant"),
+            getAll(db,"sales_messages","id,prospect_id,lead_id,direction,channel,subject,classification,delivery_state,delivery_confirmed_at,provider_accepted_at,status,provider_name,sent_at,attempted_at,created_at,reply_to_message_id,provider_payload,campaign_id,outreach_experiment_id,outreach_experiment_variant,template_version"),
             getAll(db,"sales_tasks","id,prospect_id,lead_id,proposal_id,title,task_type,status,priority,due_at,created_at"),
             getAll(db,"leads","id,status,created_at"),
             getAll(db,"sales_call_bookings","id,prospect_id,lead_id,start_at,status,created_at"),
             getAll(db,"proposals","id,prospect_id,lead_id,created_at"),
             getAll(db,"businesses","id,name,created_at,status"),
-            getAll(db,"outreach_attribution_events","id,event_type,provider_verified,prospect_id,lead_id,occurred_at,currency,amount,created_at"),
-            getAll(db,"outreach_experiments","id,name,status,segment,created_at"),
+            getAll(db,"outreach_attribution_events","id,event_type,provider_verified,verification_source,source_event_key,prospect_id,lead_id,business_id,message_id,occurred_at,currency,amount,created_at"),
+            getAll(db,"outreach_experiments","id,name,status,segment,variant_c,created_at"),
             getAll(db,"outreach_experiment_assignments","id,experiment_id,prospect_id,variant,created_at"),
             getAll(db,"sales_suppressions","id,email,created_at"),
-            getAll(db,"outreach_acquisition_costs","id,campaign_id,market,period_start,period_end,amount,currency,created_at"),
+            getAll(db,"outreach_acquisition_costs","id,campaign_id,market,period_start,period_end,amount,currency,evidence_url,created_at"),
           ]);
           const dataset:OutreachDataset={prospects,messages,tasks,leads,bookings,proposals,businesses,attribution,experiments,assignments,costs,suppressions};
           const report=buildOutreachReport(dataset,input);
@@ -255,11 +256,11 @@ export function registerOutreachCompletionRoutes({app,db,authenticate,getProfile
   app.post("/api/admin/outreach-completion/experiments",...gate,async (req:any,res:Response)=>{
     const input=requestPayload(experimentSchema,req.body,res);
     if(!input)return;
-    if(JSON.stringify(input.variantA)===JSON.stringify(input.variantB))
+    if(new Set([input.variantA,input.variantB,...(input.variantC?[input.variantC]:[])].map(v=>JSON.stringify(v))).size!==(input.variantC?3:2))
       return res.status(400).json({error:"Experiment variants must differ"});
     try{
       const value={name:input.name,hypothesis:input.hypothesis,segment:input.segment,
-        primary_metric:input.primaryMetric,variant_a:input.variantA,variant_b:input.variantB,
+        primary_metric:input.primaryMetric,variant_a:input.variantA,variant_b:input.variantB,...(input.variantC?{variant_c:input.variantC}:{}),
         status:"draft",created_by:req.user.id};
       const row=checked(await db.from("outreach_experiments").insert(value).select("*").single()).data;
       return res.status(201).json({experiment:row,
@@ -271,15 +272,19 @@ export function registerOutreachCompletionRoutes({app,db,authenticate,getProfile
     const body=requestPayload(z.object({prospectIds:z.array(oneId).min(1).max(100)}),req.body,res);
     if(!id||!body)return;
     try{
-      const exp=await ensureExists(db,"outreach_experiments",id,"id,status");
+      const exp=await ensureExists(db,"outreach_experiments",id,"id,status,segment,variant_a,variant_b,variant_c");
       if(!["draft","paused"].includes(exp.status))return res.status(409).json({error:"Assignment changes require a draft or paused experiment"});
       const rows=[];
       for(const prospectId of new Set(body.prospectIds)){
-        await ensureExists(db,"prospects",prospectId);
+        const prospect=await ensureExists(db,"prospects",prospectId,"*");
         const {data:existing,error}=await db.from("outreach_experiment_assignments").select("variant")
           .eq("experiment_id",id).eq("prospect_id",prospectId).maybeSingle();
         if(error)throw error;
-        const variant=existing?.variant||deterministicVariant(id,prospectId);
+        const variant=existing?.variant||(exp.variant_c?deterministicVariant(id,prospectId,3):deterministicVariant(id,prospectId));
+        if(exp.variant_c){
+          if(prospect.deleted_at||prospect.archived_at||salesEmailPermissionBlockReason(prospect,new Date()))return res.status(409).json({error:"Three-arm assignment requires active, permissioned prospects."});
+          prepareExperimentCopy({...exp,status:"active"},variant,prospect);
+        }
         if(!existing)checked(await db.from("outreach_experiment_assignments").insert({experiment_id:id,prospect_id:prospectId,variant,assigned_by:req.user.id}));
         rows.push({prospectId,variant});
       }
@@ -348,7 +353,7 @@ export function registerOutreachCompletionRoutes({app,db,authenticate,getProfile
           .select("variant").eq("experiment_id",id);
         if(error)throw error;
         const sides=new Set((assigned||[]).map((item:any)=>item.variant));
-        if(!sides.has("A")||!sides.has("B"))return res.status(409).json({error:"Assign a prospect to both A and B before activation"});
+        if(!sides.has("A")||!sides.has("B")||(experiment.variant_c&&!sides.has("C")))return res.status(409).json({error:"Assign a prospect to every configured variant before activation"});
       }
       const now=new Date().toISOString();
       const updated=checked(await db.from("outreach_experiments").update({status:input.status,updated_at:now,
