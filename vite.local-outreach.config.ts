@@ -14,7 +14,7 @@ export default defineConfig(()=>{
  return {
   plugins:[react(),tailwindcss()],
   envPrefix:"LOCAL_WORKSPACE_PUBLIC_UNUSED_",
-  publicDir:false,
+  publicDir:false as const,
   define:{"import.meta.env.VITE_SUPABASE_URL":JSON.stringify(url),"import.meta.env.VITE_SUPABASE_ANON_KEY":JSON.stringify(anon),"import.meta.env.VITE_LOCAL_OUTREACH_WORKSPACE":"true"},
   resolve:{alias:{"@/src":path.resolve("src"),"@":path.resolve("src")}},
   build:{outDir:"dist-local-outreach",emptyOutDir:true,rollupOptions:{input:path.resolve("local-outreach.html")}}
