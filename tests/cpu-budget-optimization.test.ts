@@ -24,10 +24,10 @@ test("realtime bursts collapse into one refresh; hidden updates remain dirty unt
  const scheduler=(fn:()=>void)=>{callback=fn;return ()=>{callback=null;};};
  const fire=()=>{const fn=callback;callback=null;assert.ok(fn);fn();};
  const controller=createCoalescedRefresh(async()=>{calls++;},()=>visible,scheduler);
- controller.notify();controller.notify();controller.notify();fire();await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ controller.notify();controller.notify();controller.notify();fire();await new Promise<void>(resolve=>setImmediate(resolve));
  assert.equal(calls,1);
  visible=false;controller.notify();controller.notify();assert.equal(callback,null);
- visible=true;controller.visibilityChanged();fire();await Promise.resolve();await Promise.resolve();await Promise.resolve();assert.equal(calls,2);
+ visible=true;controller.visibilityChanged();fire();await new Promise<void>(resolve=>setImmediate(resolve));assert.equal(calls,2);
  controller.notify();controller.dispose();assert.equal(callback,null);controller.notify();assert.equal(callback,null);
 });
 
