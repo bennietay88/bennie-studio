@@ -1466,7 +1466,7 @@ export function ProspectExplorer() {
         : payload?.followUp?.status === "draft"
           ? ` Manual follow-up drafts prepared for review. No follow-up emails are sent automatically.`
           : "";
-      toast.success(payload?.alreadySent
+      toast.success(payload?.queuedLocal ? "Queued for local outreach worker. No email submitted yet." : payload?.alreadySent
         ? `This email was already sent; no duplicate was created.${followUpNotice}`
         : `Email accepted by provider. Delivery confirmation is pending.${followUpNotice}`);
       setOutreachProspect(null);
