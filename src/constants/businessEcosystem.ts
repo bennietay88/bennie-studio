@@ -32,7 +32,7 @@ export const BENNIE_ECOSYSTEM_LINKS: EcosystemLink[] = [
     label: "Bennie Studio Portfolio",
     shortLabel: "Portfolio",
     description: "Website case studies, style directions, buyer journeys, and proof of build quality.",
-    url: cleanUrl(import.meta.env.VITE_PORTFOLIO_URL, "https://portfolio.bennietay.com"),
+    url: "https://app.bennietay.com/portfolio",
   },
 ];
 

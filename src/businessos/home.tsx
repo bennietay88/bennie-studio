@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, type FormEvent } from "react";
 import {BusinessOSLink as Link,businessOSFetch as fetch} from "./client";
-import { Activity, ArrowUpRight, Building2, Command, LayoutDashboard, ListChecks, Settings2, Sparkles, RefreshCw, Plus, Menu, X } from "lucide-react";
+import { Activity, ArrowUpRight, Building2, LayoutDashboard, ListChecks, Settings2, Sparkles, RefreshCw, Plus } from "lucide-react";
 
 type Business={id:string;slug:string;name:string;kind:string;objective:string;currency:string;monthly_target:string|null};
 type Task={id:string;instruction:string;status:string;result:string|null;error:string|null;attempts:number;created_at:string;updated_at:string;business_name:string|null};
@@ -13,7 +13,6 @@ export default function BusinessOS(){
  const [view,setView]=useState<View>("overview");
  const [error,setError]=useState("");
  const [busy,setBusy]=useState(false);
- const [mobile,setMobile]=useState(false);
  const [businessId,setBusinessId]=useState("");
  const [instruction,setInstruction]=useState("");
  const [selected,setSelected]=useState<Task|null>(null);
@@ -46,27 +45,15 @@ export default function BusinessOS(){
   if(await mutate({action:"queue",businessId:businessId||null,instruction})){setInstruction("");setView("tasks");}
  }
  const count=(status:string)=>snapshot?.counts.find(c=>c.status===status)?.total??0;
- const selectView=(v:View)=>{setView(v);setMobile(false);setSelected(null);};
+ const selectView=(v:View)=>{setView(v);setSelected(null);};
  const worker=snapshot?.worker;
  const workerLabel=worker?worker.state==="running"?"Last reported: running":worker.state==="blocked"?"Last reported: blocked":"Last reported: idle":"Not connected";
  const currentTask=snapshot?.tasks.find(t=>t.id===selected?.id)??selected;
  const active=nav.find(n=>n.id===view);
  return <div className="bos-shell">
-  {mobile&&<button className="bos-backdrop" onClick={()=>setMobile(false)} aria-label="Close navigation"/>}
-  <aside className={"bos-sidebar"+(mobile?" bos-open":"")}>
-   <div className="bos-brand"><div className="bos-mark"><Command size={21}/></div><div><strong>Business OS</strong><small>by SiteFoundry</small></div><button className="bos-mobile-close" onClick={()=>setMobile(false)} aria-label="Close menu"><X size={20}/></button></div>
-   <div className="bos-nav-label">WORKSPACE</div>
-   <nav aria-label="Business OS navigation">{nav.map(n=>{const Icon=n.icon;return <button key={n.id} aria-current={view===n.id?"page":undefined} className={view===n.id?"bos-active":""} onClick={()=>selectView(n.id)}><Icon size={17}/>{n.title}</button>;})}</nav>
-   <nav aria-label="Growth analytics"><Link className="bos-nav-link" href="/businessos/analytics"><Activity size={17}/> Traffic intelligence</Link></nav>
-   <nav aria-label="Acquisition planning"><Link className="bos-nav-link" href="/businessos/growth"><Sparkles size={17}/> Growth centre</Link></nav>
-   <nav aria-label="Commercial operations"><Link className="bos-nav-link" href="/businessos/operations"><ListChecks size={17}/> Commercial operations</Link></nav>
-   <nav aria-label="Daily operations"><Link className="bos-nav-link" href="/businessos/daily"><ListChecks size={17}/> Daily priorities</Link></nav>
-   <nav aria-label="Growth execution"><Link className="bos-nav-link" href="/businessos/execution"><Sparkles size={17}/> Growth execution</Link></nav>
-   <div className="bos-sidebar-bottom"><div className="bos-policy"><span>EXECUTION POLICY</span><strong>Subscription only</strong><small>No paid LLM API fallback</small></div><Link href="/admin">Bennie Studio Admin <ArrowUpRight size={14}/></Link></div>
-  </aside>
-  <main className="bos-main">
-   <header className="bos-topbar"><div><button className="bos-menu" onClick={()=>setMobile(true)} aria-label="Open menu"><Menu size={20}/></button><span className="bos-breadcrumb">Business OS /</span> <strong>{active?.title}</strong></div><button className="bos-secondary" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></header>
-   <div className="bos-content">
+  <div className="bos-main">
+   <header className="bos-topbar"><div><span className="bos-breadcrumb">Growth OS /</span> <strong>{active?.title}</strong></div><button className="bos-secondary" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></header>
+   <div className="bos-content"><nav aria-label="Growth overview views" className="bos-subnav bos-inner-nav">{nav.map(n=>{const Icon=n.icon;return <button key={n.id} aria-pressed={view===n.id} className={view===n.id?"bos-current":""} onClick={()=>selectView(n.id)}><Icon size={16}/>{n.title}</button>;})}</nav>
     {error&&<div role="alert" className="bos-error">{error}</div>}
     {!snapshot&&!error&&<p role="status">Loading business data…</p>}
     {view==="overview"&&<>
@@ -76,7 +63,7 @@ export default function BusinessOS(){
      </section>
      <div className="bos-split">
       <section className="bos-card"><div className="bos-card-head"><h2><Sparkles size={18}/> AI Chief of Staff</h2><span className="bos-chip">Draft-only MVP</span></div><p>Queue a research, analysis or content-planning task. The local worker returns the output for review; it cannot publish, send emails or spend money.</p><button className="bos-primary" onClick={()=>selectView("agent")}>Create instruction <ArrowUpRight size={16}/></button></section>
-      <section className="bos-card"><div className="bos-card-head"><h2><Activity size={18}/> Execution health</h2></div><strong>{workerLabel}</strong><p>{worker?"Last contact: "+time(worker.last_seen):"No worker has contacted this dashboard."}</p><p>SiteFoundry traffic data is available through Traffic intelligence once the existing database connection is verified. Other business metrics are not connected yet.</p><div className="bos-actions"><Link className="bos-secondary" href="/businessos/analytics">Traffic intelligence</Link><button className="bos-secondary" onClick={()=>selectView("settings")}>View setup</button></div></section>
+      <section className="bos-card"><div className="bos-card-head"><h2><Activity size={18}/> Execution health</h2></div><strong>{workerLabel}</strong><p>{worker?"Last contact: "+time(worker.last_seen):"No worker has contacted this dashboard."}</p><p>Studio traffic is available through Traffic intelligence. Other business metrics require authorised reports or connectors.</p><div className="bos-actions"><Link className="bos-secondary" href="/businessos/analytics">Traffic intelligence</Link><button className="bos-secondary" onClick={()=>selectView("settings")}>View setup</button></div></section>
      </div>
      <section className="bos-card"><div className="bos-card-head"><h2>Acquisition pipeline</h2><Link className="bos-secondary" href="/businessos/growth">Open growth centre</Link></div><p>Capture opportunities, company research, SEO targets and affiliate experiments, then queue draft briefs for review.</p></section>
      <section className="bos-card"><div className="bos-card-head"><h2>Growth execution</h2><Link className="bos-secondary" href="/businessos/execution">Open execution centre</Link></div><p>Queue evidence-based growth recommendations, import channel reports and approve exact draft deliverables.</p></section>
@@ -110,6 +97,6 @@ export default function BusinessOS(){
      <section className="bos-card"><h2>Worker setup</h2><p>Follow the Business OS setup guide in the repository. Configure a scoped worker token server-side and locally, authenticate Codex with ChatGPT, run the no-job preflight, then execute a single test job in an isolated environment.</p><p>When the worker is unavailable, queued tasks remain stored. Expired leases are blocked for review.</p></section>
     </>}
    </div>
-  </main>
+  </div>
  </div>;
 }

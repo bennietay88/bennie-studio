@@ -1,5 +1,5 @@
 import {createContext,useContext,useEffect,useState,type ReactNode,createElement} from "react";
-import {demoFor,siteSchema,type SiteLayout} from "../shared/portfolioSite";
+import {demoFor,siteSchema,type SiteLayout} from "../../lib/portfolioSite";
 const Context=createContext<SiteLayout|null>(null);
 export function NativePortfolioProvider({children}:{children:ReactNode}){
  const [site,setSite]=useState<SiteLayout|null>(null);

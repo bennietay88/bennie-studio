@@ -50,7 +50,12 @@ test("sitemap contains current canonical marketing routes only", () => {
   ]) {
     assert.equal(sitemap.includes(`<loc>https://app.bennietay.com${route}</loc>`), true, `Missing ${route}`);
   }
-  assert.equal(sitemap.includes("<loc>https://app.bennietay.com/portfolio</loc>"), false);
+  // The consolidation makes the portfolio and both scoped offers canonical public pages.
+  for (const route of ["/portfolio","/custom-websites","/ecommerce","/agency-partners"]) {
+    assert.ok(sitemap.includes(`<loc>https://app.bennietay.com${route}</loc>`), `Missing canonical ${route}`);
+  }
+  assert.doesNotMatch(sitemap, /<loc>https:\/\/app\.bennietay\.com\/portfolio\/demo\//);
+  assert.doesNotMatch(sitemap, /<loc>https:\/\/app\.bennietay\.com\/admin(?:\/|<)/);
   assert.equal(sitemap.includes("<loc>https://app.bennietay.com/apply-custom</loc>"), false);
   assert.equal(sitemap.includes("<loc>https://app.bennietay.com/preview-order</loc>"), false);
 });

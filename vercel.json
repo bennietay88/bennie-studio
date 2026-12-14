@@ -166,7 +166,7 @@
       "dest": "/resources/$1/index.html"
     },
     {
-      "src": "^/(portfolio|custom-websites)/?$",
+      "src": "^/(portfolio|custom-websites|ecommerce|agency-partners)/?$",
       "dest": "/$1/index.html"
     },
     {

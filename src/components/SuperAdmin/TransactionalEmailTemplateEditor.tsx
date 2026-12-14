@@ -51,7 +51,7 @@ export default function TransactionalEmailTemplateEditor(){
     try{await request("/"+key+"/test","POST",{template:draft});toast.success("Test accepted by email provider");}catch(e:any){toast.error(e.message);}finally{setBusy(false);}
   };
   const preview=valid?renderTransactionalTemplate(key,draft,demoTransactionalContext,"https://app.bennietay.com/"):null;
-  return <Card className="mt-6 rounded-3xl"><CardHeader><CardTitle>Email templates</CardTitle><p className="text-sm text-slate-500">Edit customer notifications without redeploying. Sales outreach templates remain in Sales Pipeline → Edit email templates.</p></CardHeader>
+  return <Card className="mt-6 rounded-3xl"><CardHeader><CardTitle>Customer notification templates</CardTitle><p className="text-sm text-slate-500">Edit onboarding and other customer notifications. Save a draft, preview and publish when ready. Sales messages are in the Sales outreach tab.</p></CardHeader>
     <CardContent className="space-y-4">
       <div className="flex flex-wrap gap-2">{transactionalKeys.map(id=><Button key={id} variant={id===key?"default":"outline"} disabled={busy} onClick={()=>select(id)}>{transactionalDefinitions[id].label}</Button>)}<Button variant="outline" disabled={busy} onClick={()=>{if(!dirty||window.confirm("Discard unsaved changes?"))void load();}}>Reload</Button></div>
       {!loaded?<p role="status">Templates unavailable or loading. Reload to try again.</p>:<div className="grid gap-6 lg:grid-cols-2">

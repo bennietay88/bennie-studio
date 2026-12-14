@@ -423,4 +423,4 @@ export function AdminDashboardRoute(){
 }
 
 const BusinessOSRoutes=lazy(()=>import("../businessos/BusinessOSRoutes"));
-export function BusinessOSRoute(){return <ProtectedRoute allowedRoles={["super_admin"]}><BusinessOSRoutes/></ProtectedRoute>;}
+export function BusinessOSRoute(){const {profile,logout}=useAuth();return <ProtectedRoute allowedRoles={["super_admin"]}><DashboardLayout role={profile?.role as any} onLogout={logout}><BusinessOSRoutes/></DashboardLayout></ProtectedRoute>;}

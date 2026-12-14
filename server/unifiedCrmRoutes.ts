@@ -1,0 +1,20 @@
+import type {Express,RequestHandler} from "express";
+import type {SupabaseClient} from "@supabase/supabase-js";
+import {z} from "zod";
+import {CRM_PACKAGES,CRM_SERVICES,CRM_SOURCES,CRM_STAGES} from "../src/lib/crmLabels.js";
+const allowed=(keys:readonly string[])=>z.string().refine(s=>keys.includes(s));
+const filters=z.object({search:z.string().trim().max(200).optional(),kind:allowed(["all","lead","prospect"]).optional(),service:allowed(["all",...CRM_SERVICES.map(x=>x[0])]).optional(),package:allowed(["all",...CRM_PACKAGES.map(x=>x[0])]).optional(),source:allowed(["all",...CRM_SOURCES.map(x=>x[0])]).optional(),stage:allowed(["all",...CRM_STAGES]).optional(),due:z.enum(["true","false"]).optional(),offset:z.coerce.number().int().min(0).max(100000).default(0),limit:z.coerce.number().int().min(1).max(100).default(50)}).strict();
+const labelInput=z.object({kind:z.enum(["lead","prospect"]),id:z.string().uuid(),package:allowed(CRM_PACKAGES.map(x=>x[0])),tags:z.array(z.string().trim().min(1).max(50)).max(12)}).strict();
+export function registerUnifiedCrmRoutes(app:Express,{authenticate,superAdminOnly,supabaseAdmin}:{authenticate:RequestHandler;superAdminOnly:RequestHandler;supabaseAdmin:SupabaseClient}){
+ app.get("/api/admin/crm",authenticate,superAdminOnly,async(req:any,res)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  const parsed=filters.safeParse(req.query);if(!parsed.success)return res.status(400).json({error:"Invalid CRM filters."});
+  try{const {data,error}=await supabaseAdmin.rpc("studio_crm_list",{p_owner:req.user.id,p_filters:parsed.data});if(error||!data)return res.status(503).json({error:"CRM data unavailable."});return res.status(data.status).json(data.body);}catch{return res.status(503).json({error:"CRM data unavailable."});}
+ });
+ app.patch("/api/admin/crm/labels",authenticate,superAdminOnly,async(req:any,res)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  const origin=req.get("origin");if(origin&&origin!=="https://app.bennietay.com"&&!(process.env.NODE_ENV!=="production"&&origin===req.protocol+"://"+req.get("host")))return res.status(403).json({error:"Invalid origin."});
+  const parsed=labelInput.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:"Invalid package or labels."});
+  try{const {data,error}=await supabaseAdmin.rpc("studio_crm_label",{p_owner:req.user.id,p_kind:parsed.data.kind,p_id:parsed.data.id,p_package:parsed.data.package,p_tags:parsed.data.tags});if(error||!data)return res.status(503).json({error:"Could not save labels."});return res.status(data.status).json(data.body);}catch{return res.status(503).json({error:"Could not save labels."});}
+ });
+}

@@ -87,7 +87,7 @@ export default function OperationsWorkspace(){
  const records=current?.money.filter(m=>matches(m.business_id,m.external_ref+" "+m.source+" "+m.business_name))||[];
  const active=tabs.find(t=>t.id===tab)!;
  const attribution=current?.attribution.filter(a=>!business||a.business_id===business)||[];
- return <main className="bos-main"><header className="bos-topbar"><Link href="/businessos" className="bos-secondary"><ArrowLeft size={16}/> Business OS</Link><strong>Commercial operations</strong><button className="bos-secondary" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></header>
+ return <div className="bos-main"><header className="bos-topbar"><Link href="/businessos" className="bos-secondary"><ArrowLeft size={16}/> Business OS</Link><strong>Commercial operations</strong><button className="bos-secondary" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></header>
  <div className="bos-content">
   <div className="bos-heading"><div><p className="bos-kicker">BOS-09 / BOS-10 / BOS-11 / BOS-12</p><h1>Commercial operations</h1><p>Turn growth plans into tracked work and recorded commercial results.</p></div><button className="bos-primary" disabled={busy||!current} onClick={start}><Plus size={16}/> {tab==="revenue"?"Record transaction":"New record"}</button></div>
   {error&&<p className="bos-error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{!current&&!error&&<p role="status">Loading commercial records…</p>}
@@ -130,5 +130,5 @@ export default function OperationsWorkspace(){
    </section>
   </>}
   {current&&((tab==="campaigns"&&campaigns.length===0)||(tab!=="campaigns"&&tab!=="revenue"&&items.length===0))&&<section className="bos-card"><p>No matching records. Create one to begin.</p></section>}
- </div></main>;
+ </div></div>;
 }

@@ -118,6 +118,8 @@ export function ProspectExplorer() {
   }>>([]);
   const [importAuditLoading, setImportAuditLoading] = useState(false);
   const [importAuditError, setImportAuditError] = useState("");
+  const initialProspectId=new URLSearchParams(window.location.search).get("prospect");
+  const [focusedProspectId,setFocusedProspectId]=useState<string|null>(initialProspectId&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(initialProspectId)?initialProspectId:null);
   const [searchQuery, setSearchQuery] = useState("");
   const [industryFilter, setIndustryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -344,7 +346,7 @@ export function ProspectExplorer() {
   // filters or sort order cannot silently carry recipients into the next send.
   useEffect(() => {
     setSelectedIds([]);
-  }, [currentPage, debouncedSearchQuery, industryFilter, statusFilter, emailFilter, quickFilter, sortMode]);
+  }, [currentPage, debouncedSearchQuery, industryFilter, statusFilter, emailFilter, quickFilter, sortMode,focusedProspectId]);
 
   const fetchProspects = useCallback(async () => {
     const requestId = ++prospectFetchRequest.current;
@@ -353,9 +355,10 @@ export function ProspectExplorer() {
       const crossTableFilter = emailFilter === "issues" || emailFilter === "suppressed";
       const emailSelect = emailFilter !== "all" && emailFilter !== "suppressed" ? ",emailIssue:sales_messages!sales_messages_prospect_id_fkey(id)" : "";
       let query = applyProspectStageEvidence(supabase.from("prospects").select(PROSPECT_STAGE_SELECT + emailSelect, crossTableFilter ? {} : { count: "exact" }));
-      query = applyProspectEmailEvidence(filterProspectStage(query, quickFilter), emailFilter);
+      if(focusedProspectId)query=query.eq("id",focusedProspectId);
+      else query = applyProspectEmailEvidence(filterProspectStage(query, quickFilter), emailFilter);
       const safeSearch = debouncedSearchQuery.replace(/[,%()]/g, " ").trim();
-      if (safeSearch) {
+      if (safeSearch&&!focusedProspectId) {
         const pattern = `%${safeSearch}%`;
         query = query.or([
           `name.ilike.${pattern}`,
@@ -367,8 +370,8 @@ export function ProspectExplorer() {
           `outreach_status.ilike.${pattern}`,
         ].join(","));
       }
-      if (quickFilter === "archived") query = query.not("outreach_exhausted_at", "is", null);
-      else if (quickFilter !== "day7_completed") query = query.is("outreach_exhausted_at", null);
+      if (!focusedProspectId&&quickFilter === "archived") query = query.not("outreach_exhausted_at", "is", null);
+      else if (!focusedProspectId&&quickFilter !== "day7_completed") query = query.is("outreach_exhausted_at", null);
       if (industryFilter !== "all") query = query.ilike("industry", `%${industryFilter.trim()}%`);
       if (statusFilter !== "all") query = query.eq("outreach_status", statusFilter);
       switch (quickFilter) {
@@ -494,7 +497,7 @@ export function ProspectExplorer() {
     } finally {
       if (requestId === prospectFetchRequest.current) setLoading(false);
     }
-  }, [currentPage, debouncedSearchQuery, industryFilter, statusFilter, emailFilter, quickFilter, sortMode]);
+  }, [currentPage, debouncedSearchQuery, industryFilter, statusFilter, emailFilter, quickFilter, sortMode,focusedProspectId]);
 
   useEffect(() => { void fetchProspects(); }, [fetchProspects]);
   // A CRM-wide task may link to a prospect outside the current paginated list.
@@ -1715,7 +1718,7 @@ export function ProspectExplorer() {
 
       <Card className="rounded-[2rem] border-slate-100 shadow-sm overflow-hidden">
         <div className="flex flex-wrap gap-2 border-b border-slate-100 bg-white p-4">
-          {[["all","Active prospects"],["new_prospects","New"],["introduction_sent","Introduction sent"],["day2_completed","Day 2 completed"],["day5_completed","Day 5 completed"],["day7_completed","Day 7 completed"],["follow_up_due","Follow-up due"],["high","High opportunity"],["contacted","Contacted"],["not_contacted","Not contacted"],["audit_not_sent","Audit not prepared"],["preview","Preview generated"],["replied","Replied"],["call_booked","Call booked"],["ready","Ready to convert"],["archived","Completed · no reply"]].map(([id,label]) => <Button key={id} size="sm" variant={quickFilter === id ? "default" : "outline"} onClick={() => setQuickFilter(id)} className="rounded-xl text-xs">{label}</Button>)}
+          {[["all","Active prospects"],["new_prospects","New"],["introduction_sent","Introduction sent"],["day2_completed","Day 2 completed"],["day5_completed","Day 5 completed"],["day7_completed","Day 7 completed"],["follow_up_due","Follow-up due"],["high","High opportunity"],["contacted","Contacted"],["not_contacted","Not contacted"],["audit_not_sent","Audit not prepared"],["preview","Preview generated"],["replied","Replied"],["call_booked","Call booked"],["ready","Ready to convert"],["archived","Completed · no reply"]].map(([id,label]) => <Button key={id} size="sm" variant={quickFilter === id ? "default" : "outline"} onClick={() => {setFocusedProspectId(null);setQuickFilter(id);}} className="rounded-xl text-xs">{label}</Button>)}
         </div>
         <div className="grid gap-3 border-b border-slate-100 bg-slate-50 p-4 lg:grid-cols-3 2xl:grid-cols-[minmax(200px,1fr)_150px_150px_190px_190px_auto]">
           <div className="relative">
@@ -1724,7 +1727,7 @@ export function ProspectExplorer() {
               placeholder="Search by business, domain, industry, location, email, phone, or status..."
               className="pl-10 bg-white border-slate-200 rounded-xl"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {setFocusedProspectId(null);setSearchQuery(e.target.value);}}
             />
           </div>
           <Input
@@ -1768,7 +1771,7 @@ export function ProspectExplorer() {
               <SelectItem value="followup_desc">Latest follow-up first</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="outline" className="rounded-xl px-6" onClick={() => { setSearchQuery(""); setIndustryFilter("all"); setStatusFilter("all"); setEmailFilter("all"); setQuickFilter("all"); setSortMode("newest"); }}>
+          <Button variant="outline" className="rounded-xl px-6" onClick={() => { setFocusedProspectId(null);setSearchQuery(""); setIndustryFilter("all"); setStatusFilter("all"); setEmailFilter("all"); setQuickFilter("all"); setSortMode("newest"); }}>
             <Filter className="h-4 w-4 mr-2 text-slate-400" /> Reset
           </Button>
         </div>

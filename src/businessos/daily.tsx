@@ -37,7 +37,7 @@ export default function DailyWorkspace(){
  const active=rows?.find(r=>r.briefing_on===date)||rows?.[0];
  const work=active?.snapshot.work||[];
  const sum=(key:"overdue"|"due_today"|"review"|"high_priority_opportunities")=>work.reduce((n,r)=>n+r[key],0);
- return <main className="bos-main">
+ return <div className="bos-main">
   <header className="bos-topbar"><Link className="bos-secondary" href="/businessos"><ArrowLeft size={15}/> Business OS</Link><strong>Daily operations</strong><button className="bos-secondary" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></header>
   <div className="bos-content">
    <div className="bos-heading"><div><p className="bos-kicker">BOS-13 / DAILY OPERATIONS</p><h1>Know what needs attention today.</h1><p>One saved operational snapshot per Malaysia date. No AI usage is required to generate it.</p></div><button className="bos-primary" disabled={busy||rows===null} onClick={()=>void mutate({action:"generate"})}>Generate today's briefing</button></div>
@@ -52,5 +52,5 @@ export default function DailyWorkspace(){
     <section className="bos-card"><h2>Task queue at snapshot time</h2>{active.snapshot.queue.length===0?<p>No recorded tasks.</p>:active.snapshot.queue.map(r=><p key={r.status}>{r.status}: {r.total}</p>)}<p>{active.snapshot.note}</p></section>
    </>}
   </div>
- </main>;
+ </div>;
 }
