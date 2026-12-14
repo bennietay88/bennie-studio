@@ -93,7 +93,8 @@ export function SalesAutomation() {
   const activeSequences = sequences.filter((item) => item.status === "active");
   const selectedSequenceDetails = sequences.find((item) => item.id === selectedSequence);
   const permissionedReviewSequence = selectedSequenceDetails?.audience_type === "cold";
-  const drafts = messages.filter((item) => item.status === "draft" &&
+  const manualFollowups = messages.filter(item => item.provider_payload?.directProspectFollowUp && !item.provider_payload?.localAutoFollowUp && ["draft","approved","queued"].includes(item.status) && !item.provider_payload?.awaitingPriorStage && (!item.scheduled_at || new Date(item.scheduled_at) <= now));
+  const drafts = messages.filter((item) => item.status === "draft" && !item.provider_payload?.directProspectFollowUp && !item.provider_payload?.localAutoFollowUp &&
     !item.provider_payload?.awaitingPriorStage &&
     (!item.provider_payload?.directAuditFollowUp || !item.scheduled_at || new Date(item.scheduled_at) <= now));
   const replies = messages.filter((item) => item.direction === "inbound" || item.status === "replied");
@@ -165,7 +166,7 @@ export function SalesAutomation() {
     setWorking(true);
     try {
       await api(`/api/admin/sales-automation/messages/${message.id}/approve`, { method: "POST", body: JSON.stringify({ subject: message.subject || "", bodyText: message.body_text, sendNow: true }) });
-      toast.success("Message approved and queued.");
+      toast.success("Message approved. Delivery has not started; process due messages or check delivery status.");
       await load();
     } catch (error: any) { toast.error(error.message); } finally { setWorking(false); }
   };
@@ -257,6 +258,7 @@ export function SalesAutomation() {
         </TabsContent>
 
         <TabsContent value="queue" className="mt-6 space-y-4">
+          <Card className="rounded-2xl border-slate-200"><CardContent className="space-y-3 p-5"><p className="font-semibold">Next action after approval</p><p className="text-sm text-slate-600">Approved regular messages wait for delivery processing. Use Process due messages to request a hosted run. Automatic prospect follow-ups are local-only. Legacy prospect follow-up drafts must be reviewed and sent directly in Prospect Outreach, not queued here.</p><Button variant="outline" onClick={()=>navigate("/admin/prospect_explorer")}>Open Prospect Outreach</Button>{manualFollowups.length>0&&<p className="text-sm font-medium">{manualFollowups.length} due manual prospect follow-up(s) in the loaded message history.</p>}</CardContent></Card>
           {drafts.length === 0 ? <Empty icon={MailCheck} title="No messages need approval" description="First-message drafts and due audit follow-ups appear here for review." /> : drafts.map((message) => <Card key={message.id} className="rounded-3xl border-slate-200"><CardContent className="p-6"><div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap gap-2"><Badge variant="outline">{message.channel}</Badge>{message.provider_payload?.followUpStage && <Badge variant="outline">{String(message.provider_payload.followUpStage).replaceAll("_", " ")}</Badge>}<Badge className="bg-amber-100 text-amber-800">Approval required</Badge></div><p className="mt-4 text-xs font-black uppercase tracking-wider text-slate-500">To {message.recipient}</p><p className="mt-2 font-black text-slate-950">{message.subject}</p><Textarea value={message.body_text} onChange={(event) => setMessages((current) => current.map((item) => item.id === message.id ? { ...item, body_text: event.target.value } : item))} className="mt-3 min-h-48 rounded-2xl bg-slate-50 leading-7" /></div><Button onClick={() => void approve(message)} disabled={working} className="rounded-xl bg-slate-950 text-white hover:bg-indigo-600"><Check className="mr-2 h-4 w-4" /> Approve & queue</Button></div></CardContent></Card>)}
         </TabsContent>
 
