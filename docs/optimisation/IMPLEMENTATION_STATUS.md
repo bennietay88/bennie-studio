@@ -1,5 +1,12 @@
 # Architecture V2 implementation tracker
 
+## Premium production design checkpoint (2026-12-14)
+
+- Integration: PR #105 bridges the approved design packs, design director, composition/ranking and structural QA into the Super Admin custom production workspace, server production routes, preview/theme CSS and private production metrics. Reusable recipes preserve project content and match repeated section kinds by occurrence.
+- Executed verification for original head `c070f19`: GitHub Actions CI run 49247679510 and Native WordPress integration run 49247679561 both reported completed/success. These results apply only to that head, not subsequent review fixes.
+- Regression evidence added in `tests/premium-production-design.test.ts`: round-trip repeated card sections with distinct layouts, unchanged titles/order, and retention of unmatched target sections. New-head CI and native WordPress/browser matrix must pass before release; no fresh test pass is claimed here.
+- Remaining gates: apply and verify exact `supabase/rollout/premium_production_design.sql` only after SQL checks and target identity are verified; human visual approval, isolated Stripe and connector acceptance, live AI call, and production deployment/health verification remain separate. No paid transactions, customer-site writes, or activation of live payment/provisioning safeguards performed by this checkpoint.
+
 Production source baseline: `main` at `91d445dc12e3916085eec4043e03118f8dc90b04` (latest GitHub `main`, verified against Vercel Production on 2026-12-02). This isolated clone starts at that commit; the working tree contains uncommitted consent/client-readiness changes, migration reconciliation notes, and Batch 2 route extractions described below. It does not alter the pre-existing release-hardening checkout or its untracked migrations.
 
 ## Current production checkpoint (2026-12-02)
