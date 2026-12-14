@@ -87,7 +87,7 @@ export function registerAdminRevenueHealthRoutes({
       try {
         const [
           leads, trackedLeads, previewEvents, checkoutEvents, salesTasks,
-          prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount, operationalCounts, guard
+          prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount, operationalCounts, guard, vaultKey
         ] = await Promise.all([
           completeRevenueRows<any>(count=>supabaseAdmin.from("leads").select("id,status,created_at,first_response_at,next_follow_up_at,raw_fields",count?{count:"exact"}:undefined)),
           completeRevenueRows<any>(count=>supabaseAdmin.from("tracking_events").select("id,metadata",count?{count:"exact"}:undefined).eq("event_type","platform_lead_submitted").gte("created_at",since)),
@@ -113,6 +113,7 @@ export function registerAdminRevenueHealthRoutes({
             exactRevenueCount(supabaseAdmin.from("stripe_webhook_events").select("id",{count:"exact",head:true}).eq("status","failed")),
           ]),
           supabaseAdmin.rpc("native_project_guard_ready"),
+          supabaseAdmin.rpc("native_wordpress_recovery_key_ready"),
         ]);
         const queries = [leads, trackedLeads, previewEvents, checkoutEvents, salesTasks, prospects, messages, calls, proposals, customerServices, checkouts, overdueTaskCount];
         const failed = queries.find((response) => response.error);
@@ -130,7 +131,7 @@ export function registerAdminRevenueHealthRoutes({
         res.setHeader("Cache-Control", "no-store");
         return res.json({
           customAcquisition:customAcquisitionMetrics(leadRows,prospects.data||[],proposals.data||[]),
-          nativeConfiguration:nativeConfigurationReadiness(process.env,guard.error?null:guard.data===true),
+          nativeConfiguration:nativeConfigurationReadiness(process.env,guard.error?null:guard.data===true,!vaultKey.error&&vaultKey.data===true),
           periodDays: 30,
           generatedAt: new Date().toISOString(),
           counts: {
