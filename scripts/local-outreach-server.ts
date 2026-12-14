@@ -20,6 +20,7 @@ import {scoreProspect} from "../src/lib/prospectScoring.js";
 import {SharedAbuseProtection} from "../server/sharedAbuseProtection.js";
 import {salesExecutionMode,processLocalOutreach,localQueueSummary} from "../server/localOutreachQueue.js";
 import {createLocalResendSender} from "../server/localResendSender.js";
+import {isPublicSupabaseKey} from "../server/localPublicConfig.mjs";
 import {isProductionConfigProfile} from "../server/appConfigProfile.js";
 import {localWorkspaceRequestAllowed,localWorkspaceApiAllowed} from "../server/localWorkspaceBoundary.js";
 
@@ -29,7 +30,7 @@ async function main(){
  const anon=process.env.VITE_SUPABASE_ANON_KEY;
  const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  const expected=process.env.LOCAL_WORKER_PROJECT_REF;
- if(!url||!anon||!key||!expected||! /^[a-z0-9]{20}$/.test(expected)||new URL(url).origin!=="https://"+expected+".supabase.co"||process.env.VITE_SUPABASE_URL!==url)throw Error("EXPLICIT_SUPABASE_PROJECT_REQUIRED");
+ if(!url||!anon||!isPublicSupabaseKey(anon)||anon===key||!key||!expected||! /^[a-z0-9]{20}$/.test(expected)||new URL(url).origin!=="https://"+expected+".supabase.co"||process.env.VITE_SUPABASE_URL!==url)throw Error("EXPLICIT_SUPABASE_PROJECT_REQUIRED");
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const browserAuth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
  const app=express(),port=Number(process.env.LOCAL_OUTREACH_PORT||4317);
