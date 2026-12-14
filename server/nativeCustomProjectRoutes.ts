@@ -9,7 +9,7 @@ type Mode="test"|"live";
 type Receipt={sessionId:string;intentId:string;chargeId:string;settlementId:string;amountMinor:number;currency:"MYR";recordedAt:string;settlementCurrency:string;gross:number;fee:number;net:number};
 type Attempt={reservation:string;expiresAt:number;sessionId?:string;receipt?:Receipt};
 type State={version:1;mode:Mode;quote:string;recipient:string;stage:"awaiting_payment"|"paid_initial"|"in_delivery"|"review"|"approved"|"handed_over"|"closed";initial?:Attempt;balance?:Attempt;review?:{evidence:string;at:string};approval?:{at:string;reviewAt:string};handover?:{evidence:string;at:string};hold?:string};
-type Context={db:any;secret:string;finance:(payload:Record<string,any>)=>Promise<any>};
+type Context={db:any;secret:string;finance:(payload:Record<string,any>)=>Promise<any>;stripeClient?:(mode:Mode)=>Promise<Stripe>};
 const canonical=(v:any):any=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>[k,canonical(v[k])])):v;
 const email=(x:unknown)=>String(x||"").trim().toLowerCase();
 const id=(x:any):string=>typeof x==="string"?x:String(x?.id||"");
@@ -38,7 +38,9 @@ export function nativeProjectMode(env:NodeJS.ProcessEnv=process.env):Mode|null{
  if(env.CUSTOM_PROJECT_PAYMENTS_MODE==="test"&&env.VERCEL_ENV!=="production"&&env.CUSTOM_PROJECT_ISOLATED_TEST_DB==="true")return "test";
  return null;
 }
-async function stripeFor(db:any,mode:Mode){
+async function stripeFor(ctx:Context,mode:Mode){
+ if(ctx.stripeClient)return ctx.stripeClient(mode);
+ const db=ctx.db;
  const key=mode==="test"?process.env.STRIPE_TEST_SECRET_KEY:await resolveIntegrationSecret(db,"STRIPE_SECRET_KEY");
  if(!key||!new RegExp("^(sk|rk)_"+mode+"_").test(key))return fail("NATIVE_PROJECT_STRIPE_MODE_UNAVAILABLE");
  return new Stripe(key,{apiVersion:"2025-01-27.acacia" as any});
@@ -94,7 +96,8 @@ export async function createNativeProjectCheckout(ctx:Context,row:any,stage:Cust
  let state=await initialState(ctx,row,mode);
  if(state.mode!==mode||!stageAmount(row,state,stage,ctx.secret))return fail("NATIVE_PROJECT_STAGE_UNAVAILABLE");
  if(stage==="initial"&&proposalExpired(row))return fail("NATIVE_PROJECT_QUOTE_EXPIRED");
- const stripe=await stripeFor(ctx.db,mode);
+ const stripe=await stripeFor(ctx,mode);
+ if(!row.config?.nativeProject){const {data:lead,error}=await ctx.db.from("leads").select("email").eq("id",row.lead_id).maybeSingle();if(error||!lead||email(lead.email)!==state.recipient)return fail("NATIVE_PROJECT_RECIPIENT_MISMATCH");}
  if(stage==="balance")await verifyRecorded(ctx,row,state,"initial",stripe);
  let attempt=state[stage];
  if(attempt?.sessionId){
@@ -121,6 +124,11 @@ export async function createNativeProjectCheckout(ctx:Context,row:any,stage:Cust
  await save(ctx,row,next);
  return {url:session.url,reused:false};
 }
+async function syncInitialLead(ctx:Context,row:any,state:State){
+ if(state.mode!=="live"||state.stage!=="paid_initial"||!row.lead_id)return;
+ const {error}=await ctx.db.from("leads").update({status:"won",automation_next_action:"Verify custom project scope and begin delivery",next_follow_up_at:new Date().toISOString()}).eq("id",row.lead_id).eq("status","proposal");
+ if(error)throw error;
+}
 export async function recordNativeProjectPayment(ctx:Context,event:any,merchantScoped=false):Promise<boolean>{
  const obj=event.data?.object;
  if(obj?.metadata?.type!==NATIVE_PROJECT_TYPE)return false;
@@ -131,7 +139,7 @@ export async function recordNativeProjectPayment(ctx:Context,event:any,merchantS
  const row=await load(ctx,"id",obj.metadata.proposalId);
  const state=nativeProjectState(row,ctx.secret);
  if(!state||event.livemode!==(state.mode==="live"))return fail("NATIVE_PROJECT_STATE_INVALID");
- const stripe=await stripeFor(ctx.db,state.mode);
+ const stripe=await stripeFor(ctx,state.mode);
  if(event.type==="charge.refunded"){
   const charge=await stripe.charges.retrieve(obj.id);
   if(state[stage]?.receipt?.chargeId!==charge.id||charge.currency!=="myr"||charge.livemode!==event.livemode||!charge.amount_refunded)return fail("NATIVE_PROJECT_REFUND_MISMATCH");
@@ -145,14 +153,16 @@ export async function recordNativeProjectPayment(ctx:Context,event:any,merchantS
  }
  if(!collectedCheckout(obj))return true;
  if(!nativeSessionMatches(row,state,stage,obj,ctx.secret))return fail("NATIVE_PROJECT_EVENT_MISMATCH");
- if(state[stage]?.receipt)return true; // signed receipt is written only after finance succeeds
+ if(state[stage]?.receipt){if(stage==="initial")await syncInitialLead(ctx,row,state);return true;} // signed receipt is written only after finance succeeds
  if(!stageAmount(row,state,stage,ctx.secret))return fail("NATIVE_PROJECT_STAGE_UNAVAILABLE");
  if(stage==="balance")await verifyRecorded(ctx,row,state,"initial",stripe);
  const receipt=await verifiedReceipt(ctx,row,state,stage,stripe);
  if(state.mode==="live"){
   await ctx.finance({business_id:null,source_type:"STRIPE_PAYMENT",source_id:receipt.sessionId,source_event_id:event.id,stripe_payment_intent_id:receipt.intentId,stripe_charge_id:receipt.chargeId,stripe_balance_transaction_id:receipt.settlementId,stripe_fee_amount:receipt.fee/100,stripe_fee_currency:receipt.settlementCurrency,settlement_currency:receipt.settlementCurrency,net_amount:receipt.net/100,transaction_type:"income",transaction_date:new Date(event.created*1000).toISOString(),description:"Custom project "+stage+" payment",counterparty:state.recipient,currency:"MYR",amount:receipt.amountMinor/100,payment_method:"stripe_checkout",payment_processor:"stripe",status:"posted",category:"Website services",metadata:{proposalId:row.id,paymentStage:stage,settlementGrossMinor:receipt.gross,settlementNetMinor:receipt.net}});
  }
- await save(ctx,row,{...state,[stage]:{...state[stage]!,receipt},stage:stage==="initial"?"paid_initial":state.stage});
+ const next:State={...state,[stage]:{...state[stage]!,receipt},stage:stage==="initial"?"paid_initial":state.stage};
+ await save(ctx,row,next);
+ if(stage==="initial")await syncInitialLead(ctx,row,next);
  return true;
 }
 export async function advanceNativeProject(ctx:Context,row:any,next:string,evidence:string){
@@ -160,7 +170,7 @@ export async function advanceNativeProject(ctx:Context,row:any,next:string,evide
  if(!state||state.hold||evidence.trim().length<10||evidence.length>1500)return fail("NATIVE_PROJECT_TRANSITION_INVALID");
  const allowed:Record<string,string[]>={paid_initial:["in_delivery"],in_delivery:["review"],review:["in_delivery"],approved:["handed_over"],handed_over:["closed"]};
  if(!allowed[state.stage]?.includes(next))return fail("NATIVE_PROJECT_TRANSITION_INVALID");
- const stripe=await stripeFor(ctx.db,state.mode);
+ const stripe=await stripeFor(ctx,state.mode);
  await verifyRecorded(ctx,row,state,"initial",stripe);
  const agreement=nativeProjectAgreement(row,ctx.secret)!;
  if((next==="handed_over"||next==="closed")&&agreement.balanceDue>0)await verifyRecorded(ctx,row,state,"balance",stripe);
@@ -175,7 +185,7 @@ export async function advanceNativeProject(ctx:Context,row:any,next:string,evide
 export async function approveNativeProjectReview(ctx:Context,row:any,recipient:string){
  const state=nativeProjectState(row,ctx.secret);
  if(!state||state.hold||state.stage!=="review"||!state.review||state.recipient!==email(recipient))return fail("NATIVE_PROJECT_APPROVAL_INVALID");
- await verifyRecorded(ctx,row,state,"initial",await stripeFor(ctx.db,state.mode));
+ await verifyRecorded(ctx,row,state,"initial",await stripeFor(ctx,state.mode));
  return save(ctx,row,{...state,stage:"approved",approval:{at:new Date().toISOString(),reviewAt:state.review.at}});
 }
 type RouteDeps={app:any;supabaseAdmin:any;authenticate:any;superAdminOnly:any;rateLimit:any;previewClaimSecret:()=>string;getPilotRelease:(db:any,id:string,secret:string)=>Promise<any>;publicAppUrl:()=>string;uuidSchema:any;emailSchema:any;insertFinanceTransaction:Context["finance"]};
@@ -211,7 +221,7 @@ export function registerNativeProjectRoutes(d:RouteDeps){
    if(stage==="initial"&&proposalExpired(row))return error(res);
    const release=await d.getPilotRelease(ctx.db,"custom-wordpress",ctx.secret);
    if(!release?.enabled||release.approvedAt!==row.config.releaseApprovedAt)return error(res);
-   const stripe=await stripeFor(ctx.db,state.mode);
+   const stripe=await stripeFor(ctx,state.mode);
    if(stage==="balance")await verifyRecorded(ctx,row,state,"initial",stripe);
    const session=await stripe.checkout.sessions.retrieve(state[stage]!.sessionId!);
    if(!nativeSessionMatches(row,state,stage,session,ctx.secret)||session.status!=="open"||!session.url)return error(res);
