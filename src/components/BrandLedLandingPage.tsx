@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Check,
 } from "lucide-react";
+import { ServicePathChooser } from "./ServicePathChooser";
 import { PublicSiteFooter, PublicSiteHeader } from "./PublicSiteChrome";
 import { trackAffiliateClick, trackPublicEvent } from "../lib/publicTracking";
 import {
@@ -182,6 +183,7 @@ export default function BrandLedLandingPage() {
 
       <main>
         <ConversionHomepage onCta={go} />
+        <ServicePathChooser current="services" />
 
 
         {verifiedProof.length ? (
