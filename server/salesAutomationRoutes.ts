@@ -3,6 +3,7 @@ import {safeContactGreeting} from "../src/lib/previewLedOutreach.js";
 import {verifiedStageAsset} from "./salesOperations.js";
 import {EVIDENCE_REPLY_TEMPLATES,EVIDENCE_PACK_VERSION} from "../src/lib/evidenceReplyTemplates.js";
 import {salesExecutionMode,enqueueLocalOutreach,localQueueSummary} from "./localOutreachQueue.js";
+import {readLocalCampaignPolicy} from "./localCampaignPolicy.js";
 import type { Express, RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -98,6 +99,8 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
           const queued=await enqueueLocalOutreach(supabaseAdmin,{...body,channel:"email",prospectId:req.params.prospectId,actorId:req.user.id});
           return res.status(202).json({success:true,...queued});
         }
+        const policy=await readLocalCampaignPolicy(supabaseAdmin);
+        const localAutoPolicyId=policy?.state==="active"?policy.id:undefined;
         const result = await sendDirectProspectOutreach(
           supabaseAdmin,
           {
@@ -105,6 +108,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
             channel: "email",
             prospectId: req.params.prospectId,
             actorId: req.user.id,
+            localAutoPolicyId,
             deliver: sendDirectSalesEmail,
           },
           new Date().toISOString(),
