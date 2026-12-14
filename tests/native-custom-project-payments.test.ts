@@ -39,7 +39,7 @@ function fixture(mode:"test"|"live"="test",plan:"deposit"|"full"="deposit"){
  };
  const view=()=>nativeProjectView(row,secret);
  const advance=(stage:string)=>advanceNativeProject(ctx,structuredClone(row),stage,"Actual fixture project evidence.");
- const approve=(recipient="buyer@example.invalid")=>approveNativeProjectReview(ctx,structuredClone(row),recipient);
+ const approve=(recipient="buyer@example.invalid",reviewAt?:string)=>approveNativeProjectReview(ctx,structuredClone(row),recipient,reviewAt);
  return {ctx,checkout,pay,view,advance,approve,sessions,ledger,get row(){return structuredClone(row)},get createCalls(){return createCalls},get leadWrites(){return leadWrites},setGuard(v:boolean){guard=v},failAttachment(){rejectAttachment=true},tamper(){row.config.nativeProject.state.stage="approved"}};
 }
 test("native payment mode is off unless explicitly scoped; test is isolated from production",()=>{
@@ -69,6 +69,7 @@ test("complete sandbox deposit to delivery, customer approval, final balance and
  await assert.rejects(f.advance("handed_over"),/TRANSITION_INVALID/);
  await f.advance("in_delivery");await f.advance("review");
  await assert.rejects(f.approve("wrong@example.invalid"),/APPROVAL_INVALID/);
+ await assert.rejects(f.approve("buyer@example.invalid","old-review"),/APPROVAL_INVALID/);
  await f.approve();
  await assert.rejects(f.advance("handed_over"),/RECEIPT_MISSING/);
  await f.checkout("balance");
