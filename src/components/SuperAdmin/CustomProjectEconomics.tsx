@@ -8,7 +8,7 @@ type Form={planned_minutes:string;actual_minutes:string;hourly_cost_minor:string
 const empty:Form={planned_minutes:"",actual_minutes:"",hourly_cost_minor:"",planned_direct_minor:"",actual_direct_minor:"",actual_costs_complete:false,evidence:""};
 type Snapshot={quoteMinor:number;latest:(ProjectCosts&{revision:number;recorded_at:string})|null;summary:ReturnType<typeof projectCostSummary>};
 const money=(v:number|null)=>v===null?"Not recorded":new Intl.NumberFormat("en-MY",{style:"currency",currency:"MYR"}).format(v/100);
-const parse=(s:string,scale:number)=>s.trim()===""?null:/^\d+(?:\.\d{1,2})?$/.test(s.trim())?Math.round(Number(s)*scale):NaN;
+const parse=(s:string,scale:number)=>s.trim()===""?null:(scale===1?/^\d+$/:/^\d+(?:\.\d{1,2})?$/).test(s.trim())?Math.round(Number(s)*scale):NaN;
 export function CustomProjectEconomics({proposalId}:{proposalId:string}){
  const [open,setOpen]=React.useState(false),[data,setData]=React.useState<Snapshot|null>(null),[form,setForm]=React.useState<Form>(empty),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(""),[saved,setSaved]=React.useState(false);
  const url="/api/admin/custom-projects/"+encodeURIComponent(proposalId)+"/economics";
