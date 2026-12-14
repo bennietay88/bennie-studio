@@ -74,13 +74,8 @@ export function EmailProviderSettings({ onChange }: Props) {
     if (prefill) {
       setMailbox(data.providers.hostinger.from || "");
       setPort(data.providers.hostinger.smtpPort === 587 ? 587 : 465);
-      const { transactional, sales } = data.selection;
       const assigned = data.providers.resend.assignments;
-      if (transactional === "hostinger" && sales === "hostinger") setDeliveryChoice("hostinger");
-      else if (transactional === "resend" && sales === "resend" && assigned.transactional === assigned.sales && assigned.transactional) {
-        setDeliveryChoice("resend:" + assigned.transactional);
-      } else if (transactional === "resend" && sales === "resend" && !assigned.transactional && !assigned.sales) setDeliveryChoice("resend:fallback");
-      else setDeliveryChoice("mixed");
+      setDeliveryChoice(data.selection.transactional === "hostinger" ? "hostinger" : assigned.transactional ? "resend:" + assigned.transactional : "resend:fallback");
     }
   }, []);
 
@@ -192,7 +187,7 @@ export function EmailProviderSettings({ onChange }: Props) {
     const provider: Provider = choice === "hostinger" ? "hostinger" : "resend";
     const updated: Array<"transactional" | "sales"> = [];
     try {
-      for (const purpose of ["transactional", "sales"] as const) {
+      for (const purpose of ["transactional"] as const) {
         await adminRequest("/api/admin/email-providers/resend/assignments/" + purpose, {
           method: "PUT",
           body: JSON.stringify({ accountId }),
@@ -201,8 +196,8 @@ export function EmailProviderSettings({ onChange }: Props) {
       }
       setDeliveryChoice(choice);
       onChange("transactionalEmailProvider", provider);
-      onChange("salesEmailProvider", provider);
-      setNotice("One provider selected for all outbound email. Use Persist Configuration to save the provider choice.");
+      onChange("salesEmailProvider", "resend");
+      setNotice("Transactional provider selected. Outreach remains Resend-only. Use Persist Configuration to save.");
       await refresh(false);
     } catch (err) {
       for (const purpose of updated.reverse()) {
@@ -256,7 +251,7 @@ export function EmailProviderSettings({ onChange }: Props) {
       <div>
         <h3 className="text-lg font-bold text-slate-900">Email Providers</h3>
         <p className="mt-1 text-sm text-slate-600">
-          Set up Resend accounts and Hostinger here, then choose one provider for all outbound email.
+          Outreach uses the assigned Resend account for sending and receiving. Hostinger settings are for unrelated transactional email only.
           API keys and SMTP passwords are encrypted using Supabase Vault and never returned to the browser.
         </p>
       </div>
@@ -331,19 +326,20 @@ export function EmailProviderSettings({ onChange }: Props) {
           <h4 className="font-semibold text-slate-900">Resend accounts</h4>
           <p className="mt-1 text-xs text-slate-600">
             Add and manage your Resend accounts here. API keys stay encrypted in Supabase Vault.
-            Saving or selecting an account does not send email.
+            Saving or selecting an account does not send email. Outreach uses the sales-assigned Resend account; use a full-access key for inbound receiving.
           </p>
+          <p className="mt-1 text-xs text-slate-600">Sales account: {status?.providers.resend.accounts.find(a=>a.id===status.providers.resend.assignments.sales)?.name || "Not assigned"}. For new replies, configure a Resend receiving address in Environment Manager (SALES_REPLY_TO).</p>
           <p className="mt-1 text-xs text-slate-600">
             Environment fallback: {status?.providers.resend.fallbackConfigured ? "configured" : "not configured"}.
           </p>
         </div>
 
         <label className="block space-y-1 text-sm font-medium text-slate-800">
-          <span>All outbound email</span>
+          <span>Transactional email provider</span>
           <select className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3"
             value={deliveryChoice} disabled={busy || assignmentSaving}
             onChange={(event) => void selectDeliveryProvider(event.target.value)}>
-            <option value="mixed" disabled>Current setup is mixed — choose one option to unify</option>
+            <option value="mixed" disabled>Loading transactional provider</option>
             <option value="hostinger" disabled={!hostingerReady}>Hostinger SMTP · {status?.providers.hostinger.from || "configure first"}</option>
             <option value="resend:fallback">Resend · environment fallback</option>
             {(status?.providers.resend.accounts || []).map((account) => (
