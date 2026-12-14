@@ -1,3 +1,4 @@
+import {registerCampaignManagementRoutes} from "../server/campaignManagementRoutes.js";
 import {salesExecutionMode} from "../server/localOutreachQueue.js";
 import { registerPortableConfigRoutes } from "../server/portableConfigBackup.js";
 import { registerDeploymentProfileRoutes } from "../server/deploymentProfileRoutes.js";
@@ -2385,6 +2386,7 @@ async function startServer() {
 
   // New read-mostly outreach completion APIs; all writes require an authorized operator action.
   registerOutreachCompletionRoutes({ app, db: supabaseAdmin, authenticate, getProfileForUser, getStripe, rateLimit });
+  registerCampaignManagementRoutes({app,db:supabaseAdmin,authenticate,getProfileForUser,rateLimit});
 
   // Unified Sales Funnel Engine commercial entitlements; legacy add-on routes retained for safe migration.
   if (UNIFIED_FUNNEL_TIERS_ENABLED) registerUnifiedFunnelTierRoutes({ app, db: supabaseAdmin, authenticate, superAdminOnly, getStripe, publicAppUrl, rateLimit });

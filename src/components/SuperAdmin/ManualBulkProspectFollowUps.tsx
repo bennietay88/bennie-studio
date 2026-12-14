@@ -195,7 +195,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
                         </div>
                       </details>
                     ) : <p className="mt-2 text-xs leading-5 text-slate-600">Remarks: {row.reason}</p>}
-                    {row.error && <p className="mt-2 text-xs font-medium text-rose-800">Remarks: {row.error} Do not resend until the provider delivery is checked.</p>}
+                    {row.error && <p className="mt-2 text-xs font-medium text-rose-800">Remarks: {row.error}{row.delivery==="failed"?" Do not resend until the provider delivery is checked.":""}</p>}
                   </div>
                 ))}
               </div>

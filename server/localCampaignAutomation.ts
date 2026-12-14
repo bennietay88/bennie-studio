@@ -2,7 +2,7 @@ import {createHash,randomUUID} from "node:crypto";
 import {z} from "zod";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {resolveIntegrationSecret} from "./runtimeIntegrationSecrets.js";
-import {salesExecutionMode} from "./localOutreachQueue.js";
+import {salesExecutionMode,localQueueSummary} from "./localOutreachQueue.js";
 import {runSalesDelivery,normalizeSalesEmail,isSalesSuppressed,exactEmailPattern,recordSalesReply} from "./salesOperations.js";
 import {salesEmailPermissionBlockReason} from "../src/lib/salesAutomation.js";
 import {EVIDENCE_PACK_VERSION} from "../src/lib/evidenceReplyTemplates.js";
@@ -80,7 +80,9 @@ async function reserveDailyAttempt(db:Db,limit:number){
  if(error||!Array.isArray(data)||data.length<3)throw Error("AUTO_QUOTA_UNAVAILABLE");
  return data[0]===1;
 }
-export function createLocalCampaignAutomation(db:Db,sender:Sender){
+const HEARTBEAT_KEY="studio_local_worker_heartbeat";
+export function createLocalCampaignAutomation(db:Db,sender:Sender,options:{managementOnly?:boolean}={}){
+ const managementOnly=options.managementOnly===true;
  let running=false,lastCheck:string|null=null,lastResult="Not started",lastSync:string|null=null;
  let stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
  async function configure(input:{action:"enable"|"pause"|"resume"|"stop";confirm:string;mailbox?:string;probeId?:string;dailyLimit?:number},actorId:string){
@@ -93,6 +95,7 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender){
   let next:LocalCampaignPolicy;
   if(input.action==="enable"||input.action==="resume"){
    if(await salesExecutionMode(db)!=="local")throw Error("LOCAL_EXECUTION_NOT_ENABLED");
+   await localQueueSummary(db);
    const sequence=checked(await db.from("outreach_sequences").select("settings").eq("name","Permissioned website review").maybeSingle()).data;
    if(sequence?.settings?.evidencePackVersion!==EVIDENCE_PACK_VERSION||sequence?.settings?.outreachPolicy!==PREVIEW_LED_POLICY)throw Error("APPLY_EVIDENCE_PACK_FIRST");
    if(input.action==="enable"&&prior&&prior.state!=="stopped")throw Error("PAUSE_OR_RESUME_EXISTING_CAMPAIGN");
@@ -153,7 +156,7 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender){
   return {decision:"send" as const,reason:"Verified permission, delivery and current reply feed",threadId:thread};
  }
  async function tick(){
-  if(running||stopped)return;
+  if(managementOnly||process.env.VERCEL||process.env.VERCEL_ENV||running||stopped)return;
   running=true;lastCheck=new Date().toISOString();
   try{
    const policy=await readLocalCampaignPolicy(db);
@@ -177,15 +180,20 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender){
     }
    }
   }catch{lastResult="Safety or reply feed unavailable — paused this cycle";}
-  finally{running=false;}
+  finally{running=false;try{await db.from("settings").upsert({id:HEARTBEAT_KEY,content:{lastCheck,lastSync,lastResult:String(lastResult).slice(0,500)},updated_at:new Date().toISOString()},{onConflict:"id"});}catch{/* A missing heartbeat is reported as unavailable, never proof of connection. */}}
  }
- function start(){if(timer||stopped)return;const loop=async()=>{await tick();if(!stopped)timer=setTimeout(loop,60000);};timer=setTimeout(loop,15000);}
+ function start(){if(managementOnly||process.env.VERCEL||process.env.VERCEL_ENV||timer||stopped)return;const loop=async()=>{await tick();if(!stopped)timer=setTimeout(loop,60000);};timer=setTimeout(loop,15000);}
  function close(){stopped=true;if(timer)clearTimeout(timer);}
  async function status(){
   const policy=await readLocalCampaignPolicy(db);
+  const executionMode=await salesExecutionMode(db);
+  let queueReady=false;try{await localQueueSummary(db);queueReady=true;}catch{/* Rollout or database access not ready. */}
+  const heartbeat=checked(await db.from("settings").select("content,updated_at").eq("id",HEARTBEAT_KEY).maybeSingle()).data;
+  const stamp=Date.parse(heartbeat?.updated_at||"");
+  const workerSeenRecently=Number.isFinite(stamp)&&Date.now()-stamp>=0&&Date.now()-stamp<180000;
   const {data,error}=await db.from("sales_messages").select("id,prospect_id,subject,status,scheduled_at,error").contains("provider_payload",{localAutoFollowUp:true}).in("status",["queued","draft","sending","failed"]).order("scheduled_at").limit(50);
   if(error)throw Error("AUTO_QUEUE_UNAVAILABLE");
-  return {policy:policy?{id:policy.id,state:policy.state,mailbox:policy.mailbox,dailyLimit:policy.dailyLimit,activatedAt:policy.activatedAt}:null,running,lastCheck,lastSync,lastResult,upcoming:data||[]};
+  return {executionMode,queueReady,workerSeenRecently,workerLastSeen:heartbeat?.updated_at||null,managementOnly,policy:policy?{id:policy.id,state:policy.state,mailbox:policy.mailbox,dailyLimit:policy.dailyLimit,activatedAt:policy.activatedAt}:null,running:managementOnly?false:running,lastCheck:managementOnly?heartbeat?.content?.lastCheck||null:lastCheck,lastSync:managementOnly?heartbeat?.content?.lastSync||null:lastSync,lastResult:managementOnly?heartbeat?.content?.lastResult||"No local heartbeat recorded":lastResult,upcoming:data||[]};
  }
  return {configure,start,close,status};
 }

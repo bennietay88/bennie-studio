@@ -1,8 +1,12 @@
 export type BulkOutcome = { delivery: "submitted"|"queued-local"|"failed"|"skipped"; remark:string; code?:string };
 export type BulkResultRow = {prospectId:string;name:string;email:string;requestId:string;delivery:string;reason?:string;error?:string;remark?:string;code?:string};
 const eligibilityCodes=new Set(["CONTACT_PERMISSION_NOT_VERIFIED","CONTACT_PERMISSION_CONFIRMATION_REQUIRED","CONTACT_SUPPRESSED","CONTACT_CLOSED","CONTACT_CHANNEL_MISSING","CONTACT_NOT_FOUND","OUTREACH_TOO_SOON","OUTREACH_FOLLOW_UP_STAGE_NOT_DUE","OUTREACH_EXTERNAL_EVIDENCE_FORBIDDEN","OUTREACH_OBSERVATION_REQUIRED","OUTREACH_PLACEHOLDER_UNRESOLVED"]);
+const noAttemptSharedCodes=new Set(["LOCAL_EXECUTION_NOT_ENABLED","SALES_EXECUTION_MODE_UNAVAILABLE","LOCAL_QUEUE_UNAVAILABLE"]);
 const sharedCodes=new Set(["EMAIL_RATE_LIMITED","EMAIL_QUOTA_TRACKER_UNAVAILABLE","RESEND_CONFIG_ERROR","RESEND_AUTH_REJECTED","RESEND_SENDER_REJECTED","HOSTINGER_CONFIG_ERROR","HOSTINGER_AUTH_ERROR","SALES_ACCESS_REQUIRED"]);
 const messages:Record<string,string>={
+  LOCAL_EXECUTION_NOT_ENABLED:"Local execution has not been activated. Complete the hosted release and database cutover before using local outreach.",
+  SALES_EXECUTION_MODE_UNAVAILABLE:"Execution settings are unavailable. No delivery attempted.",
+  LOCAL_QUEUE_UNAVAILABLE:"Local outreach queue unavailable. No delivery attempted.",
   EMAIL_RATE_LIMITED:"Email provider quota or rate limit reached. Wait for the permitted reset before sending again.",
   EMAIL_QUOTA_TRACKER_UNAVAILABLE:"Email quota tracker unavailable; no provider send attempted.",
   RESEND_CONFIG_ERROR:"Resend is not configured for direct email.",
@@ -28,12 +32,12 @@ export class BulkSendError extends Error{
 }
 export function classifyBulkFailure(error:unknown):{outcome:BulkOutcome;blockRemaining:boolean}{
   const e=error instanceof BulkSendError?error:null;
-  const code=e?.code;
-  const skipped=Boolean(code&&eligibilityCodes.has(code));
+  const code=e?.code||(e?.status===409&&e.message.startsWith("Local execution has not been activated.")?"LOCAL_EXECUTION_NOT_ENABLED":undefined);
+  const skipped=Boolean(code&&(eligibilityCodes.has(code)||noAttemptSharedCodes.has(code)));
   // A recipient-specific failure or unknown transient error must not stop
   // unrelated rows. Quotas, invalid shared provider credentials, and lost
   // authorization must not be bypassed by continuing to submit sends.
-  const blockRemaining=Boolean(code&&sharedCodes.has(code))||e?.status===429||e?.status===401||(e?.status===403&&!skipped);
+  const blockRemaining=Boolean(code&&(sharedCodes.has(code)||noAttemptSharedCodes.has(code)))||e?.status===429||e?.status===401||(e?.status===403&&!skipped);
   const remark=(code&&messages[code])||(e?.message?.trim().slice(0,500))||(e?.status?"Email request failed (HTTP "+e.status+"). Check the provider before retrying.":"Network or unexpected error; delivery is uncertain. Verify provider records before retrying.");
   return {outcome:{delivery:skipped?"skipped":"failed",remark:skipped?remark+" No delivery attempted.":remark,code:code|| (e?"HTTP_"+e.status:"DELIVERY_UNCERTAIN")},blockRemaining};
 }

@@ -1,3 +1,4 @@
+import {registerCampaignManagementRoutes} from "../server/campaignManagementRoutes.js";
 import {registerOutreachCompletionRoutes} from "../server/outreachCompletionRoutes.js";
 import {createLocalCampaignAutomation} from "../server/localCampaignAutomation.js";
 /** Dedicated loopback-only outreach workspace. No cloud cron, payment,
@@ -78,7 +79,7 @@ async function main(){
  // through this local server. Check mode before queue/approval actions.
  app.use("/api/admin",authenticate,async(req,res,next)=>{
   if(req.method==="POST"&&(/\/outreach$|\/approve$|\/enroll$/.test(req.path))){
-   try{if(await salesExecutionMode(db)!=="local")return res.status(409).json({error:"Local execution has not been activated. Use the hosted dashboard until cutover."});}catch{return res.status(503).json({error:"Execution mode unavailable."});}
+   try{if(await salesExecutionMode(db)!=="local")return res.status(409).json({code:"LOCAL_EXECUTION_NOT_ENABLED",error:"Local execution has not been activated. Complete the hosted release and queue rollout first. No email was attempted."});}catch{return res.status(503).json({code:"SALES_EXECUTION_MODE_UNAVAILABLE",error:"Execution mode unavailable. No email was attempted."});}
   }
   next();
  });
@@ -89,6 +90,7 @@ async function main(){
  registerSalesExecutionRoutes(common);
  registerSalesAdministrationRoutes(common);
  registerOutreachCompletionRoutes({app,db,authenticate,getProfileForUser,getStripe:blocked,rateLimit});
+ registerCampaignManagementRoutes({app,db,authenticate,getProfileForUser,rateLimit,controller:automation});
  let running=false;
  app.get("/api/local-outreach/automation",authenticate,async(_req,res)=>{try{return res.json(await automation.status());}catch{return res.status(503).json({error:"Automation status unavailable"});}});
  app.post("/api/local-outreach/automation",authenticate,rateLimit({windowMs:60000,max:6,keyPrefix:"local-campaign-control"}),async(req,res)=>{

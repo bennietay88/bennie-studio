@@ -76,6 +76,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
           recipientPermissionConfirmed: z.boolean().optional(),
           recipientEvidence: manualRecipientEvidenceSchema.optional(),
           requestId: UUID_SCHEMA,
+          requireLocalExecution:z.boolean().optional(),
         }),
         req,
         res,
@@ -91,7 +92,9 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
             error: "Direct WhatsApp is not enabled. Use the WhatsApp button to open wa.me.",
           });
         }
-        if(await salesExecutionMode(supabaseAdmin)==="local"){
+        const executionMode=await salesExecutionMode(supabaseAdmin);
+        if(body.requireLocalExecution&&executionMode!=="local")return res.status(409).json({code:"LOCAL_EXECUTION_NOT_ENABLED",error:"Local execution has not been activated. No email was attempted."});
+        if(executionMode==="local"){
           const queued=await enqueueLocalOutreach(supabaseAdmin,{...body,channel:"email",prospectId:req.params.prospectId,actorId:req.user.id});
           return res.status(202).json({success:true,...queued});
         }

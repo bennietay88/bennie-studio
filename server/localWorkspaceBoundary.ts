@@ -9,6 +9,8 @@ const rules:[string,RegExp][]=[
  ["POST",/^\/api\/admin\/outreach-completion\/experiments$/],
  ["POST",new RegExp("^/api/admin/outreach-completion/experiments/"+id+"/(assign|state)$")],
  ["GET",new RegExp("^/api/admin/outreach-completion/experiments/"+id+"/preview/"+id+"$")],
+ ["GET",/^\/api\/admin\/sales-automation\/campaign-management$/],
+ ["POST",/^\/api\/admin\/sales-automation\/campaign-management$/],
  ["GET",/^\/api\/local-outreach\/automation$/],
  ["POST",/^\/api\/local-outreach\/automation$/],
  ["POST",/^\/api\/local-outreach\/run$/],

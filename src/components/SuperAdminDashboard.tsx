@@ -123,6 +123,9 @@ const TransactionalEmailTemplateEditor = React.lazy(() => import("./SuperAdmin/T
 const RevenueCommand = React.lazy(() => import("./SuperAdmin/RevenueCommand").then((module) => ({ default: module.RevenueCommand })));
 const FinanceDashboard = React.lazy(() => import("./SuperAdmin/FinanceDashboard").then((module) => ({ default: module.FinanceDashboard })));
 const ProspectEmailTemplateEditor = React.lazy(() => import("./SuperAdmin/ProspectEmailTemplateEditor").then((module) => ({ default: module.ProspectEmailTemplateEditor })));
+function DeferredCampaignPanel({title,children}:{title:string;children:React.ReactNode}){const [open,setOpen]=React.useState(false);return <details className="rounded-xl border p-4" onToggle={e=>setOpen(e.currentTarget.open)}><summary className="cursor-pointer font-semibold">{title}</summary>{open&&children}</details>;}
+const CampaignAutomationPanel = React.lazy(() => import("./SuperAdmin/LocalCampaignAutomationPanel").then(m=>({default:m.LocalCampaignAutomationPanel})));
+const CampaignPerformancePanel = React.lazy(() => import("./SuperAdmin/LocalCampaignPerformancePanel").then(m=>({default:m.LocalCampaignPerformancePanel})));
 const SalesHome = React.lazy(() => import("./SuperAdmin/SalesHome").then((module) => ({ default: module.SalesHome })));
 const SalesAutomation = React.lazy(() => import("./SuperAdmin/SalesAutomation").then((module) => ({ default: module.SalesAutomation })));
 const GrowthOperationsCenter = React.lazy(() => import("./SuperAdmin/GrowthOperationsCenter").then((module) => ({ default: module.GrowthOperationsCenter })));
@@ -1440,7 +1443,7 @@ export default function SuperAdminDashboard() {
 
       {activeTab === "sales_home" && <SalesHome />}
       {activeTab === "email_templates" && <div className="space-y-6 pt-4"><div><p className="text-sm font-semibold text-indigo-600">Sales &amp; Leads</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Email Templates</h1><p className="mt-2 text-sm text-slate-500">One library for sales messages and customer notifications. Saved changes need no deployment.</p></div><nav className="flex flex-wrap gap-2" aria-label="Email template categories"><Button variant={new URLSearchParams(location.search).get("type")!=="customer"?"default":"outline"} onClick={()=>navigate("/admin/email_templates")}>Sales outreach</Button>{isSuperAdmin&&<Button variant={new URLSearchParams(location.search).get("type")==="customer"?"default":"outline"} onClick={()=>navigate("/admin/email_templates?type=customer")}>Customer notifications</Button>}</nav>{isSuperAdmin&&new URLSearchParams(location.search).get("type")==="customer"?<TransactionalEmailTemplateEditor/>:<ProspectEmailTemplateEditor/>}</div>}
-      {activeTab === "sales_automation" && <SalesAutomation />}
+      {activeTab === "sales_automation" && <><SalesAutomation />{isSuperAdmin&&<div className="space-y-6"><DeferredCampaignPanel title="Local campaign automation · shared controls"><CampaignAutomationPanel/></DeferredCampaignPanel><DeferredCampaignPanel title="Campaign performance & experiments"><CampaignPerformancePanel/></DeferredCampaignPanel></div>}</>}
        {activeTab === "overdue_followups" && <OverdueSalesTasks />}
       {activeTab === "growth_operations" && <GrowthOperationsCenter />}
 
