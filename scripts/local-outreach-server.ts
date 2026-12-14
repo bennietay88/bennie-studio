@@ -49,7 +49,7 @@ async function main(){
  const authenticateUser=createAuthenticateRequest(browserAuth);
  const {getProfileForUser}=createBusinessAccess(db);
  const authenticate:RequestHandler=(req,res,next)=>{void authenticateUser(req,res,async()=>{
-  try{const profile=await getProfileForUser((req as any).user.id);if(profile.role!=="super_admin")return res.status(403).json({error:"Active owner account required."});next();}
+  try{const profile=await getProfileForUser((req as any).user.id);if(profile.role!=="super_admin"||profile.status!=="active")return res.status(403).json({error:"Active owner account required."});next();}
   catch{return res.status(403).json({error:"Active owner account required."});}
  });};
  const limiter=new SharedAbuseProtection({requireShared:true,hashSecret:key,redis:{async eval(_script,keys,args){
@@ -85,7 +85,7 @@ async function main(){
   }
   next();
  });
- registerProspectImportRoutes({...common,z,uuidSchema:UUID_SCHEMA,publicUrlSchema:z.string().url().refine(v=>/^https?:\/\//i.test(v)),canManageSalesOperations,parseProspectCsv,attachUploaderOutreachDeclaration,scoreProspect,publishJobToQstash:blocked,getJobWorkerSecret:()=>null,qstashConfigured:false,processQueuedJob:blocked,processRateLimit:rateLimit({windowMs:60000,max:6,keyPrefix:"admin-import-audit-process"}),waitUntil:()=>{},queueWebsiteAudits:false});
+ registerProspectImportRoutes({...common,z,uuidSchema:UUID_SCHEMA,publicUrlSchema:z.string().url().refine(v=>/^https?:\/\//i.test(v)),canManageSalesOperations,parseProspectCsv,attachUploaderOutreachDeclaration,scoreProspect,publishJobToQstash:blocked,getJobWorkerSecret:()=>null,qstashConfigured:false,processQueuedJob:blocked,processRateLimit:rateLimit({windowMs:60000,max:6,keyPrefix:"admin-import-audit-process"}),waitUntil:()=>{},queueWebsiteAudits:true,localQueueOnly:true});
  registerProspectLifecycleRoutes({...common,createActorClient:authorization=>createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}})});
  registerSalesInboxRoutes({app,authenticate,supabaseAdmin:db,getProfileForUser,canManageSalesOperations,uuidSchema:UUID_SCHEMA});
  registerSalesTaskRoutes({...common,uuidSchema:UUID_SCHEMA});
@@ -95,7 +95,7 @@ async function main(){
  registerCampaignManagementRoutes({app,db,authenticate,getProfileForUser,rateLimit,controller:automation});
  app.get("/api/local-operations/status",authenticate,async(_req,res)=>{try{return res.json(await operations.status());}catch{return res.status(503).json({error:"Local operations unavailable."});}});
  app.post("/api/local-operations/control",authenticate,rateLimit({windowMs:60000,max:6,keyPrefix:"local-operations-control"}),async(req,res)=>{
- const body=validateBody(z.object({action:z.enum(["enable","pause","resume"]),confirm:z.literal("CHANGE LOCAL JOB ROUTING"),concurrency:z.number().int().min(1).max(2).optional(),pollSeconds:z.number().int().min(30).max(300).optional()}).strict(),req,res);if(!body)return;
+ const body=validateBody(z.object({action:z.enum(["enable","pause","resume","return_online"]),confirm:z.literal("CHANGE LOCAL JOB ROUTING"),concurrency:z.number().int().min(1).max(2).optional(),pollSeconds:z.number().int().min(30).max(300).optional()}).strict(),req,res);if(!body)return;
  try{return res.json(await operations.configure(body));}catch{return res.status(409).json({error:"Apply the reviewed local operations migration first."});}
  });
  let running=false;
