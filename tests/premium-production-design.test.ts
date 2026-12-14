@@ -54,3 +54,20 @@ test("approved reusable recipes strip copy, source identity and assets and do no
  assert.equal(restored.brand,"Cedar");assert.equal(restored.email,"contact@cedar.org");assert.equal(restored.logo,undefined);assert.equal(restored.art?.packId,p.art?.packId);
  assert.equal(restored.pages.length,4);assert.equal(assessBrandIdentity(other,restored).blockers.length,0);
 });
+
+test("reusable recipes match repeated sections by occurrence and retain unmatched content",()=>{
+ const p=applyProductionArt(base,"enterprise_corporate",undefined,true);
+ const home=p.pages[0];
+ const cards=home.sections.find(s=>s.kind==="cards")!;
+ const about=home.sections.find(s=>s.kind==="text")!;
+ const contact=home.sections.find(s=>s.kind==="contact")!;
+ home.sections=[home.sections[0],{...cards,title:"First services",layout:"editorial_list"},about,{...cards,title:"Second services",layout:"bento"},contact];
+ const preset=makeProductionPreset(p);
+ const restored=applyProductionPreset(p,preset);
+ assert.deepEqual(restored.pages[0].sections.map(s=>[s.kind,s.layout,s.title]),home.sections.map(s=>[s.kind,s.layout,s.title]));
+ const extra={...p,pages:[{...home,sections:[...home.sections,{...cards,title:"Additional unmatched services"}]},...p.pages.slice(1)]};
+ const applied=applyProductionPreset(extra,preset);
+ assert.equal(applied.pages[0].sections.length,6);
+ assert.deepEqual(applied.pages[0].sections.slice(0,5).map(s=>s.title),home.sections.map(s=>s.title));
+ assert.equal(applied.pages[0].sections[5].title,"Additional unmatched services");
+});
