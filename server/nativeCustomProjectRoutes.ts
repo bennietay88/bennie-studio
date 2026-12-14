@@ -35,14 +35,25 @@ export function nativeProjectView(row:any,secret:string){
  if(!state)return null;
  return {mode:state.mode,stage:state.stage,initialPaid:!!state.initial?.receipt,balancePaid:!!state.balance?.receipt,initialReady:!!state.initial?.sessionId&&!state.initial.receipt,balanceReady:!!state.balance?.sessionId&&!state.balance.receipt,hold:!!state.hold,customerApproved:!!state.approval,reviewEvidence:state.review?.evidence||null,wordpressArtifact:state.review?.wordpress||null};
 }
+// The preview flag alone is not proof that preview uses an isolated database.
+const STUDIO_PRODUCTION_REF="fxwjwnnqaczdhschqgef";
+export function isolatedNativeTestDatabase(env:NodeJS.ProcessEnv=process.env):boolean{
+ if(env.VERCEL_ENV==="production"||env.CUSTOM_PROJECT_ISOLATED_TEST_DB!=="true")return false;
+ const ref=env.CUSTOM_PROJECT_TEST_DB_REF||"";
+ if(!/^[a-z0-9]{20}$/.test(ref)||ref===STUDIO_PRODUCTION_REF)return false;
+ try{
+  const url=new URL(env.VITE_SUPABASE_URL||"");
+  return url.protocol==="https:"&&url.hostname===ref+".supabase.co"&&!url.username&&!url.password&&!url.port&&url.pathname==="/"&&!url.search&&!url.hash;
+ }catch{return false;}
+}
 export function nativeProjectMode(env:NodeJS.ProcessEnv=process.env):Mode|null{
  if(env.CUSTOM_PROJECT_PAYMENTS_MODE==="live"&&env.VERCEL_ENV==="production")return "live";
- if(env.CUSTOM_PROJECT_PAYMENTS_MODE==="test"&&env.VERCEL_ENV!=="production"&&env.CUSTOM_PROJECT_ISOLATED_TEST_DB==="true")return "test";
+ if(env.CUSTOM_PROJECT_PAYMENTS_MODE==="test"&&isolatedNativeTestDatabase(env))return "test";
  return null;
 }
 async function stripeFor(ctx:Context,mode:Mode){
  const env=ctx.env||process.env;
- if(mode==="live"?env.VERCEL_ENV!=="production":env.VERCEL_ENV==="production"||env.CUSTOM_PROJECT_ISOLATED_TEST_DB!=="true")return fail("NATIVE_PROJECT_ENVIRONMENT_MISMATCH");
+ if(mode==="live"?env.VERCEL_ENV!=="production":!isolatedNativeTestDatabase(env))return fail("NATIVE_PROJECT_ENVIRONMENT_MISMATCH");
  const {data,error}=await ctx.db.rpc("native_project_guard_ready");
  if(error||data!==true)return fail("NATIVE_PROJECT_STATE_GUARD_NOT_READY");
  if(ctx.stripeClient)return ctx.stripeClient(mode);

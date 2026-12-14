@@ -29,7 +29,7 @@ function fixture(mode:"test"|"live"="test",plan:"deposit"|"full"="deposit"){
   async create(p:any,o:any){createCalls++;if(keys.has(o.idempotencyKey))return structuredClone(sessions.get(keys.get(o.idempotencyKey)!));const id="cs_fixture_"+sessions.size;const s={id,url:"https://checkout.stripe.com/"+id,status:"open",payment_status:"unpaid",livemode:mode==="live",mode:"payment",currency:"myr",amount_total:p.line_items[0].price_data.unit_amount,metadata:p.metadata,customer_email:p.customer_email};keys.set(o.idempotencyKey,id);sessions.set(id,s);return structuredClone(s);},
   async retrieve(id:string){const s=sessions.get(id);if(!s)throw Error("missing session");return structuredClone(s);}
  }},charges:{async retrieve(id:string){for(const s of sessions.values())if(s.payment_intent?.latest_charge.id===id)return structuredClone(s.payment_intent.latest_charge);throw Error("missing charge");}},refunds:{async list(){return {has_more:false,data:[{id:"re_fixture",status:"succeeded",created:1797206400,currency:"myr",amount:1000}]}}}};
- const ctx={db,secret,finance:async(p:any)=>{const key=p.source_type+":"+p.source_id;if(ledger.has(key)){assert.equal(ledger.get(key).amount,p.amount);return;}ledger.set(key,p);},stripeClient:async()=>stripe,env:mode==="test"?{VERCEL_ENV:"preview",CUSTOM_PROJECT_ISOLATED_TEST_DB:"true"}:{VERCEL_ENV:"production"}};
+ const ctx={db,secret,finance:async(p:any)=>{const key=p.source_type+":"+p.source_id;if(ledger.has(key)){assert.equal(ledger.get(key).amount,p.amount);return;}ledger.set(key,p);},stripeClient:async()=>stripe,env:mode==="test"?{VERCEL_ENV:"preview",CUSTOM_PROJECT_ISOLATED_TEST_DB:"true",CUSTOM_PROJECT_TEST_DB_REF:"abcdefghijklmnopqrst",VITE_SUPABASE_URL:"https://abcdefghijklmnopqrst.supabase.co"}:{VERCEL_ENV:"production"}};
  const checkout=(stage:"initial"|"balance")=>createNativeProjectCheckout(ctx,structuredClone(row),stage,"https://app.example.invalid",mode);
  const pay=(stage:"initial"|"balance")=>{
   const s=sessions.get(row.config.nativeProject.state[stage].sessionId);
@@ -45,9 +45,12 @@ function fixture(mode:"test"|"live"="test",plan:"deposit"|"full"="deposit"){
 test("native payment mode is off unless explicitly scoped; test is isolated from production",()=>{
  assert.equal(nativeProjectMode({}),null);
  assert.equal(nativeProjectMode({CUSTOM_PROJECT_PAYMENTS_MODE:"live",VERCEL_ENV:"preview"}),null);
- assert.equal(nativeProjectMode({CUSTOM_PROJECT_PAYMENTS_MODE:"test",VERCEL_ENV:"production",CUSTOM_PROJECT_ISOLATED_TEST_DB:"true"}),null);
+ assert.equal(nativeProjectMode({CUSTOM_PROJECT_PAYMENTS_MODE:"test",VERCEL_ENV:"production",CUSTOM_PROJECT_ISOLATED_TEST_DB:"true",CUSTOM_PROJECT_TEST_DB_REF:"abcdefghijklmnopqrst",VITE_SUPABASE_URL:"https://abcdefghijklmnopqrst.supabase.co"}),null);
  assert.equal(nativeProjectMode({CUSTOM_PROJECT_PAYMENTS_MODE:"test",VERCEL_ENV:"preview"}),null);
- assert.equal(nativeProjectMode({CUSTOM_PROJECT_PAYMENTS_MODE:"test",VERCEL_ENV:"preview",CUSTOM_PROJECT_ISOLATED_TEST_DB:"true"}),"test");
+ assert.equal(nativeProjectMode({CUSTOM_PROJECT_PAYMENTS_MODE:"test",VERCEL_ENV:"preview",CUSTOM_PROJECT_ISOLATED_TEST_DB:"true",CUSTOM_PROJECT_TEST_DB_REF:"abcdefghijklmnopqrst",VITE_SUPABASE_URL:"https://abcdefghijklmnopqrst.supabase.co"}),"test");
+ assert.equal(nativeProjectMode({CUSTOM_PROJECT_PAYMENTS_MODE:"test",VERCEL_ENV:"preview",CUSTOM_PROJECT_ISOLATED_TEST_DB:"true"}),null);
+ assert.equal(nativeProjectMode({CUSTOM_PROJECT_PAYMENTS_MODE:"test",VERCEL_ENV:"preview",CUSTOM_PROJECT_ISOLATED_TEST_DB:"true",CUSTOM_PROJECT_TEST_DB_REF:"fxwjwnnqaczdhschqgef",VITE_SUPABASE_URL:"https://fxwjwnnqaczdhschqgef.supabase.co"}),null);
+ assert.equal(nativeProjectMode({CUSTOM_PROJECT_PAYMENTS_MODE:"test",VERCEL_ENV:"preview",CUSTOM_PROJECT_ISOLATED_TEST_DB:"true",CUSTOM_PROJECT_TEST_DB_REF:"abcdefghijklmnopqrst",VITE_SUPABASE_URL:"https://fxwjwnnqaczdhschqgef.supabase.co"}),null);
  assert.equal(nativeProjectMode({CUSTOM_PROJECT_PAYMENTS_MODE:"live",VERCEL_ENV:"production"}),"live");
 });
 test("complete sandbox deposit to delivery, customer approval, final balance and handover",async()=>{
