@@ -67,6 +67,12 @@ export function EmailProviderSettings({ onChange }: Props) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [verificationResult, setVerificationResult] = useState("");
+  const [replyAddress,setReplyAddress]=useState("");
+  const [replySaving,setReplySaving]=useState(false);
+  const [resendChecking,setResendChecking]=useState(false);
+  const [resendHealth,setResendHealth]=useState("");
+  const [replyNotice,setReplyNotice]=useState("");
+
 
   const refresh = useCallback(async (prefill: boolean) => {
     const data = await adminRequest("/api/admin/email-providers/status") as ProviderStatus;
@@ -75,6 +81,9 @@ export function EmailProviderSettings({ onChange }: Props) {
       setMailbox(data.providers.hostinger.from || "");
       setPort(data.providers.hostinger.smtpPort === 587 ? 587 : 465);
       const assigned = data.providers.resend.assignments;
+      const account=data.providers.resend.accounts.find(a=>a.id===assigned.sales) || (data.providers.resend.accounts.length===1?data.providers.resend.accounts[0]:undefined);
+      if(account){setResendAccountId(account.id);setResendAccountName(account.name);setResendFrom(account.from);}
+      try{const config=await adminRequest("/api/admin/environment-manager");setReplyAddress(config.managed?.SALES_REPLY_TO||"");}catch{/* Advanced config is optional; do not overwrite on failure. */}
       setDeliveryChoice(data.selection.transactional === "hostinger" ? "hostinger" : assigned.transactional ? "resend:" + assigned.transactional : "resend:fallback");
     }
   }, []);
@@ -160,14 +169,21 @@ export function EmailProviderSettings({ onChange }: Props) {
     }
     setResendSaving(true);
     try {
-      await adminRequest("/api/admin/email-providers/resend/accounts", {
+      const saved = await adminRequest("/api/admin/email-providers/resend/accounts", {
         method: "PUT",
         body: JSON.stringify({
           ...(resendAccountId ? { accountId: resendAccountId } : {}),
           name, fromAddress: from, ...(resendApiKey ? { apiKey: resendApiKey } : {}),
         }),
       });
-      resetResendForm();
+      if(saved.account?.id){
+        await adminRequest("/api/admin/email-providers/resend/assignments/sales",{method:"PUT",body:JSON.stringify({accountId:saved.account.id})});
+        setResendAccountId(saved.account.id);
+        setResendAccountName(saved.account.name||name);
+        setResendFrom(saved.account.from||from);
+        setResendApiKey("");
+      }
+      setResendHealth("");
       setNotice("Resend account saved securely. Its API key is encrypted in Vault and never shown again.");
       await refresh(false);
     } catch (err) {
@@ -243,8 +259,22 @@ export function EmailProviderSettings({ onChange }: Props) {
     }
   };
 
+  const saveReplyAddress=async()=>{
+    setReplyNotice("");setError("");
+    if(!emailPattern.test(replyAddress.trim())){setError("Enter the address configured for Resend receiving.");return;}
+    setReplySaving(true);
+    try{await adminRequest("/api/admin/environment-manager/SALES_REPLY_TO",{method:"PUT",body:JSON.stringify({value:replyAddress.trim()})});setReplyNotice("Reply address saved. Verify receiving DNS and an actual incoming test in Resend.");}
+    catch(err){setError(err instanceof Error?err.message:"Reply address could not be saved.");}finally{setReplySaving(false);}
+  };
+  const checkResend=async()=>{
+    setResendChecking(true);setResendHealth("");
+    try{await adminRequest("/api/admin/email-providers/resend/check",{method:"POST"});setResendHealth("Receiving API access verified. No email sent. Actual inbound routing and sending are not yet verified.");}
+    catch(err){setResendHealth(err instanceof Error?err.message:"Resend connection check failed.");}
+    finally{setResendChecking(false);}
+  };
+
   const hostingerReady = Boolean(status?.providers.hostinger.configured);
-  const busy = loading || saving || verifying || resendSaving || assignmentSaving;
+  const busy = loading || saving || verifying || resendSaving || assignmentSaving || replySaving || resendChecking;
 
   return (
     <section className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6" aria-label="Email provider settings">
@@ -258,23 +288,78 @@ export function EmailProviderSettings({ onChange }: Props) {
       {loading && <p className="text-sm text-slate-500">Loading email provider configuration…</p>}
       {error && <p role="alert" className="text-sm font-medium text-rose-700">{error}</p>}
       {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
-      {status && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {(["resend", "hostinger"] as const).map((provider) => (
-            <div key={provider} className="rounded-xl border border-slate-200 p-4">
-              <p className="font-semibold capitalize">{provider}</p>
-              <p className="text-xs text-slate-600">
-                {status.providers[provider].configured ? "Configured" : "Not configured"}
-              </p>
-              <p className="mt-1 break-all text-xs text-slate-500">
-                {status.providers[provider].from || "No sender configured"}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-
       <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div>
+          <h4 className="font-semibold text-slate-900">Outreach email · Resend</h4>
+          <p className="mt-1 text-xs text-slate-600">
+            One account for online and local outreach. Use a full-access Resend API key for sending and reading replies. Saving does not send email.
+          </p>
+          <p className="mt-1 text-xs text-slate-600">Sales account: {status?.providers.resend.accounts.find(a=>a.id===status.providers.resend.assignments.sales)?.name || "Not assigned"}. For new replies, configure a Resend receiving address in Environment Manager (SALES_REPLY_TO).</p>
+          <p className="mt-1 text-xs text-slate-600">
+            Stored credential status is not a delivery test.
+          </p>
+        </div>
+
+
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm font-medium text-slate-800">
+            <span>Account name</span>
+            <input type="text" value={resendAccountName} maxLength={80} disabled={busy}
+              placeholder="Sales account" onChange={(event) => setResendAccountName(event.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
+          </label>
+          <label className="space-y-1 text-sm font-medium text-slate-800">
+            <span>Verified sender address</span>
+            <input type="text" value={resendFrom} maxLength={320} disabled={busy}
+              placeholder="Bennie Studio <hello@example.com>" onChange={(event) => setResendFrom(event.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
+          </label>
+        </div>
+        <label className="block space-y-1 text-sm font-medium text-slate-800">
+          <span>Resend API key</span>
+          <input type="password" value={resendApiKey} maxLength={260} autoComplete="new-password"
+            placeholder={resendAccountId ? "Leave blank to keep saved key" : "Enter a Resend API key (re_…)"}
+            disabled={busy} onChange={(event) => setResendApiKey(event.target.value)}
+            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
+        </label>
+        <p className="text-xs text-slate-600">A sender address must be verified in its Resend account. The key clears after saving and is never returned to the browser.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void saveResend()} disabled={busy}
+            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+            {resendSaving ? "Saving securely…" : resendAccountId ? "Update account" : "Add Resend account"}
+          </button>
+          <button type="button" onClick={()=>void checkResend()} disabled={busy || !status?.providers.resend.assignments.sales} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700">{resendChecking?"Checking…":"Check API access"}</button>
+        </div>
+      </div>
+
+
+      {resendHealth && <p role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">{resendHealth}</p>}
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+        <h4 className="font-semibold text-slate-900">Incoming replies</h4>
+        <label className="block space-y-1 text-sm font-medium text-slate-800">Reply-to address<input type="email" value={replyAddress} onChange={e=>setReplyAddress(e.target.value)} placeholder="Your Resend receiving address" disabled={busy} className="w-full rounded-xl border border-slate-300 px-3 py-2" /></label>
+        <p className="text-xs text-slate-600">Use an address whose inbound mail is routed to Resend. Do not change the MX records for your existing business mailbox without a migration plan.</p>
+        <button type="button" disabled={busy} onClick={()=>void saveReplyAddress()} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">{replySaving?"Saving…":"Save reply address"}</button>
+        {replyNotice&&<p role="status" className="text-sm text-slate-700">{replyNotice}</p>}
+        <p className="text-sm text-slate-600">Webhook: <code className="break-all">https://app.bennietay.com/api/webhooks/resend</code> · event: email.received</p>
+        <div className="flex flex-wrap gap-3 text-sm font-semibold text-indigo-700"><a href="/admin/prospect_explorer">Sales Reply Center</a><a href="/admin/sales_automation?tab=completion">Unmatched replies</a></div>
+      </div>
+      <details className="rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold text-slate-800">Advanced: transactional email and account management</summary><div className="mt-4 space-y-4">
+                <label className="block space-y-1 text-sm font-medium text-slate-800">
+          <span>Transactional email provider</span>
+          <select className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3"
+            value={deliveryChoice} disabled={busy || assignmentSaving}
+            onChange={(event) => void selectDeliveryProvider(event.target.value)}>
+            <option value="mixed" disabled>Loading transactional provider</option>
+            <option value="hostinger" disabled={!hostingerReady}>Hostinger SMTP · {status?.providers.hostinger.from || "configure first"}</option>
+            <option value="resend:fallback">Resend · environment fallback</option>
+            {(status?.providers.resend.accounts || []).map((account) => (
+              <option key={account.id} value={"resend:" + account.id}>Resend · {account.name} · {account.from}</option>
+            ))}
+          </select>
+        </label>
+        <p className="text-xs text-slate-600">Changes to the transactional provider require Save platform settings above. Outreach stays Resend-only.</p>
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
         <div>
           <h4 className="font-semibold text-slate-900">Hostinger SMTP mailbox</h4>
           <p className="mt-1 text-xs text-slate-600">
@@ -320,35 +405,7 @@ export function EmailProviderSettings({ onChange }: Props) {
           {verificationResult && <p role="status" className="text-sm text-slate-700">{verificationResult}</p>}
         </div>
       </div>
-
-      <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <div>
-          <h4 className="font-semibold text-slate-900">Resend accounts</h4>
-          <p className="mt-1 text-xs text-slate-600">
-            Add and manage your Resend accounts here. API keys stay encrypted in Supabase Vault.
-            Saving or selecting an account does not send email. Outreach uses the sales-assigned Resend account; use a full-access key for inbound receiving.
-          </p>
-          <p className="mt-1 text-xs text-slate-600">Sales account: {status?.providers.resend.accounts.find(a=>a.id===status.providers.resend.assignments.sales)?.name || "Not assigned"}. For new replies, configure a Resend receiving address in Environment Manager (SALES_REPLY_TO).</p>
-          <p className="mt-1 text-xs text-slate-600">
-            Environment fallback: {status?.providers.resend.fallbackConfigured ? "configured" : "not configured"}.
-          </p>
-        </div>
-
-        <label className="block space-y-1 text-sm font-medium text-slate-800">
-          <span>Transactional email provider</span>
-          <select className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3"
-            value={deliveryChoice} disabled={busy || assignmentSaving}
-            onChange={(event) => void selectDeliveryProvider(event.target.value)}>
-            <option value="mixed" disabled>Loading transactional provider</option>
-            <option value="hostinger" disabled={!hostingerReady}>Hostinger SMTP · {status?.providers.hostinger.from || "configure first"}</option>
-            <option value="resend:fallback">Resend · environment fallback</option>
-            {(status?.providers.resend.accounts || []).map((account) => (
-              <option key={account.id} value={"resend:" + account.id}>Resend · {account.name} · {account.from}</option>
-            ))}
-          </select>
-        </label>
-
-        <div className="space-y-2">
+                <div className="space-y-2">
           {(status?.providers.resend.accounts || []).map((account) => (
             <div key={account.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
               <div className="min-w-0">
@@ -373,48 +430,9 @@ export function EmailProviderSettings({ onChange }: Props) {
           )}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm font-medium text-slate-800">
-            <span>Account name</span>
-            <input type="text" value={resendAccountName} maxLength={80} disabled={busy}
-              placeholder="Sales account" onChange={(event) => setResendAccountName(event.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
-          </label>
-          <label className="space-y-1 text-sm font-medium text-slate-800">
-            <span>Verified sender address</span>
-            <input type="text" value={resendFrom} maxLength={320} disabled={busy}
-              placeholder="Bennie Studio <hello@example.com>" onChange={(event) => setResendFrom(event.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
-          </label>
-        </div>
-        <label className="block space-y-1 text-sm font-medium text-slate-800">
-          <span>Resend API key</span>
-          <input type="password" value={resendApiKey} maxLength={260} autoComplete="new-password"
-            placeholder={resendAccountId ? "Leave blank to keep saved key" : "Enter a Resend API key (re_…)"}
-            disabled={busy} onChange={(event) => setResendApiKey(event.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
-        </label>
-        <p className="text-xs text-slate-600">A sender address must be verified in its Resend account. The key clears after saving and is never returned to the browser.</p>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void saveResend()} disabled={busy}
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
-            {resendSaving ? "Saving securely…" : resendAccountId ? "Update account" : "Add Resend account"}
-          </button>
-          {resendAccountId && <button type="button" onClick={resetResendForm} disabled={busy}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700">Cancel edit</button>}
-        </div>
-      </div>
 
-
-      <p className="text-xs leading-5 text-slate-600">
-        Save provider selection using <strong>Persist Configuration</strong> in the parent settings page.
-        Resend API and Hostinger SMTP count messages separately, even if they use the same sender address.
-        Hostinger usage includes messages sent through Webmail and other SMTP clients.
-      </p>
-      <p className="text-xs leading-5 text-amber-800">
-        No automatic switching to bypass usage limits. Sending must comply with each provider's acceptable-use rules.
-        Reconcile uncertain previous sends before retrying.
-      </p>
+      </div></details>
+      <p className="text-xs leading-5 text-slate-600">Automatic outreach follow-ups run locally. Provider limits, suppression, and duplicate prevention remain in force.</p>
     </section>
   );
 }
