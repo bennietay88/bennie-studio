@@ -7,7 +7,7 @@ export function publicRouteKind(pathname:string){
  if(/^\/case-studies\/showcase\/[^/]+$/.test(path))return "showcase-detail";
  if(path==="/case-studies")return "portfolio";
  if(/^\/portfolio\/demo\/[^/]+(?:\/[^/]+)?$/.test(path))return "portfolio-demo";
- if(path==="/portfolio"||path==="/portfolio/client-work"||path==="/custom-websites"||/^\/portfolio\/(studies|project)\/[^/]+$/.test(path))return "unified";
+ if(path==="/portfolio"||path==="/portfolio/client-work"||path==="/custom-websites"||path==="/ecommerce"||path==="/agency-partners"||/^\/portfolio\/(studies|project)\/[^/]+$/.test(path))return "unified";
  if(marketingPaths.has(path))return "marketing";
  if(/^\/blog\/[^/]+$/.test(path))return "blog";
  if(/^\/resources\/[^/]+$/.test(path))return "resource";

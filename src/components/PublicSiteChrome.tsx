@@ -40,6 +40,8 @@ const footerGroups = [
     { label: "Contact", href: "/contact" },
     { label: "Discuss your website", href: "/book-demo" },
     { label: "Custom WordPress websites", href: "/custom-websites" },
+    { label: "E-commerce websites", href: "/ecommerce" },
+    { label: "Agency partnerships", href: "/agency-partners" },
     { label: "Bennie Tay Insights", href: BENNIE_ECOSYSTEM_LINKS.find((link) => link.id === "main")?.url || "https://bennietay.com", external: true },
   ]],
   ["Legal", [

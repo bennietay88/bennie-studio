@@ -63,6 +63,8 @@ const UnifiedPortfolio = lazy(() => loadUnifiedCommercial().then(m => ({default:
 const UnifiedPortfolioStudy = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolioStudy})));
 const UnifiedPortfolioProject = lazy(() => loadUnifiedCommercial().then(m => ({default:m.UnifiedPortfolioProject})));
 const CustomWebsiteServices = lazy(() => loadUnifiedCommercial().then(m => ({default:m.CustomWebsiteServices})));
+const EcommerceServices = lazy(() => loadUnifiedCommercial().then(m => ({default:m.EcommerceServices})));
+const AgencyPartners = lazy(() => loadUnifiedCommercial().then(m => ({default:m.AgencyPartners})));
 const loadStudioCaseStudyDetail = () => import("./components/StudioCaseStudyDetail");
 const StudioCaseStudyDetail = lazy(loadStudioCaseStudyDetail);
 const loadStudioShowcaseLivePreview = () => import("./components/StudioShowcasePreviewRouter");
@@ -659,6 +661,8 @@ export default function App() {
               <Route path="/portfolio/project/:id" element={<UnifiedPortfolioProject />} />
               <Route path="/portfolio/demo/:slug/:view?" element={<NativePortfolioDemo />} />
               <Route path="/custom-websites" element={<CustomWebsiteServices />} />
+              <Route path="/ecommerce" element={<EcommerceServices />} />
+              <Route path="/agency-partners" element={<AgencyPartners />} />
               <Route path="/services" element={<PublicMarketingPages />} />
               <Route path="/about" element={<PublicMarketingPages />} />
               <Route path="/resources" element={<PublicMarketingPages />} />

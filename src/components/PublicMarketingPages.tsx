@@ -3183,6 +3183,7 @@ export default function PublicMarketingPages() {
         ? pageContent
         : <main id="main-content">{pageContent}</main>}
       {!pageCms?.replacePageContent && (pageKind === "services" || pageKind === "pricing") && <ServicePathChooser current={pageKind} />}
+      {!pageCms?.replacePageContent && pageKind === "how-it-works" && <section className="brand-shell py-12 sm:py-16"><h2>Choose the delivery model that works for you.</h2><div className="mt-6 grid gap-5 md:grid-cols-2">{[["Managed websites","Preview, agree the plan, onboard, launch, then maintain and support the website according to the selected recurring service.","/pricing"],["Custom website projects","Consultation, written scope, agreed payment milestones, build, review and ownership handover. Ongoing care is agreed separately.","/custom-websites"]].map(([title,body,href])=><article key={title} className="bt-premium-card p-6"><h3>{title}</h3><p className="mt-4 brand-copy">{body}</p><Link to={href} className="c27-button mt-6">Explore this service</Link></article>)}</div></section>}
       {!pageCms?.replacePageContent && pageKind !== "case-studies" && <PlatformCmsSections path={cmsPagePath} />}
       {!nichePage && !["pricing","services","resources","contact","generate-preview","preview-order","templates","website-audit","case-studies"].includes(pageKind) && <section className="c27-footer-cta relative overflow-hidden border-t border-white/10 bg-[#1741dd] text-white">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
