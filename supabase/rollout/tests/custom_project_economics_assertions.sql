@@ -1,6 +1,6 @@
 SET ROLE service_role;
 INSERT INTO public.custom_project_economics(proposal_id,revision,planned_minutes,actual_minutes,hourly_cost_minor,planned_direct_minor,actual_direct_minor,actual_costs_complete,evidence,recorded_by)
-SELECT id,1,1200,600,8000,40000,20000,true,'Disposable evidence record','00000000-0000-4000-8000-000000000099'::uuid FROM public.proposals LIMIT 1;
+VALUES ('00000000-0000-4000-8000-000000000001',1,1200,600,8000,40000,20000,true,'Disposable evidence record','00000000-0000-4000-8000-000000000099');
 DO $$ BEGIN
  IF (SELECT count(*) FROM public.custom_project_economics)<>1 THEN RAISE EXCEPTION 'missing economics fixture'; END IF;
  BEGIN UPDATE public.custom_project_economics SET evidence='overwritten fixture'; RAISE EXCEPTION 'revision mutable'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
