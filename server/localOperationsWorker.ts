@@ -1,0 +1,88 @@
+import {randomUUID} from "node:crypto";
+import {cpus,freemem,totalmem} from "node:os";
+import type {SupabaseClient} from "@supabase/supabase-js";
+import {claimAsyncJob,completeAsyncJob,failAsyncJob,type AsyncJobRecord} from "./jobQueue.js";
+import {createWebsiteAuditService} from "./websiteAuditService.js";
+import {generateProspectDesign} from "./prospectAssetJobs.js";
+import {auditReportPath} from "./auditShareLinks.js";
+
+export function isInternalLocalJob(job:Pick<AsyncJobRecord,"job_type"|"payload"|"business_id"|"execution_policy">){
+ return job.execution_policy==="local_only"&&job.job_type==="website_audit"&&!job.business_id&&
+ /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(job.payload?.prospectId||""))&&
+ !job.payload?.leadId&&!job.payload?.leadEmail;
+}
+export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
+ if(process.env.VERCEL||process.env.VERCEL_ENV||process.env.CI)throw Error("LOCAL_OPERATIONS_TRUSTED_RUNTIME_REQUIRED");
+ const audit=createWebsiteAuditService(db);
+ const owner="local-ops-"+randomUUID();
+ let enabled=false,active=0,completed=0,failed=0,localCpuMs=0,lastError="",lastRun:string|null=null,concurrency=2,pollSeconds=60,closed=false;
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ const sleep=()=>{if(!closed)timer=setTimeout(()=>void cycle(),pollSeconds*1000);};
+ async function processOne(){
+  const job=await claimAsyncJob(db,undefined,owner+"-"+randomUUID(),"local_only");
+  if(!job)return false;
+  active++;
+  const start=process.cpuUsage();
+  const heartbeat=setInterval(()=>{void db.from("async_jobs").update({locked_at:new Date().toISOString()}).eq("id",job.id).eq("status","processing").eq("locked_by",job.locked_by!).then(()=>{});},30000);
+  try{
+   if(!isInternalLocalJob(job))throw Error("LOCAL_JOB_SCOPE_INVALID");
+   const p=job.payload;
+   const {data:prospect,error}=await db.from("prospects").select("id,domain,deleted_at,archived_at,converted_business_id").eq("id",p.prospectId).maybeSingle();
+   if(error)throw error;
+   if(!prospect||prospect.deleted_at||prospect.archived_at||prospect.converted_business_id)throw Error("PROSPECT_NOT_ACTIVE");
+   const target=new URL(String(p.url));
+   const current=new URL(/^https?:\/\//i.test(String(prospect.domain))?String(prospect.domain):"https://"+String(prospect.domain));
+   if(target.hostname.toLowerCase().replace(/^www\./,"")!==current.hostname.toLowerCase().replace(/^www\./,""))throw Error("PROSPECT_WEBSITE_CHANGED");
+   await audit.assertPublicAuditUrl(target.href);
+   let result:Record<string,any>;
+   if(p.outreachAssetKind==="design"){
+    result=await generateProspectDesign(db,job,appUrl,audit.buildPreviewProfileFromWebsite);
+   }else{
+    if(!p.reportAccessKey&&!p.shareCode)throw Error("SECURE_REPORT_LINK_MISSING");
+    const report=await audit.runWebsiteAudit({url:target.href,businessName:p.businessName||null,industry:p.industry||null,leadId:null,leadEmail:null,requestId:job.id});
+    const completedAt=new Date().toISOString(),reportUrl=appUrl+auditReportPath(job);
+    const {error:saveError}=await db.from("prospects").update({preview_url:reportUrl,audit_report_url:reportUrl,preview_generated_at:completedAt,last_audit_at:completedAt,opportunity_level:report.findings.some((f:any)=>f.priority==="high")?"high":"medium"}).eq("id",p.prospectId).is("deleted_at",null);
+    if(saveError)throw saveError;
+    let sourceProfile;try{sourceProfile=await audit.captureProspectProfile({websiteUrl:target.href,businessName:p.businessName});}catch{/* Optional source cache. */}
+    result={success:true,report,deliveryStatus:"skipped",completedAt,sourceProfile,aiCreditsUsed:0};
+   }
+   await completeAsyncJob(db,job.id,result,job.locked_by);completed++;
+  }catch(e){
+   failed++;lastError=e instanceof Error&&/^[A-Z0-9_]+$/.test(e.message)?e.message:"LOCAL_JOB_FAILED";
+   await failAsyncJob(db,job,lastError,["LOCAL_JOB_SCOPE_INVALID","PROSPECT_NOT_ACTIVE","PROSPECT_WEBSITE_CHANGED","SECURE_REPORT_LINK_MISSING"].includes(lastError)?422:undefined);
+  }finally{clearInterval(heartbeat);active--;const cpu=process.cpuUsage(start);localCpuMs+=Math.round((cpu.user+cpu.system)/1000);lastRun=new Date().toISOString();}
+  return true;
+ }
+ let cycling=false;
+ async function cycle(){
+  if(cycling||closed)return;
+  cycling=true;
+  try{
+   if(!enabled||freemem()/totalmem()<0.12)return;
+   // No automatic recovery of expired attempts: a suspended Mac can resume an
+   // in-flight task. Reconcile stale leases before authorizing an explicit retry.
+   await Promise.allSettled(Array.from({length:concurrency},()=>processOne()));
+  }catch{lastError="LOCAL_QUEUE_UNAVAILABLE";}finally{cycling=false;sleep();}
+ }
+ return {
+  start(){closed=false;sleep();},close(){closed=true;enabled=false;if(timer)clearTimeout(timer);},
+  async configure(input:{action:"enable"|"pause"|"resume";concurrency?:number;pollSeconds?:number}){
+   if(input.concurrency!==undefined)concurrency=Math.max(1,Math.min(2,input.concurrency));
+   if(input.pollSeconds!==undefined)pollSeconds=Math.max(30,Math.min(300,input.pollSeconds));
+   if(input.action==="enable"){
+    const {error}=await db.rpc("configure_local_internal_jobs",{p_enabled:true});if(error)throw Error("LOCAL_ROUTING_MIGRATION_REQUIRED");
+   }
+   enabled=input.action!=="pause";
+   return this.status();
+  },
+  async status(){
+   const counts:Record<string,number|null>={};
+   await Promise.all(["queued","processing","completed","failed"].map(async status=>{
+    const {count,error}=await db.from("async_jobs").select("id",{count:"exact",head:true}).eq("execution_policy","local_only").eq("status",status);
+    counts[status]=error?null:count??0;
+   }));
+   const {data,error}=await db.from("async_jobs").select("id,status,attempts,max_attempts,created_at,locked_at,last_error,payload->prospectId,payload->outreachAssetKind").eq("execution_policy","local_only").in("status",["queued","processing","failed"]).order("created_at",{ascending:false}).limit(50);
+   return {enabled,active,completed,failed,localCpuMs,lastError,lastRun,concurrency,pollSeconds,cores:cpus().length,freeMemoryPercent:Math.round(freemem()/totalmem()*100),counts,recent:error?[]:data||[],queueAvailable:!error};
+  }
+ };
+}
