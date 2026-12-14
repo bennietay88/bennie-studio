@@ -6,6 +6,12 @@ on:
       - 'server/wordpressHttp.ts'
       - 'server/nativeCustomProjectRoutes.ts'
       - 'server/customProductionTheme.ts'
+      - 'server/premiumProductionCss.ts'
+      - 'src/lib/premiumProductionDesign.ts'
+      - 'src/lib/designPacks.ts'
+      - 'src/lib/designConcepts.ts'
+      - 'src/lib/designDirector.ts'
+      - 'src/lib/designQa.ts'
       - 'src/lib/customProductionPlan.ts'
       - 'src/lib/wordpressDelivery.ts'
       - 'public/downloads/bennie-wordpress-connector.php.txt'
@@ -60,6 +66,14 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify real connector installation and project ownership
         run: node --import tsx scripts/native-wordpress-pilot/run.ts
+      - name: Retain premium composition screenshots
+        if: always() && matrix.theme == 'generated'
+        uses: actions/upload-artifact@v4
+        with:
+          name: premium-production-captures
+          path: /tmp/premium-production-captures
+          if-no-files-found: warn
+          retention-days: 7
       - name: Dispose fixture infrastructure
         if: always()
         run: |
