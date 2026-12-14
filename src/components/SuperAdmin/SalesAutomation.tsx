@@ -52,6 +52,8 @@ export function SalesAutomation() {
   const [messages, setMessages] = React.useState<SalesMessage[]>([]);
   const [bookings, setBookings] = React.useState<SalesCallBooking[]>([]);
   const [tasks, setTasks] = React.useState<any[]>([]);
+  const [reviewQueue,setReviewQueue]=React.useState<{items:any[];total:number}|null>(null);
+  const [reviewQueueError,setReviewQueueError]=React.useState(false);
   const [contacts, setContacts] = React.useState<ContactOption[]>([]);
   const [events, setEvents] = React.useState<any[]>([]);
   const [lostDeals, setLostDeals] = React.useState<any[]>([]);
@@ -63,7 +65,7 @@ export function SalesAutomation() {
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const [sequenceResult, messageResult, bookingResult, taskResult, leadResult, prospectResult, eventResult] = await Promise.all([
+    const [sequenceResult, messageResult, bookingResult, taskResult, leadResult, prospectResult, eventResult,reviewResult] = await Promise.all([
       supabase.from("outreach_sequences").select("*").neq("status", "archived").order("created_at"),
       supabase.from("sales_messages").select("*").order("created_at", { ascending: false }).limit(150),
       supabase.from("sales_call_bookings").select("*").order("start_at", { ascending: true }).limit(100),
@@ -71,6 +73,7 @@ export function SalesAutomation() {
       supabase.from("leads").select("id,name,email,raw_fields,message,status").order("created_at", { ascending: false }).limit(150),
       supabase.from("prospects").select("id,name,contact_email,industry,location,notes,outreach_status,outreach_exhausted_at").is("outreach_exhausted_at", null).order("created_at", { ascending: false }).limit(150),
       supabase.from("proposal_events").select("*").order("created_at", { ascending: false }).limit(200),
+      supabase.from("sales_tasks").select("id,lead_id,title,notes,due_at,metadata",{count:"exact"}).eq("task_type","review_request_delivery").eq("status","open").order("due_at",{ascending:true}).limit(25),
     ]);
     const firstError = [sequenceResult, messageResult, bookingResult, taskResult, leadResult, prospectResult, eventResult].find((result) => result.error)?.error;
     if (firstError) toast.error("Some sales records could not be loaded. Refresh before taking action.");
@@ -78,6 +81,8 @@ export function SalesAutomation() {
     setMessages((messageResult.data || []) as SalesMessage[]);
     setBookings((bookingResult.data || []) as SalesCallBooking[]);
     setTasks(taskResult.data || []);
+    setReviewQueueError(Boolean(reviewResult.error));
+    setReviewQueue(reviewResult.error?null:{items:reviewResult.data||[],total:reviewResult.count??0});
     setEvents(eventResult.data || []);
     setLostDeals((leadResult.data || []).filter((item) => item.status === "lost"));
     setContacts([
@@ -197,6 +202,7 @@ export function SalesAutomation() {
   };
 
   const completeTask = async (id: string) => {
+    if(tasks.find(task=>task.id===id)?.task_type==="review_request_delivery"){toast.error("Open the request and resolve report delivery. Do not mark an unsent report done.");return;}
     try {
       await api(`/api/admin/sales-tasks/${encodeURIComponent(id)}`, {
         method: "PATCH", body: JSON.stringify({ status: "completed" }),
@@ -213,6 +219,13 @@ export function SalesAutomation() {
         <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600">Approval-first revenue operations</p><h1 className="mt-2 text-4xl font-black tracking-tight text-slate-950 dark:text-white">Sales automation</h1><p className="mt-2 max-w-3xl text-sm font-semibold leading-6 text-slate-500">Automate timing, logging, reminders and stopping rules. You still approve the first message and handle meaningful replies personally.</p></div>
         <div className="flex gap-3"><Button variant="outline" onClick={() => void load()} disabled={loading} className="rounded-xl"><RefreshCw className="mr-2 h-4 w-4" /> Refresh</Button><Button onClick={() => void runWorker()} disabled={working} className="rounded-xl bg-slate-950 text-white hover:bg-indigo-600"><Send className="mr-2 h-4 w-4" /> Process due messages</Button></div>
       </div>
+
+      <Card className="rounded-2xl border-amber-200 bg-white">
+        <CardHeader><div className="flex flex-wrap items-center justify-between gap-3"><div><CardTitle>Customer review requests — respond first</CardTitle><p className="mt-2 text-sm text-slate-600">Requested reports are emailed automatically when ready. Review completion is not email delivery; unresolved delivery stays visible.</p></div><Button variant="outline" onClick={()=>navigate("/admin/inbound_leads?filter=reviews")}>Open review inbox <ArrowRight className="ml-2 h-4 w-4"/></Button></div></CardHeader>
+        <CardContent className="space-y-3">
+          {loading?<p className="text-sm text-slate-500">Loading request delivery status…</p>:reviewQueueError?<p role="alert" className="text-sm font-semibold text-rose-700">Unable to verify review delivery. Refresh before assuming every customer has received a response.</p>:reviewQueue&&<><p className="text-lg font-bold text-slate-900">{reviewQueue.total} review request{reviewQueue.total===1?"":"s"} awaiting confirmed report submission</p>{reviewQueue.items.map(task=><div key={task.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"><div className="max-w-2xl"><p className="font-semibold text-slate-900">{contacts.find(c=>c.kind==="lead"&&c.id===task.lead_id)?.name||"Website review request"}</p><p className="mt-1 text-sm text-slate-700">{task.notes}</p>{task.due_at&&<p className="mt-1 text-xs text-rose-700">Response due {new Date(task.due_at).toLocaleString()}</p>}</div><Button onClick={()=>navigate("/admin/inbound_leads?lead="+encodeURIComponent(task.lead_id))}>Open request</Button></div>)}{reviewQueue.total>reviewQueue.items.length&&<p className="text-xs text-slate-600">Showing oldest {reviewQueue.items.length}; use the review inbox for other requests.</p>}</>}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Metric icon={Play} label="Active sequences" value={activeSequences.length} note="Enabled by you" />
