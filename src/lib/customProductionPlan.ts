@@ -3,7 +3,7 @@ const line=(n:number)=>z.string().trim().min(1).max(n);
 const color=z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const slug=z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(60);
 const email=z.string().trim().email().max(254);
-const asset=z.string().max(600).refine(s=>{try{const u=new URL(s);return u.protocol==="https:"&&!u.username&&!u.password&&!u.search&&!u.hash;}catch{return false;}});
+const asset=z.string().max(600).refine(s=>{try{const u=new URL(s);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname)&&!/(?:^|\.)(localhost|local|internal|lan|test|invalid)$/i.test(u.hostname);}catch{return false;}});
 const item=z.object({title:line(100),body:line(800)}).strict();
 const section=z.discriminatedUnion("kind",[
  z.object({kind:z.literal("hero"),title:line(120),body:line(800),cta:line(70),image:asset.optional(),alt:line(160).optional()}).strict(),
@@ -59,7 +59,7 @@ export function assessProduction(plan:ProductionPlan){
  const unsupported=/\b(guaranteed results|guaranteed sales|guaranteed leads|number one|award[- ]winning)\b/i;
  const text=JSON.stringify(p.pages);
  const blockers:string[]=[];const warnings:string[]=[];
- if(!p.pages[0].sections.some(s=>s.kind==="hero"))blockers.push("Homepage requires a hero.");
+ if(p.pages[0].sections[0]?.kind!=="hero"||p.pages[0].sections.filter(s=>s.kind==="hero").length!==1)blockers.push("Homepage requires exactly one leading hero.");
  if(!p.pages.find(x=>x.slug==="contact")?.sections.some(s=>s.kind==="contact"))blockers.push("Contact page needs a contact action.");
  if(placeholder.test(text))blockers.push("Placeholder copy is present.");
  if(unsupported.test(text))blockers.push("Unsupported marketing claim requires revision.");
