@@ -4,6 +4,7 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import {claimAsyncJob,completeAsyncJob,failAsyncJob,type AsyncJobRecord} from "./jobQueue.js";
 import {createWebsiteAuditService} from "./websiteAuditService.js";
 import {generateProspectDesign} from "./prospectAssetJobs.js";
+import {queueProspectAssets} from "./prospectAssetJobs.js";
 import {auditReportPath} from "./auditShareLinks.js";
 
 export function isInternalLocalJob(job:Pick<AsyncJobRecord,"job_type"|"payload"|"business_id"|"execution_policy">){
@@ -53,26 +54,33 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
   }finally{clearInterval(heartbeat);active--;const cpu=process.cpuUsage(start);localCpuMs+=Math.round((cpu.user+cpu.system)/1000);lastRun=new Date().toISOString();}
   return true;
  }
- let cycling=false;
+ let cycling=false,lastPreparation=0;
  async function cycle(){
   if(cycling||closed)return;
   cycling=true;
   try{
    if(!enabled||freemem()/totalmem()<0.12)return;
+   if(Date.now()-lastPreparation>300000){await queueProspectAssets(db,appUrl,new Date(),10);lastPreparation=Date.now();}
    // No automatic recovery of expired attempts: a suspended Mac can resume an
    // in-flight task. Reconcile stale leases before authorizing an explicit retry.
-   await Promise.allSettled(Array.from({length:concurrency},()=>processOne()));
+   const outcomes=await Promise.allSettled(Array.from({length:concurrency},()=>processOne()));
+   if(outcomes.some(r=>r.status==="rejected"))lastError="LOCAL_JOB_STATE_UNAVAILABLE";
   }catch{lastError="LOCAL_QUEUE_UNAVAILABLE";}finally{cycling=false;sleep();}
  }
  return {
   start(){closed=false;sleep();},close(){closed=true;enabled=false;if(timer)clearTimeout(timer);},
-  async configure(input:{action:"enable"|"pause"|"resume";concurrency?:number;pollSeconds?:number}){
+  async configure(input:{action:"enable"|"pause"|"resume"|"return_online";concurrency?:number;pollSeconds?:number}){
    if(input.concurrency!==undefined)concurrency=Math.max(1,Math.min(2,input.concurrency));
    if(input.pollSeconds!==undefined)pollSeconds=Math.max(30,Math.min(300,input.pollSeconds));
+   if(input.action==="return_online"){
+    if(cycling||active)throw Error("WAIT_FOR_ACTIVE_JOBS");
+    enabled=false;
+    const {error}=await db.rpc("configure_local_internal_jobs",{p_enabled:false});if(error)throw Error("LOCAL_ROUTING_MIGRATION_REQUIRED");
+   }
    if(input.action==="enable"){
     const {error}=await db.rpc("configure_local_internal_jobs",{p_enabled:true});if(error)throw Error("LOCAL_ROUTING_MIGRATION_REQUIRED");
    }
-   enabled=input.action!=="pause";
+   enabled=input.action==="enable"||input.action==="resume";
    return this.status();
   },
   async status(){
