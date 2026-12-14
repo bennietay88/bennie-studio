@@ -1250,6 +1250,7 @@ async function startServer() {
 
 
   const processDueSalesMessages = async (limit = 40, messageIds?: string[]) => runSalesDelivery({
+    excludeLocalAutomatic: true,
     scope: (await salesExecutionMode(supabaseAdmin))==="local"?"non-prospects":"all",
     db: supabaseAdmin,
     limit,

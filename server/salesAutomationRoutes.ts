@@ -3,6 +3,7 @@ import {safeContactGreeting} from "../src/lib/previewLedOutreach.js";
 import {verifiedStageAsset} from "./salesOperations.js";
 import {EVIDENCE_REPLY_TEMPLATES,EVIDENCE_PACK_VERSION} from "../src/lib/evidenceReplyTemplates.js";
 import {salesExecutionMode,enqueueLocalOutreach,localQueueSummary} from "./localOutreachQueue.js";
+import {readLocalCampaignPolicy} from "./localCampaignPolicy.js";
 import type { Express, RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -20,8 +21,8 @@ import {recoverStudioEnquiries,studioMonetisationSnapshot,recordStudioMonetisati
 import { studioGrowthSnapshot,refreshStudioProspectScores } from "./studioGrowth.js";
 import { processDueFunnelWorkflowRuns } from "../server/funnelAutomation.js";
 import { processFunnelTriggerQueue } from "../server/funnelTriggerQueue.js";
-type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean};
-export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,rateLimit,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED}:Deps){
+type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean;localDirectExecution?:boolean};
+export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,rateLimit,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED,localDirectExecution=false}:Deps){
   app.get("/api/admin/sales-automation/local-worker",authenticate,async(req:any,res)=>{
     res.setHeader("Cache-Control","private, no-store");
     try{
@@ -93,11 +94,13 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
           });
         }
         const executionMode=await salesExecutionMode(supabaseAdmin);
-        if(body.requireLocalExecution&&executionMode!=="local")return res.status(409).json({code:"LOCAL_EXECUTION_NOT_ENABLED",error:"Local execution has not been activated. No email was attempted."});
+        if(body.requireLocalExecution&&executionMode!=="local"&&!localDirectExecution)return res.status(409).json({code:"LOCAL_EXECUTION_NOT_ENABLED",error:"Local execution has not been activated. No email was attempted."});
         if(executionMode==="local"){
           const queued=await enqueueLocalOutreach(supabaseAdmin,{...body,channel:"email",prospectId:req.params.prospectId,actorId:req.user.id});
           return res.status(202).json({success:true,...queued});
         }
+        const policy=await readLocalCampaignPolicy(supabaseAdmin);
+        const localAutoPolicyId=policy?.state==="active"?policy.id:undefined;
         const result = await sendDirectProspectOutreach(
           supabaseAdmin,
           {
@@ -105,6 +108,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
             channel: "email",
             prospectId: req.params.prospectId,
             actorId: req.user.id,
+            localAutoPolicyId,
             deliver: sendDirectSalesEmail,
           },
           new Date().toISOString(),

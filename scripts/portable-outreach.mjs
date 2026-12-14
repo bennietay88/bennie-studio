@@ -15,7 +15,7 @@ const projectRef="fxwjwnnqaczdhschqgef";
 const projectUrl="https://"+projectRef+".supabase.co";
 const dir=join(homedir(),".config","bennie-studio");
 const configPath=join(dir,"worker.env");
-const allowed=new Set(["NODE_ENV","APP_CONFIG_PROFILE","SUPABASE_URL","VITE_SUPABASE_URL","VITE_SUPABASE_ANON_KEY","SUPABASE_SERVICE_ROLE_KEY","LOCAL_WORKER_PROJECT_REF","LOCAL_OUTREACH_PORT","RESEND_API_KEY","RESEND_FROM_EMAIL","SALES_REPLY_TO","APP_PUBLIC_URL"]);
+const allowed=new Set(["NODE_ENV","APP_CONFIG_PROFILE","SUPABASE_URL","VITE_SUPABASE_URL","VITE_SUPABASE_ANON_KEY","SUPABASE_SERVICE_ROLE_KEY","LOCAL_WORKER_PROJECT_REF","LOCAL_OUTREACH_PORT","RESEND_API_KEY","RESEND_RECEIVING_API_KEY","RESEND_FROM_EMAIL","SALES_REPLY_TO","APP_PUBLIC_URL"]);
 const template=[
  "# Bennie Outreach private configuration. Do not share or commit.",
  "# Use the existing Supabase project and public anon/publishable key.",
@@ -23,7 +23,7 @@ const template=[
  "LOCAL_WORKER_PROJECT_REF="+projectRef,"SUPABASE_URL="+projectUrl,"VITE_SUPABASE_URL="+projectUrl,
  "VITE_SUPABASE_ANON_KEY=","SUPABASE_SERVICE_ROLE_KEY=",
  "# Only if your existing managed sales provider is not configured:",
- "RESEND_API_KEY=","RESEND_FROM_EMAIL=","SALES_REPLY_TO=",
+ "RESEND_API_KEY=","RESEND_RECEIVING_API_KEY=","RESEND_FROM_EMAIL=","SALES_REPLY_TO=",
  "LOCAL_OUTREACH_PORT=4317",""
 ].join("\n");
 
