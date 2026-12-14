@@ -342,6 +342,14 @@ const publicLoaders:Record<NonNullable<ReturnType<typeof publicRouteKind>>,()=>P
   unified:loadUnifiedCommercial,
   "portfolio-demo":loadNativePortfolioDemo,
 };
+// Start the route and its motion dependency together on a direct public visit.
+if (typeof window !== "undefined" && window.location.hostname === "app.bennietay.com") {
+  const initialKind = publicRouteKind(window.location.pathname);
+  if (initialKind && initialKind !== "home") {
+    void publicLoaders[initialKind]().catch(() => {});
+    void loadRouteMotionProvider().catch(() => {});
+  }
+}
 function PublicNavigationPrefetch(){
   const {pathname}=useLocation();
   React.useEffect(()=>{

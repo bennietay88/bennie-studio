@@ -1,7 +1,7 @@
 import type { Website, WebsiteSection } from "../types";
-import { APPROVED_VARIANTS, DESIGN_PROFILES, type DesignProfileId } from "../constants/designProfiles";
-import { contrastRatio, pickReadableTextColor } from "./colorContrast";
-import { applyDesignDirection, type DesignDirection } from "./designDirector";
+import { APPROVED_VARIANTS, DESIGN_PROFILES, type DesignProfileId } from "../constants/designProfiles.js";
+import { contrastRatio, pickReadableTextColor } from "./colorContrast.js";
+import { applyDesignDirection, type DesignDirection } from "./designDirector.js";
 
 /**
  * Design packs are stable, reviewable visual recipes layered onto the existing

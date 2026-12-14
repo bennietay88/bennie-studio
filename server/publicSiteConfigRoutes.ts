@@ -33,6 +33,7 @@ export function registerPublicSiteConfigRoutes(app: import("express").Express, {
       : [];
 
     res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+    res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=60, stale-while-revalidate=60");
     return res.json({
       platform: publicPlatform,
       landingPage,
