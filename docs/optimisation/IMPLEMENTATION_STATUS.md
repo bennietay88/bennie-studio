@@ -1,5 +1,16 @@
 # Architecture V2 implementation tracker
 
+## Studio growth G0–G5 foundation (2026-12-14)
+
+- Integrated Growth command centre into the existing Sales Home, with separately authenticated super-admin snapshot and explicit score-refresh endpoints. Exact bounded head counts use the Studio platform (null business_id) scope for visitor and lead/opt-in data, with global CRM/finance metrics explicitly labelled as such. Null counts represent unavailable data, not zeros. No tenant audience data is exported. 
+- G1: seven-day editorial hypothesis calendar, reusable content briefs, research/claim/rights checks and downloadable draft. Keyword demand data, scheduled SEO publishing and external social distribution are not activated.
+- G2: research brief, existing CSV import and audit workflow, and up to 50 stale evidence-bearing active prospect score refreshes using the existing scoring engine. Optimistic update checks prevent overwriting concurrent edits. No contact, evidence or consent is manufactured. External provider discovery and ingestion are not scheduled.
+- G3: recorded platform opt-in counts and downloadable permission-based nurture sequence brief. No subscriber enrollment, sending or retargeting changes; actual audience and workflow activation remain outstanding.
+- G4: measured accepted/delivered and due-enrolment records with links to existing inbox, outreach and proposal tools. Existing send/approval gates unchanged.
+- G5: downloadable measured snapshot, experiment/proposal/order/income-record counts, and daily aggregate log through existing protected sales cron. No matched cohort/ROI or attribution claims, no persistent daily history table.
+- New regression tests cover platform scoping, unavailable metrics, bounded updates, no fabricated evidence or consent, drafts and route registration. Fresh CI/build/browser checks pending; no production changes or external messages sent by this branch. Full scheduled provider discovery, research-backed content publication, actual permission-based audience enrolment and experiment execution require separate activation and testing.
+
+
 ## Commercial acceptance and resilience follow-up (2026-12-14)
 
 - P0: PR #105 merged as `89fe3980e60cc74ebaaf6957f27424a9206ef6a8`; original corrected head CI and Native WordPress integration passed (49254656284, 49254656177). Applied reviewed premium production design rollout to canonical project; checked RLS, denied anon/authenticated SELECT and RPC EXECUTE, service-only RPC and empty metrics. Live provider acceptance remains unverified.
