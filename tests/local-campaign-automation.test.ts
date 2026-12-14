@@ -36,3 +36,17 @@ test("hosted delivery never dispatches opted-in automatic lane; local queue requ
  assert.match(scheduler,/automaticFollowUpGuard:message=>gate/);
  assert.match(scheduler,/current\?\.state!=="active"/);
 });
+
+test("local-only automatic scheduling is independent of global direct routing",()=>{
+ const scheduler=readFileSync("server/localCampaignAutomation.ts","utf8");
+ const sender=readFileSync("server/localResendSender.ts","utf8");
+ const route=readFileSync("server/salesAutomationRoutes.ts","utf8");
+ assert.match(scheduler,/if\(managementOnly\|\|process\.env\.VERCEL\|\|process\.env\.VERCEL_ENV\|\|process\.env\.CI/);
+ assert.match(scheduler,/const policy=existing\|\|await bootstrap\(\)/);
+ assert.match(scheduler,/if\(policy\.state!=="active"\)/);
+ assert.match(scheduler,/await verifyReplyMailbox\(db,sender,mailbox,probe\.id,now,subject\)/);
+ assert.match(scheduler,/const claim=await db\.from\("settings"\)\.insert\(\{id:PROBE_KEY/);
+ assert.match(sender,/if\(!localRuntime\)throw Error\("LOCAL_PRODUCTION_PROFILE_REQUIRED"\)/);
+ assert.match(sender,/permittedAutomatic=localRuntime&&!explicitDirect&&message\.provider_payload\?\.localAutoFollowUp===true/);
+ assert.match(route,/localAutoPolicyId=policy\?\.state==="active"\?policy\.id:undefined/);
+});
