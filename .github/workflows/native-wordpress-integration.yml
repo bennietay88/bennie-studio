@@ -5,6 +5,8 @@ on:
       - 'server/nativeWordPressProvisioning.ts'
       - 'server/wordpressHttp.ts'
       - 'server/nativeCustomProjectRoutes.ts'
+      - 'server/customProductionTheme.ts'
+      - 'src/lib/customProductionPlan.ts'
       - 'src/lib/wordpressDelivery.ts'
       - 'public/downloads/bennie-wordpress-connector.php.txt'
       - 'scripts/native-wordpress-pilot/**'
@@ -19,7 +21,12 @@ jobs:
   disposable-connector:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [legacy, generated]
     env:
+      PILOT_THEME: ${{ matrix.theme }}
       PILOT_ADMIN_PASSWORD: disposable-ci-only-password
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +55,9 @@ jobs:
           echo "::add-mask::$app_password"
           printf 'PILOT_APP_PASSWORD=%s\n' "$app_password" >> "$GITHUB_ENV"
           (cd scripts/native-wordpress-pilot && zip -q -r /tmp/sitefoundry-pilot.zip sitefoundry-pilot)
+      - name: Install disposable browser for generated-theme QA
+        if: matrix.theme == 'generated'
+        run: npx playwright install --with-deps chromium
       - name: Verify real connector installation and project ownership
         run: node --import tsx scripts/native-wordpress-pilot/run.ts
       - name: Dispose fixture infrastructure

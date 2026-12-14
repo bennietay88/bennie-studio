@@ -20,8 +20,27 @@ export function NativeWordPressDelivery({proposal,onChanged}:{proposal:any;onCha
  const refresh=async()=>{try{const r=await fetch(url+"/wordpress",{headers:await authHeaders(),cache:"no-store"});const p=await r.json();if(!r.ok)throw Error(p.error);setDeployment(p.deployment);}catch(e:any){setError(e.message||"Deployment status unavailable");}};
  React.useEffect(()=>{if(artifact)void refresh();},[proposal.id,artifact?.sha256]);
  if(!state||state.hold||!["in_delivery","review","approved","handed_over","closed"].includes(state.stage))return null;
+ const selectSavedArchive=async()=>{
+  setBusy(true);setError("");
+  try{
+   let digest=artifact?.sha256,themeSlug=artifact?.themeSlug;
+   if(state.stage==="in_delivery"){
+    const r=await fetch(url+"/production",{headers:await authHeaders(),cache:"no-store"});const p=await r.json();
+    if(!r.ok||!p.build)throw Error("No saved production build. Generate and save a theme in the production workspace first.");
+    digest=p.build.artifact_sha256;themeSlug=p.build.theme_slug;
+   }
+   if(!digest||!themeSlug)throw Error("No matching reviewed archive");
+   const r=await fetch(url+"/production/archive/"+digest,{headers:await authHeaders(),cache:"no-store"});
+   if(!r.ok)throw Error("The exact saved theme is unavailable. A manually reviewed theme may still be uploaded.");
+   const selected=new File([await r.blob()],themeSlug+".zip",{type:"application/zip"});const hashed=await fileArtifact(selected);
+   if(hashed.sha256!==digest)throw Error("Saved archive hash mismatch");
+   setFile(selected);setSlug(themeSlug);
+   if(state.stage==="in_delivery")setEvidence("");
+   toast.success("Exact saved theme selected; no manual upload required.");
+  }catch(e:any){setError(e.message);}finally{setBusy(false);}
+ };
  const prepare=async()=>{
-  if(!file)return;setBusy(true);setError("");
+  if(!file)return;if(!window.confirm("I have reviewed this exact archive, verified the public content and responsive draft, and recorded genuine review evidence. Send this revision for customer approval?"))return;setBusy(true);setError("");
   try{const zip=await fileArtifact(file);const wordpress=parseWordPressArtifact({siteUrl,themeSlug:slug,sha256:zip.sha256});if(!wordpress||evidence.trim().length<10)throw Error("Enter the dedicated HTTPS destination, exact sitefoundry- theme slug and review evidence.");
    const r=await fetch(url+"/advance",{method:"POST",headers:await authHeaders(),body:JSON.stringify({stage:"review",evidence:evidence.trim(),wordpress})});
    const p=await r.json();if(!r.ok)throw Error(p.error||"Unable to record review");await onChanged();toast.success("Exact archive digest recorded for customer review");setOpen(false);setFile(null);
@@ -40,10 +59,10 @@ export function NativeWordPressDelivery({proposal,onChanged}:{proposal:any;onCha
  return <section className="space-y-2 rounded-lg border p-3" aria-label="WordPress delivery"><h4 className="font-semibold">Automated WordPress delivery</h4>
   <p>Prepared dedicated WordPress installation with the <a href="/downloads/bennie-wordpress-connector.php.txt" download="sitefoundry-connector.php" className="underline">connector plugin</a>. Use a reviewed theme ZIP with a sitefoundry- slug and page seeding support. Existing populated websites need separate migration and full hosting backup.</p>
   {state.stage==="in_delivery"&&<Button type="button" variant="outline" onClick={()=>setOpen(v=>!v)}>Prepare automated WordPress review</Button>}
-  {state.stage==="in_delivery"&&open&&<div className="space-y-2"><Input type="url" placeholder="https://dedicated-customer-site.com" aria-label="WordPress destination" value={siteUrl} onChange={e=>setSiteUrl(e.target.value)}/><Input placeholder="sitefoundry-custom-client" aria-label="Theme slug" value={slug} onChange={e=>setSlug(e.target.value)}/><Input type="file" accept=".zip,application/zip" aria-label="Reviewed theme ZIP" onChange={e=>setFile(e.target.files?.[0]||null)}/><Textarea aria-label="Review evidence" placeholder="Staging preview, agreed revision and QA evidence. No credentials." value={evidence} onChange={e=>setEvidence(e.target.value)}/><Button disabled={busy||!file} onClick={()=>void prepare()}>Send exact revision for approval</Button></div>}
+  {state.stage==="in_delivery"&&open&&<div className="space-y-2"><Input type="url" placeholder="https://dedicated-customer-site.com" aria-label="WordPress destination" value={siteUrl} onChange={e=>setSiteUrl(e.target.value)}/><Input placeholder="sitefoundry-custom-client" aria-label="Theme slug" value={slug} onChange={e=>setSlug(e.target.value)}/><Button type="button" variant="outline" disabled={busy} onClick={()=>void selectSavedArchive()}>Use latest saved production build</Button>{file&&<p className="text-xs">Selected: {file.name}</p>}<Input type="file" accept=".zip,application/zip" aria-label="Reviewed theme ZIP" onChange={e=>setFile(e.target.files?.[0]||null)}/><Textarea aria-label="Review evidence" placeholder="Staging preview, agreed revision and QA evidence. No credentials." value={evidence} onChange={e=>setEvidence(e.target.value)}/><Button disabled={busy||!file} onClick={()=>void prepare()}>Send exact revision for approval</Button></div>}
   {artifact&&<><p className="break-all">Approved artifact: {artifact.siteUrl} · {artifact.themeSlug} · SHA-256 {artifact.sha256}</p><p>Deployment: {deployment?.status||"not started"}</p><Button variant="outline" size="sm" onClick={()=>void refresh()}>Refresh deployment status</Button></>}
   {deployment?.status==="review_required"||deployment?.status==="running"?<p className="text-amber-700">Remote state requires inspection. Do not retry or assign this hostname elsewhere.</p>:null}
-  {state.stage==="approved"&&artifact&&!deployment&&(!proposal.config.customProjectAgreement.balanceDue||state.balance?.receipt)&&<div className="space-y-2"><Input type="file" accept=".zip,application/zip" aria-label="Exact approved theme ZIP" onChange={e=>setFile(e.target.files?.[0]||null)}/><Input autoComplete="off" aria-label="WordPress administrator username" placeholder="WordPress username" value={username} onChange={e=>setUsername(e.target.value)}/><Input type="password" autoComplete="new-password" aria-label="WordPress application password" placeholder="WordPress application password" value={password} onChange={e=>setPassword(e.target.value)}/><label className="flex items-start gap-2"><input type="checkbox" checked={isolated} onChange={e=>setIsolated(e.target.checked)}/>I confirm this is the approved dedicated site, with no unrelated customer content and a hosting-level backup if needed.</label><Button disabled={busy||!file||!username||!password||!isolated} onClick={()=>void deploy()}>{busy?"Deploying and verifying…":"Provision approved WordPress build"}</Button><p>Credentials are used for this request only. Revoke the application password after handover.</p></div>}
+  {state.stage==="approved"&&artifact&&!deployment&&(!proposal.config.customProjectAgreement.balanceDue||state.balance?.receipt)&&<div className="space-y-2"><Button type="button" variant="outline" disabled={busy} onClick={()=>void selectSavedArchive()}>Load exact approved production ZIP</Button>{file&&<p className="text-xs">Selected: {file.name}</p>}<Input type="file" accept=".zip,application/zip" aria-label="Exact approved theme ZIP" onChange={e=>setFile(e.target.files?.[0]||null)}/><Input autoComplete="off" aria-label="WordPress administrator username" placeholder="WordPress username" value={username} onChange={e=>setUsername(e.target.value)}/><Input type="password" autoComplete="new-password" aria-label="WordPress application password" placeholder="WordPress application password" value={password} onChange={e=>setPassword(e.target.value)}/><label className="flex items-start gap-2"><input type="checkbox" checked={isolated} onChange={e=>setIsolated(e.target.checked)}/>I confirm this is the approved dedicated site, with no unrelated customer content and a hosting-level backup if needed.</label><Button disabled={busy||!file||!username||!password||!isolated} onClick={()=>void deploy()}>{busy?"Deploying and verifying…":"Provision approved WordPress build"}</Button><p>Credentials are used for this request only. Revoke the application password after handover.</p></div>}
   {error&&<p role="alert" className="text-rose-700">{error}</p>}
  </section>;
 }

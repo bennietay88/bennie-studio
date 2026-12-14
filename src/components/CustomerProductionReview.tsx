@@ -1,0 +1,15 @@
+import React from "react";
+import {Button} from "./ui/button";
+import {Textarea} from "./ui/textarea";
+import {ProductionPreview,type ProductionPreviewPage} from "./ProductionPreview";
+export function CustomerProductionReview({token,email,reviewAt,digest}:{token:string;email:string;reviewAt:string;digest:string}){
+ const [pages,setPages]=React.useState<ProductionPreviewPage[]>([]),[revision,setRevision]=React.useState<number|null>(null),[feedback,setFeedback]=React.useState(""),[recorded,setRecorded]=React.useState(false),[busy,setBusy]=React.useState(false),[error,setError]=React.useState("");
+ const base="/api/public/custom-projects/"+encodeURIComponent(token);
+ const request=async(path:string,body:any)=>{const r=await fetch(base+path,{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({email,reviewAt,...body})});const p=await r.json();if(!r.ok)throw Error(p.error||"Review unavailable");return p;};
+ const open=async()=>{setBusy(true);setError("");try{const p=await request("/build-preview",{});if(p.digest!==digest)throw Error("This preview has changed. Refresh the proposal.");setPages(p.previews);setRevision(p.revision);setRecorded(Boolean(p.feedback));if(p.feedback)setFeedback(p.feedback.feedback);}catch(e:any){setPages([]);setError(e.message);}finally{setBusy(false);}};
+ const submit=async()=>{if(!window.confirm("Send this revision feedback to Bennie Studio? This is not website approval and does not change the payment state."))return;setBusy(true);setError("");try{await request("/build-feedback",{digest,feedback});setRecorded(true);}catch(e:any){setError(e.message);}finally{setBusy(false);}};
+ return <section className="space-y-3 rounded-xl border bg-white p-4 text-slate-900" aria-label="Reviewed website build"><h3 className="font-semibold">Review the exact website draft</h3><p className="text-xs">For an integrated Studio build, open the snapshot with your confirmed email. If the website was prepared externally, use the separate review link or evidence provided by the studio.</p><Button variant="outline" disabled={busy||!email.trim()} onClick={()=>void open()}>{pages.length?"Reload saved preview":"Open saved website preview"}</Button>
+ {error&&<p role="alert" className="text-sm text-rose-700">{error}</p>}
+ {pages.length>0&&<><p className="text-xs break-all">Build {revision} · {digest}</p><ProductionPreview pages={pages}/><h4 className="font-semibold">Request a revision</h4><p className="text-xs">Consolidate your requested changes in one message. The studio will review and prepare a new version; submitting feedback does not approve or automatically alter the website.</p><Textarea aria-label="Requested changes" value={feedback} disabled={busy||recorded} maxLength={2000} onChange={e=>setFeedback(e.target.value)} placeholder="Page or section, requested change, and reason"/>{recorded?<p role="status">Your revision feedback is recorded.</p>:<Button disabled={busy||feedback.trim().length<5} onClick={()=>void submit()}>Send revision feedback</Button>}</>}
+ </section>;
+}

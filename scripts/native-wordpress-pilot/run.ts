@@ -1,3 +1,5 @@
+import {buildProductionTheme} from "../../server/customProductionTheme.ts";
+import {ProductionBriefSchema,createFoundation} from "../../src/lib/customProductionPlan.ts";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
@@ -8,8 +10,11 @@ const local="http://127.0.0.1:8080";
 const origin="https://wp-pilot.example.com";
 const password=process.env.PILOT_APP_PASSWORD;
 assert.ok(password);
-const bytes=await readFile("/tmp/sitefoundry-pilot.zip");
-const artifact={siteUrl:origin,themeSlug:"sitefoundry-pilot",sha256:createHash("sha256").update(bytes).digest("hex")};
+const generated=process.env.PILOT_THEME==="generated";
+const projectId=generated?"00000000-0000-4000-8000-000000000001":"native-pilot";
+const draft=generated?buildProductionTheme(projectId,1,createFoundation(ProductionBriefSchema.parse({brand:"Bennie Studio generated pilot",industry:"Professional services",audience:"Business owners",goal:"Discuss your project requirements",services:[{title:"Consultation",body:"Plan a bespoke website."}],facts:["Consultations by appointment."],tone:"Professional",email:"pilot@example.com",primary:"#18304d",accent:"#ffc075",style:"editorial",extraRequirements:""}))):null;
+const bytes=draft?Buffer.from(draft.zipBase64,"base64"):await readFile("/tmp/sitefoundry-pilot.zip");
+const artifact={siteUrl:origin,themeSlug:draft?.slug||"sitefoundry-pilot",sha256:createHash("sha256").update(bytes).digest("hex")};
 const request=async(input:string,init:RequestInit={})=>{
  const u=new URL(input);
  assert.equal(u.origin,origin);
@@ -30,19 +35,41 @@ const db={from(table:string){assert.equal(table,"native_wordpress_deployments");
  update(payload:any){const q={eq(){return q},select(){return q},async maybeSingle(){if(stored?.status!=="running")return {data:null,error:null};stored={...stored,...payload};return {data:{proposal_id:"pilot"},error:null}}};return q}
 };}};
 const auth="Basic "+Buffer.from("pilotadmin:"+password).toString("base64");
-const payload={projectId:"native-pilot",themeSlug:artifact.themeSlug,themeFilename:artifact.themeSlug+".zip",themeZipBase64:bytes.toString("base64")};
+const payload={projectId,themeSlug:artifact.themeSlug,themeFilename:artifact.themeSlug+".zip",themeZipBase64:bytes.toString("base64")};
 const noAuth=await fetch(local+"/wp-json/sitefoundry/v1/provision",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
 assert.ok([401,403].includes(noAuth.status));
 const noBackup=await fetch(local+"/wp-json/sitefoundry/v1/provision",{method:"POST",headers:{Authorization:auth,"Content-Type":"application/json"},body:JSON.stringify(payload)});
 assert.equal(noBackup.status,409);
-const result=await provisionApprovedWordPress({db,proposalId:"native-pilot",reviewAt:"fixture-review",artifact,assertApproved:async()=>{},request,encryptionKey:Buffer.alloc(32,4).toString("base64")},{confirm:true,isolated:true,username:"pilotadmin",applicationPassword:password,themeZipBase64:payload.themeZipBase64});
+const result=await provisionApprovedWordPress({db,proposalId:projectId,reviewAt:"fixture-review",artifact,assertApproved:async()=>{},request,encryptionKey:Buffer.alloc(32,4).toString("base64")},{confirm:true,isolated:true,username:"pilotadmin",applicationPassword:password,themeZipBase64:payload.themeZipBase64});
 assert.equal(result.status,"verified");
 assert.equal(stored.status,"verified");
 assert.ok(stored.recovery_encrypted&&stored.recovery_sha256);
-assert.match(await (await fetch(local+"/")).text(),/Bennie Studio pilot home/);
+assert.match(await (await fetch(local+"/")).text(),generated?/Bennie Studio generated pilot/:/Bennie Studio pilot home/);
 const health=await (await fetch(local+"/wp-json/sitefoundry/v1/health",{headers:{Authorization:auth}})).json();
-assert.equal(health.projectId,"native-pilot");
-assert.equal(health.activeTheme,"sitefoundry-pilot");
+assert.equal(health.projectId,projectId);
+assert.equal(health.activeTheme,artifact.themeSlug);
 const other=await fetch(local+"/wp-json/sitefoundry/v1/backup",{method:"POST",headers:{Authorization:auth,"Content-Type":"application/json"},body:JSON.stringify({projectId:"unrelated-project"})});
 assert.equal(other.status,409);
 console.log("Actual disposable WordPress connector: backup, install, seed, homepage, project ownership and rejection verified.");
+
+if(generated){
+ const {chromium}=await import("@playwright/test");
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await browser.newPage({viewport:{width:375,height:812}});
+  await page.goto(local+"/",{waitUntil:"networkidle"});
+  assert.equal(await page.locator("main h1").count(),1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"Mobile page overflow");
+  assert.equal(await page.locator('main a[href="mailto:pilot@example.com"]').count()>0,true);
+  await page.getByRole("navigation",{name:"Main navigation"}).getByRole("link",{name:"Services",exact:true}).click();
+  await page.waitForLoadState("networkidle");
+  assert.match(await page.locator("main").innerText(),/Consultation/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"Services mobile overflow");
+  await page.setViewportSize({width:1280,height:900});
+  await page.getByRole("navigation",{name:"Main navigation"}).getByRole("link",{name:"Contact",exact:true}).click();
+  assert.equal(await page.locator('main a[href="mailto:pilot@example.com"]').count(),1);
+  assert.ok(await page.locator('meta[name="description"]').count()>0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"Desktop overflow");
+ }finally{await browser.close();}
+ console.log("Generated theme: actual WordPress multi-page navigation, metadata, contact action and mobile/desktop rendering verified.");
+}
