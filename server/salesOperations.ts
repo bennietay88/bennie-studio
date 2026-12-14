@@ -255,6 +255,9 @@ export async function runSalesDelivery(input: {
         result.deferred++;
         continue;
       }
+      if(message.prospect_id&&!message.reply_to_message_id&&!message.provider_payload?.localAutoFollowUp&&(message.provider_payload?.evidencePackVersion!==EVIDENCE_PACK_VERSION||!message.provider_payload?.templateRevision)){
+        await release({status:"draft",error:"Historical prospect draft requires regeneration and review using the current template."});result.deliveryBlocked++;continue;
+      }
       const email = normalizeSalesEmail(message.recipient);
       if (!email) throw new Error("INVALID_SALES_RECIPIENT");
       if (!message.prospect_id && !message.lead_id) {
