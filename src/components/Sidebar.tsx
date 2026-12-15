@@ -398,7 +398,18 @@ export function Sidebar({
   const paletteInput=React.useRef<HTMLInputElement>(null);
   const paletteResults=React.useRef<HTMLDivElement>(null);
   const matches=(label:string)=>label.toLowerCase().includes(query.trim().toLowerCase());
-  const results=allLinks.filter(link=>matches(link.label+" "+link.group+" "+link.to));
+  const normalizedQuery=query.trim().toLowerCase();
+  // Prefer an exact module name to a match on its parent workspace. Keep
+  // group matches available, but make Enter open the most relevant page.
+  const searchRank=(link: {label:string;to:string})=>{
+    const label=link.label.toLowerCase();
+    if(!normalizedQuery||label===normalizedQuery)return 0;
+    if(label.startsWith(normalizedQuery))return 1;
+    if(label.includes(normalizedQuery))return 2;
+    if(link.to.toLowerCase().includes(normalizedQuery))return 3;
+    return 4;
+  };
+  const results=allLinks.filter(link=>matches(link.label+" "+link.group+" "+link.to)).sort((a,b)=>searchRank(a)-searchRank(b));
   const actions=[
     ...(activePath?[{id:"pin-current",label:preferences.favorites.includes(activePath)?"Unpin current page":"Pin current page",run:()=>toggleFavorite(activePath)}]:[]),
     {id:"reset-width",label:"Reset sidebar width",run:()=>updatePreferences(p=>({...p,width:288}))},
