@@ -20,7 +20,7 @@ export function ConversionHomepage({ onCta, managedPrice }: { onCta: (path: stri
         <div className="c26-hero-grid brand-shell">
           <div className="c26-hero-copy">
             <p className="sfn-hero-eyebrow"><span className="sfn-hero-dot" aria-hidden="true"/> PROFESSIONAL WEBSITES FOR SERVICE BUSINESSES</p>
-            <h1 id="c26-title">A professional website. Built for <em>enquiries.</em></h1>
+            <h1 id="c26-title">Make it easier for customers to <em>enquire.</em></h1>
             <p className="c26-intro">Choose a managed website with hosting and ongoing care, or a custom project tailored to your business. We design around your services and customer trust, making it easier to request a quote or book an appointment.</p>
             {managedPrice && <p className="mt-4 text-sm font-semibold">Managed business websites: {managedPrice} before tax.</p>}
             <div className="c26-actions">
