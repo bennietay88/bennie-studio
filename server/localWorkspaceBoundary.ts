@@ -6,7 +6,9 @@ const id="[0-9a-fA-F-]{36}";
 const rules:[string,RegExp][]=[
  ["GET",new RegExp("^/api/local-workspace/customers/"+id+"/mail$")],
  ["POST",new RegExp("^/api/local-workspace/customers/"+id+"/(prepare-review|send|reconcile)$")],
- ["GET",/^\/api\/local-workspace\/(summary|customers)$/],
+ ["GET",/^\/api\/local-workspace\/(summary|customers|tasks)$/],
+ ["GET",/^\/api\/local-workspace\/sprint\/(journal|metrics)$/],
+ ["POST",/^\/api\/local-workspace\/sprint\/journal$/],
  ["PATCH",new RegExp("^/api/admin/leads/"+id+"/status$")],
  ["GET",/^\/api\/local-operations\/models$/],
  ["POST",/^\/api\/local-operations\/(research|discover|draft|finance|screenshot|pdf)$/],
