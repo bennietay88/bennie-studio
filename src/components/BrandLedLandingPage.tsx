@@ -182,7 +182,7 @@ export default function BrandLedLandingPage() {
       <PublicSiteHeader />
 
       <main>
-        <ConversionHomepage onCta={go} />
+        <ConversionHomepage onCta={go} managedPrice={!pricingLoading && !pricingError && priced[0].price?.monthlyPrice != null ? `${formatCommercialMoney(priced[0].price.setupFee, priced[0].price.currency)} setup + ${formatCommercialMoney(priced[0].price.monthlyPrice, priced[0].price.currency)}/month` : undefined} />
         <ServicePathChooser current="services" />
 
 
@@ -218,7 +218,7 @@ export default function BrandLedLandingPage() {
               </div>
               <p className="max-w-lg text-sm leading-6 text-[#526071]">One setup fee plus a monthly plan. Choose the support you need.</p>
             </div>
-            {pricingError && <p role="status" className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">Live USD prices are temporarily unavailable. Explore the plan differences and request confirmed pricing before payment.</p>}
+            {pricingError && <p role="status" className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">Live USD prices are temporarily unavailable. Explore the plan differences and <Link className="font-bold underline" to="/book-demo">request a confirmed quotation</Link> before payment.</p>}
             <div className="c26-pricing-featured c27-pricing-featured mt-7 grid gap-5 md:grid-cols-2">
                   {priced.map(({ product, price }, index) => {
                     const isRecommended = product.slug === "website-growth";
