@@ -92,7 +92,7 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
    if(!enabled||freemem()/totalmem()<0.12)return;
    if(Date.now()-lastPreparation>300000){const {error}=await db.rpc("recover_expired_local_audits");if(error)throw Error("LOCAL_RECOVERY_MIGRATION_REQUIRED");await queueProspectAssets(db,appUrl,new Date(),10);lastPreparation=Date.now();}
    // Only v2 fenced audit attempts are eligible for automatic lease recovery. Design and old attempts require review.
-   const outcomes=await Promise.allSettled(Array.from({length:Math.max(0,concurrency-active)},()=>processOne()));
+   const outcomes=await Promise.allSettled(Array.from({length:Math.max(0,concurrency-active-(urgentRunning?1:0))},()=>processOne()));
    if(outcomes.some(r=>r.status==="rejected"))lastError="LOCAL_JOB_STATE_UNAVAILABLE";
   }catch{lastError="LOCAL_QUEUE_UNAVAILABLE";}finally{const cpu=process.cpuUsage(cycleCpu);localCpuMs+=Math.round((cpu.user+cpu.system)/1000);cycling=false;sleep();}
  }
