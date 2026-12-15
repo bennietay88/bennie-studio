@@ -8,6 +8,7 @@ import {parseEnv} from "node:util";
 import {isPublicSupabaseKey} from "../server/localPublicConfig.mjs";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
+const background=process.argv.includes("--background");
 process.chdir(root);
 const version=process.versions.node.split(".")[0];
 const platform=process.platform;
@@ -50,7 +51,7 @@ function main(){
  if(!existsSync(configPath)){
   writeFileSync(configPath,template,{flag:"wx",mode:0o600});
   console.log("First-time setup: enter your existing public Supabase key and private server key. Save the file, close it and double-click the launcher again. No email has been sent.");
-  openFile(configPath);return;
+  if(!background)openFile(configPath);return;
  }
  if(platform!=="win32"&&(statSync(configPath).mode&0o077))chmodSync(configPath,0o600);
  const config=parseEnv(readFileSync(configPath,"utf8"));
@@ -80,7 +81,7 @@ function main(){
   let newline;
   while((newline=pending.indexOf("\n"))>=0){
    const line=pending.slice(0,newline).trim();pending=pending.slice(newline+1);
-   if(!opened&&line==="Bennie Outreach Workspace: http://127.0.0.1:"+port){opened=true;openBrowser("http://127.0.0.1:"+port);}
+   if(!opened&&line==="Bennie Outreach Workspace: http://127.0.0.1:"+port){opened=true;if(!background)openBrowser("http://127.0.0.1:"+port);}
   }
   if(pending.length>4096)pending=pending.slice(-4096);
  });
