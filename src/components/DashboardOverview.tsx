@@ -1,5 +1,4 @@
 import { choosePrimaryWebsite } from "../lib/primaryWebsite";
-import { MonthlyCheckin } from "./CustomerOutcomes";
 import { createDashboardRefresh } from "../lib/dashboardRefresh";
 import React from "react";
 import { useNavigate } from "react-router-dom";
@@ -77,6 +76,15 @@ import {
 const AIPerformanceAnalytics = React.lazy(() => import("./AIPerformanceAnalytics").then((module) => ({ default: module.AIPerformanceAnalytics })));
 const AIDataAnalyst = React.lazy(() => import("./AIDataAnalyst").then((module) => ({ default: module.AIDataAnalyst })));
 const DashboardOverviewAreaChart = React.lazy(() => import("./DashboardOverviewAreaChart").then((module) => ({ default: module.DashboardOverviewAreaChart })));
+
+const MonthlyCheckin = React.lazy(() => import("./CustomerOutcomes").then(m => ({default:m.MonthlyCheckin})));
+function DeferredMonthlyCheckin({businessId}:{businessId:string}){
+  const [opened,setOpened]=React.useState(false);
+  return <details className="rounded-xl border bg-white p-4 text-slate-900" onToggle={e=>{if(e.currentTarget.open)setOpened(true);}}>
+    <summary className="cursor-pointer font-semibold">Monthly business check-in</summary>
+    {opened&&<React.Suspense fallback={<p className="mt-3 text-sm" role="status">Loading check-in…</p>}><MonthlyCheckin businessId={businessId} embedded/></React.Suspense>}
+  </details>;
+}
 
 function DeferredAreaChart({ data }: { data: Array<Record<string, unknown>> }) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -1286,7 +1294,7 @@ export default function DashboardOverview() {
           </Card>
         </section>}
 
-        {isCustomerAdmin && profile?.businessId && <MonthlyCheckin key={profile.businessId} businessId={profile.businessId}/>}
+        {isCustomerAdmin && profile?.businessId && <DeferredMonthlyCheckin key={profile.businessId} businessId={profile.businessId}/>}
         <section className="grid gap-6 lg:grid-cols-2">
           <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
             <CardHeader>
@@ -1373,7 +1381,7 @@ export default function DashboardOverview() {
 
   return (
     <Tabs defaultValue="overview" className="flex-col space-y-12 pb-20">
-      {profile?.businessId && <MonthlyCheckin key={profile.businessId} businessId={profile.businessId}/>}
+      {profile?.businessId && <DeferredMonthlyCheckin key={profile.businessId} businessId={profile.businessId}/>}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8">
         <motion.div variants={fadeInUp} className="space-y-2">
           <span className="text-sm font-semibold text-primary">
