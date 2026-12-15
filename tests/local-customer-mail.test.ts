@@ -52,6 +52,8 @@ test("admin direct reply eligibility is limited to verified studio intake",()=>{
  const lead={source_platform:"bennie_studio",source_page:"/website-audit?source=home",raw_fields:{leadType:"website_audit"}};
  assert.equal(isStudioInboundReplyEligible(lead),true);
  assert.equal(isStudioInboundReplyEligible({...lead,source_page:"/generate-preview",raw_fields:{leadType:"free_website_preview"}}),true);
+ assert.equal(isStudioInboundReplyEligible({...lead,source_page:"/generate-preview?sales=1",raw_fields:{leadType:"free_website_preview"}}),false);
+ assert.equal(isStudioInboundReplyEligible({...lead,source:"sales_preview"}),false);
  for(const patch of [{source_platform:"website"},{source_page:"/generate-preview?sales=1"},{raw_fields:{leadType:"sales_preview"}},{source_page:"https://other.example/website-audit"},{raw_fields:{}}])assert.equal(isStudioInboundReplyEligible({...lead,...patch}),false);
 });
 test("admin reply endpoints require additional authorization and expose no review repair",()=>{

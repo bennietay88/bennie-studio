@@ -23,7 +23,8 @@ export function verifyCustomerReceipt(receipt:Record<string,any>,row:Record<stri
 // Admin replies are limited to known studio intake forms, never tenant contact lists,
  // imported leads or outbound sales previews. Missing evidence fails closed.
 export function isStudioInboundReplyEligible(lead:Record<string,any>){
- const page=String(lead.source_page||"").split("?")[0];
+ const [page,query=""]=String(lead.source_page||"").split("?");
+ if(new URLSearchParams(query).get("sales")==="1"||lead.source==="sales_preview")return false;
  const kind=lead.raw_fields?.leadType;
  return lead.source_platform==="bennie_studio"&&
   ((kind==="website_audit"&&page==="/website-audit")||
@@ -33,7 +34,7 @@ export function registerLocalCustomerMail({app,db,authenticate,rateLimit,provide
  const base=adminReplyOnly?"/api/admin/leads/:leadId":"/api/local-workspace/customers/:leadId";
  const access=adminReplyOnly?[authenticate,adminReplyOnly.authorize]:[authenticate];
  const ownedLead=async(id:string)=>{
-  const {data,error}=await db.from("leads").select("id,name,email,status,business_id,raw_fields,source_platform,source_page,created_at").eq("id",id).maybeSingle();
+  const {data,error}=await db.from("leads").select("id,name,email,status,business_id,raw_fields,source,source_platform,source_page,created_at").eq("id",id).maybeSingle();
   if(error||!data)throw Error("CUSTOMER_NOT_FOUND");
   if(adminReplyOnly&&!isStudioInboundReplyEligible(data))throw Error("INBOUND_REQUEST_NOT_VERIFIED");
   const recipient=normalizeSalesEmail(data.email);

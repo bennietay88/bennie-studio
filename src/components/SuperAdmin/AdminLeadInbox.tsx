@@ -30,6 +30,7 @@ type AdminLead = {
   reviewDelivery: string;
   firstResponseAt: string;
   directReplyEligible: boolean;
+  submittedDetails: Array<{label:string;value:string}>;
 };
 
 const LEAD_STATUSES = ["new", "contacted", "qualified", "meeting", "proposal", "won", "lost"] as const;
@@ -53,7 +54,8 @@ const mapLead = (lead: any): AdminLead => ({
   isReviewRequest: lead.raw_fields?.leadType==="website_audit" || String(lead.source_page||lead.raw_fields?.sourcePage||"").includes("website-audit"),
   reviewDelivery: String(lead.raw_fields?.auditDeliveryStatus||"unknown"),
   firstResponseAt: lead.first_response_at || "",
-  directReplyEligible: lead.source_platform==="bennie_studio" && ((lead.raw_fields?.leadType==="website_audit" && String(lead.source_page||"").split("?")[0]==="/website-audit") || (lead.raw_fields?.leadType==="free_website_preview" && String(lead.source_page||"").split("?")[0]==="/generate-preview")),
+  submittedDetails: [["Request type","leadType"],["Industry","industry"],["Business type","businessType"],["Country / market","country"],["Market","market"],["Goal","goal"],["Services","services"],["Business description","businessDescription"],["Budget","budget"],["Timeline","timeline"]].flatMap(([label,key])=>{const value=lead.raw_fields?.[key];return typeof value==="string"&&value.trim()?[{label,value}]:[];}),
+  directReplyEligible: lead.source!=="sales_preview" && new URLSearchParams(String(lead.source_page||"").split("?")[1]||"").get("sales")!=="1" && lead.source_platform==="bennie_studio" && ((lead.raw_fields?.leadType==="website_audit" && String(lead.source_page||"").split("?")[0]==="/website-audit") || (lead.raw_fields?.leadType==="free_website_preview" && String(lead.source_page||"").split("?")[0]==="/generate-preview")),
 });
 
 export function AdminLeadInbox() {
