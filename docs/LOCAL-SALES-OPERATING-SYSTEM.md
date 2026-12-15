@@ -4,7 +4,7 @@ Scope: isolated local-sales-sprint-90-days branch only; do not merge into main o
 
 ## Daily operation
 1. Start the 90-day sprint home. Handle real inbound requests, urgent CRM tasks and replies before prospecting.
-2. Open Sales operating system. Capture verified opportunities by channel, include source/reference, requested service, quote, next action and decision date. Optional lead/prospect IDs open the existing CRM record locally. The opportunity register is separate local planning data; it is not an automatic import of CRM prospects.
+2. Open Sales operating system. Capture verified opportunities by channel, include source/reference, requested service, quote, next action and decision date. Use the CRM name selector or the customer inbox’s Open / create sales opportunity action; linked records open locally. The opportunity register is separate local planning data; it is not an automatic import of CRM prospects.
 3. Use Next actions for overdue delivery, collection and later-stage sales. Review actual evidence before each action. Update the deal stage and record the outcome. Existing task manager handles shared CRM tasks.
 4. Use current proposal preparation tools; record the reviewed proposal reference and agreed scope. Record unique payment evidence only for money already received. Won requires a positive agreed quote and at least one receipt; partial balances remain visible. Local receipt correction is not a customer refund.
 5. Track delivery commitments, due date, outstanding balance and renewal dates. No new invoice, billing, or delivery provisioning is performed.

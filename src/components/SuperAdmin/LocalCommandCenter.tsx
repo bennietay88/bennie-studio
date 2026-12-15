@@ -24,7 +24,7 @@ export function LocalCommandCenter(){
  {title:"Review delivery needs attention",description:"Confirm the report was prepared and submitted to the provider.",count:summary?.pending,href:"/admin/local_customers?view=delivery",icon:ClipboardCheck},
  {title:"Customers awaiting a first response",description:"Open form submissions and contact the customer personally.",count:summary?.awaiting,href:"/admin/local_customers?view=awaiting",icon:Inbox},
  {title:"Prospect replies",description:"Read replies, answer questions and prepare the next offer.",count:summary?.replies,href:"/admin/local_inbox",icon:Mail},
- {title:"Replies requiring reconciliation",description:"Match unlinked messages before any further outreach.",count:summary?.reconciliation,href:"https://app.bennietay.com/admin/sales_automation?tab=completion",icon:AlertCircle},
+ {title:"Replies requiring reconciliation",description:"Match unlinked messages before any further outreach.",count:summary?.reconciliation,href:"/admin/overdue_followups?type=reply_reconciliation",icon:AlertCircle},
  {title:"Customer follow-ups due",description:"Review the next action and keep the conversation moving.",count:summary?.followups,href:"/admin/local_customers?view=followups",icon:Activity},
  {title:"Prospect tasks due",description:"Review outstanding prospect follow-up tasks.",count:summary?.prospectFollowups,href:"/admin/overdue_followups",icon:FileText}
  ];

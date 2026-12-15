@@ -101,7 +101,7 @@ async function main(){
  registerLocalCustomerWorkspace({app,db,authenticate,rateLimit});
  registerLocalSalesSprint({app,db,authenticate,rateLimit});
  registerLocalSprintTasks({app,db,authenticate,rateLimit});
- registerLocalSalesOperating({app,authenticate});
+ registerLocalSalesOperating({app,db,authenticate,rateLimit});
  registerLocalCustomerMail({app,db,authenticate,rateLimit,provider:sender});
  registerAdminLeadMutationRoutes({...common,canManageLeadInbox:profile=>profile?.role==="super_admin"&&profile?.status==="active",handleAccessError:res=>res.status(403).json({error:"Active owner account required."})});
  registerSalesExecutionRoutes(common);

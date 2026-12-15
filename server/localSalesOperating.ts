@@ -1,5 +1,6 @@
 /** Loopback-only operator-owned store. No hosted database writes, email or payment actions. */
 import type {Express,RequestHandler} from "express";
+import type {SupabaseClient} from "@supabase/supabase-js";
 import {z} from "zod";
 import {homedir} from "node:os";
 import {join} from "node:path";
@@ -63,8 +64,19 @@ export function applyOperating(current:OperatingStore,body:unknown,owner:string,
  next.revision=current.revision+1;
  return storeSchema.parse(next);
 }
-export function registerLocalSalesOperating({app,authenticate,dir=join(homedir(),".config","bennie-studio")}:{app:Express;authenticate:RequestHandler;dir?:string}){
+export function registerLocalSalesOperating({app,db,authenticate,rateLimit,dir=join(homedir(),".config","bennie-studio")}:{app:Express;db:SupabaseClient;authenticate:RequestHandler;rateLimit:(o:{windowMs:number;max:number;keyPrefix:string})=>RequestHandler;dir?:string}){
  const base="/api/local-workspace/operating";
+ app.get(base+"/crm",authenticate,rateLimit({windowMs:60000,max:40,keyPrefix:"local-operating-crm-search"}),async(req:any,res)=>{
+  try{
+   const kind=String(req.query.kind||""),id=String(req.query.id||""),q=String(req.query.q||"").trim().slice(0,100).replace(/[^\p{L}\p{N}\s@.+-]/gu," ").trim();
+   if(!["lead","prospect"].includes(kind)||(id&&!uuid.safeParse(id).success)||(!id&&q.length<2))return res.status(400).json({error:"Choose a record type and enter at least two characters of its name."});
+   let query=kind==="lead"?db.from("leads").select("id,name,raw_fields,source_page"):db.from("prospects").select("id,name,industry").is("deleted_at",null).is("archived_at",null);
+   if(id)query=query.eq("id",id);else query=query.ilike("name","%"+q+"%");
+   const {data,error}=await query.order("name").limit(15);if(error)throw error;
+   const records=(data||[]).map((r:any)=>({id:r.id,name:String(r.name||"Unnamed record").slice(0,160),service:kind==="lead"?String(r.raw_fields?.service||r.raw_fields?.selectedProduct||r.raw_fields?.leadType||"Website enquiry").replaceAll("_"," ").slice(0,160):"Website services",source:kind==="lead"?String(r.source_page||"").split("?")[0].slice(0,800):"",kind}));
+   return res.json({records});
+  }catch{return res.status(503).json({error:"Local CRM search unavailable."});}
+ });
  app.get(base,authenticate,(req:any,res)=>{try{return res.json({store:loadOperating(dir,req.user.id),owner:req.user.id});}catch{return res.status(503).json({error:"Local sales records unreadable. Preserve your existing file."});}});
  app.get(base+"/journal",authenticate,(req:any,res)=>{try{return res.json(loadSprintJournal(dir,req.user.id));}catch{return res.status(503).json({error:"Sprint journal unavailable."});}});
  app.post(base,authenticate,(req:any,res)=>{try{
