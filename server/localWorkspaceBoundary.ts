@@ -9,6 +9,8 @@ const rules:[string,RegExp][]=[
  ["GET",/^\/api\/local-workspace\/(summary|customers|tasks)$/],
  ["GET",/^\/api\/local-workspace\/sprint\/(journal|metrics)$/],
  ["POST",/^\/api\/local-workspace\/sprint\/journal$/],
+ ["GET",/^\/api\/local-workspace\/operating(?:\/journal)?$/],
+ ["POST",/^\/api\/local-workspace\/operating$/],
  ["PATCH",new RegExp("^/api/admin/leads/"+id+"/status$")],
  ["GET",/^\/api\/local-operations\/models$/],
  ["POST",/^\/api\/local-operations\/(research|discover|draft|finance|screenshot|pdf)$/],

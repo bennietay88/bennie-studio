@@ -1,5 +1,6 @@
 import {registerLocalCustomerMail} from "../server/localCustomerMail.js";
 import {registerLocalSalesSprint,registerLocalSprintTasks} from "../server/localSalesSprint.js";
+import {registerLocalSalesOperating} from "../server/localSalesOperating.js";
 import {registerLocalCustomerWorkspace} from "../server/localCustomerWorkspace.js";
 import {registerAdminLeadMutationRoutes} from "../server/adminLeadOperationsRoutes.js";
 import {createLocalDocumentTools,LocalScreenshotInput,LocalPdfInput} from "../server/localDocumentTools.js";
@@ -100,6 +101,7 @@ async function main(){
  registerLocalCustomerWorkspace({app,db,authenticate,rateLimit});
  registerLocalSalesSprint({app,db,authenticate,rateLimit});
  registerLocalSprintTasks({app,db,authenticate,rateLimit});
+ registerLocalSalesOperating({app,authenticate});
  registerLocalCustomerMail({app,db,authenticate,rateLimit,provider:sender});
  registerAdminLeadMutationRoutes({...common,canManageLeadInbox:profile=>profile?.role==="super_admin"&&profile?.status==="active",handleAccessError:res=>res.status(403).json({error:"Active owner account required."})});
  registerSalesExecutionRoutes(common);
