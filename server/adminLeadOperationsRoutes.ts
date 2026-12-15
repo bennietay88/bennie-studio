@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { z, type ZodTypeAny } from "zod";
 import { salesRecordId } from "./salesOperations.js";
+import { listCustomerWorkspace } from "./localCustomerWorkspace.js";
 
 type Dependencies = {
   app: Express;
@@ -58,6 +59,28 @@ export function registerAdminLeadReadRoutes({
         return res.status(500).json({ error: "Failed to load enquiries" });
       }
     },
+  );
+
+  app.get(
+    "/api/admin/leads/:leadId/review",
+    authenticate,
+    rateLimit({ windowMs:60000,max:30,keyPrefix:"admin-lead-review-details",key:(req)=>req.user?.id||getClientIp(req) }),
+    async(req:any,res)=>{
+      res.setHeader("Cache-Control","no-store");
+      try{
+        if(!canManageLeadInbox(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Forbidden: sales access required"});
+        if(!UUID_SCHEMA.safeParse(req.params.leadId).success)return res.status(400).json({error:"Invalid lead ID"});
+        const result=await listCustomerWorkspace(supabaseAdmin,{view:"all",page:1,q:"",lead:req.params.leadId});
+        const row=result.rows.find(item=>item.id===req.params.leadId);
+        if(!row||!row.review)return res.status(404).json({error:"No linked website review request found"});
+        // Existing projection checks job type, exact lead, tenant and recipient
+        // before exposing an existing report capability. No link issuance or send.
+        return res.json({review:row.review});
+      }catch(error:any){
+        if(["PROFILE_NOT_FOUND","ACCOUNT_DISABLED"].includes(error?.message))return handleAccessError(res,error);
+        return res.status(503).json({error:"Website review details could not be verified."});
+      }
+    }
   );
 
   app.get(

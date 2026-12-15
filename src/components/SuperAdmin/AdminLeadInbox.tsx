@@ -60,7 +60,7 @@ const mapLead = (lead: any): AdminLead => ({
 
 export function AdminLeadInbox() {
   const [leads, setLeads] = useState<AdminLead[]>([]);
-  const [selectedLeadId, setSelectedLeadId] = useState<string|null>(null);
+  const [selectedLeadId, setSelectedLeadId] = useState<string|null>(()=>{const query=new URLSearchParams(window.location.search);return query.get("detail")==="1"?query.get("lead"):null;});
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState(() => ["overdue","reviews"].includes(new URLSearchParams(window.location.search).get("filter")||"") ? new URLSearchParams(window.location.search).get("filter")! : "all");

@@ -81,7 +81,7 @@ export function OverdueSalesTasks() {
           {result.tasks.map((task) => {
             const label = task.lead?.name || task.prospect?.name || "Unlinked CRM task";
             const href = task.lead_id
-              ? "/admin/inbound_leads?lead=" + encodeURIComponent(task.lead_id)
+              ? "/admin/inbound_leads?lead=" + encodeURIComponent(task.lead_id) + "&detail=1"
               : task.prospect_id
                 ? "/admin/prospect_explorer?prospect=" + encodeURIComponent(task.prospect_id)
                 : null;
@@ -95,7 +95,7 @@ export function OverdueSalesTasks() {
                 <p className="mt-2 font-semibold text-slate-900">{task.title || "Follow up"} · {label}</p>
                 <p className="mt-1 text-sm text-slate-600">{task.notes || task.lead?.automation_next_action || "Review the record and plan the next action."}</p>
               </div>
-              <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={Boolean(updating)} onClick={()=>void resolveTask(task.id,"completed")}>Complete</Button><Button variant="ghost" disabled={Boolean(updating)} onClick={()=>void resolveTask(task.id,"dismissed")}>Dismiss</Button>{href ? <Link to={href} className="inline-flex shrink-0 items-center rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Open CRM record <ChevronRight className="ml-1.5 h-4 w-4" /></Link> : <span className="text-xs text-slate-500">No CRM link attached</span>}</div>
+              <div className="flex flex-wrap gap-2">{task.task_type!=="review_request_delivery"?<><Button variant="outline" disabled={Boolean(updating)} onClick={()=>void resolveTask(task.id,"completed")}>Complete</Button><Button variant="ghost" disabled={Boolean(updating)} onClick={()=>void resolveTask(task.id,"dismissed")}>Dismiss</Button></>:<span className="text-xs font-medium text-amber-700">Resolve report delivery</span>}{href ? <Link to={href} className="inline-flex shrink-0 items-center rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Open CRM record <ChevronRight className="ml-1.5 h-4 w-4" /></Link> : <span className="text-xs text-slate-500">No CRM link attached</span>}</div>
             </li>;
           })}
         </ol>}

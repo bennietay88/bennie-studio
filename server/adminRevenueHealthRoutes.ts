@@ -43,6 +43,44 @@ export function registerAdminRevenueHealthRoutes({
   // CRM-wide overdue task queue. Uses the identical open/due predicate as the
   // revenue-health headline, with exact count and pagination (not an arbitrary
   // latest-prospects-only subset). Read-only; never edits or sends on click.
+  app.get("/api/admin/revenue-health/tasks", authenticate,
+    rateLimit({windowMs:60000,max:60,keyPrefix:"admin-sales-task-manager",key:(req)=>req.user?.id||getClientIp(req)}),
+    async(req:any,res:any)=>{
+      try{
+        if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales permission required."});
+        const page=Number(req.query.page??1),status=String(req.query.status||"open"),priority=String(req.query.priority||"all"),type=String(req.query.type||"all"),due=String(req.query.due||"all"),taskId=String(req.query.task||"");
+        const search=String(req.query.q||"").trim().slice(0,100);
+        if(!Number.isInteger(page)||page<1||page>10000||!["all","open","completed","dismissed"].includes(status)||!["all","high","medium","low"].includes(priority)||!/^[a-z_]{1,60}$/.test(type)||!["all","overdue","upcoming","unscheduled"].includes(due)||(taskId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(taskId)))return res.status(400).json({error:"Invalid task filters"});
+        const needle=search.replace(/[^\p{L}\p{N}\s@.+-]/gu," ").trim().replace(/\s+/g," ");
+        if(search&&!needle)return res.status(400).json({error:"Enter a searchable task title or note."});
+        const pageSize=25,offset=(page-1)*pageSize,now=new Date().toISOString();
+        let query=supabaseAdmin.from("sales_tasks").select("id,lead_id,prospect_id,title,task_type,priority,notes,status,due_at,updated_at",{count:"exact"});
+        if(taskId)query=query.eq("id",taskId);
+        else{
+          if(status!=="all")query=query.eq("status",status);
+          if(priority!=="all")query=query.eq("priority",priority);
+          if(type!=="all")query=query.eq("task_type",type);
+          if(due==="overdue")query=query.eq("status","open").lte("due_at",now);
+          if(due==="upcoming")query=query.eq("status","open").gt("due_at",now);
+          if(due==="unscheduled")query=query.is("due_at",null);
+          if(needle)query=query.or("title.ilike.%"+needle+"%,notes.ilike.%"+needle+"%");
+        }
+        const closed=status==="completed"||status==="dismissed";
+        const {data,count,error}=await query.order(closed?"updated_at":"due_at",{ascending:!closed,nullsFirst:false}).order("id",{ascending:true}).range(offset,offset+pageSize-1);
+        if(error)throw error;
+        const rows=data||[];
+        const leadIds=[...new Set(rows.map((t:any)=>t.lead_id).filter(Boolean))],prospectIds=[...new Set(rows.map((t:any)=>t.prospect_id).filter(Boolean))];
+        const [leads,prospects]=await Promise.all([
+          leadIds.length?supabaseAdmin.from("leads").select("id,name,email,status").in("id",leadIds):Promise.resolve({data:[],error:null}),
+          prospectIds.length?supabaseAdmin.from("prospects").select("id,name,contact_email,outreach_status").in("id",prospectIds):Promise.resolve({data:[],error:null}),
+        ]);
+        if(leads.error||prospects.error)throw leads.error||prospects.error;
+        const lm=new Map((leads.data||[]).map((r:any)=>[r.id,r])),pm=new Map((prospects.data||[]).map((r:any)=>[r.id,r]));
+        res.setHeader("Cache-Control","no-store");
+        return res.json({page,pageSize,total:count??0,tasks:rows.map((t:any)=>({...t,lead:lm.get(t.lead_id)||null,prospect:pm.get(t.prospect_id)||null}))});
+      }catch{return res.status(503).json({error:"Task manager could not load records."});}
+    });
+
   app.get(
     "/api/admin/revenue-health/overdue-tasks",
     authenticate,

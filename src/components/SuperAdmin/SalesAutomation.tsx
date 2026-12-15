@@ -8,6 +8,7 @@ import { getOutreachObservation } from "../../lib/salesAutomation";
 import { EMAIL_TEMPLATES } from "./EmailTemplateHub";
 import { ProspectEmailTemplateEditor } from "./ProspectEmailTemplateEditor";
 import { OutreachCompletionWorkbench } from "./OutreachCompletionWorkbench";
+import { SalesTaskManager } from "./SalesTaskManager";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
@@ -48,6 +49,9 @@ const api = async (path: string, options: RequestInit = {}) => {
 
 export function SalesAutomation() {
   const navigate = useNavigate();
+  const [activeTab,setActiveTab]=React.useState(()=>{const tab=new URLSearchParams(window.location.search).get("tab");return tab&&["today","control","templates","queue","calls","tasks","insights","completion"].includes(tab)?tab:"today";});
+  const [taskFocus,setTaskFocus]=React.useState("");
+  const [openTaskCount,setOpenTaskCount]=React.useState<number|null>(null);
   const [sequences, setSequences] = React.useState<OutreachSequence[]>([]);
   const [messages, setMessages] = React.useState<SalesMessage[]>([]);
   const [bookings, setBookings] = React.useState<SalesCallBooking[]>([]);
@@ -69,7 +73,7 @@ export function SalesAutomation() {
       supabase.from("outreach_sequences").select("*").neq("status", "archived").order("created_at"),
       supabase.from("sales_messages").select("*").order("created_at", { ascending: false }).limit(150),
       supabase.from("sales_call_bookings").select("*").order("start_at", { ascending: true }).limit(100),
-      supabase.from("sales_tasks").select("*").order("due_at", { ascending: true, nullsFirst: false }).limit(100),
+      supabase.from("sales_tasks").select("*",{count:"exact"}).eq("status","open").order("due_at", { ascending: true, nullsFirst: false }).limit(100),
       supabase.from("leads").select("id,name,email,raw_fields,message,status").order("created_at", { ascending: false }).limit(150),
       supabase.from("prospects").select("id,name,contact_email,industry,location,notes,outreach_status,outreach_exhausted_at").is("outreach_exhausted_at", null).order("created_at", { ascending: false }).limit(150),
       supabase.from("proposal_events").select("*").order("created_at", { ascending: false }).limit(200),
@@ -81,6 +85,7 @@ export function SalesAutomation() {
     setMessages((messageResult.data || []) as SalesMessage[]);
     setBookings((bookingResult.data || []) as SalesCallBooking[]);
     setTasks(taskResult.data || []);
+    setOpenTaskCount(taskResult.error?null:taskResult.count??0);
     setReviewQueueError(Boolean(reviewResult.error));
     setReviewQueue(reviewResult.error?null:{items:reviewResult.data||[],total:reviewResult.count??0});
     setEvents(eventResult.data || []);
@@ -201,6 +206,29 @@ export function SalesAutomation() {
     } catch (error: any) { toast.error(error.message); }
   };
 
+  const taskRecordPath = (task: {lead_id?:string|null;prospect_id?:string|null}) =>
+    task.lead_id ? "/admin/inbound_leads?lead="+encodeURIComponent(task.lead_id)+"&detail=1"
+      : task.prospect_id ? "/admin/prospect_explorer?prospect="+encodeURIComponent(task.prospect_id) : null;
+
+  const renderTask = (task:any, isOverdue=false) => {
+    const path=taskRecordPath(task);
+    const review=task.task_type==="review_request_delivery";
+    const contact=contacts.find(c=>c.kind==="lead"&&c.id===task.lead_id)||contacts.find(c=>c.kind==="prospect"&&c.id===task.prospect_id);
+    return <div key={task.id} className={"min-w-0 rounded-2xl border p-4 "+(isOverdue?"border-rose-200 bg-rose-50":"border-slate-200")}>
+      <div className="flex flex-wrap items-center gap-2"><Badge className={isOverdue||task.priority==="high"?"bg-rose-100 text-rose-800":"bg-slate-100 text-slate-700"}>{isOverdue?"Overdue":task.priority||"Open"}</Badge>{review&&<Badge variant="outline">Report delivery unresolved</Badge>}</div>
+      <p className="mt-3 break-words font-black text-slate-950">{task.title}</p>
+      {contact&&<p className="mt-1 break-words text-sm font-semibold text-slate-700">{contact.name}</p>}
+      {task.due_at&&<p className="mt-1 text-xs font-semibold text-slate-600">Due {new Date(task.due_at).toLocaleString()}</p>}
+      <details className="mt-3 text-sm text-slate-700"><summary className="cursor-pointer font-semibold">Task details</summary><p className="mt-2 whitespace-pre-wrap break-words">{task.notes||"No task notes recorded."}</p><p className="mt-2 text-xs">Status: {task.status||"open"} · Type: {String(task.task_type||"task").replaceAll("_"," ")}</p>{review&&<p className="mt-2 text-xs font-semibold">Open the linked enquiry to inspect the review and email history. This task is resolved by recorded report submission, not by manually marking it done.</p>}</details>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {path?<Button type="button" size="sm" variant="outline" onClick={()=>navigate(path)}>{review?"Open review request":task.lead_id?"Open enquiry":"Open prospect"} <ArrowRight className="ml-1 h-4 w-4"/></Button>:<span className="text-xs text-slate-500">No CRM record linked to this task.</span>}
+        <Button type="button" size="sm" variant="outline" onClick={()=>{setTaskFocus(task.id);setActiveTab("tasks");}}>Manage task</Button>
+        {!review&&<Button type="button" size="sm" variant="outline" onClick={()=>{if(window.confirm("Confirm this task is completed? No email is sent."))void completeTask(task.id);}}><Check className="mr-1 h-4 w-4"/> Done</Button>}
+        {!isOverdue&&task.metadata?.nextAction==="prepare_preview"&&String(task.metadata?.previewPath||"").startsWith("/generate-preview?")&&<Button type="button" variant="outline" onClick={()=>window.open(task.metadata.previewPath,"_blank","noopener,noreferrer")}>Prepare preview</Button>}
+      </div>
+    </div>;
+  };
+
   const completeTask = async (id: string) => {
     if(tasks.find(task=>task.id===id)?.task_type==="review_request_delivery"){toast.error("Open the request and resolve report delivery. Do not mark an unsent report done.");return;}
     try {
@@ -223,7 +251,7 @@ export function SalesAutomation() {
       <Card className="rounded-2xl border-amber-200 bg-white">
         <CardHeader><div className="flex flex-wrap items-center justify-between gap-3"><div><CardTitle>Customer review requests — respond first</CardTitle><p className="mt-2 text-sm text-slate-600">Requested reports are emailed automatically when ready. Review completion is not email delivery; unresolved delivery stays visible.</p></div><Button variant="outline" onClick={()=>navigate("/admin/inbound_leads?filter=reviews")}>Open review inbox <ArrowRight className="ml-2 h-4 w-4"/></Button></div></CardHeader>
         <CardContent className="space-y-3">
-          {loading?<p className="text-sm text-slate-500">Loading request delivery status…</p>:reviewQueueError?<p role="alert" className="text-sm font-semibold text-rose-700">Unable to verify review delivery. Refresh before assuming every customer has received a response.</p>:reviewQueue&&<><p className="text-lg font-bold text-slate-900">{reviewQueue.total} review request{reviewQueue.total===1?"":"s"} awaiting confirmed report submission</p>{reviewQueue.items.map(task=><div key={task.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"><div className="max-w-2xl"><p className="font-semibold text-slate-900">{contacts.find(c=>c.kind==="lead"&&c.id===task.lead_id)?.name||"Website review request"}</p><p className="mt-1 text-sm text-slate-700">{task.notes}</p>{task.due_at&&<p className="mt-1 text-xs text-rose-700">Response due {new Date(task.due_at).toLocaleString()}</p>}</div><Button onClick={()=>navigate("/admin/inbound_leads?lead="+encodeURIComponent(task.lead_id))}>Open request</Button></div>)}{reviewQueue.total>reviewQueue.items.length&&<p className="text-xs text-slate-600">Showing oldest {reviewQueue.items.length}; use the review inbox for other requests.</p>}</>}
+          {loading?<p className="text-sm text-slate-500">Loading request delivery status…</p>:reviewQueueError?<p role="alert" className="text-sm font-semibold text-rose-700">Unable to verify review delivery. Refresh before assuming every customer has received a response.</p>:reviewQueue&&<><p className="text-lg font-bold text-slate-900">{reviewQueue.total} review request{reviewQueue.total===1?"":"s"} awaiting confirmed report submission</p>{reviewQueue.items.map(task=><div key={task.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"><div className="max-w-2xl"><p className="font-semibold text-slate-900">{contacts.find(c=>c.kind==="lead"&&c.id===task.lead_id)?.name||"Website review request"}</p><p className="mt-1 text-sm text-slate-700">{task.notes}</p>{task.due_at&&<p className="mt-1 text-xs text-rose-700">Response due {new Date(task.due_at).toLocaleString()}</p>}</div><Button disabled={!task.lead_id} onClick={()=>task.lead_id&&navigate("/admin/inbound_leads?lead="+encodeURIComponent(task.lead_id)+"&detail=1")}>Open request</Button></div>)}{reviewQueue.total>reviewQueue.items.length&&<p className="text-xs text-slate-600">Showing oldest {reviewQueue.items.length}; use the review inbox for other requests.</p>}</>}
         </CardContent>
       </Card>
 
@@ -232,11 +260,11 @@ export function SalesAutomation() {
         <Metric icon={ShieldCheck} label="Awaiting approval" value={drafts.length} note="Nothing sends before review" />
         <Metric icon={MessageSquareReply} label="Replies" value={replies.length} note={replies.length ? "Recorded engagement" : "Not enough data yet"} />
         <Metric icon={CalendarCheck} label="Upcoming calls" value={upcomingCalls.length} note="Confirmed bookings" />
-        <Metric icon={Clock3} label="Open actions" value={openTasks.length} note="Real follow-ups and preparation" />
+        <div className="space-y-2"><Metric icon={Clock3} label="Open actions" value={openTaskCount??openTasks.length} note={openTaskCount===null?"Preview count only":"All open CRM tasks"} /><Button type="button" variant="outline" className="w-full" onClick={()=>{setTaskFocus("");setActiveTab("tasks");}}>Manage all tasks</Button></div>
       </div>
 
-      <Tabs defaultValue={new URLSearchParams(window.location.search).get("tab") === "completion" ? "completion" : new URLSearchParams(window.location.search).get("tab") === "templates" ? "templates" : "today"}>
-        <TabsList className="h-auto flex-wrap rounded-2xl bg-slate-100 p-1"><TabsTrigger value="today" className="rounded-xl">Today {todayActionCount > 0 && <Badge className="ml-2 border-none bg-indigo-600 text-white">{todayActionCount}</Badge>}</TabsTrigger><TabsTrigger value="control" className="rounded-xl">Sequences</TabsTrigger><TabsTrigger value="templates" className="rounded-xl">Email templates</TabsTrigger><TabsTrigger value="queue" className="rounded-xl">Approval queue</TabsTrigger><TabsTrigger value="calls" className="rounded-xl">Calls & follow-ups</TabsTrigger><TabsTrigger value="insights" className="rounded-xl">Sales learning</TabsTrigger><TabsTrigger value="completion" className="rounded-xl">Outreach intelligence</TabsTrigger></TabsList>
+      <Tabs value={activeTab} onValueChange={value=>setActiveTab(String(value))}>
+        <TabsList className="h-auto flex-wrap rounded-2xl bg-slate-100 p-1"><TabsTrigger value="today" className="rounded-xl">Today {todayActionCount > 0 && <Badge className="ml-2 border-none bg-indigo-600 text-white">{todayActionCount}</Badge>}</TabsTrigger><TabsTrigger value="control" className="rounded-xl">Sequences</TabsTrigger><TabsTrigger value="templates" className="rounded-xl">Email templates</TabsTrigger><TabsTrigger value="queue" className="rounded-xl">Approval queue</TabsTrigger><TabsTrigger value="calls" className="rounded-xl">Calls & follow-ups</TabsTrigger><TabsTrigger value="tasks" className="rounded-xl">Task manager</TabsTrigger><TabsTrigger value="insights" className="rounded-xl">Sales learning</TabsTrigger><TabsTrigger value="completion" className="rounded-xl">Outreach intelligence</TabsTrigger></TabsList>
 
         <TabsContent value="today" className="mt-6 space-y-6">
           <div className="rounded-3xl bg-slate-950 p-6 text-white sm:p-8">
@@ -249,14 +277,14 @@ export function SalesAutomation() {
           {todayActionCount === 0 ? <Empty icon={Check} title="Nothing is waiting" description="Use the outreach workbench to prepare one verified, relevant message for a qualified prospect. New replies, calls and follow-ups will return here." /> : (
             <div className="grid gap-6 xl:grid-cols-2">
               <Card className="rounded-3xl border-slate-200"><CardHeader><CardTitle>Replies and approvals</CardTitle></CardHeader><CardContent className="space-y-3">
-                {recentReplies.map((message) => <div key={`reply-${message.id}`} className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4"><div className="flex items-center justify-between gap-3"><Badge className="bg-indigo-100 text-indigo-800">Recent reply</Badge><span className="truncate text-xs font-semibold text-slate-500">{message.recipient}</span></div><p className="mt-3 line-clamp-2 text-sm font-semibold leading-6 text-slate-700">{message.body_text}</p><p className="mt-3 text-xs font-bold text-indigo-700">Respond personally before starting new cold outreach.</p></div>)}
+                {recentReplies.map((message) => <div key={`reply-${message.id}`} className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4"><div className="flex items-center justify-between gap-3"><Badge className="bg-indigo-100 text-indigo-800">Recent reply</Badge><span className="truncate text-xs font-semibold text-slate-500">{message.recipient}</span></div><details className="mt-3 text-sm text-slate-700"><summary className="cursor-pointer font-semibold">Read full reply</summary><p className="mt-2 whitespace-pre-wrap break-words">{message.body_text}</p></details>{taskRecordPath(message)&&<Button type="button" size="sm" variant="outline" className="mt-2" onClick={()=>navigate(taskRecordPath(message)!)}>Open CRM record</Button>}<p className="mt-3 text-xs font-bold text-indigo-700">Respond personally before starting new cold outreach.</p></div>)}
                 {drafts.slice(0, 5).map((message) => <div key={`draft-${message.id}`} className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><Badge className="bg-amber-100 text-amber-800">Approval</Badge>{message.provider_payload?.followUpStage && <Badge variant="outline" className="ml-2">{String(message.provider_payload.followUpStage).replaceAll("_", " ")}</Badge>}<p className="mt-3 font-black text-slate-950">{message.subject || "First outreach draft"}</p><p className="mt-1 text-xs font-semibold text-slate-500">To {message.recipient}</p></div><Button size="sm" onClick={() => void approve(message)} disabled={working} className="rounded-xl bg-slate-950 text-white"><Check className="mr-1 h-4 w-4" /> Review & queue</Button></div></div>)}
                 {!recentReplies.length && !drafts.length && <p className="py-8 text-center text-sm font-semibold text-slate-500">No recent replies or approvals are waiting.</p>}
               </CardContent></Card>
 
               <Card className="rounded-3xl border-slate-200"><CardHeader><CardTitle>Calls and commitments</CardTitle></CardHeader><CardContent className="space-y-3">
-                {callsToday.map((booking) => <div key={`call-${booking.id}`} className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4"><Badge className="bg-emerald-100 text-emerald-800">Call today</Badge><p className="mt-3 font-black text-slate-950">{booking.business_name}</p><p className="mt-1 text-xs font-semibold text-slate-600">{new Date(booking.start_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {booking.name}</p><p className="mt-3 line-clamp-2 text-sm font-semibold leading-6 text-slate-700">{booking.goals || "Review the lead brief and confirm the desired enquiry path before the call."}</p></div>)}
-                {overdueTasks.map((task) => <div key={`task-${task.id}`} className="rounded-2xl border border-rose-200 bg-rose-50 p-4"><div className="flex items-start justify-between gap-3"><div><Badge className="bg-rose-100 text-rose-800">Overdue</Badge><p className="mt-3 font-black text-slate-950">{task.title}</p>{task.due_at && <p className="mt-1 text-xs font-semibold text-rose-700">Due {new Date(task.due_at).toLocaleString()}</p>}</div><Button size="sm" variant="outline" onClick={() => void completeTask(task.id)} className="rounded-xl bg-white"><Check className="mr-1 h-4 w-4" /> Done</Button></div></div>)}
+                {callsToday.map((booking) => <div key={`call-${booking.id}`} className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4"><Badge className="bg-emerald-100 text-emerald-800">Call today</Badge><p className="mt-3 font-black text-slate-950">{booking.business_name}</p><p className="mt-1 text-xs font-semibold text-slate-600">{new Date(booking.start_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {booking.name}</p><details className="mt-3 text-sm text-slate-700"><summary className="cursor-pointer font-semibold">Call details</summary><p className="mt-2 whitespace-pre-wrap break-words">{booking.goals || "Review the lead brief and confirm the desired enquiry path before the call."}</p><p className="mt-2 break-all">{booking.email}</p></details>{booking.lead_id&&<Button type="button" size="sm" variant="outline" className="mt-2" onClick={()=>navigate(taskRecordPath(booking)!)}>Open enquiry</Button>}</div>)}
+                {overdueTasks.map(task=>renderTask(task,true))}
                 {!callsToday.length && !overdueTasks.length && <p className="py-8 text-center text-sm font-semibold text-slate-500">No calls or overdue commitments today.</p>}
               </CardContent></Card>
             </div>
@@ -277,8 +305,10 @@ export function SalesAutomation() {
 
         <TabsContent value="calls" className="mt-6 grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
           <Card className="rounded-3xl border-slate-200"><CardHeader><CardTitle>Confirmed calls</CardTitle></CardHeader><CardContent className="space-y-3">{bookings.length === 0 ? <p className="py-12 text-center text-sm font-semibold text-slate-500">No confirmed calls yet.</p> : bookings.map((booking) => <div key={booking.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="font-black text-slate-950">{booking.business_name}</p><p className="mt-1 text-sm font-semibold text-slate-500">{booking.name} · {booking.email}</p><p className="mt-2 text-xs font-black text-indigo-600">{new Date(booking.start_at).toLocaleString()} · {booking.timezone}</p></div><Select value={booking.status} onValueChange={(value) => void updateBooking(booking, value)}><SelectTrigger className="w-36 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{["booked","completed","no_show","cancelled"].map((status) => <SelectItem key={status} value={status}>{status.replace("_", " ")}</SelectItem>)}</SelectContent></Select></div><div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700"><strong>Pre-call brief:</strong> {booking.industry || "Industry not provided"} in {booking.market || "market not provided"}. {booking.goals || "No goal notes yet."} {booking.website_url && <a className="ml-1 font-bold text-indigo-600" href={booking.website_url} target="_blank" rel="noreferrer">Open website</a>}</div><div className="mt-4 grid gap-3"><Textarea value={booking.outcome || ""} onChange={(event) => setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, outcome: event.target.value } : item))} placeholder="Call outcome: what the prospect said, decided, or objected to" className="min-h-20 rounded-xl" /><div className="flex flex-col gap-2 sm:flex-row"><Input value={booking.next_action || ""} onChange={(event) => setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, next_action: event.target.value } : item))} placeholder="One concrete next action" className="rounded-xl" /><Button variant="outline" onClick={() => void saveCallOutcome(booking)} className="rounded-xl">Save</Button>{booking.lead_id && <Button onClick={() => { sessionStorage.setItem("bts_proposal_lead_id", booking.lead_id || ""); navigate("/admin/proposals_deals"); }} className="rounded-xl bg-slate-950 text-white">Create proposal</Button>}</div></div></div>)}</CardContent></Card>
-          <Card className="rounded-3xl border-slate-200"><CardHeader><CardTitle>Actions due</CardTitle></CardHeader><CardContent className="space-y-3">{openTasks.length === 0 ? <p className="py-12 text-center text-sm font-semibold text-slate-500">No sales actions are due.</p> : openTasks.map((task) => <div key={task.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex items-start justify-between gap-3"><div><Badge className={task.priority === "high" ? "bg-rose-100 text-rose-700" : "bg-slate-100 text-slate-700"}>{task.priority}</Badge><p className="mt-3 font-black text-slate-950">{task.title}</p>{task.due_at && <p className="mt-1 text-xs font-semibold text-slate-500">Due {new Date(task.due_at).toLocaleString()}</p>}</div><Button size="sm" variant="outline" onClick={() => void completeTask(task.id)} className="rounded-xl"><Check className="mr-1 h-4 w-4" /> Done</Button>{task.metadata?.nextAction==="prepare_preview" && String(task.metadata?.previewPath||"").startsWith("/generate-preview?") && <Button type="button" variant="outline" onClick={()=>window.open(task.metadata.previewPath,"_blank","noopener,noreferrer")}>Prepare preview</Button>}</div></div>)}</CardContent></Card>
+          <Card className="rounded-3xl border-slate-200"><CardHeader><CardTitle>Actions due</CardTitle></CardHeader><CardContent className="space-y-3">{openTasks.length===0?<p className="py-12 text-center text-sm font-semibold text-slate-500">No sales actions are due.</p>:openTasks.map(task=>renderTask(task))}</CardContent></Card>
         </TabsContent>
+
+        <TabsContent value="tasks" className="mt-6">{activeTab==="tasks"&&<SalesTaskManager key={taskFocus} focusedId={taskFocus} onUpdated={()=>void load()}/>}</TabsContent>
 
         <TabsContent value="completion" className="mt-6"><OutreachCompletionWorkbench /></TabsContent>
 

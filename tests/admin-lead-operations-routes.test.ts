@@ -38,6 +38,7 @@ async function invoke(handlers: any[], req: any) {
   let status = 200;
   let payload: any;
   const res = {
+    setHeader(_name:string,_value:string) { return this; },
     status(code: number) { status = code; return this; },
     json(value: any) { payload = value; return this; },
   };
@@ -49,6 +50,7 @@ test("admin lead operations keep the existing protected route registrations", ()
   const { routes } = setup();
   for (const key of [
     "GET /api/admin/leads",
+    "GET /api/admin/leads/:leadId/review",
     "GET /api/admin/appointments",
     "PATCH /api/admin/leads/:leadId/status",
     "DELETE /api/admin/leads/:leadId",
@@ -73,4 +75,10 @@ test("lead inbox and status mutations deny non-sales users before database acces
   assert.equal(leadList.status, 403);
   assert.equal(statusUpdate.status, 403);
   assert.equal(context.databaseCalls, 0);
+});
+
+test("review detail denies non-sales access before reading linked records", async()=>{
+ const context=setup();
+ const result=await invoke(context.routes.get("GET /api/admin/leads/:leadId/review")!,{user:{id:"staff-1"},params:{leadId:"10000000-0000-4000-8000-000000000001"}});
+ assert.equal(result.status,403);assert.equal(context.databaseCalls,0);
 });
