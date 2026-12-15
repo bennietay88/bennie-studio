@@ -31,12 +31,12 @@ async function receivingRead(db:Db,path:string):Promise<Row>{
  const body=await response.json();if(!body||typeof body!=="object"||Array.isArray(body))throw Error("REPLY_SYNC_INVALID");
  return body;
 }
-export async function verifyReplyMailbox(db:Db,sender:Sender,mailbox:string,probeId:string,now=new Date()){
+export async function verifyReplyMailbox(db:Db,sender:Sender,mailbox:string,probeId:string,now=new Date(),expectedSubject="Bennie Outreach reply sync test"){
  const normalized=normalizeSalesEmail(mailbox);
  if(!normalized||normalized!==await sender.replyMailbox()||!uuid.safeParse(probeId).success)throw Error("REPLY_MAILBOX_MISMATCH");
  const probe=await receivingRead(db,"/emails/receiving/"+probeId);
  const received=Date.parse(probe.created_at);
- if(probe.id!==probeId||!addressList(probe.to).includes(normalized)||!Number.isFinite(received)||received>now.getTime()||now.getTime()-received>86400000||String(probe.subject||"").trim()!=="Bennie Outreach reply sync test")throw Error("FRESH_MAILBOX_PROBE_REQUIRED");
+ if(probe.id!==probeId||!addressList(probe.to).includes(normalized)||!Number.isFinite(received)||received>now.getTime()||now.getTime()-received>86400000||String(probe.subject||"").trim()!==expectedSubject)throw Error("FRESH_MAILBOX_PROBE_REQUIRED");
  return normalized;
 }
 async function mailboxReply(db:Db,mailbox:string,recipient:string,since:number,threadId:string):Promise<boolean>{
@@ -83,6 +83,8 @@ async function reserveDailyAttempt(db:Db,limit:number){
  return data[0]===1;
 }
 const HEARTBEAT_KEY="studio_local_worker_heartbeat";
+const BOOTSTRAP_KEY="studio_local_auto_bootstrap";
+const PROBE_KEY="studio_local_auto_bootstrap_probe";
 export function createLocalCampaignAutomation(db:Db,sender:Sender,options:{managementOnly?:boolean}={}){
  const managementOnly=options.managementOnly===true;
  let running=false,lastCheck:string|null=null,lastResult="Not started",lastSync:string|null=null;
@@ -157,11 +159,45 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender,options:{manag
   if(!await reserveDailyAttempt(db,current.dailyLimit))return defer("Automatic follow-up daily ceiling reached");
   return {decision:"send" as const,reason:"Verified permission, delivery and current reply feed",threadId:thread};
  }
+ async function bootstrap(){
+  const intent=checked(await db.from("settings").select("content").eq("id",BOOTSTRAP_KEY).maybeSingle()).data;
+  if(intent?.content?.enabled!==true||intent.content.execution!=="local_only"){lastResult="Automatic setup not requested";return null;}
+  const owners=checked(await db.from("profiles").select("id").eq("role","super_admin").eq("status","active").limit(2)).data||[];
+  if(owners.length!==1){lastResult="Automatic setup requires one active owner";return null;}
+  const actorId=String(owners[0].id);
+  const sequence=checked(await db.from("outreach_sequences").select("settings").eq("name","Permissioned website review").maybeSingle()).data;
+  if(sequence?.settings?.evidencePackVersion!==EVIDENCE_PACK_VERSION||sequence?.settings?.outreachPolicy!==PREVIEW_LED_POLICY){lastResult="Evidence pack not ready";return null;}
+  await sender.check();
+  const mailbox=await sender.replyMailbox();
+  if(!mailbox||!/(^|\.)bennietay\.com$/i.test(mailbox.split("@")[1]||"")){lastResult="Sales reply mailbox is not configured";return null;}
+  const inbox=await receivingRead(db,"/emails/receiving?limit=100");
+  if(!Array.isArray(inbox.data)||typeof inbox.has_more!=="boolean")throw Error("REPLY_SYNC_INVALID");
+  const attempted=checked(await db.from("settings").select("content").eq("id",PROBE_KEY).maybeSingle()).data;
+  const subject=attempted?.content?.subject||"Bennie Outreach reply sync test";
+  if(attempted&&attempted.content?.mailbox!==mailbox){lastResult="Reply mailbox changed — verify routing before enabling";return null;}
+  const now=new Date();
+  const probe=inbox.data.find((entry:any)=>uuid.safeParse(entry?.id).success&&entry.subject===subject&&addressList(entry.to).includes(mailbox)&&Date.parse(entry.created_at)<=now.getTime()&&now.getTime()-Date.parse(entry.created_at)<=86400000);
+  if(probe){
+   await verifyReplyMailbox(db,sender,mailbox,probe.id,now,subject);
+   const next=localCampaignSchema.parse({id:randomUUID(),state:"active",actorId,activatedAt:now.toISOString(),mailbox,probeId:probe.id,dailyLimit:20});
+   const saved=await db.from("settings").insert({id:LOCAL_CAMPAIGN_KEY,content:next,updated_at:now.toISOString()});
+   if(saved.error){if(saved.error.code==="23505")return await readLocalCampaignPolicy(db);throw Error("CAMPAIGN_CONFIGURATION_CHANGED");}
+   lastResult="Local automatic follow-ups ready";return next;
+  }
+  if(attempted){lastResult="Awaiting internal reply-routing verification; no prospect follow-ups sent";return null;}
+  const nonce=randomUUID(),probeSubject="Bennie Outreach reply sync test "+nonce;
+  // Claim once across computers before requesting a provider send. Never retry
+  // an ambiguous probe; it is sent only to the configured internal Reply-To.
+  const claim=await db.from("settings").insert({id:PROBE_KEY,content:{subject:probeSubject,mailbox,attemptedAt:now.toISOString()},updated_at:now.toISOString()});
+  if(claim.error){if(claim.error.code==="23505")return null;throw Error("CAMPAIGN_CONFIGURATION_CHANGED");}
+  await sender.sendMailboxProbe(probeSubject,"bennie-local-reply-probe:"+nonce);
+  lastResult="Internal mailbox probe submitted; awaiting receipt";return null;
+ }
  async function tick(){
   if(managementOnly||process.env.VERCEL||process.env.VERCEL_ENV||process.env.CI||!isProductionConfigProfile()||running||stopped)return;
   running=true;lastCheck=new Date().toISOString();
   try{
-   const policy=await readLocalCampaignPolicy(db);
+   const policy=(await readLocalCampaignPolicy(db))||await bootstrap();
    if(policy?.state!=="active"){lastResult="Paused";return;}
    if(!await activeOwner(db,policy.actorId)){lastResult="Owner unavailable";return;}
    const {data,error}=await db.from("sales_messages").select("id,prospect_id,scheduled_at").contains("provider_payload",{localAutoFollowUp:true,localAutoPolicyId:policy.id}).eq("direction","outbound").eq("status","queued").lte("scheduled_at",new Date().toISOString()).order("scheduled_at").limit(25);
