@@ -57,7 +57,7 @@ begin
   update public.leads set first_response_at=coalesce(first_response_at,p_accepted_at),last_follow_up_at=greatest(coalesce(last_follow_up_at,p_accepted_at),p_accepted_at),response_channel='email',response_owner=(m.provider_payload->>'actorId')::uuid,status=case when status='new' then 'contacted' else status end where id=l.id;
   update public.sales_tasks set status='completed',updated_at=now() where lead_id=l.id and task_type='new_lead_response' and status='open';
  end if;
- update public.sales_messages set status='sent',provider_name='resend',provider_message_id=p_provider,provider_mailbox=p_from,from_address=p_from,reply_to_address=p_reply_to,sent_at=p_accepted_at,provider_accepted_at=p_accepted_at,delivery_state='delivery_unconfirmed',error=null,updated_at=now() where id=m.id;
+ update public.sales_messages set status='sent',provider_name='resend',provider_message_id=p_provider,provider_mailbox=p_from,from_address=p_from,reply_to_address=p_reply_to,sent_at=p_accepted_at,provider_accepted_at=p_accepted_at,delivery_state=case when m.delivery_state in ('delivery_confirmed','bounced','complained','rejected','failed') then m.delivery_state else 'delivery_unconfirmed' end,error=case when m.delivery_state in ('bounced','complained','rejected','failed') then m.error else null end,updated_at=now() where id=m.id;
  return true;
 end $$;
 revoke all on function public.finish_customer_request_mail(uuid,text,text,text,timestamptz) from public,anon,authenticated;
