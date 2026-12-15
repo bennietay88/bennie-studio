@@ -11,6 +11,7 @@ test("SEO audit recovery reconciles stale job leases with the tenant-scoped audi
   const cron = api.slice(start, end);
 
   assert.match(cron, /\.in\("job_type", \["website_audit", "seo_audit"\]\)/);
+  assert.match(cron, /\.eq\("execution_policy","online_only"\)\.eq\("status", "processing"\)/);
   assert.match(cron, /\.eq\("locked_at", staleJob\.locked_at\)/);
   assert.match(cron, /\.eq\("attempts", staleJob\.attempts\)/);
   assert.match(cron, /\.eq\("business_id", staleJob\.business_id\)\.eq\("job_id", staleJob\.id\)/);
@@ -22,7 +23,7 @@ test("SEO retry dispatch sweeps due queued jobs and reports unavailable dispatch
   const start = api.indexOf('app.get("/api/cron/website-audits"');
   const end = api.indexOf("\n  });\n}", start);
   const cron = api.slice(start, end);
-  assert.match(cron, /\.eq\("job_type", "seo_audit"\)\.eq\("status", "queued"\)/);
+  assert.match(cron, /\.eq\("job_type", "seo_audit"\)\.eq\("execution_policy","online_only"\)\.eq\("status", "queued"\)/);
   assert.match(cron, /\.lte\("run_after", now\).*\.limit\(12\)/s);
   assert.match(cron, /Promise\.allSettled\(\(queuedSeo \|\| \[\]\)\.map/);
   assert.match(cron, /failedSeoDispatches/);

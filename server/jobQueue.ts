@@ -7,6 +7,7 @@ export type AsyncJobType = "website_audit" | "seo_audit";
 export interface AsyncJobRecord {
   id: string;
   job_type: AsyncJobType;
+  execution_policy?: "online_only" | "local_only";
   status: AsyncJobStatus;
   priority: number;
   attempts: number;
@@ -194,18 +195,20 @@ export async function claimAsyncJob(
   supabaseAdmin: SupabaseClient,
   jobId?: string,
   workerId = `worker-${Date.now()}`,
+  executionPolicy: "online_only" | "local_only" = "online_only",
 ) {
   let candidate: AsyncJobRecord | null = null;
   const now = new Date().toISOString();
 
   if (jobId) {
     candidate = await getAsyncJob(supabaseAdmin, jobId);
-    if (!candidate || candidate.status !== "queued") return null;
+    if (!candidate || candidate.status !== "queued" || (candidate.execution_policy || "online_only") !== executionPolicy) return null;
   } else {
     const { data, error } = await supabaseAdmin
       .from("async_jobs")
       .select("*")
       .eq("status", "queued")
+      .eq("execution_policy", executionPolicy)
       .lte("run_after", now)
       .order("priority", { ascending: true })
       .order("created_at", { ascending: true })
@@ -229,6 +232,7 @@ export async function claimAsyncJob(
     })
     .eq("id", candidate.id)
     .eq("status", candidate.status)
+    .eq("execution_policy", executionPolicy)
     // Compare-and-swap: another invocation must not claim the same queued attempt.
     .eq("attempts", candidate.attempts)
     .eq("run_after", candidate.run_after)

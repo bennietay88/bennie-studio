@@ -1,3 +1,4 @@
+import {createLocalOperationsWorker} from "../server/localOperationsWorker.js";
 import {registerCampaignManagementRoutes} from "../server/campaignManagementRoutes.js";
 import {registerOutreachCompletionRoutes} from "../server/outreachCompletionRoutes.js";
 import {createLocalCampaignAutomation} from "../server/localCampaignAutomation.js";
@@ -44,10 +45,11 @@ async function main(){
  const publicAppUrl=()=>"https://app.bennietay.com";
  const sender=createLocalResendSender(db,publicAppUrl());
  const automation=createLocalCampaignAutomation(db,sender);
+ const operations=createLocalOperationsWorker(db,publicAppUrl());
  const authenticateUser=createAuthenticateRequest(browserAuth);
  const {getProfileForUser}=createBusinessAccess(db);
  const authenticate:RequestHandler=(req,res,next)=>{void authenticateUser(req,res,async()=>{
-  try{const profile=await getProfileForUser((req as any).user.id);if(profile.role!=="super_admin")return res.status(403).json({error:"Active owner account required."});next();}
+  try{const profile=await getProfileForUser((req as any).user.id);if(profile.role!=="super_admin"||profile.status!=="active")return res.status(403).json({error:"Active owner account required."});next();}
   catch{return res.status(403).json({error:"Active owner account required."});}
  });};
  const limiter=new SharedAbuseProtection({requireShared:true,hashSecret:key,redis:{async eval(_script,keys,args){
@@ -74,16 +76,16 @@ async function main(){
   next();
  });
  app.use(express.json({limit:"600kb"}));
- const common={app,authenticate,supabaseAdmin:db,getProfileForUser,validateBody,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,getClientIp:()=>"127.0.0.1",publicAppUrl,processDueSalesMessages:blocked,sendDirectSalesEmail:blocked,sendFunnelEmail:blocked,UNIFIED_FUNNEL_TIERS_ENABLED:false};
+ const common={app,authenticate,supabaseAdmin:db,getProfileForUser,validateBody,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,getClientIp:()=>"127.0.0.1",publicAppUrl,processDueSalesMessages:blocked,sendDirectSalesEmail:sender.sendExplicitDirect,localDirectExecution:true,sendFunnelEmail:blocked,UNIFIED_FUNNEL_TIERS_ENABLED:false};
  // Existing direct-send route queues in local mode; cloud mode cannot dispatch
  // through this local server. Check mode before queue/approval actions.
  app.use("/api/admin",authenticate,async(req,res,next)=>{
-  if(req.method==="POST"&&(/\/outreach$|\/approve$|\/enroll$/.test(req.path))){
+  if(req.method==="POST"&&(/\/approve$|\/enroll$/.test(req.path))){
    try{if(await salesExecutionMode(db)!=="local")return res.status(409).json({code:"LOCAL_EXECUTION_NOT_ENABLED",error:"Local execution has not been activated. Complete the hosted release and queue rollout first. No email was attempted."});}catch{return res.status(503).json({code:"SALES_EXECUTION_MODE_UNAVAILABLE",error:"Execution mode unavailable. No email was attempted."});}
   }
   next();
  });
- registerProspectImportRoutes({...common,z,uuidSchema:UUID_SCHEMA,publicUrlSchema:z.string().url().refine(v=>/^https?:\/\//i.test(v)),canManageSalesOperations,parseProspectCsv,attachUploaderOutreachDeclaration,scoreProspect,publishJobToQstash:blocked,getJobWorkerSecret:()=>null,qstashConfigured:false,processQueuedJob:blocked,processRateLimit:rateLimit({windowMs:60000,max:6,keyPrefix:"admin-import-audit-process"}),waitUntil:()=>{},queueWebsiteAudits:false});
+ registerProspectImportRoutes({...common,z,uuidSchema:UUID_SCHEMA,publicUrlSchema:z.string().url().refine(v=>/^https?:\/\//i.test(v)),canManageSalesOperations,parseProspectCsv,attachUploaderOutreachDeclaration,scoreProspect,publishJobToQstash:blocked,getJobWorkerSecret:()=>null,qstashConfigured:false,processQueuedJob:blocked,processRateLimit:rateLimit({windowMs:60000,max:6,keyPrefix:"admin-import-audit-process"}),waitUntil:()=>{},queueWebsiteAudits:true,localQueueOnly:true});
  registerProspectLifecycleRoutes({...common,createActorClient:authorization=>createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}})});
  registerSalesInboxRoutes({app,authenticate,supabaseAdmin:db,getProfileForUser,canManageSalesOperations,uuidSchema:UUID_SCHEMA});
  registerSalesTaskRoutes({...common,uuidSchema:UUID_SCHEMA});
@@ -91,6 +93,11 @@ async function main(){
  registerSalesAdministrationRoutes(common);
  registerOutreachCompletionRoutes({app,db,authenticate,getProfileForUser,getStripe:blocked,rateLimit});
  registerCampaignManagementRoutes({app,db,authenticate,getProfileForUser,rateLimit,controller:automation});
+ app.get("/api/local-operations/status",authenticate,async(_req,res)=>{try{return res.json(await operations.status());}catch{return res.status(503).json({error:"Local operations unavailable."});}});
+ app.post("/api/local-operations/control",authenticate,rateLimit({windowMs:60000,max:6,keyPrefix:"local-operations-control"}),async(req,res)=>{
+ const body=validateBody(z.object({action:z.enum(["enable","pause","resume","return_online"]),confirm:z.literal("CHANGE LOCAL JOB ROUTING"),concurrency:z.number().int().min(1).max(2).optional(),pollSeconds:z.number().int().min(30).max(300).optional()}).strict(),req,res);if(!body)return;
+ try{return res.json(await operations.configure(body));}catch{return res.status(409).json({error:"Apply the reviewed local operations migration first."});}
+ });
  let running=false;
  app.get("/api/local-outreach/automation",authenticate,async(_req,res)=>{try{return res.json(await automation.status());}catch{return res.status(503).json({error:"Automation status unavailable"});}});
  app.post("/api/local-outreach/automation",authenticate,rateLimit({windowMs:60000,max:6,keyPrefix:"local-campaign-control"}),async(req,res)=>{
@@ -125,7 +132,7 @@ async function main(){
  app.use(express.static(dist,{index:false,dotfiles:"deny"}));
  app.get("*",(_req,res)=>res.sendFile(html));
  app.use((_err:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{res.status(500).json({error:"Local request failed."});});
- const listener=app.listen(port,"127.0.0.1",()=>{automation.start();console.log("Bennie Outreach Workspace: "+origin);});
- for(const signal of ["SIGINT","SIGTERM"])process.once(signal,()=>{automation.close();listener.close();});
+ const listener=app.listen(port,"127.0.0.1",()=>{automation.start();operations.start();console.log("Bennie Outreach Workspace: "+origin);});
+ for(const signal of ["SIGINT","SIGTERM"])process.once(signal,()=>{automation.close();operations.close();listener.close();});
 }
 main().catch(e=>{console.error(e instanceof Error&&/^[A-Z0-9_]+$/.test(e.message)?e.message:"LOCAL_WORKSPACE_START_FAILED");process.exitCode=1;});
