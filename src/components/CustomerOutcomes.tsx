@@ -94,7 +94,7 @@ export function EnquiryOutcome({ leadId }: { leadId: string }) {
   );
 }
 
-export function MonthlyCheckin({ businessId }: { businessId: string }) {
+export function MonthlyCheckinForm({ businessId }: { businessId: string }) {
   const current = new Date().toISOString().slice(0, 7);
   const [month, setMonth] = useState(current);
   const [priority, setPriority] = useState("");
@@ -143,10 +143,7 @@ export function MonthlyCheckin({ businessId }: { businessId: string }) {
     toast.success("Monthly check-in saved.");
   }
   return (
-    <details className="rounded-xl border bg-white p-4 text-slate-900">
-      <summary className="cursor-pointer font-semibold">
-        Monthly business check-in
-      </summary>
+    <div>
       <form
         className="mt-3 grid gap-3"
         onSubmit={(e) => {
@@ -210,6 +207,12 @@ export function MonthlyCheckin({ businessId }: { businessId: string }) {
           </Button>
         </fieldset>
       </form>
-    </details>
+    </div>
   );
+}
+
+// Keep the original component contract for other callers.
+export function MonthlyCheckin({ businessId }: { businessId: string }) {
+  const [opened, setOpened] = useState(false);
+  return <details className="rounded-xl border bg-white p-4 text-slate-900" onToggle={event=>{if(event.currentTarget.open)setOpened(true);}}><summary className="cursor-pointer font-semibold">Monthly business check-in</summary>{opened && <MonthlyCheckinForm businessId={businessId}/>}</details>;
 }
