@@ -59,5 +59,22 @@ export function createLocalResendSender(db:SupabaseClient,appUrl:string,env:Node
   if(error||!data?.id)throw Error("REPLY_PROBE_OUTCOME_UNVERIFIED");
   return data.id;
  }
- return {sendMailboxProbe,send:(message:Record<string,any>)=>deliver(message),sendExplicitDirect:(message:Record<string,any>)=>deliver(message,true),check:async()=>{await configuration();return {configured:true};},replyMailbox:async()=>normalizeSalesEmail((await configuration()).replyTo),readReceipt:async(id:string)=>{const {data,error}=await (await configuration()).client.emails.get(id);if(error||!data)throw Error("LOCAL_PROVIDER_RECEIPT_UNAVAILABLE");return data as unknown as Record<string,any>;}};
+ async function sendCustomerRequest(input:{id:string;recipient:string;subject:string;text:string;key:string}){
+  if(!isProductionConfigProfile(env)||env.VERCEL||env.VERCEL_ENV||env.CI)throw Error("LOCAL_PRODUCTION_PROFILE_REQUIRED");
+  const {data:message,error:lookupError}=await db.from("sales_messages").select("id,lead_id,recipient,subject,body_text,status,idempotency_key,provider_payload").eq("id",input.id).maybeSingle();
+  if(lookupError||!message||message.status!=="sending"||!message.lead_id||message.provider_payload?.customerRequestMail!==true||message.idempotency_key!==input.key||message.subject!==input.subject||message.body_text!==input.text||normalizeSalesEmail(message.recipient)!==input.recipient)throw Error("CUSTOMER_MESSAGE_NOT_RESERVED");
+  const {data:lead,error:leadError}=await db.from("leads").select("email,status").eq("id",message.lead_id).maybeSingle();
+  if(leadError||!lead||normalizeSalesEmail(lead.email)!==input.recipient||["lost","closed"].includes(lead.status)||await isSalesSuppressed(db,input.recipient))throw Error("CONTACT_SUPPRESSED_OR_CHANGED");
+  const provider=await configuration();
+  // A one-to-one response to an actual inbound request, not a campaign or opt-in.
+  const {data,error}=await provider.client.emails.send({from:provider.from,to:input.recipient,subject:input.subject,text:input.text,replyTo:provider.replyTo,tags:[{name:"sales_message_id",value:input.id}]},{idempotencyKey:input.key});
+  if(error){
+   const category=classifyResendSendError(error);
+   if([400,401,403,422,429].includes(category.status)||["validation_error","invalid_api_key","missing_api_key","restricted_api_key","rate_limit_exceeded"].includes(category.code))throw Error("CUSTOMER_MAIL_PROVIDER_REJECTED");
+   throw Error("CUSTOMER_MAIL_OUTCOME_UNVERIFIED");
+  }
+  if(!data?.id)throw Error("CUSTOMER_MAIL_OUTCOME_UNVERIFIED");
+  return {id:data.id,fromAddress:provider.from,replyToAddress:provider.replyTo};
+ }
+ return {sendCustomerRequest,sendMailboxProbe,send:(message:Record<string,any>)=>deliver(message),sendExplicitDirect:(message:Record<string,any>)=>deliver(message,true),check:async()=>{await configuration();return {configured:true};},replyMailbox:async()=>normalizeSalesEmail((await configuration()).replyTo),readReceipt:async(id:string)=>{const {data,error}=await (await configuration()).client.emails.get(id);if(error||!data)throw Error("LOCAL_PROVIDER_RECEIPT_UNAVAILABLE");return data as unknown as Record<string,any>;}};
 }
