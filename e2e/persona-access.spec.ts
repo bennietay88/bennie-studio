@@ -343,14 +343,14 @@ test("workspace navigation saves desktop size, collapse and authorized favourite
  await expect(resize).toBeVisible();
  await resize.focus();await page.keyboard.press("End");await expect(resize).toHaveAttribute("aria-valuenow","380");
  await sidebar.getByRole("button",{name:"Pin Overview",exact:true}).click();
- await sidebar.getByRole("button",{name:"Pin My Websites",exact:true}).click();
- await sidebar.getByRole("button",{name:"Move My Websites up",exact:true}).click();
- await expect(sidebar.getByRole("region",{name:"Favourites"}).getByRole("button",{name:/Open favourite/}).first()).toHaveAccessibleName("Open favourite My Websites");
+ await sidebar.getByRole("button",{name:"Pin Website Portfolio",exact:true}).click();
+ await sidebar.getByRole("button",{name:"Move Website Portfolio up",exact:true}).click();
+ await expect(sidebar.getByRole("region",{name:"Favourites"}).getByRole("button",{name:/Open favourite/}).first()).toHaveAccessibleName("Open favourite Website Portfolio");
  await expect(sidebar.getByRole("button",{name:"Open favourite Overview"})).toBeVisible();
  await sidebar.getByRole("button",{name:"Collapse sidebar"}).click();
  await expect(sidebar.getByRole("button",{name:"Expand sidebar"})).toBeVisible();
  await sidebar.getByRole("button",{name:"My Website",exact:true}).click();
- await expect(page.getByRole("menuitem",{name:"My Websites",exact:true})).toBeVisible();
+ await expect(page.getByRole("menuitem",{name:"Website Portfolio",exact:true})).toBeVisible();
  await page.keyboard.press("Escape");
  await sidebar.getByRole("button",{name:"Overview",exact:true}).click();
  await expect(page.getByRole("menuitem",{name:"Overview",exact:true})).toBeVisible();

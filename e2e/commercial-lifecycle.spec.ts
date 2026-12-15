@@ -519,7 +519,7 @@ for (const role of ["business_admin", "staff", "client"] as const) {
       analytics: [], conversionInsights: null, measuredResults: null,
     }));
     await signIn(page, role);
-    await expect(page.getByRole("heading", {name: role === "business_admin" ? "Business overview" : "My workspace", exact: true})).toBeVisible();
+    await expect(page.getByRole("heading", {name: role === "business_admin" ? "Your website and service" : "My workspace", exact: true})).toBeVisible();
     if (role === "business_admin") {
       await expect(page.getByText("Your Website This Month", {exact: true})).toBeVisible();
       await page.goto("/dashboard/team");
