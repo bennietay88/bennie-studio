@@ -76,14 +76,25 @@ export function Sidebar({
   updatePreferences,
 }: SidebarProps) {
   const { profile } = useAuth();
-  const { isFeatureEnabled, isFeatureVisible } = useFeatures();
+  const { isFeatureEnabled, isFeatureVisible, isMarketingCapabilityEnabled } = useFeatures();
   const location = useLocation();
   const navigate = useNavigate();
   const [adminModuleVisibility, setAdminModuleVisibility] = React.useState<Record<string, boolean>>(
     DEFAULT_ADMIN_MODULE_VISIBILITY,
   );
   const expandedSections:Record<string,boolean> = {
-    "Sales & Leads": true,
+    "Command Centre": true,
+    "Sales & CRM": false,
+    "Customers": false,
+    "Service Delivery": false,
+    "Marketing & Content": false,
+    "Settings": false,
+    "Overview": true,
+    "My Website": true,
+    "Growth & Marketing": false,
+    "Service & Support": false,
+    "Account & Settings": false,
+    "Sales & Leads": false,
     "Daily Operations": true,
     "Daily": true,
     "Website": true,
@@ -149,16 +160,19 @@ export function Sidebar({
     if (role === "super_admin") {
       return [
         {
-          label: "Sales & Leads",
+          label: "Command Centre",
           items: [
-            { to: "/admin", icon: LayoutDashboard, label: "Sales Overview", className: "tour-dashboard" },
+            { to: "/admin", icon: LayoutDashboard, label: "Overview", className: "tour-dashboard" },
+            { to: "/admin/daily_operations", icon: CalendarIcon, label: "Daily priorities" },
             { to: "/admin/growth_operations", icon: Rocket, label: "Growth Operations", moduleId: "growth_operations" },
-            { to: "/admin/daily_operations", icon: CalendarIcon, label: "Daily Operations" },
+            { to: "/businessos", icon: Rocket, label: "Business Growth OS" },
+          ]
+        },
+        { label: "Sales & CRM", items: [
             { to: "/admin/crm", icon: Users, label: "Unified CRM" },
             { to: "/admin/prospect_explorer", icon: Users, label: "Prospect Outreach" },
             { to: "/admin/inbound_leads", icon: Inbox, label: "Inbound Enquiries" },
             { to: "/admin/overdue_followups", icon: CalendarIcon, label: "Prospect Follow-ups" },
-            { to: "/businessos", icon: Rocket, label: "Business Growth OS" },
             { to: "/admin/website_reviews", icon: Globe, label: "Website Reviews", moduleId: "website_reviews" },
             { to: "/admin/outreach_lab", icon: MessageSquare, label: "Compose Outreach", moduleId: "outreach" },
             { to: "/admin/email_templates", icon: Mail, label: "Email Templates" },
@@ -167,22 +181,28 @@ export function Sidebar({
           ]
         },
         {
-          label: "Customers & Delivery",
+          label: "Customers",
           items: [
             { to: "/admin/businesses", icon: Globe, label: "Active Sites", className: "tour-businesses" },
              { to: "/admin/website_operations", icon: Globe, label: "Website Management" },
             { to: "/admin/users", icon: Users, label: "Users & Access" },
+          ]
+        },
+        { label: "Service Delivery", items: [
             { to: "/admin/operations_control", icon: BriefcaseBusiness, label: "Operations Control", moduleId: "operations_control" },
             { to: "/admin/projects", icon: Briefcase, label: "Service Projects", moduleId: "service_projects" },
             { to: "/admin/funnels", icon: Waypoints, label: "Sales Funnels", moduleId: "sales_funnels" },
             { to: "/admin/client_onboarding", icon: Sparkles, label: "Client Handover", moduleId: "client_handover" },
             { to: "/admin/seo_management", icon: Search, label: "SEO Operations", moduleId: "seo_management" },
             { to: "/admin/update_requests", icon: FileText, label: "Update Queue", moduleId: "update_queue" },
-            { to: "/admin/support", icon: Headphones, label: "Support", moduleId: "support" },
+          ]
+        },
+        { label: "Support", items: [
+            { to: "/admin/support", icon: Headphones, label: "Support Desk", moduleId: "support" },
           ]
         },
         {
-          label: "Content & CMS",
+          label: "Marketing & Content",
           items: [
             { to: "/admin/platform_site_cms", icon: Globe, label: "Website CMS", moduleId: "platform_site_cms" },
             { to: "/admin/portfolio_cms", icon: Layout, label: "Portfolio CMS", moduleId: "portfolio_cms" },
@@ -194,7 +214,7 @@ export function Sidebar({
           ]
         },
         {
-          label: "Plans & Revenue",
+          label: "Finance",
           items: [
             { to: "/admin/plans", icon: CreditCard, label: "Plans & Pricing", moduleId: "plans_pricing" },
             { to: "/admin/revenue", icon: CreditCard, label: "Revenue", moduleId: "revenue" },
@@ -203,7 +223,7 @@ export function Sidebar({
           ]
         },
         {
-          label: "Platform & System",
+          label: "Settings",
           items: [
             { to: "/admin/growth_os_config", icon: Settings, label: "Feature Controls" },
             { to: "/admin/traffic", icon: BarChart3, label: "Traffic Analytics", moduleId: "traffic_analytics" },
@@ -258,7 +278,7 @@ export function Sidebar({
           { to: "/dashboard/leads", icon: Users, label: "Leads", featureId: "lead_crm" },
           { to: "/dashboard/appointments", icon: CalendarIcon, label: "Appointments", featureId: "booking" },
           { to: "/dashboard/funnels", icon: Waypoints, label: "Sales Funnels", featureId: "sales_funnels" },
-          { to: "/dashboard/blog", icon: FileText, label: "Blog CMS", featureId: "blog" },
+          { to: "/dashboard/blog", icon: FileText, label: "Blog CMS", featureId: "blog", marketingCapabilityId: "blog" },
           { to: "/dashboard/update-requests", icon: FileText, label: "Update Requests" },
           { to: "/dashboard/support", icon: Headphones, label: "Support" },
         ]},
@@ -267,31 +287,35 @@ export function Sidebar({
 
     if (role === "business_admin") {
       return [
-        { label: "Website", items: [
+        { label: "Overview", items: [
           { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
+        ]},
+        { label: "My Website", items: [
           { to: "/dashboard/websites", icon: Globe, label: "My Websites" },
           { to: "/dashboard/my-website", icon: Globe, label: "Managed Website" },
           { to: "/dashboard/approvals", icon: ShieldCheck, label: "Review & Approvals" },
-          { to: "/dashboard/analytics", icon: BarChart3, label: "Performance", featureId: "analytics" },
+          { to: "/dashboard/website", icon: Layout, label: "Website Editor", featureId: "ai_synthesis" },
         ]},
         { label: "Enquiries", items: [
           { to: "/dashboard/leads", icon: Users, label: "Leads", featureId: "lead_crm" },
           { to: "/dashboard/appointments", icon: CalendarIcon, label: "Appointments", featureId: "booking" },
         ]},
-        { label: "Growth", items: [
+        { label: "Growth & Marketing", items: [
           { to: "/dashboard/funnels", icon: Waypoints, label: "Sales Funnels", featureId: "sales_funnels" },
           ...(import.meta.env.VITE_UNIFIED_FUNNEL_TIERS_ENABLED === "true"
             ? [{ to: "/dashboard/funnels/plans", icon: CreditCard, label: "Funnel Plans" }]
             : []),
-          { to: "/dashboard/blog", icon: FileText, label: "Blog CMS", featureId: "blog" },
+          { to: "/dashboard/blog", icon: FileText, label: "Blog CMS", featureId: "blog", marketingCapabilityId: "blog" },
           { to: "/dashboard/marketing-hub", icon: Megaphone, label: "Marketing Pro" },
         ]},
-        { label: "Service", items: [
+        { label: "Service & Support", items: [
           { to: "/dashboard/update-requests", icon: FileText, label: "Update Requests" },
           { to: "/dashboard/support", icon: Headphones, label: "Support" },
         ]},
-        { label: "Account", items: [
+        { label: "Account & Settings", items: [
           { to: "/dashboard/billing", icon: CreditCard, label: "Billing" },
+          { to: "/dashboard/team", icon: Users, label: "Team & Access" },
+          { to: "/dashboard/settings", icon: Settings, label: "Business Settings" },
           { to: "/dashboard/profile", icon: User, label: "Account & Export" },
         ]},
       ];
@@ -349,6 +373,7 @@ export function Sidebar({
             if (link.devOnly && isCustomerRole) {
               return false;
             }
+            if (isCustomerRole && link.marketingCapabilityId && !isMarketingCapabilityEnabled(link.marketingCapabilityId)) return false;
             if (isCustomerRole && link.featureId && (!isFeatureEnabled(link.featureId) || !isFeatureVisible(link.featureId))) {
               return false;
             }
@@ -356,7 +381,7 @@ export function Sidebar({
           }).filter((link,index,items)=>items.findIndex(item=>item.to===link.to)===index),
         }))
         .filter((group) => group.items.length > 0),
-    [adminModuleVisibility, isCustomerRole, isFeatureEnabled, isFeatureVisible, navGroups, profile?.staffPermissions, role],
+    [adminModuleVisibility, isCustomerRole, isFeatureEnabled, isFeatureVisible, isMarketingCapabilityEnabled, navGroups, profile?.staffPermissions, role],
   );
 
   const allLinks=React.useMemo(()=>visibleNavGroups.flatMap(group=>group.items.map(link=>({...link,group:group.label}))),[visibleNavGroups]);
@@ -373,7 +398,18 @@ export function Sidebar({
   const paletteInput=React.useRef<HTMLInputElement>(null);
   const paletteResults=React.useRef<HTMLDivElement>(null);
   const matches=(label:string)=>label.toLowerCase().includes(query.trim().toLowerCase());
-  const results=allLinks.filter(link=>matches(link.label+" "+link.group+" "+link.to));
+  const normalizedQuery=query.trim().toLowerCase();
+  // Prefer an exact module name to a match on its parent workspace. Keep
+  // group matches available, but make Enter open the most relevant page.
+  const searchRank=(link: {label:string;to:string})=>{
+    const label=link.label.toLowerCase();
+    if(!normalizedQuery||label===normalizedQuery)return 0;
+    if(label.startsWith(normalizedQuery))return 1;
+    if(label.includes(normalizedQuery))return 2;
+    if(link.to.toLowerCase().includes(normalizedQuery))return 3;
+    return 4;
+  };
+  const results=allLinks.filter(link=>matches(link.label+" "+link.group+" "+link.to)).sort((a,b)=>searchRank(a)-searchRank(b));
   const actions=[
     ...(activePath?[{id:"pin-current",label:preferences.favorites.includes(activePath)?"Unpin current page":"Pin current page",run:()=>toggleFavorite(activePath)}]:[]),
     {id:"reset-width",label:"Reset sidebar width",run:()=>updatePreferences(p=>({...p,width:288}))},

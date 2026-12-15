@@ -26,7 +26,7 @@ const json = async (route: Route, body: unknown, status = 200) => {
   });
 };
 
-async function installPersona(page: Page, role: "super_admin" | "client") {
+async function installPersona(page: Page, role: "super_admin" | "business_admin" | "staff" | "client") {
   const userId = role === "super_admin" ? superAdminId : clientId;
   const email = role === "super_admin" ? "superadmin@example.test" : "customer@example.test";
   const user = {
@@ -50,8 +50,8 @@ async function installPersona(page: Page, role: "super_admin" | "client") {
     id: userId,
     email,
     role,
-    business_id: role === "client" ? businessId : null,
-    onboarding_completed: role === "client",
+    business_id: role !== "super_admin" ? businessId : null,
+    onboarding_completed: role !== "super_admin",
     status: "active",
     staff_permissions: [],
     created_at: new Date().toISOString(),
@@ -165,7 +165,7 @@ async function installPersona(page: Page, role: "super_admin" | "client") {
   return { prospect, business };
 }
 
-async function signIn(page: Page, role: "super_admin" | "client") {
+async function signIn(page: Page, role: "super_admin" | "business_admin" | "staff" | "client") {
   const email = role === "super_admin" ? "superadmin@example.test" : "customer@example.test";
   await page.goto("/login");
   await page.getByTestId("auth-email").fill(email);
@@ -505,4 +505,43 @@ test("public launch surface has no horizontal overflow at launch viewports", asy
     );
     expect(overflow).toBe(0);
   }
+});
+
+
+for (const role of ["business_admin", "staff", "client"] as const) {
+  test(`role workspace and restricted billing route: ${role}`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium-desktop", "Run role regression once in Chromium.");
+    await installPersona(page, role);
+    await page.route(`**/api/dashboard/summary/${businessId}`, route => json(route, {
+      stats: { leads: 0, websites: 1, appointments: 0 }, recentLeads: [], recentAppointments: [],
+      business: {id: businessId, name: "Example Dental", plan: "business", status: "active", subscription_status: "active", onboarding_completed: true, commercial_product_slug: "managed-website"},
+      analytics: [], conversionInsights: null, measuredResults: null,
+    }));
+    await signIn(page, role);
+    await expect(page.getByRole("heading", {name: role === "business_admin" ? "Business overview" : "My workspace", exact: true})).toBeVisible();
+    if (role === "business_admin") {
+      await expect(page.getByText("Your Website This Month", {exact: true})).toBeVisible();
+      await page.goto("/dashboard/team");
+      await expect(page).toHaveURL(/\/dashboard\/team$/);
+    } else {
+      await expect(page.getByText("Your Website This Month", {exact: true})).toHaveCount(0);
+      await expect(page.getByText("Explore Website Growth", {exact: true})).toHaveCount(0);
+      await page.goto("/dashboard/billing");
+      await expect(page).toHaveURL(/\/dashboard$/);
+      await expect(page.getByRole("heading", {name: "My workspace", exact: true})).toBeVisible();
+      await page.goto("/dashboard/team");
+      await expect(page).toHaveURL(/\/dashboard$/);
+    }
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+}
+
+test("customer dashboard distinguishes failed summary from zero activity", async ({page}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop", "Run error-state regression once in Chromium.");
+  await installPersona(page, "business_admin");
+  await page.route(`**/api/dashboard/summary/${businessId}`, route => json(route, {error: "fixture failure"}, 503));
+  await signIn(page, "business_admin");
+  await expect(page.getByRole("heading", {name: "Dashboard unavailable"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Retry dashboard"})).toBeVisible();
 });

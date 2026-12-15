@@ -21,7 +21,7 @@ export const BusinessDashboard = ({
     // handoff endpoint intentionally requires confirmed billing, so showing
     // the modal on every customer route creates a payment/onboarding deadlock.
     const isDashboardEntry = location.pathname === "/dashboard" || location.pathname === "/dashboard/";
-    if (profile && profile.role !== "affiliate" && profile.onboardingCompleted === false && isDashboardEntry) {
+    if (profile && profile.role === "business_admin" && profile.onboardingCompleted === false && isDashboardEntry) {
       setShowOnboarding(true);
     } else if (!isDashboardEntry) {
       setShowOnboarding(false);

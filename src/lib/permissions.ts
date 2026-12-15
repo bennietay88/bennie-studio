@@ -29,6 +29,8 @@ type SubscriptionBusiness = {
   trialEndsAt?: number | string | null;
   subscription_status?: string | null;
   trial_ends_at?: number | string | null;
+  subscriptionGraceUntil?: number | string | null;
+  subscription_grace_until?: number | string | null;
 };
 
 function normalizeTrialEndsAt(value: unknown): number {
@@ -60,6 +62,7 @@ export function hasSubscriptionAccess(
   );
 
   if (status === "active") return true;
+  if (status === "past_due") return normalizeTrialEndsAt(business.subscriptionGraceUntil ?? business.subscription_grace_until) > now;
   return status === "trialing" && trialEndsAt > now;
 }
 
@@ -71,10 +74,11 @@ export function can(capability: Capability, context: CapabilityContext, now = Da
     if (capability === "commercial.manage" || capability === "templates.manage" || capability === "business.manage") return false;
     return ["dashboard.view", "website.view", "leads.view", "leads.manage", "appointments.view", "appointments.manage", "updates.manage", "support.manage", "analytics.view", "ai.internal_use"].includes(capability) && (profile.staffPermissions || []).some((permission) => permission === "delivery" || permission === "customer_health" || permission === "sales");
   }
-  if (context.businessId && profile.businessId && context.businessId !== profile.businessId) return false;
+  if (context.businessId && context.businessId !== profile.businessId) return false;
+  if (context.business?.id && context.business.id !== profile.businessId) return false;
   if (!hasSubscriptionAccess(profile, context.business, now)) return false;
   if (context.featureEnabled === false) return false;
-  if (context.customerOverride === true) return true;
+  // Customer entitlement overrides must not grant role-level permissions.
   const roleCaps: Record<CustomerRole, Capability[]> = {
     business_admin: ["dashboard.view", "website.view", "website.edit", "website.publish", "website.delete", "website.approve", "billing.view", "billing.manage", "team.view", "team.manage", "leads.view", "leads.manage", "appointments.view", "appointments.manage", "updates.create", "updates.manage", "support.create", "analytics.view", "ai.customer_use", "ai.credit_purchase", "business.settings"],
     staff: ["dashboard.view", "website.view", "website.edit", "website.approve", "leads.view", "leads.manage", "appointments.view", "appointments.manage", "updates.create", "support.create", "analytics.view"],

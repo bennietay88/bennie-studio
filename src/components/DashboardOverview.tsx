@@ -1,3 +1,4 @@
+import { choosePrimaryWebsite } from "../lib/primaryWebsite";
 import { MonthlyCheckin } from "./CustomerOutcomes";
 import { createDashboardRefresh } from "../lib/dashboardRefresh";
 import React from "react";
@@ -124,7 +125,10 @@ const staggerContainer = {
 
 export default function DashboardOverview() {
   const { profile } = useAuth();
-  const { isFeatureEnabled } = useFeatures();
+  const { isFeatureEnabled, isFeatureVisible } = useFeatures();
+  const isCustomerAdmin = profile?.role === "business_admin";
+  const [dashboardError, setDashboardError] = React.useState("");
+  const [partialDataError, setPartialDataError] = React.useState(false);
   const navigate = useNavigate();
   const [loading, setLoading] = React.useState(true);
   const [stats, setStats] = React.useState({
@@ -260,7 +264,8 @@ export default function DashboardOverview() {
 
         if (isInitial) setLoading(true);
         const { data: { session } } = await supabase.auth.getSession();
-        if (!active || !session || session.user.id !== userId) return;
+        if (!active) return;
+        if (!session || session.user.id !== userId) throw new Error("Session verification failed");
 
         const response = await fetch(
           `/api/dashboard/summary/${businessId}`,
@@ -300,15 +305,15 @@ export default function DashboardOverview() {
         setConversionInsights(data.conversionInsights || null);
         setMeasuredResults(data.measuredResults || null);
         const [
-          { data: websiteData },
-          { data: projectData },
-          { data: approvalData },
-          { data: updateData },
-          { data: ticketData },
-          { count: reviewsTotal },
+          { data: websiteData, error: websiteError },
+          { data: projectData, error: projectError },
+          { data: approvalData, error: approvalError },
+          { data: updateData, error: updateError },
+          { data: ticketData, error: ticketError },
+          { count: reviewsTotal, error: reviewsError },
           { data: growthActions, error: growthActionsError },
         ] = await Promise.all([
-          supabase.from("websites").select("id,status,pages,seo,updated_at").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(1).abortSignal(controller.signal).maybeSingle(),
+          supabase.from("websites").select("id,status,pages,seo,updated_at,is_primary").eq("business_id", businessId).order("is_primary", { ascending: false }).order("updated_at", { ascending: false }).limit(2).abortSignal(controller.signal),
           supabase.from("projects").select("*").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(5).abortSignal(controller.signal),
           supabase.from("customer_approvals").select("*").eq("business_id", businessId).order("requested_at", { ascending: false }).limit(5).abortSignal(controller.signal),
           supabase.from("monthly_update_requests").select("*").eq("business_id", businessId).order("created_at", { ascending: false }).limit(10).abortSignal(controller.signal),
@@ -317,7 +322,12 @@ export default function DashboardOverview() {
           supabase.from("managed_growth_actions").select("*").eq("business_id", businessId).order("created_at", { ascending: false }).limit(12).abortSignal(controller.signal),
         ]);
         if (!active) return;
-        setWebsite(websiteData || null);
+        setDashboardError("");
+        let primaryWebsite = null;
+        let ambiguousWebsite = false;
+        try { primaryWebsite = choosePrimaryWebsite(websiteData || []); } catch { ambiguousWebsite = true; }
+        setPartialDataError(Boolean(websiteError || ambiguousWebsite || projectError || approvalError || updateError || ticketError || reviewsError || growthActionsError));
+        setWebsite(primaryWebsite);
         setProjects(projectData || []);
         setApprovals(approvalData || []);
         setUpdateRequests(updateData || []);
@@ -343,7 +353,7 @@ export default function DashboardOverview() {
           setSavedGrowthActions(growthActions || []);
         }
       } catch (err) {
-        if (active) console.error("Error fetching dashboard data:", err);
+        if (active) { console.error("Error fetching dashboard data:", err); setDashboardError("Your dashboard could not be refreshed. Please retry; the information may be unavailable."); }
       } finally {
         if (active && isInitial) setLoading(false);
       }
@@ -611,9 +621,10 @@ export default function DashboardOverview() {
     ["Ongoing support", websitePublished && remainingUpdateAllowance >= 0],
   ];
   const nextAction = (() => {
+    if (!isCustomerAdmin && (!paymentComplete || !business?.onboarding_completed && !business?.onboarding_steps?.step4?.completed || !domainConnected)) return { title: "Contact your business administrator for setup", owner: "Business administrator", due: "Setup or account action required", href: "/dashboard/support" };
     if (!paymentComplete) return { title: "Pay the outstanding invoice", owner: "Customer", due: "Before production starts", href: "/dashboard/billing" };
     if (!business?.onboarding_completed && !business?.onboarding_steps?.step4?.completed) return { title: "Complete your onboarding", owner: "Customer", due: "Next step", href: "/dashboard/onboarding" };
-    if (!business?.logo_url && !business?.onboarding_steps?.logoUploaded) return { title: "Upload your logo", owner: "Customer", due: "Before draft polish", href: "/dashboard/settings" };
+    if (isCustomerAdmin && !business?.logo_url && !business?.onboarding_steps?.logoUploaded) return { title: "Upload your logo", owner: "Customer", due: "Before draft polish", href: "/dashboard/settings" };
     if (latestApproval?.status === "pending") return { title: "Review your website draft", owner: "Customer", due: latestApproval.requested_at ? new Date(latestApproval.requested_at).toLocaleDateString() : "Awaiting review", href: "/dashboard/approvals" };
     if (latestApproval?.status === "changes_requested") return { title: "Administrator is handling revisions", owner: "Bennie Studio", due: "After feedback review", href: "/dashboard/approvals" };
     if (!websiteApproved && website?.id) return { title: "Submit consolidated feedback", owner: "Customer", due: "Before approval", href: "/dashboard/approvals" };
@@ -1071,6 +1082,8 @@ export default function DashboardOverview() {
     URL.revokeObjectURL(url);
   };
 
+  if (dashboardError) return <div role="alert" className="mx-auto max-w-2xl space-y-4 rounded-2xl border p-6"><h1 className="text-xl font-bold">Dashboard unavailable</h1><p>{dashboardError}</p><Button onClick={() => window.location.reload()}>Retry dashboard</Button><Button variant="outline" onClick={() => navigate("/dashboard/support")}>Contact support</Button></div>;
+
   if (loading && !stats.websites && !recentLeads.length) {
     return (
       <div className="h-[60vh] flex flex-col items-center justify-center space-y-4">
@@ -1101,14 +1114,14 @@ export default function DashboardOverview() {
         description: "Review form submissions and leads.",
         icon: Users,
         action: () => navigate("/dashboard/leads"),
-        hidden: !isFeatureEnabled("lead_crm" as any),
+        hidden: !isFeatureEnabled("lead_crm" as any) || !isFeatureVisible("lead_crm" as any),
       },
       {
         label: "Appointments",
         description: "Check booking requests and scheduled calls.",
         icon: Calendar,
         action: () => navigate("/dashboard/appointments"),
-        hidden: !isFeatureEnabled("booking" as any),
+        hidden: !isFeatureEnabled("booking" as any) || !isFeatureVisible("booking" as any),
       },
       {
         label: profile?.role === "business_admin" ? "Billing & Plan" : "Update Requests",
@@ -1130,6 +1143,7 @@ export default function DashboardOverview() {
 
     return (
       <div className="mx-auto w-full max-w-6xl space-y-6 pb-16">
+        {partialDataError && <div role="alert" className="rounded-xl border border-amber-300 p-4 text-sm">Some service records could not be loaded. Missing records should not be interpreted as zero activity. <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Retry</Button></div>}
         <section className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm md:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
@@ -1137,7 +1151,7 @@ export default function DashboardOverview() {
                 Customer Portal
               </Badge>
               <h1 className="text-3xl font-black tracking-tight text-slate-950 md:text-5xl">
-                Manage your website without the clutter.
+                {isCustomerAdmin ? "Business overview" : "My workspace"}
               </h1>
               <p className="mt-4 text-base font-semibold leading-7 text-slate-600 md:text-lg">
                 {profile?.role === "business_admin"
@@ -1193,7 +1207,7 @@ export default function DashboardOverview() {
           </div>
         </section>
 
-        {business?.commercial_product_slug === "managed-website" && (
+        {isCustomerAdmin && business?.commercial_product_slug === "managed-website" && (
           <section className="flex flex-col gap-4 rounded-3xl border border-indigo-100 bg-indigo-50/70 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-black uppercase tracking-[0.2em] text-indigo-700">Recommended next improvement</p>
@@ -1242,7 +1256,7 @@ export default function DashboardOverview() {
           ))}
         </section>
 
-        <section className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+        {isCustomerAdmin && <section className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
           <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
             <CardHeader>
               <CardTitle className="text-xl font-black text-slate-950">
@@ -1299,9 +1313,9 @@ export default function DashboardOverview() {
               </Button>
             </CardContent>
           </Card>
-        </section>
+        </section>}
 
-        {profile?.businessId && <MonthlyCheckin key={profile.businessId} businessId={profile.businessId}/>}
+        {isCustomerAdmin && profile?.businessId && <MonthlyCheckin key={profile.businessId} businessId={profile.businessId}/>}
         <section className="grid gap-6 lg:grid-cols-2">
           <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
             <CardHeader>
@@ -1325,6 +1339,7 @@ export default function DashboardOverview() {
               </div>)}
             </CardContent>
           </Card>
+          {isCustomerAdmin && <>
           <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
             <CardHeader><CardTitle className="text-xl font-black text-slate-950">What We Improved</CardTitle><CardDescription>Completed website update records from this month.</CardDescription></CardHeader>
             <CardContent className="space-y-3">
@@ -1337,6 +1352,7 @@ export default function DashboardOverview() {
             <CardHeader><CardTitle className="text-xl font-black text-slate-950">Opportunity Found</CardTitle><CardDescription>Shown only when measured activity supports the observation.</CardDescription></CardHeader>
             <CardContent><div className="rounded-2xl bg-amber-50 p-4 text-sm font-bold leading-6 text-slate-700">{measuredResults?.opportunity || "Not enough data yet"}</div></CardContent>
           </Card>
+          </>}
         </section>
 
         {(recentLeads.length > 0 || recentAppointments.length > 0) && (
