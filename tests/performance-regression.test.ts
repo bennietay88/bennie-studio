@@ -62,3 +62,30 @@ test("heavy outreach history is projected before reporting, not sent as full row
 test("both health endpoint aliases use the same dependency-checking handler", () => {
   assert.match(source("api/index.ts"), /app\.get\(\["\/api\/health-check", "\/api\/health"\]/);
 });
+
+test("self-contained admin workspaces do not wait for legacy platform data", () => {
+  const admin = source("src/components/SuperAdminDashboard.tsx");
+  const gate = admin.match(/const needsLegacyData = \[([^\]]+)\]\.includes\(activeTab\)/)?.[1];
+  assert.ok(gate);
+  for (const tab of ["overview", "revenue_command", "finance", "sales_home", "prospect_explorer", "support", "projects"]) assert.ok(!gate.includes('"' + tab + '"'), tab + " must load independently");
+  for (const tab of ["businesses", "users", "settings", "growth_os_config", "ecosystem_architect"]) assert.ok(gate.includes('"' + tab + '"'));
+  assert.match(admin, /if \(!needsLegacyData \|\| !canAccessActiveTab \|\| !legacyDataKey/);
+  assert.match(admin, /if \(!active\) return;\s*const readSettled/);
+});
+
+test("customer dashboard overlaps independent reads and keeps one scoped realtime channel", () => {
+  const dashboard = source("src/components/DashboardOverview.tsx");
+  assert.match(dashboard, /const \[response, services\] = await Promise\.all\(\[summaryRequest, serviceRequest\]\)/);
+  assert.ok(dashboard.indexOf("if (!response.ok)", dashboard.indexOf("const summaryRequest")) < dashboard.indexOf("setStats(data.stats)"));
+  assert.match(dashboard, /\["leads", "websites", "appointments", "tracking_events", "managed_growth_actions"\]/);
+  assert.match(dashboard, /filter: `business_id=eq\.\$\{businessId\}`/);
+  assert.match(dashboard, /removeChannel\(dashboardChannel\)/);
+});
+
+test("public pricing overlaps independent checks but remains uncached and fails closed", () => {
+  const pricing = source("server/publicCommercialRoutes.ts");
+  assert.match(pricing, /Promise\.allSettled\(\[waiverRequest, catalogueRequest\]\)/);
+  assert.match(pricing, /waiver\.status === "rejected".*503/);
+  assert.match(pricing, /catalogue\.status === "rejected" \|\| catalogue\.value\.error.*503/);
+  assert.match(pricing, /res\.setHeader\("Cache-Control", "no-store"\)/);
+});

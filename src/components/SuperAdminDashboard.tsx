@@ -318,7 +318,7 @@ export default function SuperAdminDashboard() {
     totalReferrals: 0,
     totalEarnings: 0,
   });
-  const [loading, setLoading] = useState(true);
+  const [legacyDataLoadedFor, setLegacyDataLoadedFor] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(getTabFromPath());
   const isSuperAdmin = profile?.role === "super_admin";
   const isPlatformStaff = profile?.role === "platform_staff";
@@ -332,6 +332,10 @@ export default function SuperAdminDashboard() {
     const requiredPermission = ADMIN_TAB_PERMISSIONS[activeTab];
     return Boolean(requiredPermission && profile?.staffPermissions?.includes(requiredPermission));
   }, [activeTab, isPlatformStaff, isSuperAdmin, profile?.staffPermissions]);
+  // Self-contained workspaces own their queries. Do not block sales, CRM,
+  // finance, support or delivery on unrelated legacy settings/affiliate reads.
+  const needsLegacyData = ["businesses", "admin", "users", "affiliates", "settings", "growth_os_config", "ecosystem_architect"].includes(activeTab);
+  const legacyDataKey = profile?.uid ? profile.uid + ":" + profile.role : null;
   const [businessSearchQuery, setBusinessSearchQuery] = useState("");
   const [availablePlans, setAvailablePlans] = useState<any[]>(STATIC_PLANS);
   const [platformSettings, setPlatformSettings] = useState({
@@ -935,6 +939,8 @@ export default function SuperAdminDashboard() {
   };
 
   useEffect(() => {
+    if (!needsLegacyData || !canAccessActiveTab || !legacyDataKey || legacyDataLoadedFor === legacyDataKey) return;
+    let active = true;
     const fetchData = async () => {
       try {
         const settled = await Promise.allSettled([
@@ -963,6 +969,7 @@ export default function SuperAdminDashboard() {
             .order("sort_order", { ascending: true }),
         ]);
 
+        if (!active) return;
         const readSettled = <T,>(index: number, label: string, fallback: T): T => {
           const result = settled[index];
           if (result.status === "fulfilled") return result.value as T;
@@ -1056,12 +1063,13 @@ export default function SuperAdminDashboard() {
       } catch (err) {
         console.error("Error fetching admin data:", err);
       } finally {
-        setLoading(false);
+        if (active) setLegacyDataLoadedFor(legacyDataKey);
       }
     };
 
-    fetchData();
-  }, []);
+    void fetchData();
+    return () => { active = false; };
+  }, [needsLegacyData, canAccessActiveTab, legacyDataKey, legacyDataLoadedFor]);
 
   useEffect(() => {
     const channel = supabase
@@ -1397,7 +1405,7 @@ export default function SuperAdminDashboard() {
     return `${next.date} at ${next.time}`;
   };
 
-  if (loading)
+  if (canAccessActiveTab && needsLegacyData && (!legacyDataKey || legacyDataLoadedFor !== legacyDataKey))
     return (
       <div className="flex h-screen items-center justify-center bg-white">
         <div className="flex flex-col items-center gap-4">

@@ -21,10 +21,10 @@ export function registerPublicCommercialRoutes({
       return res.json({ market, currency: "USD", products: [] });
     }
     await refreshLaunchFlags();
-    let globalWaiver: "global" | "customer" | null;
-    try { globalWaiver=await resolveOtcWaiver(); }
-    catch { return res.status(503).json({error:"Current setup fee could not be verified."}); }
-    const { data, error } = await supabaseAdmin
+    // Waiver verification and catalogue lookup are independent. Keep prices
+    // uncached and fail closed, but avoid serial database round trips.
+    const waiverRequest = Promise.resolve().then(() => resolveOtcWaiver());
+    const catalogueRequest = supabaseAdmin
       .from("commercial_products")
       .select("id,slug,name,description,product_type,sales_motion,includes_product_slug,commercial_market_prices!inner(market,currency,monthly_price,setup_fee,annual_price,billing_interval,active,stripe_monthly_price_id,stripe_annual_price_id,stripe_setup_price_id,stripe_one_time_price_id,recurring_monthly_price,recurring_setup_fee,recurring_annual_price,minimum_term_months,recurring_config_status,recurring_stripe_monthly_price_id,recurring_stripe_annual_price_id,recurring_stripe_setup_price_id)")
       .eq("active", true)
@@ -34,7 +34,11 @@ export function registerPublicCommercialRoutes({
       .eq("commercial_market_prices.market", market)
       .eq("commercial_market_prices.active", true)
       .order("sort_order", { ascending: true });
-    if (error) return res.status(503).json({ error: "Commercial pricing is temporarily unavailable" });
+    const [waiver, catalogue] = await Promise.allSettled([waiverRequest, catalogueRequest]);
+    if (waiver.status === "rejected") return res.status(503).json({error:"Current setup fee could not be verified."});
+    if (catalogue.status === "rejected" || catalogue.value.error) return res.status(503).json({ error: "Commercial pricing is temporarily unavailable" });
+    const globalWaiver = waiver.value;
+    const { data } = catalogue.value;
     const products = (data || []).map((product: any) => {
       const price = Array.isArray(product.commercial_market_prices) ? product.commercial_market_prices[0] : product.commercial_market_prices;
       const dynamicCheckoutAvailable = price?.recurring_config_status === "live" && Number(price?.recurring_monthly_price || 0) > 0;

@@ -274,7 +274,7 @@ export default function DashboardOverview() {
         if (!active) return;
         if (!session || session.user.id !== userId) throw new Error("Session verification failed");
 
-        const response = await fetch(
+        const summaryRequest = fetch(
           `/api/dashboard/summary/${businessId}`,
           {
             signal: controller.signal,
@@ -285,6 +285,19 @@ export default function DashboardOverview() {
             },
           }
         );
+        // Secondary reads remain RLS-scoped to the verified session and business.
+        // Do not render them until the summary authorization and shape checks pass.
+        const serviceRequest = Promise.all([
+          supabase.from("websites").select("id,status,pages,seo,updated_at,is_primary").eq("business_id", businessId).order("is_primary", { ascending: false }).order("updated_at", { ascending: false }).limit(2).abortSignal(controller.signal),
+          supabase.from("projects").select("*").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(5).abortSignal(controller.signal),
+          supabase.from("customer_approvals").select("*").eq("business_id", businessId).order("requested_at", { ascending: false }).limit(5).abortSignal(controller.signal),
+          supabase.from("monthly_update_requests").select("*").eq("business_id", businessId).order("created_at", { ascending: false }).limit(10).abortSignal(controller.signal),
+          supabase.from("support_tickets").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(5).abortSignal(controller.signal),
+          supabase.from("reviews").select("id", { count: "exact", head: true }).eq("business_id", businessId).abortSignal(controller.signal),
+          supabase.from("managed_growth_actions").select("*").eq("business_id", businessId).order("created_at", { ascending: false }).limit(12).abortSignal(controller.signal),
+          supabase.rpc("get_monthly_update_allowance", { p_business_id: businessId }).abortSignal(controller.signal),
+        ]);
+        const [response, services] = await Promise.all([summaryRequest, serviceRequest]);
 
         if (!response.ok) {
           const contentType = response.headers.get("content-type");
@@ -321,16 +334,7 @@ export default function DashboardOverview() {
           { count: reviewsTotal, error: reviewsError },
           { data: growthActions, error: growthActionsError },
           { data: allowanceRows, error: allowanceError },
-        ] = await Promise.all([
-          supabase.from("websites").select("id,status,pages,seo,updated_at,is_primary").eq("business_id", businessId).order("is_primary", { ascending: false }).order("updated_at", { ascending: false }).limit(2).abortSignal(controller.signal),
-          supabase.from("projects").select("*").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(5).abortSignal(controller.signal),
-          supabase.from("customer_approvals").select("*").eq("business_id", businessId).order("requested_at", { ascending: false }).limit(5).abortSignal(controller.signal),
-          supabase.from("monthly_update_requests").select("*").eq("business_id", businessId).order("created_at", { ascending: false }).limit(10).abortSignal(controller.signal),
-          supabase.from("support_tickets").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(5).abortSignal(controller.signal),
-          supabase.from("reviews").select("id", { count: "exact", head: true }).eq("business_id", businessId).abortSignal(controller.signal),
-          supabase.from("managed_growth_actions").select("*").eq("business_id", businessId).order("created_at", { ascending: false }).limit(12).abortSignal(controller.signal),
-          supabase.rpc("get_monthly_update_allowance", { p_business_id: businessId }).abortSignal(controller.signal),
-        ]);
+        ] = services;
         if (!active) return;
         setDashboardError("");
         let primaryWebsite = null;
@@ -364,81 +368,20 @@ export default function DashboardOverview() {
     const refresh = createDashboardRefresh(fetchData);
     refresh.start();
 
-    const leadsChannel = supabase
-      .channel(`dashboard-leads-${Math.random()}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "leads",
-          filter: `business_id=eq.${profile.businessId}`,
-        },
-        refresh.request,
-      )
-      .subscribe();
-    const websitesChannel = supabase
-      .channel(`dashboard-websites-${Math.random()}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "websites",
-          filter: `business_id=eq.${profile.businessId}`,
-        },
-        refresh.request,
-      )
-      .subscribe();
-    const apptsChannel = supabase
-      .channel(`dashboard-appointments-${Math.random()}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "appointments",
-          filter: `business_id=eq.${profile.businessId}`,
-        },
-        refresh.request,
-      )
-      .subscribe();
-    const trackingChannel = supabase
-      .channel(`dashboard-tracking-${Math.random()}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "tracking_events",
-          filter: `business_id=eq.${profile.businessId}`,
-        },
-        refresh.request,
-      )
-      .subscribe();
-    const growthActionsChannel = supabase
-      .channel(`dashboard-growth-actions-${Math.random()}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "managed_growth_actions",
-          filter: `business_id=eq.${profile.businessId}`,
-        },
-        refresh.request,
-      )
-      .subscribe();
+    // One subscription channel, same five tenant-scoped change filters.
+    const dashboardChannel = supabase.channel(`dashboard-${businessId}-${Math.random()}`);
+    for (const table of ["leads", "websites", "appointments", "tracking_events", "managed_growth_actions"]) {
+      dashboardChannel.on("postgres_changes", {
+        event: "*", schema: "public", table, filter: `business_id=eq.${businessId}`,
+      }, refresh.request);
+    }
+    dashboardChannel.subscribe();
 
     return () => {
       active = false;
       controller.abort();
       refresh.dispose();
-      supabase.removeChannel(leadsChannel);
-      supabase.removeChannel(websitesChannel);
-      supabase.removeChannel(apptsChannel);
-      supabase.removeChannel(trackingChannel);
-      supabase.removeChannel(growthActionsChannel);
+      void supabase.removeChannel(dashboardChannel);
     };
   }, [profile?.businessId, profile?.uid]);
 
