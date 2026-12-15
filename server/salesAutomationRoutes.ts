@@ -1,3 +1,4 @@
+import {readLocalCampaignPolicy} from "./localCampaignPolicy.js";
 import {hasWebsiteProof} from "../src/lib/outreachSegmentation.js";
 import {safeContactGreeting} from "../src/lib/previewLedOutreach.js";
 import {verifiedStageAsset} from "./salesOperations.js";
@@ -98,6 +99,8 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
           const queued=await enqueueLocalOutreach(supabaseAdmin,{...body,channel:"email",prospectId:req.params.prospectId,actorId:req.user.id});
           return res.status(202).json({success:true,...queued});
         }
+        const policy=await readLocalCampaignPolicy(supabaseAdmin);
+        const localAutoPolicyId=policy?.state==="active"?policy.id:undefined;
         const result = await sendDirectProspectOutreach(
           supabaseAdmin,
           {
@@ -105,6 +108,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
             channel: "email",
             prospectId: req.params.prospectId,
             actorId: req.user.id,
+            localAutoPolicyId,
             deliver: sendDirectSalesEmail,
           },
           new Date().toISOString(),
