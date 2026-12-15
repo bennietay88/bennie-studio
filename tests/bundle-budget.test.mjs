@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { auditBundleBudgets, collectJavaScriptClosure } from "../scripts/audit-bundle-budget.mjs";
+import { auditBundleBudgets, collectJavaScriptClosure, dashboardBudgetWithReserve } from "../scripts/audit-bundle-budget.mjs";
 
 test("bundle graph follows static imports once and includes the dashboard first-view chart", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "bennie-bundle-budget-"));
@@ -76,4 +76,26 @@ test("production build creates and enforces the bundle manifest budgets", async 
   assert.match(viteConfig, /manifest:\s*true/);
   assert.match(packageJson, /"build":\s*"vite build && node scripts\/audit-bundle-budget\.mjs/);
   assert.match(packageJson, /"audit:bundle":\s*"node scripts\/audit-bundle-budget\.mjs"/);
+});
+
+
+test("fixture headroom reduces the allowed size without weakening the production limit", () => {
+  assert.equal(dashboardBudgetWithReserve(), 350_000);
+  assert.equal(dashboardBudgetWithReserve("1000"), 349_000);
+  for (const value of [-1, 350_000, 1.5, "invalid"]) {
+    assert.throws(() => dashboardBudgetWithReserve(value), /Invalid dashboard bundle reserve/);
+  }
+});
+
+test("non-initial dashboard tools are dynamically imported, not static dependencies", async () => {
+  const overview = await readFile(new URL("../src/components/DashboardOverview.tsx", import.meta.url), "utf8");
+  const sales = await readFile(new URL("../src/components/SuperAdmin/SalesHome.tsx", import.meta.url), "utf8");
+  assert.match(overview, /import\("\.\/CustomerOutcomes"\)/);
+  assert.doesNotMatch(overview, /from "\.\/CustomerOutcomes"/);
+  assert.match(overview, /import\("\.\.\/lib\/customerReportDownload"\)/);
+  assert.match(overview, /opened && <React\.Suspense/);
+  for (const module of ["LocalOutreachWorkerPanel", "StudioMonetisationPanel", "StudioGrowthPanel", "CommercialExecutionPanel", "ProspectEmailTemplateEditor"]) {
+    assert.ok(sales.includes('import("./' + module + '")'));
+    assert.ok(!sales.includes('from "./' + module + '"'));
+  }
 });
