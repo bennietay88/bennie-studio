@@ -6,7 +6,7 @@ import {homedir} from "node:os";
 import {join} from "node:path";
 import {mkdirSync,readFileSync,writeFileSync,renameSync,copyFileSync,constants} from "node:fs";
 import {randomUUID} from "node:crypto";
-import {stages,channels,deliveryStages,defaultForecast,type OperatingStore} from "../src/lib/localSalesOperating.js";
+import {stages,channels,deliveryStages,defaultForecast,type OperatingStore,type Deal} from "../src/lib/localSalesOperating.js";
 import {malaysiaDate} from "../src/lib/localSalesSprint.js";
 import {loadSprintJournal} from "./localSalesSprint.js";
 const day=z.string().refine(s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"))&&new Date(s+"T00:00:00Z").toISOString().slice(0,10)===s);
@@ -36,8 +36,8 @@ const storeSchema=z.object({version:z.literal(1),revision:z.number().int().nonne
 });
 const initial=():OperatingStore=>({version:1,revision:0,deals:[],forecast:{...defaultForecast},experiments:[]});
 const filename=(dir:string,owner:string)=>join(dir,"sales-operating-"+uuid.parse(owner)+".json");
-export function loadOperating(dir:string,owner:string):OperatingStore{try{return storeSchema.parse(JSON.parse(readFileSync(filename(dir,owner),"utf8")));}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return initial();throw Error("Local sales store unreadable; preserve the file.");}}
-export function saveOperating(dir:string,owner:string,store:unknown):OperatingStore{const value=storeSchema.parse(store);mkdirSync(dir,{recursive:true,mode:0o700});const file=filename(dir,owner),tmp=file+"."+randomUUID();writeFileSync(tmp,JSON.stringify(value,null,2),{mode:0o600,flag:"wx"});renameSync(tmp,file);return value;}
+export function loadOperating(dir:string,owner:string):OperatingStore{try{return storeSchema.parse(JSON.parse(readFileSync(filename(dir,owner),"utf8"))) as OperatingStore;}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return initial();throw Error("Local sales store unreadable; preserve the file.");}}
+export function saveOperating(dir:string,owner:string,store:unknown):OperatingStore{const value=storeSchema.parse(store) as OperatingStore;mkdirSync(dir,{recursive:true,mode:0o700});const file=filename(dir,owner),tmp=file+"."+randomUUID();writeFileSync(tmp,JSON.stringify(value,null,2),{mode:0o600,flag:"wx"});renameSync(tmp,file);return value;}
 const actionSchema=z.discriminatedUnion("kind",[
  z.object({kind:z.literal("deal"),revision:z.number().int().nonnegative(),deal:dealInput}).strict(),
  z.object({kind:z.literal("receipt"),revision:z.number().int().nonnegative(),dealId:uuid,day,amount:money.refine(v=>v>0),reference:z.string().trim().min(1).max(200)}).strict(),
@@ -49,10 +49,10 @@ const actionSchema=z.discriminatedUnion("kind",[
 export function applyOperating(current:OperatingStore,body:unknown,owner:string,now=new Date().toISOString()):OperatingStore{
  const action=actionSchema.parse(body);if(action.revision!==current.revision)throw Error("Records changed; refresh before saving.");
  let next:OperatingStore=structuredClone(current);
- if(action.kind==="restore"){if(action.backup.owner!==owner)throw Error("Backup belongs to another owner.");next=action.backup.store;}
+ if(action.kind==="restore"){if(action.backup.owner!==owner)throw Error("Backup belongs to another owner.");next=action.backup.store as OperatingStore;}
  else if(action.kind==="deal"){
   const d=action.deal,old=next.deals.find(x=>x.id===d.id);if(d.id&&!old)throw Error("Opportunity not found.");
-  const row={...d,id:old?.id||randomUUID(),receipts:old?.receipts||[],createdAt:old?.createdAt||now,updatedAt:now};
+  const row=dealSchema.parse({...d,id:old?.id||randomUUID(),receipts:old?.receipts||[],createdAt:old?.createdAt||now,updatedAt:now}) as Deal;
   next.deals=next.deals.filter(x=>x.id!==row.id).concat(row);
  }else if(action.kind==="receipt"||action.kind==="remove_receipt"){
   const d=next.deals.find(x=>x.id===action.dealId);if(!d)throw Error("Opportunity not found.");
@@ -62,7 +62,7 @@ export function applyOperating(current:OperatingStore,body:unknown,owner:string,
  }else if(action.kind==="forecast")next.forecast=action.forecast;
  else if(action.kind==="experiment"){const x=action.experiment;if(x.id&&!next.experiments.some(e=>e.id===x.id))throw Error("Experiment not found.");const row={...x,id:x.id||randomUUID()};next.experiments=next.experiments.filter(e=>e.id!==row.id).concat(row);}
  next.revision=current.revision+1;
- return storeSchema.parse(next);
+ return storeSchema.parse(next) as OperatingStore;
 }
 export function registerLocalSalesOperating({app,db,authenticate,rateLimit,dir=join(homedir(),".config","bennie-studio")}:{app:Express;db:SupabaseClient;authenticate:RequestHandler;rateLimit:(o:{windowMs:number;max:number;keyPrefix:string})=>RequestHandler;dir?:string}){
  const base="/api/local-workspace/operating";
