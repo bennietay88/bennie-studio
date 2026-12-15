@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 2c39c839b84c490c6011b70bbc540d1a64e3fc51
+          ref: 3712efe44bcb97d9b514297455ce992400e2f148
           persist-credentials: false
       - name: Export tracked release files only
         run: |
@@ -22,10 +22,13 @@ jobs:
           find . -type f \( -name '.env' -o -name '.env.local' -o -name '.env.production' -o -name 'worker.env' -o -name '*.pem' -o -name '*.key' \) -print -delete
           rm -rf .github
           chmod +x 'Start Bennie Outreach.command' 'Start Bennie Outreach.sh'
-          printf '%s\n' '2c39c839b84c490c6011b70bbc540d1a64e3fc51' > RELEASE-COMMIT.txt
+          printf '%s\n' '3712efe44bcb97d9b514297455ce992400e2f148' > RELEASE-COMMIT.txt
           test -f package-lock.json
           test -f scripts/portable-outreach.mjs
           test -f scripts/local-outreach-server.ts
+          test -f server/localOperationsWorker.ts
+          test -f src/components/SuperAdmin/LocalOperationsCenter.tsx
+          test -f src/components/SuperAdmin/LocalReportingTools.tsx
           cd ..
           zip -qr ../Bennie-Outreach.zip Bennie-Outreach
           cd ..
