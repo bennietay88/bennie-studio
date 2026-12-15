@@ -25,6 +25,7 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
  function loadPreference(){try{const p=JSON.parse(readFileSync(configPath,"utf8"));enabled=p.enabled===true;concurrency=p.concurrency===1?1:2;pollSeconds=Math.max(30,Math.min(300,Number(p.pollSeconds)||60));}catch{/* Default paused. */}}
  function persistPreference(){mkdirSync(configDir,{recursive:true,mode:0o700});const temp=configPath+"."+randomUUID();writeFileSync(temp,JSON.stringify({enabled,concurrency,pollSeconds}),{mode:0o600});renameSync(temp,configPath);}
  let timer:ReturnType<typeof setTimeout>|undefined;
+ let urgentTimer:ReturnType<typeof setTimeout>|undefined,urgentRunning=false;
  const sleep=()=>{if(!closed)timer=setTimeout(()=>void cycle(),pollSeconds*1000);};
  async function processOne(){
   const job=await claimAsyncJob(db,undefined,owner+"-"+randomUUID(),"local_only");
@@ -63,6 +64,25 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
   }finally{clearInterval(heartbeat);active--;lastRun=new Date().toISOString();}
   return true;
  }
+ async function customerPrecompute(){
+  if(closed||urgentRunning)return;
+  urgentRunning=true;
+  try{
+   if(!enabled||active>=concurrency||freemem()/totalmem()<0.18)return;
+   const {error:heartbeatError}=await db.rpc("local_customer_precompute_heartbeat",{p_worker:owner});
+   if(heartbeatError)return;
+   const {data,error}=await db.rpc("reserve_local_customer_precompute",{p_worker:owner});
+   if(error||!Array.isArray(data)||!data.length)return;
+   const candidate=data[0];
+   active++;
+   const started=Date.now();
+   try{
+    const report=await audit.runWebsiteAudit({url:candidate.website_url,businessName:candidate.business_name,industry:candidate.industry,leadId:null,leadEmail:null,requestId:candidate.job_id});
+    if(Date.now()-started<30000)await db.rpc("store_local_customer_precompute",{p_job_id:candidate.job_id,p_worker:owner,p_report:report});
+   }finally{active--;}
+  }catch{/* Hosted job always remains queued and available. */}
+  finally{urgentRunning=false;if(!closed)urgentTimer=setTimeout(()=>void customerPrecompute(),5000);}
+ }
  let cycling=false,lastPreparation=0;
  async function cycle(){
   if(cycling||closed)return;
@@ -72,12 +92,12 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
    if(!enabled||freemem()/totalmem()<0.12)return;
    if(Date.now()-lastPreparation>300000){const {error}=await db.rpc("recover_expired_local_audits");if(error)throw Error("LOCAL_RECOVERY_MIGRATION_REQUIRED");await queueProspectAssets(db,appUrl,new Date(),10);lastPreparation=Date.now();}
    // Only v2 fenced audit attempts are eligible for automatic lease recovery. Design and old attempts require review.
-   const outcomes=await Promise.allSettled(Array.from({length:concurrency},()=>processOne()));
+   const outcomes=await Promise.allSettled(Array.from({length:Math.max(0,concurrency-active)},()=>processOne()));
    if(outcomes.some(r=>r.status==="rejected"))lastError="LOCAL_JOB_STATE_UNAVAILABLE";
   }catch{lastError="LOCAL_QUEUE_UNAVAILABLE";}finally{const cpu=process.cpuUsage(cycleCpu);localCpuMs+=Math.round((cpu.user+cpu.system)/1000);cycling=false;sleep();}
  }
  return {
-  start(){closed=false;loadPreference();sleep();},close(){closed=true;enabled=false;if(timer)clearTimeout(timer);},
+  start(){closed=false;loadPreference();sleep();urgentTimer=setTimeout(()=>void customerPrecompute(),1000);},close(){closed=true;enabled=false;if(timer)clearTimeout(timer);if(urgentTimer)clearTimeout(urgentTimer);},
   async configure(input:{action:"enable"|"pause"|"resume"|"return_online";concurrency?:number;pollSeconds?:number}){
    if(input.concurrency!==undefined)concurrency=Math.max(1,Math.min(2,input.concurrency));
    if(input.pollSeconds!==undefined)pollSeconds=Math.max(30,Math.min(300,input.pollSeconds));
