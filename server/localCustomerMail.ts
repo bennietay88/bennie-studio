@@ -65,7 +65,7 @@ export function registerLocalCustomerMail({app,db,authenticate,rateLimit,provide
    const review=input.kind==="review"?await reviewPreview(lead):null;
    if(input.kind==="review"&&(!review||review.previewHash!==input.previewHash))throw Error("REVIEW_PREVIEW_CHANGED");
    const subject=input.kind==="reply"?input.subject:review!.subject,text=input.kind==="reply"?input.text:review!.text;
-   const key=review?"customer-request-review:"+review.jobId:"customer-request-reply:"+lead.id+":"+input.requestId;
+   const key=review?"customer-request-review:"+review.jobId+":"+input.requestId:"customer-request-reply:"+lead.id+":"+input.requestId;
    const id=salesRecordId(key);
    // Both retries of an identical request and simultaneous repair attempts
    // encounter the same durable row. No automatic retries of uncertain outcomes.
@@ -87,14 +87,16 @@ export function registerLocalCustomerMail({app,db,authenticate,rateLimit,provide
    if(finishError||finished!==true)throw Error("CUSTOMER_MAIL_RECONCILIATION_REQUIRED");
    return res.json({status:"accepted",id,providerId:receipt.id});
   }catch(e){
+   const rejected=publicError(e)==="CUSTOMER_MAIL_PROVIDER_REJECTED"&&!receiptId;
+   const uncertain=attempted&&!rejected;
    if(reservedId){
     // After provider invocation, even an error could mean a message was accepted.
     // Leave a durable sending lock; never retry automatically.
     const {data:existing}=await db.from("sales_messages").select("delivery_state,provider_message_id").eq("id",reservedId).maybeSingle();
     const state=existing?.delivery_state;
-    await db.from("sales_messages").update({status:attempted?"sending":"failed",delivery_state:["delivery_confirmed","bounced","complained","rejected","failed"].includes(state)?state:attempted?"uncertain":"failed",error:publicError(e),...(receiptId?{provider_message_id:receiptId}:{}),updated_at:new Date().toISOString()}).eq("id",reservedId).eq("status","sending");
+    await db.from("sales_messages").update({status:uncertain?"sending":"failed",delivery_state:["delivery_confirmed","bounced","complained","rejected","failed"].includes(state)?state:uncertain?"uncertain":"failed",error:publicError(e),...(receiptId?{provider_message_id:receiptId}:{}),updated_at:new Date().toISOString()}).eq("id",reservedId).eq("status","sending");
    }
-   return res.status(409).json({error:attempted?"Email outcome needs verification. Check history and reconcile the provider receipt before any new send.":publicError(e),...(receiptId?{providerId:receiptId}:{})});
+   return res.status(409).json({error:uncertain?"Email outcome needs verification. Check history and reconcile the provider receipt before any new send.":rejected?"CUSTOMER_MAIL_PROVIDER_REJECTED":publicError(e),...(receiptId?{providerId:receiptId}:{})});
   }
  });
  app.post(base+"/reconcile",authenticate,rateLimit({windowMs:60000,max:5,keyPrefix:"local-customer-mail-reconcile"}),async(req,res)=>{
