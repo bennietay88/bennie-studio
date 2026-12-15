@@ -101,6 +101,14 @@
       ]
     },
     {
+      "source": "/preview/my-website",
+      "headers": [
+        {"key": "Cache-Control", "value": "private, no-store"},
+        {"key": "X-Robots-Tag", "value": "noindex, nofollow"},
+        {"key": "Referrer-Policy", "value": "no-referrer"}
+      ]
+    },
+    {
       "source": "/review/:code",
       "headers": [
         {
@@ -132,7 +140,7 @@
       "continue": true
     },
     {
-      "src": "^/preview/(?:template|prospect)(?:/.*)?$",
+      "src": "^/preview/(?:template|prospect|my-website)(?:/.*)?$",
       "headers": {
         "X-Robots-Tag": "noindex, nofollow"
       },
