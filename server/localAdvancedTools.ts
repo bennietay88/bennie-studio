@@ -24,7 +24,7 @@ export function createLocalAdvancedTools(db:SupabaseClient){
   if(!response.ok)throw Error("LOCAL_MODEL_UNAVAILABLE");
   const data=await response.json();
   if(!Array.isArray(data.models))throw Error("LOCAL_MODEL_UNAVAILABLE");
-  return data.models.map((m:any)=>String(m.name||"")).filter((m:string)=>/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$/.test(m)).slice(0,50);
+  return data.models.filter((m:any)=>Number(m.size)>0&&!m.remote_host&&!m.remote_model&&!/(?:^|[-:])cloud(?:$|[-:])/i.test(String(m.name||""))).map((m:any)=>String(m.name||"")).filter((m:string)=>/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$/.test(m)).slice(0,50);
  }
  async function draft(input:z.infer<typeof LocalDraftInput>){
   requireLocal();if(draftBusy)throw Error("LOCAL_DRAFT_BUSY");if(freemem()/totalmem()<0.12)throw Error("LOW_MEMORY");
