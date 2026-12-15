@@ -8,6 +8,7 @@ import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Input } from "../ui/input";
 import { toast } from "sonner";
+import { LeadEnquiryDetail } from "./LeadEnquiryDetail";
 
 type AdminLead = {
   id: string;
@@ -28,6 +29,7 @@ type AdminLead = {
   isReviewRequest: boolean;
   reviewDelivery: string;
   firstResponseAt: string;
+  directReplyEligible: boolean;
 };
 
 const LEAD_STATUSES = ["new", "contacted", "qualified", "meeting", "proposal", "won", "lost"] as const;
@@ -51,10 +53,12 @@ const mapLead = (lead: any): AdminLead => ({
   isReviewRequest: lead.raw_fields?.leadType==="website_audit" || String(lead.source_page||lead.raw_fields?.sourcePage||"").includes("website-audit"),
   reviewDelivery: String(lead.raw_fields?.auditDeliveryStatus||"unknown"),
   firstResponseAt: lead.first_response_at || "",
+  directReplyEligible: lead.source_platform==="bennie_studio" && ((lead.raw_fields?.leadType==="website_audit" && String(lead.source_page||"").split("?")[0]==="/website-audit") || (lead.raw_fields?.leadType==="free_website_preview" && String(lead.source_page||"").split("?")[0]==="/generate-preview")),
 });
 
 export function AdminLeadInbox() {
   const [leads, setLeads] = useState<AdminLead[]>([]);
+  const [selectedLeadId, setSelectedLeadId] = useState<string|null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState(() => ["overdue","reviews"].includes(new URLSearchParams(window.location.search).get("filter")||"") ? new URLSearchParams(window.location.search).get("filter")! : "all");
@@ -209,6 +213,7 @@ export function AdminLeadInbox() {
     }
   };
 
+  const selectedLead = leads.find(lead=>lead.id===selectedLeadId);
   const newCount = leads.filter((lead) => lead.status === "new").length;
   const overdueCount = leads.filter((lead) => lead.nextFollowUpAt && new Date(lead.nextFollowUpAt) < new Date() && !["won", "lost"].includes(lead.status)).length;
 
@@ -273,12 +278,13 @@ export function AdminLeadInbox() {
                       {lead.nextFollowUpAt && <p className="mt-1 text-xs text-slate-600">Follow-up due: <time dateTime={lead.nextFollowUpAt}>{new Date(lead.nextFollowUpAt).toLocaleString()}</time></p>}
                     </div>
                     <div className="min-w-0">
-                      <p className="line-clamp-2 text-sm font-medium leading-6 text-slate-600 dark:text-slate-300">{lead.message || "No message supplied."}</p>
+                      <p className="line-clamp-2 break-words text-sm font-medium leading-6 text-slate-600 dark:text-slate-300">{lead.message || "No message supplied."}</p>
+                      <Button type="button" variant="link" className="h-auto px-0 py-1 text-indigo-600" onClick={()=>setSelectedLeadId(lead.id)}>View full enquiry</Button>
                       {lead.websiteUrl && <a href={lead.websiteUrl.startsWith("http") ? lead.websiteUrl : `https://${lead.websiteUrl}`} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:underline">View website <ExternalLink className="h-3 w-3" /></a>}
                     </div>
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                      {lead.email && <a onClick={() => logContact(lead, "email")} aria-label={`Email ${lead.name}`} href={`mailto:${lead.email}`} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:border-indigo-200 hover:text-indigo-600"><Mail className="h-4 w-4" /></a>}
+                      {lead.email && <Button type="button" variant="outline" onClick={()=>setSelectedLeadId(lead.id)} aria-label={`Reply to ${lead.name}`} className="rounded-xl"><Mail className="mr-1 h-4 w-4"/> Reply</Button>}
                       {lead.phone && <a onClick={() => logContact(lead, "phone")} aria-label={`Call ${lead.name}`} href={`tel:${lead.phone}`} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:border-indigo-200 hover:text-indigo-600"><Phone className="h-4 w-4" /></a>}
                       {whatsapp && <a onClick={() => logContact(lead, "whatsapp")} aria-label={`WhatsApp ${lead.name}`} href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:border-emerald-200 hover:text-emerald-600"><MessageSquare className="h-4 w-4" /></a>}
                       <Button type="button" size="icon" variant="outline" disabled={deletingLeadId === lead.id} onClick={() => void deleteLead(lead)} className="h-10 w-10 rounded-xl border-rose-200 text-rose-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700" aria-label={`Delete enquiry from ${lead.name}`} title="Delete enquiry">{deletingLeadId === lead.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}</Button>
@@ -306,6 +312,7 @@ export function AdminLeadInbox() {
           )}
         </CardContent>
       </Card>
+      {selectedLead && <LeadEnquiryDetail key={selectedLead.id} lead={selectedLead} onClose={()=>setSelectedLeadId(null)} onAccepted={()=>void fetchLeads()}/>}
     </div>
   );
 }
