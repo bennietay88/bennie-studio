@@ -66,3 +66,12 @@ test("sales commitment cards link to full enquiries instead of completing unreso
  assert.match(api,/registerAdminLeadReadRoutes\(\{/);
  assert.match(queue,/task.task_type!=="review_request_delivery"/);
 });
+
+test("task manager filters the full server-side queue and protects review delivery",()=>{
+ const manager=root("src/components/SuperAdmin/SalesTaskManager.tsx"),tasks=root("server/salesTaskRoutes.ts");
+ assert.match(revenue,/\/api\/admin\/revenue-health\/tasks/);
+ assert.match(revenue,/range\(offset,offset\+pageSize-1\)/);
+ assert.match(manager,/Search title or notes/);assert.match(manager,/Complete task/);assert.match(manager,/Dismiss task/);assert.match(manager,/Reopen task/);
+ assert.match(tasks,/body.expectedUpdatedAt/);assert.match(tasks,/taskBefore.task_type==="review_request_delivery"/);
+ assert.match(tasks,/syncProspectNextFollowUp/);
+});

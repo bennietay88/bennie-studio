@@ -8,6 +8,7 @@ import { getOutreachObservation } from "../../lib/salesAutomation";
 import { EMAIL_TEMPLATES } from "./EmailTemplateHub";
 import { ProspectEmailTemplateEditor } from "./ProspectEmailTemplateEditor";
 import { OutreachCompletionWorkbench } from "./OutreachCompletionWorkbench";
+import { SalesTaskManager } from "./SalesTaskManager";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
@@ -48,6 +49,9 @@ const api = async (path: string, options: RequestInit = {}) => {
 
 export function SalesAutomation() {
   const navigate = useNavigate();
+  const [activeTab,setActiveTab]=React.useState(()=>{const tab=new URLSearchParams(window.location.search).get("tab");return tab&&["today","control","templates","queue","calls","tasks","insights","completion"].includes(tab)?tab:"today";});
+  const [taskFocus,setTaskFocus]=React.useState("");
+  const [openTaskCount,setOpenTaskCount]=React.useState<number|null>(null);
   const [sequences, setSequences] = React.useState<OutreachSequence[]>([]);
   const [messages, setMessages] = React.useState<SalesMessage[]>([]);
   const [bookings, setBookings] = React.useState<SalesCallBooking[]>([]);
@@ -69,7 +73,7 @@ export function SalesAutomation() {
       supabase.from("outreach_sequences").select("*").neq("status", "archived").order("created_at"),
       supabase.from("sales_messages").select("*").order("created_at", { ascending: false }).limit(150),
       supabase.from("sales_call_bookings").select("*").order("start_at", { ascending: true }).limit(100),
-      supabase.from("sales_tasks").select("*").order("due_at", { ascending: true, nullsFirst: false }).limit(100),
+      supabase.from("sales_tasks").select("*",{count:"exact"}).eq("status","open").order("due_at", { ascending: true, nullsFirst: false }).limit(100),
       supabase.from("leads").select("id,name,email,raw_fields,message,status").order("created_at", { ascending: false }).limit(150),
       supabase.from("prospects").select("id,name,contact_email,industry,location,notes,outreach_status,outreach_exhausted_at").is("outreach_exhausted_at", null).order("created_at", { ascending: false }).limit(150),
       supabase.from("proposal_events").select("*").order("created_at", { ascending: false }).limit(200),
@@ -81,6 +85,7 @@ export function SalesAutomation() {
     setMessages((messageResult.data || []) as SalesMessage[]);
     setBookings((bookingResult.data || []) as SalesCallBooking[]);
     setTasks(taskResult.data || []);
+    setOpenTaskCount(taskResult.error?null:taskResult.count??0);
     setReviewQueueError(Boolean(reviewResult.error));
     setReviewQueue(reviewResult.error?null:{items:reviewResult.data||[],total:reviewResult.count??0});
     setEvents(eventResult.data || []);
@@ -217,7 +222,8 @@ export function SalesAutomation() {
       <details className="mt-3 text-sm text-slate-700"><summary className="cursor-pointer font-semibold">Task details</summary><p className="mt-2 whitespace-pre-wrap break-words">{task.notes||"No task notes recorded."}</p><p className="mt-2 text-xs">Status: {task.status||"open"} · Type: {String(task.task_type||"task").replaceAll("_"," ")}</p>{review&&<p className="mt-2 text-xs font-semibold">Open the linked enquiry to inspect the review and email history. This task is resolved by recorded report submission, not by manually marking it done.</p>}</details>
       <div className="mt-3 flex flex-wrap gap-2">
         {path?<Button type="button" size="sm" variant="outline" onClick={()=>navigate(path)}>{review?"Open review request":task.lead_id?"Open enquiry":"Open prospect"} <ArrowRight className="ml-1 h-4 w-4"/></Button>:<span className="text-xs text-slate-500">No CRM record linked to this task.</span>}
-        {!review&&<Button type="button" size="sm" variant="outline" onClick={()=>void completeTask(task.id)}><Check className="mr-1 h-4 w-4"/> Done</Button>}
+        <Button type="button" size="sm" variant="outline" onClick={()=>{setTaskFocus(task.id);setActiveTab("tasks");}}>Manage task</Button>
+        {!review&&<Button type="button" size="sm" variant="outline" onClick={()=>{if(window.confirm("Confirm this task is completed? No email is sent."))void completeTask(task.id);}}><Check className="mr-1 h-4 w-4"/> Done</Button>}
         {!isOverdue&&task.metadata?.nextAction==="prepare_preview"&&String(task.metadata?.previewPath||"").startsWith("/generate-preview?")&&<Button type="button" variant="outline" onClick={()=>window.open(task.metadata.previewPath,"_blank","noopener,noreferrer")}>Prepare preview</Button>}
       </div>
     </div>;
@@ -254,11 +260,11 @@ export function SalesAutomation() {
         <Metric icon={ShieldCheck} label="Awaiting approval" value={drafts.length} note="Nothing sends before review" />
         <Metric icon={MessageSquareReply} label="Replies" value={replies.length} note={replies.length ? "Recorded engagement" : "Not enough data yet"} />
         <Metric icon={CalendarCheck} label="Upcoming calls" value={upcomingCalls.length} note="Confirmed bookings" />
-        <Metric icon={Clock3} label="Open actions" value={openTasks.length} note="Real follow-ups and preparation" />
+        <div className="space-y-2"><Metric icon={Clock3} label="Open actions" value={openTaskCount??openTasks.length} note={openTaskCount===null?"Preview count only":"All open CRM tasks"} /><Button type="button" variant="outline" className="w-full" onClick={()=>{setTaskFocus("");setActiveTab("tasks");}}>Manage all tasks</Button></div>
       </div>
 
-      <Tabs defaultValue={new URLSearchParams(window.location.search).get("tab") === "completion" ? "completion" : new URLSearchParams(window.location.search).get("tab") === "templates" ? "templates" : "today"}>
-        <TabsList className="h-auto flex-wrap rounded-2xl bg-slate-100 p-1"><TabsTrigger value="today" className="rounded-xl">Today {todayActionCount > 0 && <Badge className="ml-2 border-none bg-indigo-600 text-white">{todayActionCount}</Badge>}</TabsTrigger><TabsTrigger value="control" className="rounded-xl">Sequences</TabsTrigger><TabsTrigger value="templates" className="rounded-xl">Email templates</TabsTrigger><TabsTrigger value="queue" className="rounded-xl">Approval queue</TabsTrigger><TabsTrigger value="calls" className="rounded-xl">Calls & follow-ups</TabsTrigger><TabsTrigger value="insights" className="rounded-xl">Sales learning</TabsTrigger><TabsTrigger value="completion" className="rounded-xl">Outreach intelligence</TabsTrigger></TabsList>
+      <Tabs value={activeTab} onValueChange={value=>setActiveTab(String(value))}>
+        <TabsList className="h-auto flex-wrap rounded-2xl bg-slate-100 p-1"><TabsTrigger value="today" className="rounded-xl">Today {todayActionCount > 0 && <Badge className="ml-2 border-none bg-indigo-600 text-white">{todayActionCount}</Badge>}</TabsTrigger><TabsTrigger value="control" className="rounded-xl">Sequences</TabsTrigger><TabsTrigger value="templates" className="rounded-xl">Email templates</TabsTrigger><TabsTrigger value="queue" className="rounded-xl">Approval queue</TabsTrigger><TabsTrigger value="calls" className="rounded-xl">Calls & follow-ups</TabsTrigger><TabsTrigger value="tasks" className="rounded-xl">Task manager</TabsTrigger><TabsTrigger value="insights" className="rounded-xl">Sales learning</TabsTrigger><TabsTrigger value="completion" className="rounded-xl">Outreach intelligence</TabsTrigger></TabsList>
 
         <TabsContent value="today" className="mt-6 space-y-6">
           <div className="rounded-3xl bg-slate-950 p-6 text-white sm:p-8">
@@ -301,6 +307,8 @@ export function SalesAutomation() {
           <Card className="rounded-3xl border-slate-200"><CardHeader><CardTitle>Confirmed calls</CardTitle></CardHeader><CardContent className="space-y-3">{bookings.length === 0 ? <p className="py-12 text-center text-sm font-semibold text-slate-500">No confirmed calls yet.</p> : bookings.map((booking) => <div key={booking.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="font-black text-slate-950">{booking.business_name}</p><p className="mt-1 text-sm font-semibold text-slate-500">{booking.name} · {booking.email}</p><p className="mt-2 text-xs font-black text-indigo-600">{new Date(booking.start_at).toLocaleString()} · {booking.timezone}</p></div><Select value={booking.status} onValueChange={(value) => void updateBooking(booking, value)}><SelectTrigger className="w-36 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{["booked","completed","no_show","cancelled"].map((status) => <SelectItem key={status} value={status}>{status.replace("_", " ")}</SelectItem>)}</SelectContent></Select></div><div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700"><strong>Pre-call brief:</strong> {booking.industry || "Industry not provided"} in {booking.market || "market not provided"}. {booking.goals || "No goal notes yet."} {booking.website_url && <a className="ml-1 font-bold text-indigo-600" href={booking.website_url} target="_blank" rel="noreferrer">Open website</a>}</div><div className="mt-4 grid gap-3"><Textarea value={booking.outcome || ""} onChange={(event) => setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, outcome: event.target.value } : item))} placeholder="Call outcome: what the prospect said, decided, or objected to" className="min-h-20 rounded-xl" /><div className="flex flex-col gap-2 sm:flex-row"><Input value={booking.next_action || ""} onChange={(event) => setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, next_action: event.target.value } : item))} placeholder="One concrete next action" className="rounded-xl" /><Button variant="outline" onClick={() => void saveCallOutcome(booking)} className="rounded-xl">Save</Button>{booking.lead_id && <Button onClick={() => { sessionStorage.setItem("bts_proposal_lead_id", booking.lead_id || ""); navigate("/admin/proposals_deals"); }} className="rounded-xl bg-slate-950 text-white">Create proposal</Button>}</div></div></div>)}</CardContent></Card>
           <Card className="rounded-3xl border-slate-200"><CardHeader><CardTitle>Actions due</CardTitle></CardHeader><CardContent className="space-y-3">{openTasks.length===0?<p className="py-12 text-center text-sm font-semibold text-slate-500">No sales actions are due.</p>:openTasks.map(task=>renderTask(task))}</CardContent></Card>
         </TabsContent>
+
+        <TabsContent value="tasks" className="mt-6">{activeTab==="tasks"&&<SalesTaskManager key={taskFocus} focusedId={taskFocus} onUpdated={()=>void load()}/>}</TabsContent>
 
         <TabsContent value="completion" className="mt-6"><OutreachCompletionWorkbench /></TabsContent>
 
