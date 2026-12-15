@@ -1,0 +1,50 @@
+name: Local-only sales sprint verification
+on:
+  push:
+    branches: [local-sales-sprint-90-days]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-sales-sprint-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  local-build:
+    if: github.ref == 'refs/heads/local-sales-sprint-90-days'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: TypeScript check
+        run: npm run lint
+      - name: Local sprint and workspace regressions
+        run: node --import tsx --test tests/local-sales-sprint.test.ts tests/local-sales-operating.test.ts tests/local-outreach-workspace.test.ts tests/local-customer-mail.test.ts tests/sales-task-routes.test.ts
+      - name: Build local-only frontend with fixture public configuration
+        run: env LOCAL_WORKER_PROJECT_REF=aaaaaaaaaaaaaaaaaaaa VITE_SUPABASE_URL=https://aaaaaaaaaaaaaaaaaaaa.supabase.co VITE_SUPABASE_ANON_KEY=sb_publishable_fixture node node_modules/vite/bin/vite.js build --config vite.local-outreach.config.ts
+      - name: Package verified local source only
+        run: |
+          set -euo pipefail
+          mkdir -p package/Bennie-Studio-Local
+          git archive HEAD | tar -xf - -C package/Bennie-Studio-Local
+          cd package/Bennie-Studio-Local
+          find . -type f \( -name '.env' -o -name '.env.*' -o -name 'worker.env' -o -name '*.pem' -o -name '*.key' -o -name '*.dump' -o -name '*.p12' \) -delete
+          rm -rf .github
+          chmod +x 'Start Bennie Outreach.command' 'Start Bennie Outreach.sh' 'Configure Login Startup.command' 'Install Local Browser.command' 'Backup Database.command'
+          git -C ../.. rev-parse HEAD > RELEASE-COMMIT.txt
+          cd ..
+          zip -qr ../Bennie-Studio-Local-Sales-Sprint.zip Bennie-Studio-Local
+          cd ..
+          unzip -tq Bennie-Studio-Local-Sales-Sprint.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bennie-Studio-Local-Sales-Sprint
+          path: Bennie-Studio-Local-Sales-Sprint.zip
+          if-no-files-found: error
+          retention-days: 14
