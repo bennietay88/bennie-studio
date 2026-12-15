@@ -26,7 +26,7 @@ const navGroups=[
  {label:"Workspace",items:[{to:"/admin/local_home",label:"90-day sales sprint",icon:LayoutDashboard},{to:"/admin/local_command",label:"Command center",icon:Monitor}]},
  {label:"Customers",items:[{to:"/admin/local_customers",label:"Forms & review requests",icon:ClipboardCheck},{to:"/admin/local_inbox",label:"Prospect replies",icon:Inbox}]},
  {label:"Prospects",items:[{to:"/admin/prospect_explorer",label:"Prospects & imports",icon:Users},{to:"/admin/outreach_lab",label:"Compose outreach",icon:Mail},{to:"/admin/local_advanced",label:"Research & tools",icon:Search}]},
- {label:"Sales",items:[{to:"/admin/overdue_followups",label:"Follow-up tasks",icon:CalendarClock},{to:"/admin/local_reports",label:"Proposals & reports",icon:FileText}]},
+ {label:"Sales",items:[{to:"/admin/overdue_followups",label:"Task manager",icon:CalendarClock},{to:"/admin/local_reports",label:"Proposals & reports",icon:FileText}]},
  {label:"Performance",items:[{to:"/admin/local_performance",label:"Campaign performance",icon:BarChart3}]},
  {label:"System",items:[{to:"/admin/local_operations",label:"Local processing",icon:Monitor},{to:"/admin/local_automation",label:"Campaign automation",icon:Workflow},{to:"/admin/email_templates",label:"Email templates",icon:FileText},{to:"/admin/local_history",label:"Delivery history",icon:History},{to:"/admin/local_queue",label:"Execution queue",icon:Settings}]}
 ];

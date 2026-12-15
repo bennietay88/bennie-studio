@@ -85,8 +85,8 @@ export function registerLocalSprintTasks({app,db,authenticate,rateLimit}:{app:Ex
         const rows=data||[];
         const leadIds=[...new Set(rows.map((t:any)=>t.lead_id).filter(Boolean))],prospectIds=[...new Set(rows.map((t:any)=>t.prospect_id).filter(Boolean))];
         const [leads,prospects]=await Promise.all([
-          leadIds.length?supabaseAdmin.from("leads").select("id,name,email,status").in("id",leadIds):Promise.resolve({data:[],error:null}),
-          prospectIds.length?supabaseAdmin.from("prospects").select("id,name,contact_email,outreach_status").in("id",prospectIds):Promise.resolve({data:[],error:null}),
+          leadIds.length?db.from("leads").select("id,name,email,status").in("id",leadIds):Promise.resolve({data:[],error:null}),
+          prospectIds.length?db.from("prospects").select("id,name,contact_email,outreach_status").in("id",prospectIds):Promise.resolve({data:[],error:null}),
         ]);
         if(leads.error||prospects.error)throw leads.error||prospects.error;
         const lm=new Map((leads.data||[]).map((r:any)=>[r.id,r])),pm=new Map((prospects.data||[]).map((r:any)=>[r.id,r]));
