@@ -1,4 +1,5 @@
 import { choosePrimaryWebsite } from "../lib/primaryWebsite";
+import { lazy } from "../lib/lazyRoute";
 import { createDashboardRefresh } from "../lib/dashboardRefresh";
 import React from "react";
 import { useNavigate } from "react-router-dom";
@@ -43,8 +44,6 @@ import {
 } from "./ui/card";
 import { cn } from "../lib/utils";
 import { LegalDisclaimer } from "./LegalDisclaimer";
-import { findPlan } from "../constants/plans";
-import { getLocalSeoLimits } from "../constants/localSeoEngine";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { toast } from "sonner";
 import type { MonthlyWebsiteResult, WebsiteImprovement } from "../types";
@@ -73,18 +72,16 @@ import {
   WHATSAPP_FOLLOW_UP_CRM,
 } from "../constants/managedGrowthModules";
 
+const MonthlyCheckinForm = lazy(() => import("./CustomerOutcomes").then(module => ({default: module.MonthlyCheckinForm})));
+
+function DeferredMonthlyCheckin({businessId}: {businessId: string}) {
+  const [opened,setOpened]=React.useState(false);
+  return <details className="rounded-xl border bg-white p-4 text-slate-900" onToggle={event=>{if(event.currentTarget.open)setOpened(true);}}><summary className="cursor-pointer font-semibold">Monthly business check-in</summary>{opened && <React.Suspense fallback={<p role="status" className="mt-3 text-sm">Loading check-in…</p>}><MonthlyCheckinForm businessId={businessId}/></React.Suspense>}</details>;
+}
+
 const AIPerformanceAnalytics = React.lazy(() => import("./AIPerformanceAnalytics").then((module) => ({ default: module.AIPerformanceAnalytics })));
 const AIDataAnalyst = React.lazy(() => import("./AIDataAnalyst").then((module) => ({ default: module.AIDataAnalyst })));
 const DashboardOverviewAreaChart = React.lazy(() => import("./DashboardOverviewAreaChart").then((module) => ({ default: module.DashboardOverviewAreaChart })));
-
-const MonthlyCheckin = React.lazy(() => import("./CustomerOutcomes").then(m => ({default:m.MonthlyCheckin})));
-function DeferredMonthlyCheckin({businessId}:{businessId:string}){
-  const [opened,setOpened]=React.useState(false);
-  return <details className="rounded-xl border bg-white p-4 text-slate-900" onToggle={e=>{if(e.currentTarget.open)setOpened(true);}}>
-    <summary className="cursor-pointer font-semibold">Monthly business check-in</summary>
-    {opened&&<React.Suspense fallback={<p className="mt-3 text-sm" role="status">Loading check-in…</p>}><MonthlyCheckin businessId={businessId} embedded/></React.Suspense>}
-  </details>;
-}
 
 function DeferredAreaChart({ data }: { data: Array<Record<string, unknown>> }) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -240,11 +237,12 @@ export default function DashboardOverview() {
   };
 
   React.useEffect(() => {
+    if (!isDevelopmentMode) return;
     const checkMobile = () => setIsMobile(window.innerWidth < 640);
     checkMobile();
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
-  }, []);
+  }, [isDevelopmentMode]);
 
   React.useEffect(() => {
     if (!profile?.businessId) {
@@ -592,38 +590,16 @@ export default function DashboardOverview() {
   const activeProject = projects[0];
   const latestApproval = approvals.find(item => item.status === "pending") || approvals[0];
   const openUpdateRequests = updateRequests.filter((request) => !["completed", "declined", "cancelled"].includes(String(request.status || "")));
-  const currentPlan = findPlan(undefined, business?.plan || "starter");
-  const limits = getLocalSeoLimits(business?.plan || "starter", currentPlan.maxPages, currentPlan);
   const completedWebsiteImprovements = updateRequests.filter((request) => {
     const samePeriod = request.allowance_period === new Date().toISOString().slice(0, 7);
     return samePeriod && String(request.status || "") === "completed";
   });
-  const completedUpdateRequestsThisMonth = updateRequests.filter((request) => {
-    const samePeriod = request.allowance_period === new Date().toISOString().slice(0, 7);
-    return samePeriod && !["declined", "cancelled"].includes(String(request.status || ""));
-  }).length;
-  const numericMonthlyAllowance = Math.max(0, Number(currentPlan.monthlyUpdateLimit ?? 1));
-  const remainingUpdateAllowance = Math.max(0, numericMonthlyAllowance - completedUpdateRequestsThisMonth);
   const paymentComplete =
     business?.subscription_status === "active" ||
     (business?.subscription_status === "trialing" && business?.stripe_subscription_id);
   const websitePublished = website?.status === "published" || website?.status === "live";
   const websiteApproved = latestApproval?.status === "approved" || website?.seo?.workflowStatus === "ready_to_launch" || websitePublished;
   const domainConnected = Boolean((business as any)?.custom_domain && (business as any)?.custom_domain_status === "connected");
-  const portalTimeline = [
-    ["Payment confirmed", paymentComplete],
-    ["Onboarding started", Boolean(business?.onboarding_steps && Object.keys(business.onboarding_steps || {}).length)],
-    ["Onboarding completed", Boolean(business?.onboarding_completed || business?.onboarding_steps?.step4?.completed)],
-    ["Content received", Boolean(website?.pages?.length || business?.onboarding_steps?.contentReceived)],
-    ["Draft in preparation", Boolean(activeProject && ["ready_for_build", "in_production", "development", "design"].includes(activeProject.status))],
-    ["Draft ready", Boolean(website?.id)],
-    ["Customer review", Boolean(latestApproval && latestApproval.status === "pending")],
-    ["Revisions", Boolean(activeProject && ["changes_requested", "final_revisions", "revisions"].includes(activeProject.status))],
-    ["Approval", websiteApproved],
-    ["Domain connection", domainConnected],
-    ["Published", websitePublished],
-    ["Ongoing support", websitePublished && remainingUpdateAllowance >= 0],
-  ];
   const nextAction = (() => {
     if (!isCustomerAdmin && latestApproval?.status === "pending") return { title: "Review your website draft", owner: "Customer", due: "Awaiting review", href: "/dashboard/approvals" };
     if (!isCustomerAdmin && openUpdateRequests.some(request => request.status === "waiting_for_customer")) return { title: "Review updates awaiting your response", owner: "Customer", due: "Response required", href: "/dashboard/update-requests" };
@@ -638,7 +614,7 @@ export default function DashboardOverview() {
     if (!websitePublished) return { title: "Approve your website for publication", owner: "Customer", due: "Before launch", href: "/dashboard/approvals" };
     return { title: "Use your support and update allowance", owner: "Shared", due: verifiedRemainingAllowance === null ? "Allowance unavailable — open requests to verify" : `${verifiedRemainingAllowance} request(s) remaining`, href: "/dashboard/update-requests" };
   })();
-  const growthOpportunities = WEBSITE_GROWTH_OPPORTUNITIES.map((item) => {
+  const growthOpportunities = isDevelopmentMode ? WEBSITE_GROWTH_OPPORTUNITIES.map((item) => {
     if (item.id === "seo") {
       return {
         ...item,
@@ -656,8 +632,8 @@ export default function DashboardOverview() {
       };
     }
     return item;
-  });
-  const enquiryActions = conversionInsights?.actions?.length
+  }) : [];
+  const enquiryActions = !isDevelopmentMode ? [] : conversionInsights?.actions?.length
     ? conversionInsights.actions
     : ENQUIRY_PATH_TRACKER.sampleActions.map((action) => ({
         ...action,
@@ -769,6 +745,8 @@ export default function DashboardOverview() {
   };
 
   const generatedOffer = React.useMemo(() => {
+    // The legacy development workspace is not mounted in production.
+    if (!isDevelopmentMode) return {headline:"",cta:"",packageCopy:"",faq:"",whatsappScript:""};
     const service = offerDraft.mainService || "your service";
     const audience = offerDraft.targetCustomer || "your ideal customers";
     const price = offerDraft.priceRange ? ` from ${offerDraft.priceRange}` : "";
@@ -781,18 +759,18 @@ export default function DashboardOverview() {
       faq: `Is this right for me? This is best if you need ${service} and want ${reassurance}.`,
       whatsappScript: `Hi, I found your website and I’m interested in ${service}. Can I get more details?`,
     };
-  }, [offerDraft]);
-  const activeCompetitors = competitorUrls.filter((url) => url.trim().length > 0);
+  }, [offerDraft, isDevelopmentMode]);
+  const activeCompetitors = isDevelopmentMode ? competitorUrls.filter((url) => url.trim().length > 0) : [];
   const activeTrustProof = trustInputs.length;
-  const reviewLines = reviewImportText
+  const reviewLines = isDevelopmentMode ? reviewImportText
     .split(/\n+/)
     .map((line) => line.trim())
-    .filter(Boolean);
-  const reviewSignals = reviewLines.slice(0, 4).map((line) => {
+    .filter(Boolean) : [];
+  const reviewSignals = isDevelopmentMode ? reviewLines.slice(0, 4).map((line) => {
     const words = line.split(/\s+/).slice(0, 9).join(" ");
     return words ? `"${words}${line.split(/\s+/).length > 9 ? "..." : ""}"` : "";
-  }).filter(Boolean);
-  const localSearchChecks = [
+  }).filter(Boolean) : [];
+  const localSearchChecks = isDevelopmentMode ? [
       business?.location,
       business?.email || business?.phone || business?.whatsapp_number,
       website?.seo?.title,
@@ -801,14 +779,14 @@ export default function DashboardOverview() {
       activeTrustProof,
       reviewSignals.length,
       measuredResults?.enquiries || measuredResults?.whatsAppClicks || measuredResults?.callClicks || measuredResults?.bookings,
-    ].map(Boolean);
+    ].map(Boolean) : [];
   const receptionistSummary = `${receptionistDraft.service || "Service"} enquiry in ${receptionistDraft.location || "target location"} (${receptionistDraft.urgency}). Budget: ${receptionistDraft.budget || "not provided"}. Follow up via ${receptionistDraft.contact || "preferred contact"}.`;
-  const enquiryLossSignals = [
+  const enquiryLossSignals = isDevelopmentMode ? [
     conversionInsights?.totalEnquiries
       ? `Total tracked enquiry actions this month: ${conversionInsights.totalEnquiries}`
       : "No tracked enquiry actions yet.",
     ...ENQUIRY_LOSS_DETECTOR.signals.slice(0, 3),
-  ];
+  ] : [];
 
   const submitDoneForYouRequest = async () => {
     if (!profile?.businessId) {
@@ -941,42 +919,16 @@ export default function DashboardOverview() {
   };
 
   const downloadMonthlyReport = async () => {
-    const resultLine = (label: string, value: unknown) => `${label}: ${value ?? "Not enough data yet"}`;
-    const completedChanges = completedWebsiteImprovements.length
-      ? completedWebsiteImprovements.map((request) => `- ${request.title || request.details || "Website improvement completed"}`)
-      : ["- No completed website updates recorded this month yet."];
-    const report = [
-      MONTHLY_WEBSITE_REPORT.title,
-      `Business: ${business?.name || "Your Business"}`,
-      "",
-      "YOUR WEBSITE THIS MONTH",
-      resultLine("Enquiries received", measuredResults?.enquiries),
-      resultLine("WhatsApp clicks", measuredResults?.whatsAppClicks),
-      resultLine("Call clicks", measuredResults?.callClicks),
-      resultLine("Bookings", measuredResults?.bookings),
-      resultLine("Page views", measuredResults?.pageViews),
-      resultLine("Top enquiry page", measuredResults?.topEnquiryPage),
-      resultLine("Most-used enquiry path", measuredResults?.mostUsedEnquiryPath),
-      "",
-      "WHAT CHANGED",
-      ...completedChanges,
-      "",
-      "WHAT WE NOTICED",
-      measuredResults?.opportunity || "Not enough data yet for an evidence-based observation.",
-      "",
-      "RECOMMENDED NEXT IMPROVEMENT",
-      recommendedConversionImprovement,
-      "",
-      "CUSTOMER ACTION",
-      "Request this improvement from the Bennie Studio update portal.",
-    ].join("\n");
-    const blob = new Blob([report], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "monthly-website-growth-report.txt";
-    link.click();
-    URL.revokeObjectURL(url);
+    let report: string;
+    try {
+      const {formatCurrentReport, saveReportText} = await import("../lib/customerReportDownload");
+      report = formatCurrentReport(business?.name, measuredResults, completedWebsiteImprovements, recommendedConversionImprovement);
+      saveReportText(report, "monthly-website-growth-report.txt");
+    } catch (error) {
+      console.error("Report download failed:", error);
+      toast.error("Report could not be downloaded. Please try again.");
+      return;
+    }
     if (profile?.businessId) {
       const { error: reportError } = await supabase.from("monthly_growth_reports").upsert({
         business_id: profile.businessId,
@@ -1016,37 +968,14 @@ export default function DashboardOverview() {
     });
   };
 
-  const downloadPublishedMonthlyReport = (report: any) => {
-    const measured = report.payload?.measured || {};
-    const completedWork = Array.isArray(report.payload?.completedWork) ? report.payload.completedWork : [];
-    const reportText = [
-      MONTHLY_WEBSITE_REPORT.title,
-      `Business: ${business?.name || "Your Business"}`,
-      `Report period: ${report.report_month}`,
-      "",
-      "VERIFIED WEBSITE ACTIVITY",
-      `Page views: ${measured.pageViews ?? "Not enough data yet"}`,
-      `Recorded sessions: ${measured.viewSessions ?? "Not enough data yet"}`,
-      `Enquiries: ${measured.enquiries ?? report.lead_count ?? "Not enough data yet"}`,
-      `WhatsApp clicks: ${measured.whatsappClicks ?? "Not enough data yet"}`,
-      `Call clicks: ${measured.callClicks ?? "Not enough data yet"}`,
-      `Bookings: ${measured.bookings ?? "Not enough data yet"}`,
-      `Top enquiry page: ${measured.topEnquiryPage || "Not enough data yet"}`,
-      `Most-used enquiry path: ${measured.mostUsedEnquiryPath || "Not enough data yet"}`,
-      "",
-      "COMPLETED WEBSITE UPDATES",
-      ...(completedWork.length ? completedWork.map((item: any) => `- ${item.title}${item.details ? `: ${item.details}` : ""}`) : ["- No completed updates recorded for this period."]),
-      "",
-      report.summary || "Not enough verified data yet.",
-      "",
-      ...(report.recommendations || []).map((item: string) => "Reviewed next action: " + item),
-    ].join("\n");
-    const url = URL.createObjectURL(new Blob([reportText], { type: "text/plain;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `monthly-website-report-${report.report_month}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const downloadPublishedMonthlyReport = async (report: any) => {
+    try {
+      const {formatPublishedReport, saveReportText} = await import("../lib/customerReportDownload");
+      saveReportText(formatPublishedReport(business?.name, report), `monthly-website-report-${report.report_month}.txt`);
+    } catch (error) {
+      console.error("Published report download failed:", error);
+      toast.error("Report could not be downloaded. Please try again.");
+    }
   };
 
   if (dashboardError) return <div role="alert" className="mx-auto max-w-2xl space-y-4 rounded-2xl border p-6"><h1 className="text-xl font-bold">Dashboard unavailable</h1><p>{dashboardError}</p><Button onClick={() => window.location.reload()}>Retry dashboard</Button><Button variant="outline" onClick={() => navigate("/dashboard/support")}>Contact support</Button></div>;
