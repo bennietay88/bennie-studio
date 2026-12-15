@@ -82,6 +82,7 @@ const BookDemo = lazy(loadBookDemo);
 const ManageCallBooking = lazy(() => import("./components/ManageCallBooking"));
 const PublicProposalPage = lazy(() => import("./components/PublicProposalPage"));
 const ProspectPreviewPage = lazy(() => import("./components/ProspectPreviewPage"));
+const AccountWebsitePreview = lazy(() => import("./components/AccountWebsitePreview"));
 const ForgotPasswordPage = lazy(
   () => import("./components/ForgotPasswordPage"),
 );
@@ -142,6 +143,7 @@ const PRIVATE_ROUTE_PREFIXES = [
   "/manage-call",
   "/preview/template",
   "/preview/prospect",
+  "/preview/my-website",
   "/design-lab",
   "/p/",
   "/w/",
@@ -156,7 +158,7 @@ function RouteEnhancers() {
   ];
   if (pathname.startsWith("/design-lab/preview/")) return null;
   const isCustomerDomain = isCustomerDomainHost();
-  const isWebsiteRenderer = ["/w/", "/preview/template/", "/preview/prospect/", "/p/"]
+  const isWebsiteRenderer = ["/w/", "/preview/template/", "/preview/prospect/", "/preview/my-website", "/p/"]
     .some((prefix) => pathname.startsWith(prefix));
   const isPrivateApp = privateAppPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   const shouldEnhancePage = isCustomerDomain || isWebsiteRenderer || !isPrivateApp;
@@ -417,7 +419,7 @@ function RouteRobotsMeta() {
   const { pathname } = useLocation();
   const privateRoute =
     /^\/(admin|businessos|dashboard|checkout|preview-order|login|signup|forgot-password|reset-password|profile)(\/|$)/.test(pathname) ||
-    /^\/(manage-call|proposal|preview\/(?:template|prospect)|w)(\/|$)/.test(pathname) ||
+    /^\/(manage-call|proposal|preview\/(?:template|prospect|my-website)|w|p|review)(\/|$)/.test(pathname) ||
     /^\/affiliate\/(login|signup)(\/|$)/.test(pathname);
   const illustrativePreview = /^\/case-studies\/showcase\/[^/]+\/preview(?:\/|$)/.test(pathname) || /^\/portfolio\/demo(?:\/|$)/.test(pathname);
   const host = window.location.hostname.toLowerCase();
@@ -708,6 +710,7 @@ export default function App() {
               <Route path="/apply-custom" element={<Navigate to="/book-demo" replace />} />
               <Route path="/manage-call/:token" element={<ManageCallBooking />} />
               <Route path="/proposal/:token" element={<PublicProposalPage />} />
+              <Route path="/preview/my-website" element={<AccountWebsitePreview />} />
               <Route path="/preview/prospect/:previewId" element={<ProspectPreviewPage />} />
               <Route path="/p/:previewId" element={<ProspectPreviewPage />} />
               <Route path="/privacy" element={<PolicyPage type="privacy" />} />
