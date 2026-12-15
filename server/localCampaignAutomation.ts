@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from "node:crypto";
 import {z} from "zod";
 import type {SupabaseClient} from "@supabase/supabase-js";
+import {isProductionConfigProfile} from "./appConfigProfile.js";
 import {salesExecutionMode,localQueueSummary} from "./localOutreachQueue.js";
 import {runSalesDelivery,normalizeSalesEmail,isSalesSuppressed,exactEmailPattern,recordSalesReply} from "./salesOperations.js";
 import {salesEmailPermissionBlockReason} from "../src/lib/salesAutomation.js";
@@ -95,7 +96,7 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender,options:{manag
   const now=new Date().toISOString();
   let next:LocalCampaignPolicy;
   if(input.action==="enable"||input.action==="resume"){
-   if(await salesExecutionMode(db)!=="local")throw Error("LOCAL_EXECUTION_NOT_ENABLED");
+   if(managementOnly||process.env.VERCEL||process.env.VERCEL_ENV||process.env.CI||!isProductionConfigProfile())throw Error("LOCAL_WORKSPACE_REQUIRED");
    await localQueueSummary(db);
    const sequence=checked(await db.from("outreach_sequences").select("settings").eq("name","Permissioned website review").maybeSingle()).data;
    if(sequence?.settings?.evidencePackVersion!==EVIDENCE_PACK_VERSION||sequence?.settings?.outreachPolicy!==PREVIEW_LED_POLICY)throw Error("APPLY_EVIDENCE_PACK_FIRST");
@@ -118,7 +119,7 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender,options:{manag
  }
  async function gate(message:Row,policy:LocalCampaignPolicy){
   const m=message.provider_payload||{},now=new Date();
-  if(await salesExecutionMode(db)!=="local")return defer("Local execution paused");
+  if(managementOnly||process.env.VERCEL||process.env.VERCEL_ENV||process.env.CI||!isProductionConfigProfile())return defer("Local execution required");
   const fresh=await readLocalCampaignPolicy(db);
   if(!fresh||fresh.state!=="active"||fresh.id!==policy.id||!await activeOwner(db,fresh.actorId))return defer("Campaign or owner unavailable");
   if(m.localAutoVersion!==LOCAL_AUTO_VERSION||m.localAutoPolicyId!==fresh.id||m.outreachPolicy!==PREVIEW_LED_POLICY||![1,2].includes(m.directStage)||m.approvedCopyHash!==autoCopyHash(message.subject,message.body_text))return stop("Automatic approval or pinned copy invalid");
@@ -149,7 +150,7 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender,options:{manag
   lastSync=new Date().toISOString();
   // Recheck after polling; no stale cached permission, suppression or pause state.
   const current=await readLocalCampaignPolicy(db);
-  if(current?.state!=="active"||current.id!==fresh.id||await salesExecutionMode(db)!=="local")return defer("Campaign paused");
+  if(current?.state!=="active"||current.id!==fresh.id)return defer("Campaign paused");
   const latest=checked(await db.from("prospects").select("*").eq("id",message.prospect_id).maybeSingle()).data;
   const anyReply=checked(await db.from("sales_messages").select("id").eq("direction","inbound").ilike("recipient",exactEmailPattern(recipient)).limit(1));
   if(!latest||latest.deleted_at||latest.archived_at||latest.outreach_exhausted_at||normalizeSalesEmail(latest.contact_email)!==recipient||salesEmailPermissionBlockReason(latest,new Date())||await isSalesSuppressed(db,recipient)||anyReply.data?.length||["replied","won","lost","closed","converted","paid","unsubscribed","call_booked"].some(v=>[latest.status,latest.outreach_status].includes(v)))return stop("Recipient changed during reply verification");
@@ -157,11 +158,11 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender,options:{manag
   return {decision:"send" as const,reason:"Verified permission, delivery and current reply feed",threadId:thread};
  }
  async function tick(){
-  if(managementOnly||process.env.VERCEL||process.env.VERCEL_ENV||running||stopped)return;
+  if(managementOnly||process.env.VERCEL||process.env.VERCEL_ENV||process.env.CI||!isProductionConfigProfile()||running||stopped)return;
   running=true;lastCheck=new Date().toISOString();
   try{
    const policy=await readLocalCampaignPolicy(db);
-   if(policy?.state!=="active"||await salesExecutionMode(db)!=="local"){lastResult="Paused";return;}
+   if(policy?.state!=="active"){lastResult="Paused";return;}
    if(!await activeOwner(db,policy.actorId)){lastResult="Owner unavailable";return;}
    const {data,error}=await db.from("sales_messages").select("id,prospect_id,scheduled_at").contains("provider_payload",{localAutoFollowUp:true,localAutoPolicyId:policy.id}).eq("direction","outbound").eq("status","queued").lte("scheduled_at",new Date().toISOString()).order("scheduled_at").limit(25);
    if(error)throw Error("AUTO_QUEUE_UNAVAILABLE");
@@ -183,7 +184,7 @@ export function createLocalCampaignAutomation(db:Db,sender:Sender,options:{manag
   }catch{lastResult="Safety or reply feed unavailable — paused this cycle";}
   finally{running=false;try{await db.from("settings").upsert({id:HEARTBEAT_KEY,content:{lastCheck,lastSync,lastResult:String(lastResult).slice(0,500)},updated_at:new Date().toISOString()},{onConflict:"id"});}catch{/* A missing heartbeat is reported as unavailable, never proof of connection. */}}
  }
- function start(){if(managementOnly||process.env.VERCEL||process.env.VERCEL_ENV||timer||stopped)return;const loop=async()=>{await tick();if(!stopped)timer=setTimeout(loop,60000);};timer=setTimeout(loop,15000);}
+ function start(){if(managementOnly||process.env.VERCEL||process.env.VERCEL_ENV||process.env.CI||!isProductionConfigProfile()||timer||stopped)return;const loop=async()=>{await tick();if(!stopped)timer=setTimeout(loop,60000);};timer=setTimeout(loop,15000);}
  function close(){stopped=true;if(timer)clearTimeout(timer);}
  async function status(){
   const policy=await readLocalCampaignPolicy(db);
