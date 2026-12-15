@@ -21,7 +21,6 @@ import { Button, buttonVariants } from "./ui/button";
 import "./ui/badge";
 import { cn } from "../lib/utils";
 import { toast } from "sonner";
-import { motion, AnimatePresence } from "motion/react";
 
 export function NotificationCenter() {
   const { user, profile } = useAuth();
@@ -220,15 +219,11 @@ export function NotificationCenter() {
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              <AnimatePresence initial={false}>
                 {notifications.map((n) => (
-                  <motion.div
+                  <div
                     key={n.id}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: 20 }}
                     className={cn(
-                      "p-4 group relative flex gap-3 transition-colors",
+                      "p-4 group relative flex gap-3 transition-colors bt-workspace-enter",
                       !n.isRead
                         ? "bg-indigo-50/30 dark:bg-indigo-900/10"
                         : "hover:bg-slate-50 dark:hover:bg-slate-900/50",
@@ -285,9 +280,8 @@ export function NotificationCenter() {
                         </Button>
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
                 ))}
-              </AnimatePresence>
             </div>
           )}
         </div>

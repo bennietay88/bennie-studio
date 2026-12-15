@@ -89,3 +89,29 @@ test("public pricing overlaps independent checks but remains uncached and fails 
   assert.match(pricing, /catalogue\.status === "rejected" \|\| catalogue\.value\.error.*503/);
   assert.match(pricing, /res\.setHeader\("Cache-Control", "no-store"\)/);
 });
+
+test("homepage downloads unvisited marketing routes only on navigation intent", () => {
+  const app = source("src/App.tsx");
+  const prefetch = app.slice(app.indexOf("function PublicNavigationPrefetch"), app.indexOf("function PublicNavigationPrefetch") + 2600);
+  assert.doesNotMatch(prefetch, /idleTimer|1800/);
+  assert.match(prefetch, /document\.addEventListener\("pointerover",prepare\)/);
+  assert.match(prefetch, /document\.addEventListener\("focusin",prepare\)/);
+  assert.match(prefetch, /document\.addEventListener\("touchstart",prepare/);
+});
+test("customer first-view shell uses CSS instead of a heavyweight animation runtime", () => {
+  for (const name of ["DashboardLayout", "Sidebar", "NotificationCenter", "DashboardOverview", "FeatureTour"]) {
+    const component = source("src/components/" + name + ".tsx");
+    assert.doesNotMatch(component, /from "motion\/react"|<motion\.|<AnimatePresence/);
+  }
+  assert.match(source("src/styles/workspaceUi.css"), /prefers-reduced-motion: no-preference/);
+  assert.match(source("src/components/DashboardLayout.tsx"), /bt-workspace-enter/);
+});
+
+test("sidebar disclosure panels retain unique accessible IDs without animation dependencies", () => {
+  const sidebar = source("src/components/Sidebar.tsx");
+  assert.match(sidebar, /const navigationId=React\.useId\(\)/);
+  assert.match(sidebar, /const id=navigationId\+"-section-"\+index/);
+  assert.match(sidebar, /aria-controls=\{id\}/);
+  assert.match(sidebar, /<div id=\{id\} hidden=\{!expanded\}/);
+  assert.doesNotMatch(sidebar, /\blayoutId\b/);
+});

@@ -367,16 +367,14 @@ function PublicNavigationPrefetch(){
     };
     const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
     const allowSpeculation=!connection?.saveData&&!/^(slow-2g|2g)$/.test(connection?.effectiveType||"");
-    // One likely next route only, after first paint and only on suitable connections.
-    let idleTimer:ReturnType<typeof setTimeout>|undefined;
+    // Prefetch only when a visitor expresses navigation intent, never on a timer.
+    // This avoids downloading the full marketing route for visitors who stay here.
     if(allowSpeculation){
-      if(kind==="home")idleTimer=setTimeout(()=>{void loadPublicMarketingPages().catch(()=>{});void loadRouteMotionProvider().catch(()=>{});},1800);
       document.addEventListener("pointerover",prepare);
       document.addEventListener("focusin",prepare);
       document.addEventListener("touchstart",prepare,{passive:true});
     }
     return ()=>{
-      if(idleTimer!==undefined)clearTimeout(idleTimer);
       document.removeEventListener("pointerover",prepare);
       document.removeEventListener("focusin",prepare);
       document.removeEventListener("touchstart",prepare);
