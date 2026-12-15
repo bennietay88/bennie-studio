@@ -4,7 +4,6 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "motion/react";
 import {
   X,
   ChevronRight,
@@ -102,24 +101,17 @@ export function FeatureTour() {
   const Icon = step.icon;
 
   return (
-    <AnimatePresence>
+    <>
       {isOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl shadow-indigo-500/20"
+          <div
+            className="bt-workspace-enter relative w-full max-w-lg overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl shadow-indigo-500/20"
           >
             {/* Progress Bar */}
             <div className="absolute top-0 left-0 h-1.5 w-full bg-slate-100 dark:bg-slate-800">
-              <motion.div
-                className="h-full bg-indigo-600"
-                initial={{ width: "0%" }}
-                animate={{
-                  width: `${((currentStep + 1) / TOUR_STEPS.length) * 100}%`,
-                }}
-                transition={{ duration: 0.3 }}
+              <div
+                className="h-full bg-indigo-600 motion-safe:transition-[width] motion-safe:duration-300"
+                style={{ width: `${((currentStep + 1) / TOUR_STEPS.length) * 100}%` }}
               />
             </div>
 
@@ -184,9 +176,9 @@ export function FeatureTour() {
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
         </div>
       )}
-    </AnimatePresence>
+    </>
   );
 }

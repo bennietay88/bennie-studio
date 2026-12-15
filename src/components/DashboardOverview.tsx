@@ -6,7 +6,6 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useFeatures } from "../hooks/useFeatures";
 import { supabase } from "../lib/supabase";
-import { motion } from "motion/react";
 import {
   Users,
   Globe,
@@ -113,20 +112,6 @@ function DeferredAreaChart({ data }: { data: Array<Record<string, unknown>> }) {
     </div>
   );
 }
-
-const fadeInUp = {
-  initial: { opacity: 0, y: 20 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.6, ease: "easeOut" },
-};
-
-const staggerContainer = {
-  animate: {
-    transition: {
-      staggerChildren: 0.1,
-    },
-  },
-};
 
 export default function DashboardOverview() {
   const { profile } = useAuth();
@@ -926,11 +911,7 @@ export default function DashboardOverview() {
   if (loading && !stats.websites && !recentLeads.length) {
     return (
       <div className="h-[60vh] flex flex-col items-center justify-center space-y-4">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-          className="h-12 w-12 border-4 border-indigo-600 border-t-transparent rounded-full"
-        />
+        <div aria-hidden="true" className="h-12 w-12 border-4 border-indigo-600 border-t-transparent rounded-full motion-safe:animate-spin" />
         <p className="text-slate-500 font-medium animate-pulse text-sm">
           Loading your dashboard...
         </p>
@@ -1255,7 +1236,7 @@ export default function DashboardOverview() {
     <Tabs defaultValue="overview" className="flex-col space-y-12 pb-20">
       {profile?.businessId && <DeferredMonthlyCheckin key={profile.businessId} businessId={profile.businessId}/>}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8">
-        <motion.div variants={fadeInUp} className="space-y-2">
+        <div className="space-y-2">
           <span className="text-sm font-semibold text-primary">
             Business Dashboard
           </span>
@@ -1269,7 +1250,7 @@ export default function DashboardOverview() {
             </span>
             .
           </p>
-        </motion.div>
+        </div>
 
         <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl h-14 w-full lg:w-auto">
           <TabsTrigger
@@ -1288,14 +1269,12 @@ export default function DashboardOverview() {
       </div>
 
       <TabsContent value="overview" className="space-y-12 mt-0">
-        <motion.div
-          initial="initial"
-          animate="animate"
-          variants={staggerContainer}
+        <div
+         
           className="space-y-12"
         >
-          <motion.div
-            variants={fadeInUp}
+          <div
+           
             className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-8"
           >
             <div className="flex flex-wrap items-center gap-4 w-full lg:w-auto">
@@ -1333,10 +1312,10 @@ export default function DashboardOverview() {
                 <Sparkles className="h-5 w-5 text-primary" /> Edit My Website
               </Button>
             </div>
-          </motion.div>
+          </div>
 
           {savedGrowthActions.length > 0 && (
-            <motion.div variants={fadeInUp}>
+            <div>
               <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-xl font-black text-slate-950">
@@ -1366,10 +1345,10 @@ export default function DashboardOverview() {
                   ))}
                 </CardContent>
               </Card>
-            </motion.div>
+            </div>
           )}
 
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 xl:grid-cols-[1.05fr_0.95fr] gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-[1.05fr_0.95fr] gap-6">
             <Card className="rounded-[2rem] border-indigo-100 bg-white shadow-sm">
               <CardHeader>
                 <div className="flex items-center justify-between gap-4">
@@ -1444,9 +1423,9 @@ export default function DashboardOverview() {
                 ))}
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm xl:col-span-1">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-xl font-black text-slate-950">
@@ -1514,9 +1493,9 @@ export default function DashboardOverview() {
                 </div>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg font-black text-slate-950">
@@ -1603,9 +1582,9 @@ export default function DashboardOverview() {
                 </div>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-6">
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-xl font-black text-slate-950">
@@ -1669,9 +1648,9 @@ export default function DashboardOverview() {
                 </Button>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6">
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-xl font-black text-slate-950">
@@ -1724,9 +1703,9 @@ export default function DashboardOverview() {
                 </div>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 xl:grid-cols-[1fr_0.85fr] gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-[1fr_0.85fr] gap-6">
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-xl font-black text-slate-950">
@@ -1802,9 +1781,9 @@ export default function DashboardOverview() {
                 </div>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg font-black text-slate-950">
@@ -1892,9 +1871,9 @@ export default function DashboardOverview() {
                 </Button>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 xl:grid-cols-[1.05fr_0.95fr] gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-[1.05fr_0.95fr] gap-6">
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-xl font-black text-slate-950">
@@ -1939,9 +1918,9 @@ export default function DashboardOverview() {
                 </Button>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp}>
+          <div>
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-xl font-black text-slate-950">
@@ -1977,9 +1956,9 @@ export default function DashboardOverview() {
                 </Button>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 xl:grid-cols-[1fr_0.9fr] gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-[1fr_0.9fr] gap-6">
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-xl font-black text-slate-950">
@@ -2038,9 +2017,9 @@ export default function DashboardOverview() {
                 </div>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg font-black text-slate-950">
@@ -2137,9 +2116,9 @@ export default function DashboardOverview() {
                 </Button>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp}>
+          <div>
             <Card className="rounded-[2rem] border-slate-100 bg-white shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-xl font-black text-slate-950">
@@ -2169,11 +2148,11 @@ export default function DashboardOverview() {
                 </div>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
 
           {/* Core Infrastructure Status */}
           {business && (
-            <motion.div variants={fadeInUp} className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                <Card className="rounded-[2.5rem] border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
@@ -2234,12 +2213,12 @@ export default function DashboardOverview() {
                   </CardContent>
                </Card>
                )}
-            </motion.div>
+            </div>
           )}
 
           {stats.websites === 0 && (
-            <motion.div
-              variants={fadeInUp}
+            <div
+             
               className="bg-slate-950 rounded-[3rem] p-10 sm:p-16 text-white relative overflow-hidden group shadow-2xl shadow-indigo-900/20"
             >
               <div className="absolute top-0 right-0 h-full w-1/2 bg-gradient-to-l from-primary/20 to-transparent pointer-events-none" />
@@ -2305,11 +2284,11 @@ export default function DashboardOverview() {
                   </div>
                 </div>
               </div>
-            </motion.div>
+            </div>
           )}
 
           {!["starter", "business", "growth", "scale"].includes(String(business?.plan || "").toLowerCase()) ? null : business?.trial_ends_at && stats.websites > 0 && (
-            <motion.div variants={fadeInUp}>
+            <div>
               {(() => {
                 const trialDaysLeft = Math.ceil(
                   (new Date(business.trial_ends_at).getTime() - Date.now()) /
@@ -2402,11 +2381,11 @@ export default function DashboardOverview() {
                 }
                 return null;
               })()}
-            </motion.div>
+            </div>
           )}
 
-          <motion.div
-            variants={staggerContainer}
+          <div
+           
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
           >
             {statCards
@@ -2416,10 +2395,8 @@ export default function DashboardOverview() {
               )
               .slice(0, isMobile ? 4 : undefined)
               .map((stat, idx) => (
-                <motion.div
+                <div
                   key={stat.label}
-                  variants={fadeInUp}
-                  whileHover={{ y: -8, scale: 1.02 }}
                   className={cn(
                     "bg-white dark:bg-slate-900 px-8 py-10 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-[0_10px_40px_-15px_rgba(0,0,0,0.05)] transition-all duration-500 group relative overflow-hidden",
                     idx > 3 && "hidden sm:block",
@@ -2448,13 +2425,13 @@ export default function DashboardOverview() {
                   <div className="absolute -bottom-6 -right-6 h-32 w-32 opacity-[0.03] group-hover:opacity-[0.08] transition-opacity group-hover:scale-125 duration-700">
                     <stat.icon className="h-full w-full" />
                   </div>
-                </motion.div>
+                </div>
               ))}
-          </motion.div>
+          </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <motion.div
-              variants={fadeInUp}
+            <div
+             
               className="lg:col-span-3 bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-300 relative overflow-hidden"
             >
               {!isFeatureEnabled("analytics") && (
@@ -2525,10 +2502,10 @@ export default function DashboardOverview() {
                   </div>
                 )}
               </div>
-            </motion.div>
+            </div>
 
-            <motion.div
-              variants={fadeInUp}
+            <div
+             
               className="bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-300 flex flex-col"
             >
               <div className="flex items-center justify-between mb-8">
@@ -2673,12 +2650,12 @@ export default function DashboardOverview() {
                   </p>
                 </div>
               </div>
-            </motion.div>
+            </div>
           </div>
 
           {false && (
-          <motion.div
-            variants={fadeInUp}
+          <div
+           
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
           >
             <div className="lg:col-span-2 space-y-6">
@@ -2759,11 +2736,11 @@ export default function DashboardOverview() {
                 />
               </React.Suspense>
             </div>
-          </motion.div>
+          </div>
           )}
 
-          <motion.div
-            variants={fadeInUp}
+          <div
+           
             className="grid grid-cols-1 md:grid-cols-3 gap-6"
           >
             {[
@@ -2809,18 +2786,16 @@ export default function DashboardOverview() {
                 </div>
               </button>
             ))}
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeInUp}>
+          <div>
             <LegalDisclaimer />
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       </TabsContent>
 
       <TabsContent value="ai_insights" className="mt-0">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
+        <div
           className="space-y-8"
         >
           <div className="bg-slate-50 dark:bg-slate-800/50 p-8 rounded-[2.5rem] border border-slate-100 dark:border-slate-800">
@@ -2835,7 +2810,7 @@ export default function DashboardOverview() {
           <React.Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />}>
             <AIPerformanceAnalytics businessId={profile?.businessId || ""} />
           </React.Suspense>
-        </motion.div>
+        </div>
       </TabsContent>
     </Tabs>
   );

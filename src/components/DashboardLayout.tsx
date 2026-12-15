@@ -7,7 +7,6 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigationPreferences } from "../hooks/useNavigationPreferences";
 import { clampSidebarWidth, navigationStorageKey, SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT } from "../lib/workspaceNavigation";
-import { motion, useReducedMotion } from "motion/react";
 import "../styles/workspaceUi.css";
 import { Sidebar } from "./Sidebar";
 import { Breadcrumbs } from "./Breadcrumbs";
@@ -64,7 +63,6 @@ export function DashboardLayout({
   const drag=React.useRef<{x:number;width:number}|null>(null);
   const sidebarRef=React.useRef<HTMLDivElement>(null);
   const openerRef=React.useRef<HTMLElement|null>(null);
-  const prefersReducedMotion = useReducedMotion();
 
   useEffect(()=>{
     const media=window.matchMedia("(min-width: 1280px)");
@@ -398,15 +396,9 @@ export function DashboardLayout({
           <main id="workspace-main" tabIndex={-1} className={cn("bt-workspace-main flex-1 overflow-x-hidden overflow-y-auto p-3 pb-24 transition-colors duration-300 sm:p-6 lg:p-8 sm:pb-10", isAdminRole && "bg-slate-50/70 dark:bg-slate-950/40")}>
             <div className={cn("mx-auto w-full min-w-0 max-w-[1600px]", isAdminRole ? "lg:w-[96%]" : "lg:w-[90%]")}>
               <Breadcrumbs />
-              <motion.div
-                key={location.pathname}
-                initial={prefersReducedMotion ? false : { opacity: 0.96 }}
-                animate={{ opacity: 1 }}
-                transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.12, ease: "easeOut" }}
-                className="min-w-0"
-              >
+              <div key={location.pathname} className="min-w-0 bt-workspace-enter">
                 {children}
-              </motion.div>
+              </div>
             </div>
           </main>
         </div>

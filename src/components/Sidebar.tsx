@@ -45,7 +45,6 @@ import {
   Megaphone,
   Waypoints,
 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { Star, GripVertical, ChevronUp, X, History } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem } from "./ui/dropdown-menu";
@@ -394,8 +393,6 @@ export function Sidebar({
   const [selection,setSelection]=React.useState(0);
   const [dragged,setDragged]=React.useState("");
   const salesCounts=useWorkspaceSalesCounts(role==="super_admin"||role==="platform_staff"&&Boolean(profile?.staffPermissions?.includes("sales")),profile?.uid||"");
-  const reducedMotion=useReducedMotion();
-  const layoutId=React.useId();
   const paletteInput=React.useRef<HTMLInputElement>(null);
   const paletteResults=React.useRef<HTMLDivElement>(null);
   const matches=(label:string)=>label.toLowerCase().includes(query.trim().toLowerCase());
@@ -438,7 +435,7 @@ export function Sidebar({
     return <div key={link.to} className="group/nav flex min-w-0 items-center gap-0.5">
       <Link to={link.to} onClick={onClose} aria-current={active?"page":undefined}
         className={cn("relative flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-150",active?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300":"text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800",("className" in link?link.className:undefined))}>
-        {active&&<motion.span layoutId={layoutId} transition={reducedMotion?{duration:0}:{duration:.18}} className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-indigo-600 dark:bg-indigo-400"/>}
+        {active&&<span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-indigo-600 dark:bg-indigo-400"/>}
         <link.icon className={cn("h-[18px] w-[18px] shrink-0",active?"text-indigo-600 dark:text-indigo-400":"text-slate-400")}/>
         <span className="min-w-0 flex-1 truncate" title={link.label}>{link.label}</span>{displayBadge(link.to)}
       </Link>
@@ -540,10 +537,8 @@ export function Sidebar({
             {profile?.email?.charAt(0).toUpperCase() || "U"}
           </div>
           {!isCollapsed && (
-            <motion.div
-              initial={{ opacity: 0, width: 0 }}
-              animate={{ opacity: 1, width: "auto" }}
-              className="flex flex-col min-w-0"
+            <div
+              className="flex flex-col min-w-0 bt-workspace-enter"
             >
               <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
                 {profile?.email?.split("@")[0]}
@@ -551,7 +546,7 @@ export function Sidebar({
               <span className="truncate text-xs text-slate-500 dark:text-slate-400">
                 {(profile?.role || "").replace("_", " ")}
               </span>
-            </motion.div>
+            </div>
           )}
         </div>
         {!isCollapsed&&<InternalRoleTester/>}
