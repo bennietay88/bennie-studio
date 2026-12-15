@@ -1,3 +1,5 @@
+import {registerLocalCustomerWorkspace} from "../server/localCustomerWorkspace.js";
+import {registerAdminLeadMutationRoutes} from "../server/adminLeadOperationsRoutes.js";
 import {createLocalDocumentTools,LocalScreenshotInput,LocalPdfInput} from "../server/localDocumentTools.js";
 import {createLocalAdvancedTools,LocalResearchInput,LocalDiscoveryInput,LocalDraftInput,FinanceExportInput} from "../server/localAdvancedTools.js";
 import {createLocalOperationsWorker} from "../server/localOperationsWorker.js";
@@ -93,6 +95,8 @@ async function main(){
  registerProspectLifecycleRoutes({...common,createActorClient:authorization=>createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}})});
  registerSalesInboxRoutes({app,authenticate,supabaseAdmin:db,getProfileForUser,canManageSalesOperations,uuidSchema:UUID_SCHEMA});
  registerSalesTaskRoutes({...common,uuidSchema:UUID_SCHEMA});
+ registerLocalCustomerWorkspace({app,db,authenticate,rateLimit});
+ registerAdminLeadMutationRoutes({...common,canManageLeadInbox:profile=>profile?.role==="super_admin"&&profile?.status==="active",handleAccessError:res=>res.status(403).json({error:"Active owner account required."})});
  registerSalesExecutionRoutes(common);
  registerSalesAdministrationRoutes(common);
  registerOutreachCompletionRoutes({app,db,authenticate,getProfileForUser,getStripe:blocked,rateLimit});
