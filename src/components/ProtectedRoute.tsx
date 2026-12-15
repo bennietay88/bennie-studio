@@ -41,7 +41,7 @@ export const ProtectedRoute = ({
     );
   }
 
-  if (!profile) return <div role="alert" className="p-6 text-center"><p>Unable to verify account access.</p><Button variant="outline" onClick={() => window.location.reload()}>Retry</Button></div>;
+  if (!profile || profile.uid !== user.id) return <div role="alert" className="p-6 text-center"><p>Unable to verify account access.</p><Button variant="outline" onClick={() => window.location.reload()}>Retry</Button></div>;
 
   if (profile?.status === "suspended" || profile?.status === "terminated") {
     const terminated = profile.status === "terminated";
@@ -82,6 +82,11 @@ export const ProtectedRoute = ({
   const isTrialExpired = !!business && !hasActiveSubscription;
   const isBillingPage = location.pathname === "/dashboard/billing";
   const isSupportPage = location.pathname === "/dashboard/support";
+  const isCustomer = ["business_admin", "staff", "client"].includes(profile.role);
+  const hasMatchingBusiness = Boolean(profile.businessId && business?.id === profile.businessId);
+  if (isCustomer && !hasMatchingBusiness && !isSupportPage && !(isBillingPage && profile.role === "business_admin")) {
+    return <div role="alert" className="mx-auto max-w-xl space-y-4 p-8 text-center"><h1 className="text-xl font-bold">Business access unavailable</h1><p>Your business assignment could not be verified. Retry or contact support.</p><Button variant="outline" onClick={() => window.location.reload()}>Retry access</Button><Button onClick={() => navigate("/dashboard/support")}>Contact support</Button></div>;
+  }
 
   if (
     isTrialExpired &&

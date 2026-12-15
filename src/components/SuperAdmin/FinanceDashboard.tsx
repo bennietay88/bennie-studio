@@ -16,6 +16,8 @@ export function FinanceDashboard() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [attention, setAttention] = useState<any[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [period, setPeriod] = useState<{from:string;to:string} | null>(null);
+  const [loadErrors, setLoadErrors] = useState<string[]>([]);
   const [baseCurrency, setBaseCurrency] = useState("USD");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -23,25 +25,41 @@ export function FinanceDashboard() {
 
   const load = async () => {
     setLoading(true);
-    const { data: { session } } = await supabase.auth.getSession();
-    const authHeaders = session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
-    const [tx, issues, settings, summaryResponse] = await Promise.all([
-      supabase.from("finance_transactions").select("id,transaction_type,source_type,description,currency,amount,base_currency_amount,category,reconciliation_status,review_status,transaction_date").order("transaction_date", { ascending: false }).limit(50),
-      supabase.from("finance_needs_attention").select("id,severity,title,details,status,created_at").eq("status", "OPEN").order("created_at", { ascending: false }).limit(20),
-      supabase.from("finance_settings").select("base_currency").eq("id", "platform").maybeSingle(),
-      fetch("/api/admin/finance/summary", { headers: authHeaders }),
-    ]);
-    if (tx.error) toast.error(`Finance ledger unavailable: ${tx.error.message}`); else setTransactions((tx.data || []) as Transaction[]);
-    if (!issues.error) setAttention(issues.data || []);
-    if (!settings.error && settings.data?.base_currency) setBaseCurrency(settings.data.base_currency);
-    if (summaryResponse.ok) {
-      const payload = await summaryResponse.json();
-      if (payload.summary) {
-        setSummary(payload.summary as Summary);
-        if (payload.summary.base_currency) setBaseCurrency(payload.summary.base_currency);
-      }
-    } else toast.error("Authoritative finance summary unavailable");
-    setLoading(false);
+    setSummary(null);
+    setPeriod(null);
+    setLoadErrors([]);
+    const failures: string[] = [];
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Sign in to access finance records.");
+      const authHeaders = { Authorization: `Bearer ${session.access_token}` };
+      const [tx, issues, settings, summaryResponse] = await Promise.all([
+        supabase.from("finance_transactions").select("id,transaction_type,source_type,description,currency,amount,base_currency_amount,category,reconciliation_status,review_status,transaction_date").order("transaction_date", { ascending: false }).limit(50),
+        supabase.from("finance_needs_attention").select("id,severity,title,details,status,created_at").eq("status", "OPEN").order("created_at", { ascending: false }).limit(20),
+        supabase.from("finance_settings").select("base_currency").eq("id", "platform").maybeSingle(),
+        fetch("/api/admin/finance/summary", { headers: authHeaders, cache: "no-store" }),
+      ]);
+      if (tx.error) { failures.push("Recent ledger unavailable"); setTransactions([]); } else setTransactions((tx.data || []) as Transaction[]);
+      if (issues.error) { failures.push("Attention queue unavailable"); setAttention([]); } else setAttention(issues.data || []);
+      if (settings.error) failures.push("Finance settings unavailable");
+      else if (settings.data?.base_currency) setBaseCurrency(settings.data.base_currency);
+      if (summaryResponse.ok) {
+        const payload = await summaryResponse.json();
+        if (payload.summary && payload.period?.from && payload.period?.to) {
+          setSummary(payload.summary as Summary);
+          setPeriod(payload.period);
+          if (payload.summary.base_currency) setBaseCurrency(payload.summary.base_currency);
+        } else failures.push("Authoritative finance summary unavailable");
+      } else failures.push("Authoritative finance summary unavailable");
+    } catch (error) {
+      setSummary(null);
+      setTransactions([]);
+      setAttention([]);
+      failures.push(error instanceof Error ? error.message : "Finance records unavailable");
+    } finally {
+      setLoadErrors(failures);
+      setLoading(false);
+    }
   };
   useEffect(() => { void load(); }, []);
 
@@ -85,10 +103,11 @@ export function FinanceDashboard() {
   if (loading) return <div className="flex min-h-72 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-indigo-600" /></div>;
   return <div className="space-y-6 py-4">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-black uppercase tracking-[0.2em] text-indigo-600">Finance operations</p><h1 className="text-4xl font-black tracking-tight text-slate-950">Finance</h1><p className="mt-1 text-sm font-semibold text-slate-500">Operational records prepared for accountant review. Base currency: {baseCurrency}.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" className="rounded-xl" onClick={() => void exportAccountantPack()}>Accountant pack</Button><Button variant="outline" className="rounded-xl" onClick={() => void exportCsv()}>Export CSV</Button><Button variant="outline" className="rounded-xl" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button></div></div>
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">{[["Net revenue", totals.income - totals.refunds], ["Fees + expenses", totals.expenses], ["Profit estimate", Number(summary?.operating_profit_estimate || 0)], ["Unresolved FX", totals.unresolvedFx], ["Unreconciled", totals.unreconciled], ["Review needed", totals.review]].map(([label, value]) => <Card key={String(label)} className="rounded-2xl"><CardContent className="p-5"><p className="text-xs font-black uppercase tracking-widest text-slate-400">{label}</p><p className="mt-3 text-2xl font-black text-slate-950">{typeof value === "number" && ["Cash in", "Expenses", "Profit estimate"].includes(String(label)) ? `${baseCurrency} ${value.toFixed(2)}` : value}</p></CardContent></Card>)}</div>
-    <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 text-sm font-semibold text-indigo-950">Authoritative period summary: {summary?.transaction_count ?? 0} transactions. Foreign-currency rows without trusted conversion are excluded from totals and shown as unresolved FX.</div>
+    {loadErrors.length>0 && <div role="alert" className="rounded-xl border border-amber-300 p-4 text-sm">{loadErrors.join(" · ")}. Missing records are not zero. <Button variant="outline" size="sm" onClick={()=>void load()}>Retry finance</Button></div>}
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">{[["Net revenue", totals.income - totals.refunds, true], ["Fees + expenses", totals.expenses, true], ["Profit estimate", Number(summary?.operating_profit_estimate || 0), true], ["Unresolved FX", totals.unresolvedFx, false], ["Unreconciled", totals.unreconciled, false], ["Review needed", totals.review, false]].map(([label, value, monetary]) => <Card key={String(label)} className="rounded-2xl"><CardContent className="p-5"><p className="text-xs font-black uppercase tracking-widest text-slate-400">{label}</p><p className="mt-3 text-2xl font-black text-slate-950">{!summary ? "Unavailable" : monetary ? `${baseCurrency} ${Number(value).toFixed(2)}` : String(value)}</p></CardContent></Card>)}</div>
+    <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 text-sm font-semibold text-indigo-950">{summary && period ? `Authoritative period summary: ${period.from.slice(0,10)} to ${period.to.slice(0,10)} · ${summary.transaction_count} transactions.` : "Authoritative period summary unavailable."} Foreign-currency rows without trusted conversion are excluded from totals and shown as unresolved FX. Profit is a ledger estimate, not verified net income. {summary && (totals.unresolvedFx>0 || totals.unreconciled>0 || totals.review>0) && "Resolve outstanding items before relying on the profit figure."}</div>
     <div className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
-      <Card className="rounded-2xl"><CardHeader className="flex-row items-center justify-between"><CardTitle className="flex items-center gap-2"><CircleDollarSign className="h-5 w-5 text-indigo-600" />Recent transactions</CardTitle><Badge variant="outline">{transactions.length} loaded</Badge></CardHeader><CardContent className="space-y-2">{transactions.length === 0 ? <p className="rounded-xl bg-slate-50 p-8 text-center text-sm font-semibold text-slate-500">No finance transactions yet. Stripe payments will appear here after the next trusted webhook.</p> : transactions.slice(0, 12).map((tx) => <div key={tx.id} className="flex flex-col gap-2 rounded-xl border border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-bold text-slate-900">{tx.description}</p><p className="text-xs text-slate-500">{tx.source_type} · {tx.category || "Uncategorized"} · {new Date(tx.transaction_date).toLocaleDateString()}</p></div><div className="text-right"><p className={`font-black ${tx.transaction_type === "income" ? "text-emerald-700" : "text-slate-900"}`}>{tx.base_currency_amount == null ? `${tx.currency} ${Number(tx.amount).toFixed(2)} · FX review` : `${baseCurrency} ${Number(tx.base_currency_amount).toFixed(2)}`}</p><p className="text-[10px] font-black uppercase tracking-wider text-amber-600">{tx.reconciliation_status.replace("_", " ")}</p></div></div>)}</CardContent></Card>
+      <Card className="rounded-2xl"><CardHeader className="flex-row items-center justify-between"><CardTitle className="flex items-center gap-2"><CircleDollarSign className="h-5 w-5 text-indigo-600" />Recent transactions</CardTitle><Badge variant="outline">{transactions.length} loaded</Badge></CardHeader><CardContent className="space-y-2">{transactions.length === 0 ? <p className="rounded-xl bg-slate-50 p-8 text-center text-sm font-semibold text-slate-500">{loadErrors.some(e=>e.includes("ledger")||e.includes("unavailable")) ? "Ledger records unavailable or incomplete." : "No finance transactions yet. Stripe payments will appear here after the next trusted webhook."}</p> : transactions.slice(0, 12).map((tx) => <div key={tx.id} className="flex flex-col gap-2 rounded-xl border border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-bold text-slate-900">{tx.description}</p><p className="text-xs text-slate-500">{tx.source_type} · {tx.category || "Uncategorized"} · {new Date(tx.transaction_date).toLocaleDateString()}</p></div><div className="text-right"><p className={`font-black ${tx.transaction_type === "income" ? "text-emerald-700" : "text-slate-900"}`}>{tx.base_currency_amount == null ? `${tx.currency} ${Number(tx.amount).toFixed(2)} · FX review` : `${baseCurrency} ${Number(tx.base_currency_amount).toFixed(2)}`}</p><p className="text-[10px] font-black uppercase tracking-wider text-amber-600">{tx.reconciliation_status.replace("_", " ")}</p></div></div>)}</CardContent></Card>
       <div className="space-y-6"><Card className="rounded-2xl"><CardHeader><CardTitle>Record expense</CardTitle></CardHeader><CardContent className="space-y-3"><div><Label>Description</Label><Input value={expense.description} onChange={(e) => setExpense({ ...expense, description: e.target.value })} placeholder="Vercel hosting" /></div><div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><Input type="number" min="0" step="0.01" value={expense.amount} onChange={(e) => setExpense({ ...expense, amount: e.target.value })} /></div><div><Label>Currency</Label><Select value={expense.currency} onValueChange={(value) => setExpense({ ...expense, currency: value })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{["USD", "MYR", "SGD", "GBP", "EUR"].map((currency) => <SelectItem key={currency} value={currency}>{currency}</SelectItem>)}</SelectContent></Select></div></div><div><Label>Vendor (optional)</Label><Input value={expense.vendor} onChange={(e) => setExpense({ ...expense, vendor: e.target.value })} placeholder="Vendor name" /></div><Button className="w-full rounded-xl bg-indigo-600" disabled={saving} onClick={() => void addExpense()}><Plus className="mr-2 h-4 w-4" />{saving ? "Saving…" : "Record expense"}</Button><p className="text-xs text-slate-500">Foreign-currency expenses are flagged for FX review until a trusted rate is supplied.</p></CardContent></Card>
       <Card className="rounded-2xl"><CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-amber-600" />Needs attention</CardTitle></CardHeader><CardContent className="space-y-2">{attention.length === 0 ? <p className="text-sm font-semibold text-emerald-700">No finance exceptions recorded.</p> : attention.slice(0, 6).map((item) => <div key={item.id} className="rounded-xl border border-amber-100 bg-amber-50 p-3"><p className="font-bold text-slate-900">{item.title}</p><p className="mt-1 text-xs text-slate-600">{item.severity} · {item.details || "Review required"}</p></div>)}</CardContent></Card></div>
     </div>

@@ -57,6 +57,7 @@ const fadeInUp = {
 
 export function LeadCRM() {
   const { profile } = useAuth();
+  const canCreateLead = profile?.role === "business_admin" || profile?.role === "staff";
   const navigate = useNavigate();
   const { isMarketingCapabilityEnabled } = useFeatures();
   const followUpEnabled = isMarketingCapabilityEnabled("leadFollowUp");
@@ -210,12 +211,13 @@ export function LeadCRM() {
   });
 
   const updateStatus = async (leadId: string, newStatus: string) => {
+    if (!profile?.businessId) return toast.error("Business access unavailable.");
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("leads")
         .update({ status: newStatus })
-        .eq("id", leadId);
-      if (error) throw error;
+        .eq("id", leadId).eq("business_id", profile.businessId).select("id").maybeSingle();
+      if (error || !data) throw error || new Error("No permitted lead was updated");
 
       toast.success(`Status updated to ${newStatus}`);
     } catch (error) {
@@ -225,10 +227,11 @@ export function LeadCRM() {
   };
 
   const deleteLead = async (leadId: string) => {
+    if (!profile?.businessId) return toast.error("Business access unavailable.");
     if (!confirm("Are you sure you want to delete this lead?")) return;
     try {
-      const { error } = await supabase.from("leads").delete().eq("id", leadId);
-      if (error) throw error;
+      const { data, error } = await supabase.from("leads").delete().eq("id", leadId).eq("business_id", profile.businessId).select("id").maybeSingle();
+      if (error || !data) throw error || new Error("No permitted lead was deleted");
       setLeads((prev) => prev.filter((l) => l.id !== leadId));
       if (selectedLead?.id === leadId) setSelectedLead(null);
       toast.success("Lead deleted successfully");
@@ -239,6 +242,7 @@ export function LeadCRM() {
   };
 
   const handleAddLead = async () => {
+    if (!canCreateLead) return toast.error("Ask your business administrator to add a lead.");
     if (!profile?.businessId || !newLead.name || !newLead.email) return;
     setSaving(true);
     try {
@@ -512,6 +516,8 @@ export function LeadCRM() {
             <option value="closed">Closed</option>
           </select>
           <Button
+            disabled={!canCreateLead}
+            title={!canCreateLead ? "Business administrator or staff access required" : undefined}
             onClick={() => setShowAddModal(true)}
             className="h-11 gap-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-black uppercase text-[10px] tracking-widest shadow-xl shadow-slate-200"
           >

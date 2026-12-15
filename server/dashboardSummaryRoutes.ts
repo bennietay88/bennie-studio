@@ -31,7 +31,7 @@ export function registerDashboardSummaryRoutes({ app, authenticate, supabaseAdmi
       }
 
       if (!userProfile || String(userProfile.status || "").toLowerCase() !== "active" ||
-        (userProfile.business_id !== businessId && userProfile.role !== 'super_admin')) {
+        (userProfile.role !== 'super_admin' && (!["business_admin", "staff", "client"].includes(userProfile.role) || userProfile.business_id !== businessId))) {
         console.warn("[Dashboard] Unauthorized business access attempt");
         return res.status(403).json({ error: "Unauthorized access to business data" });
       }
@@ -43,15 +43,15 @@ export function registerDashboardSummaryRoutes({ app, authenticate, supabaseAdmi
       monthStart.setHours(0, 0, 0, 0);
 
       const [
-        { count: leadsCount },
-        { count: websitesCount },
-        { count: appointmentsCount },
-        { count: leadsThisMonth },
-        { count: appointmentsThisMonth },
-        { count: apiKeysCount },
-        { data: leadsData },
-        { data: appointmentsData },
-        { data: businessData },
+        { count: leadsCount, error: leadsError },
+        { count: websitesCount, error: websitesError },
+        { count: appointmentsCount, error: appointmentsError },
+        { count: leadsThisMonth, error: monthlyLeadsError },
+        { count: appointmentsThisMonth, error: monthlyAppointmentsError },
+        { count: apiKeysCount, error: keysError },
+        { data: leadsData, error: recentLeadsError },
+        { data: appointmentsData, error: recentAppointmentsError },
+        { data: businessData, error: businessError },
         analyticsSummaryRes,
       ] = await Promise.all([
         supabaseAdmin
@@ -92,7 +92,7 @@ export function registerDashboardSummaryRoutes({ app, authenticate, supabaseAdmi
           .eq("business_id", businessId)
           .order("date", { ascending: false })
           .limit(4),
-        supabaseAdmin.from("businesses").select("id,name,industry,location,email,phone,whatsapp_number,plan,subscription_status,stripe_subscription_id,trial_ends_at,commercial_product_slug,onboarding_completed,onboarding_steps,logo_url").eq("id", businessId).maybeSingle(),
+        supabaseAdmin.from("businesses").select("id,name,industry,location,email,phone,whatsapp_number,plan,subscription_status,stripe_subscription_id,trial_ends_at,commercial_product_slug,onboarding_completed,onboarding_steps,logo_url,custom_domain,custom_domain_status").eq("id", businessId).maybeSingle(),
         supabaseAdmin.rpc("get_dashboard_analytics_summary", {
           p_business_id: businessId,
           p_month_start: monthStart.toISOString(),
@@ -101,7 +101,14 @@ export function registerDashboardSummaryRoutes({ app, authenticate, supabaseAdmi
         }),
       ]);
 
-      if (analyticsSummaryRes.error) throw analyticsSummaryRes.error;
+      // Do not convert database failures or missing rows into a successful all-zero summary.
+      if (leadsError || websitesError || appointmentsError || monthlyLeadsError || monthlyAppointmentsError ||
+          keysError || recentLeadsError || recentAppointmentsError || businessError ||
+          analyticsSummaryRes.error || !businessData ||
+          [leadsCount, websitesCount, appointmentsCount, leadsThisMonth, appointmentsThisMonth, apiKeysCount].some(count => count == null)) {
+        console.warn("[Dashboard] One or more authoritative summary sources unavailable");
+        return res.status(503).json({ error: "Dashboard data unavailable. Please retry." });
+      }
       const analyticsSummary = analyticsSummaryRes.data || {};
       const dailyViews = analyticsSummary.dailyViews || {};
       const dailyLeads = analyticsSummary.dailyLeads || {};
@@ -139,7 +146,8 @@ export function registerDashboardSummaryRoutes({ app, authenticate, supabaseAdmi
       );
       const topEnquiryPage = analyticsSummary.topEnquiryPage || null;
       const observedOpportunity = analyticsSummary.opportunityPage || null;
-      const totalEnquiries = conversionActions.reduce((sum, action) => sum + Number(action.value || 0), 0);
+      const totalActions = conversionActions.reduce((sum, action) => sum + Number(action.value || 0), 0);
+      const totalEnquiries = leadsThisMonth || 0;
 
       res.json({
         stats: {
@@ -159,6 +167,7 @@ export function registerDashboardSummaryRoutes({ app, authenticate, supabaseAdmi
         analytics: processedAnalytics,
         conversionInsights: {
           totalEnquiries,
+          totalActions,
           actions: conversionActions,
           topCta: topAction?.value > 0 ? topAction.label : "Pending tracking",
           weakestPage: null,
@@ -168,7 +177,7 @@ export function registerDashboardSummaryRoutes({ app, authenticate, supabaseAdmi
             ? `The page ${observedOpportunity.page_path} received ${observedOpportunity.count} measured views this month without a tracked enquiry action.`
             : null,
           recommendedImprovement:
-            totalEnquiries > 0
+            totalActions > 0
               ? "Double down on the top CTA and add a clearer fallback form on weaker pages."
               : "Add a visible WhatsApp, call, or quote CTA above the fold to start collecting conversion data.",
         },

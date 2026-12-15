@@ -53,6 +53,7 @@ const fadeInUp = {
 
 export function Appointments() {
   const { profile } = useAuth();
+  const canManageAppointments = profile?.role === "business_admin" || profile?.role === "staff";
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"table" | "calendar">("calendar");
@@ -175,6 +176,7 @@ export function Appointments() {
   });
 
   const handleAddAppointment = async () => {
+    if (!canManageAppointments) return toast.error("Business administrator or staff access required.");
     if (
       !profile?.businessId ||
       !newAppointment.customerName ||
@@ -227,6 +229,7 @@ export function Appointments() {
   };
 
   const updateStatus = async (id: string, status: Appointment["status"]) => {
+    if (!canManageAppointments) return toast.error("Business administrator or staff access required.");
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const response = await fetch(`/api/business/appointments/${encodeURIComponent(id)}`, {
@@ -250,6 +253,7 @@ export function Appointments() {
   };
 
   const deleteAppointment = async (id: string) => {
+    if (!canManageAppointments) return toast.error("Business administrator or staff access required.");
     if (!confirm("Are you sure you want to delete this appointment?")) return;
 
     if (!profile?.businessId) {
@@ -385,12 +389,14 @@ export function Appointments() {
           </div>
           <Button
             variant="outline"
+            disabled={!canManageAppointments}
             onClick={() => setShowSettingsModal(true)}
             className="gap-2 rounded-xl border-slate-200 dark:border-slate-800"
           >
             <Clock className="h-4 w-4" /> Availability
           </Button>
           <Button
+            disabled={!canManageAppointments}
             onClick={() => setShowAddModal(true)}
             className="gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-200 dark:shadow-indigo-900/20"
           >
@@ -612,7 +618,7 @@ export function Appointments() {
                           variant="ghost"
                           size="sm"
                           onClick={() => updateStatus(app.id, "confirmed")}
-                          disabled={app.status === "confirmed"}
+                          disabled={!canManageAppointments || app.status === "confirmed"}
                           className="h-8 w-8 p-0 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20"
                         >
                           <CheckCircle2 className="h-4 w-4" />
@@ -621,7 +627,7 @@ export function Appointments() {
                           variant="ghost"
                           size="sm"
                           onClick={() => updateStatus(app.id, "cancelled")}
-                          disabled={app.status === "cancelled"}
+                          disabled={!canManageAppointments || app.status === "cancelled"}
                           className="h-8 w-8 p-0 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
                         >
                           <XCircle className="h-4 w-4" />
@@ -629,6 +635,7 @@ export function Appointments() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          disabled={!canManageAppointments}
                           onClick={() => deleteAppointment(app.id)}
                           isLoading={deletingId === app.id}
                           className="h-8 w-8 p-0 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
@@ -721,6 +728,7 @@ export function Appointments() {
                 <Button
                   variant="destructive"
                   size="icon"
+                  disabled={!canManageAppointments}
                   onClick={() => deleteAppointment(selectedAppointment.id)}
                   isLoading={deletingId === selectedAppointment.id}
                   className="rounded-xl"
@@ -735,7 +743,7 @@ export function Appointments() {
                   >
                     Close
                   </Button>
-                  {selectedAppointment.status !== "confirmed" && (
+                  {canManageAppointments && selectedAppointment.status !== "confirmed" && (
                     <Button
                       onClick={() => {
                         updateStatus(selectedAppointment.id, "confirmed");
@@ -996,7 +1004,7 @@ export function Appointments() {
                 </Button>
                 <Button
                   onClick={async () => {
-                    if (!profile?.businessId) return;
+                    if (!canManageAppointments || !profile?.businessId) return;
                     setSavingSettings(true);
                     try {
                       const settingsToSave = {

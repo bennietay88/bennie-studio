@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "../lib/supabaseConfig";
 import { publicRouteKind } from "../lib/publicRouteLoading";
@@ -46,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const profileGeneration = useRef(0);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -78,6 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (currentUser) {
           void fetchProfile(currentUser.id, supabase);
         } else {
+          profileGeneration.current++;
           setProfile(null);
           setBusiness(null);
           setLoading(false);
@@ -99,12 +101,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!publicEntry) initialize();
     return () => {
       cancelled = true;
+      profileGeneration.current++;
       if (timer !== undefined) window.clearTimeout(timer);
       subscription?.unsubscribe();
     };
   }, []);
 
   const fetchProfile = async (uid: string, client?: Awaited<ReturnType<typeof loadSupabase>>) => {
+    const generation = ++profileGeneration.current;
+    const isCurrent = () => generation === profileGeneration.current;
     try {
       const supabase = client || await loadSupabase();
       const { data, error: profileError } = await supabase
@@ -127,6 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!response.ok || !payload.profile) {
           throw new Error(payload.error || "PROFILE_PROVISIONING_FAILED");
         }
+        if (!isCurrent()) return;
         setProfile(mapProfile(payload.profile));
         if (payload.profile.business_id) {
           const { data: bizData } = await supabase
@@ -134,11 +140,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             .select(AUTH_BUSINESS_FIELDS)
             .eq("id", payload.profile.business_id)
             .maybeSingle();
-          if (bizData) setBusiness(bizData);
-        }
+          if (isCurrent()) setBusiness(bizData || null);
+        } else if (isCurrent()) setBusiness(null);
       } else if (profileError) {
         throw profileError;
       } else if (data) {
+        if (!isCurrent()) return;
         setProfile(mapProfile(data));
         // Fetch business info
         if (data.business_id) {
@@ -147,15 +154,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             .select(AUTH_BUSINESS_FIELDS)
             .eq("id", data.business_id)
             .maybeSingle();
-          if (bizData) setBusiness(bizData);
-        }
-      }
+          if (isCurrent()) setBusiness(bizData || null);
+        } else if (isCurrent()) setBusiness(null);
+      } else if (isCurrent()) { setProfile(null); setBusiness(null); }
     } catch (err: any) {
-      console.error("Error fetching profile:", err);
-      setError(err.message);
+      if (isCurrent()) {
+        console.error("Error fetching profile:", err);
+        setProfile(null);
+        setBusiness(null);
+        setError(err.message);
+      }
     } finally {
-      setLoading(false);
-      setIsAuthReady(true);
+      if (isCurrent()) { setLoading(false); setIsAuthReady(true); }
     }
   };
 

@@ -129,6 +129,7 @@ export default function DashboardOverview() {
   const isCustomerAdmin = profile?.role === "business_admin";
   const [dashboardError, setDashboardError] = React.useState("");
   const [partialDataError, setPartialDataError] = React.useState(false);
+  const [unavailableSources, setUnavailableSources] = React.useState<string[]>([]);
   const navigate = useNavigate();
   const [loading, setLoading] = React.useState(true);
   const [stats, setStats] = React.useState({
@@ -147,6 +148,7 @@ export default function DashboardOverview() {
   const [projects, setProjects] = React.useState<any[]>([]);
   const [approvals, setApprovals] = React.useState<any[]>([]);
   const [updateRequests, setUpdateRequests] = React.useState<WebsiteImprovement[]>([]);
+  const [verifiedRemainingAllowance, setVerifiedRemainingAllowance] = React.useState<number | null>(null);
   const [supportTickets, setSupportTickets] = React.useState<any[]>([]);
   const [conversionInsights, setConversionInsights] = React.useState<any>(null);
   const [measuredResults, setMeasuredResults] = React.useState<MonthlyWebsiteResult | null>(null);
@@ -238,6 +240,7 @@ export default function DashboardOverview() {
 
   React.useEffect(() => {
     if (!profile?.businessId) {
+      setDashboardError("No business has been assigned to this account. Contact support.");
       setLoading(false);
       return;
     }
@@ -257,9 +260,7 @@ export default function DashboardOverview() {
         // Validate businessId format to prevent malformed requests
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
         if (!uuidRegex.test(profile.businessId)) {
-          console.error("Invalid businessId format in profile:", profile.businessId);
-          setLoading(false);
-          return;
+          throw new Error("Invalid business assignment");
         }
 
         if (isInitial) setLoading(true);
@@ -297,6 +298,7 @@ export default function DashboardOverview() {
         const data = await response.json();
         if (!active) return;
 
+        if (!data.stats || !Array.isArray(data.recentLeads) || !Array.isArray(data.recentAppointments) || !data.business) throw new Error("Incomplete dashboard summary");
         setStats(data.stats);
         setRecentLeads(data.recentLeads);
         setRecentAppointments(data.recentAppointments);
@@ -312,6 +314,7 @@ export default function DashboardOverview() {
           { data: ticketData, error: ticketError },
           { count: reviewsTotal, error: reviewsError },
           { data: growthActions, error: growthActionsError },
+          { data: allowanceRows, error: allowanceError },
         ] = await Promise.all([
           supabase.from("websites").select("id,status,pages,seo,updated_at,is_primary").eq("business_id", businessId).order("is_primary", { ascending: false }).order("updated_at", { ascending: false }).limit(2).abortSignal(controller.signal),
           supabase.from("projects").select("*").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(5).abortSignal(controller.signal),
@@ -320,38 +323,31 @@ export default function DashboardOverview() {
           supabase.from("support_tickets").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(5).abortSignal(controller.signal),
           supabase.from("reviews").select("id", { count: "exact", head: true }).eq("business_id", businessId).abortSignal(controller.signal),
           supabase.from("managed_growth_actions").select("*").eq("business_id", businessId).order("created_at", { ascending: false }).limit(12).abortSignal(controller.signal),
+          supabase.rpc("get_monthly_update_allowance", { p_business_id: businessId }).abortSignal(controller.signal),
         ]);
         if (!active) return;
         setDashboardError("");
         let primaryWebsite = null;
         let ambiguousWebsite = false;
         try { primaryWebsite = choosePrimaryWebsite(websiteData || []); } catch { ambiguousWebsite = true; }
-        setPartialDataError(Boolean(websiteError || ambiguousWebsite || projectError || approvalError || updateError || ticketError || reviewsError || growthActionsError));
+        const allowance = Array.isArray(allowanceRows) ? allowanceRows[0] : allowanceRows;
+        const remaining = allowance?.remaining_allowance;
+        const verified = !allowanceError && remaining != null && Number.isFinite(Number(remaining)) && Number(remaining) >= 0;
+        setVerifiedRemainingAllowance(verified ? Number(remaining) : null);
+        const failed = [
+          (websiteError || ambiguousWebsite) && "Website", projectError && "Projects",
+          approvalError && "Approvals", updateError && "Update requests", ticketError && "Support",
+          reviewsError && "Reviews", growthActionsError && "Growth actions", !verified && "Update allowance",
+        ].filter(Boolean) as string[];
+        setUnavailableSources(failed);
+        setPartialDataError(failed.length > 0);
         setWebsite(primaryWebsite);
         setProjects(projectData || []);
         setApprovals(approvalData || []);
         setUpdateRequests(updateData || []);
         setSupportTickets(ticketData || []);
         setReviewCount(reviewsTotal || 0);
-        if (growthActionsError) {
-          const isMissingGrowthTable =
-            growthActionsError.message.includes("managed_growth_actions") ||
-            growthActionsError.message.includes("schema cache") ||
-            growthActionsError.code === "42P01" ||
-            growthActionsError.code === "PGRST204";
-
-          if (isMissingGrowthTable) {
-            const localActions = JSON.parse(
-              localStorage.getItem(`bt_growth_actions_${profile.businessId}`) || "[]",
-            );
-            setSavedGrowthActions(localActions);
-          } else {
-            console.warn("Error fetching managed growth actions:", growthActionsError);
-            setSavedGrowthActions([]);
-          }
-        } else {
-          setSavedGrowthActions(growthActions || []);
-        }
+        setSavedGrowthActions(growthActionsError ? [] : growthActions || []);
       } catch (err) {
         if (active) { console.error("Error fetching dashboard data:", err); setDashboardError("Your dashboard could not be refreshed. Please retry; the information may be unavailable."); }
       } finally {
@@ -586,7 +582,7 @@ export default function DashboardOverview() {
           ? "Draft"
 	          : "Setup Needed";
   const activeProject = projects[0];
-  const latestApproval = approvals[0];
+  const latestApproval = approvals.find(item => item.status === "pending") || approvals[0];
   const openUpdateRequests = updateRequests.filter((request) => !["completed", "declined", "cancelled"].includes(String(request.status || "")));
   const currentPlan = findPlan(undefined, business?.plan || "starter");
   const limits = getLocalSeoLimits(business?.plan || "starter", currentPlan.maxPages, currentPlan);
@@ -621,6 +617,8 @@ export default function DashboardOverview() {
     ["Ongoing support", websitePublished && remainingUpdateAllowance >= 0],
   ];
   const nextAction = (() => {
+    if (!isCustomerAdmin && latestApproval?.status === "pending") return { title: "Review your website draft", owner: "Customer", due: "Awaiting review", href: "/dashboard/approvals" };
+    if (!isCustomerAdmin && openUpdateRequests.some(request => request.status === "waiting_for_customer")) return { title: "Review updates awaiting your response", owner: "Customer", due: "Response required", href: "/dashboard/update-requests" };
     if (!isCustomerAdmin && (!paymentComplete || !business?.onboarding_completed && !business?.onboarding_steps?.step4?.completed || !domainConnected)) return { title: "Contact your business administrator for setup", owner: "Business administrator", due: "Setup or account action required", href: "/dashboard/support" };
     if (!paymentComplete) return { title: "Pay the outstanding invoice", owner: "Customer", due: "Before production starts", href: "/dashboard/billing" };
     if (!business?.onboarding_completed && !business?.onboarding_steps?.step4?.completed) return { title: "Complete your onboarding", owner: "Customer", due: "Next step", href: "/dashboard/onboarding" };
@@ -630,7 +628,7 @@ export default function DashboardOverview() {
     if (!websiteApproved && website?.id) return { title: "Submit consolidated feedback", owner: "Customer", due: "Before approval", href: "/dashboard/approvals" };
     if (!domainConnected) return { title: "Connect your domain", owner: "Customer", due: "Before publication", href: "/dashboard/settings" };
     if (!websitePublished) return { title: "Approve your website for publication", owner: "Customer", due: "Before launch", href: "/dashboard/approvals" };
-    return { title: "Use your support and update allowance", owner: "Shared", due: `${remainingUpdateAllowance} request(s) remaining`, href: "/dashboard/update-requests" };
+    return { title: "Use your support and update allowance", owner: "Shared", due: verifiedRemainingAllowance === null ? "Allowance unavailable — open requests to verify" : `${verifiedRemainingAllowance} request(s) remaining`, href: "/dashboard/update-requests" };
   })();
   const growthOpportunities = WEBSITE_GROWTH_OPPORTUNITIES.map((item) => {
     if (item.id === "seo") {
@@ -685,34 +683,6 @@ export default function DashboardOverview() {
       return null;
     }
 
-    const createLocalGrowthAction = () => {
-      const localAction = {
-        id:
-          typeof crypto !== "undefined" && "randomUUID" in crypto
-            ? crypto.randomUUID()
-            : `local-${Date.now()}`,
-        business_id: profile.businessId,
-        website_id: website?.id || null,
-        profile_id: profile.uid,
-        action_type: actionType,
-        title,
-        priority,
-        status,
-        payload,
-        created_at: new Date().toISOString(),
-        local_only: true,
-      };
-
-      const storageKey = `bt_growth_actions_${profile.businessId}`;
-      const existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify([localAction, ...existing].slice(0, 12)),
-      );
-      setSavedGrowthActions((current) => [localAction, ...current].slice(0, 12));
-      return localAction;
-    };
-
     setSavingGrowthAction(actionType);
     const { data, error } = await supabase
       .from("managed_growth_actions")
@@ -731,18 +701,7 @@ export default function DashboardOverview() {
     setSavingGrowthAction(null);
 
     if (error) {
-      const isMissingGrowthTable =
-        error.message.includes("managed_growth_actions") ||
-        error.message.includes("schema cache") ||
-        error.code === "42P01" ||
-        error.code === "PGRST204";
-
-      if (isMissingGrowthTable) {
-        const localAction = createLocalGrowthAction();
-        toast.success("Saved locally. Apply the managed growth migration to sync this into Supabase.");
-        return localAction;
-      }
-
+      // A local draft is not a submitted service action. Never report success without a saved server record.
       toast.error(error.message);
       return null;
     }
@@ -1100,7 +1059,7 @@ export default function DashboardOverview() {
   }
 
   if (!isDevelopmentMode) {
-    const statusLabel = launchStatus;
+    const statusLabel = unavailableSources.includes("Website") ? "Website status unavailable" : launchStatus;
     const simpleActions = [
       {
         label: "Preview Website",
@@ -1143,7 +1102,7 @@ export default function DashboardOverview() {
 
     return (
       <div className="mx-auto w-full max-w-6xl space-y-6 pb-16">
-        {partialDataError && <div role="alert" className="rounded-xl border border-amber-300 p-4 text-sm">Some service records could not be loaded. Missing records should not be interpreted as zero activity. <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Retry</Button></div>}
+        {partialDataError && <div role="alert" className="rounded-xl border border-amber-300 p-4 text-sm">Unavailable sources: {unavailableSources.join(", ")}. Missing records should not be interpreted as zero activity. <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Retry service data</Button></div>}
         <section className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm md:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
@@ -1172,7 +1131,7 @@ export default function DashboardOverview() {
                 </Badge>
               </div>
               <p className="mt-3 text-xs font-semibold text-slate-300">
-                {completedLaunchChecks}/{launchChecks.length} launch checks ready
+                {unavailableSources.includes("Website") ? "Website checks unavailable" : `${completedLaunchChecks}/${launchChecks.length} launch checks ready`}
               </p>
             </div>
           </div>
@@ -1204,6 +1163,18 @@ export default function DashboardOverview() {
               Continue
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
+          </div>
+        </section>
+
+        <section aria-label="Customer service actions" className="rounded-3xl border border-slate-200 bg-white p-5">
+          <h2 className="text-lg font-bold">Your service actions</h2>
+          <p className="text-sm text-slate-500">Recent saved records; open the linked workspace for the complete queue.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            {[
+              { title: "Website approvals", value: unavailableSources.includes("Approvals") ? "Unavailable" : approvals.filter(a => a.status === "pending").length + " pending in recent records", href: "/dashboard/approvals" },
+              { title: "Update requests", value: unavailableSources.includes("Update requests") ? "Unavailable" : openUpdateRequests.length + " open in recent records", href: "/dashboard/update-requests" },
+              { title: "Your support tickets", value: unavailableSources.includes("Support") ? "Unavailable" : supportTickets.filter(t => !["closed", "resolved", "completed"].includes(String(t.status))).length + " open in recent records", href: "/dashboard/support" },
+            ].map(item => <button key={item.href} type="button" className="rounded-xl border p-3 text-left hover:border-indigo-300" onClick={() => navigate(item.href)}><p className="font-semibold">{item.title}</p><p className="mt-1 text-sm text-slate-600">{item.value}</p></button>)}
           </div>
         </section>
 
@@ -1326,7 +1297,7 @@ export default function DashboardOverview() {
               <Button onClick={downloadMonthlyReport} className="w-full rounded-xl bg-indigo-600 font-black uppercase tracking-widest">Download current report</Button>
               <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
                 <p className="text-xs font-black uppercase tracking-widest text-slate-500">Reviewed reports</p>
-                {publishedReportsError && <Button variant="outline" size="sm" onClick={loadPublishedMonthlyReports} className="rounded-lg">Retry</Button>}
+                {publishedReportsError && <Button variant="outline" size="sm" onClick={loadPublishedMonthlyReports} className="rounded-lg">Retry reports</Button>}
               </div>
               {publishedReportsLoading && <p role="status" className="text-xs font-semibold text-slate-500">Loading reviewed reports…</p>}
               {publishedReportsError && <p role="alert" className="text-xs font-semibold text-rose-700">{publishedReportsError}</p>}
@@ -1345,7 +1316,7 @@ export default function DashboardOverview() {
             <CardContent className="space-y-3">
               {completedWebsiteImprovements.length ? completedWebsiteImprovements.map((request) => (
                 <div key={request.id || request.client_request_id} className="flex gap-3 rounded-2xl bg-emerald-50 p-4"><Check className="h-5 w-5 shrink-0 text-emerald-600" /><div><p className="font-black text-slate-900">{request.title || "Website improvement completed"}</p><p className="mt-1 text-xs font-semibold text-slate-500">{request.updated_at ? new Date(request.updated_at).toLocaleDateString() : "Completed this month"}</p></div></div>
-              )) : <p className="rounded-2xl bg-slate-50 p-4 text-sm font-semibold text-slate-600">No completed website updates recorded this month yet.</p>}
+              )) : <p className="rounded-2xl bg-slate-50 p-4 text-sm font-semibold text-slate-600">{unavailableSources.includes("Update requests") ? "Update records unavailable." : "No completed updates in the recent records loaded."}</p>}
             </CardContent>
           </Card>
           <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
@@ -2210,7 +2181,7 @@ export default function DashboardOverview() {
                 <div className="border-t border-slate-100 pt-3">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs font-black uppercase tracking-widest text-slate-500">Published reports</p>
-                    {publishedReportsError && <Button variant="outline" size="sm" onClick={loadPublishedMonthlyReports} className="rounded-lg">Retry</Button>}
+                    {publishedReportsError && <Button variant="outline" size="sm" onClick={loadPublishedMonthlyReports} className="rounded-lg">Retry reports</Button>}
                   </div>
                   <div className="mt-3 space-y-2">
                     {publishedReportsLoading && <p role="status" className="text-xs font-semibold text-slate-500">Loading reviewed reports…</p>}

@@ -7,7 +7,7 @@ const ownBusiness = "10000000-0000-4000-8000-000000000001";
 const otherBusiness = "20000000-0000-4000-8000-000000000002";
 const userId = "30000000-0000-4000-8000-000000000003";
 
-function captureDashboardHandler(profile: { business_id: string | null; role: string }) {
+function captureDashboardHandler(profile: { business_id: string | null; role: string }, failTable?: string) {
   let handler: ((req: any, res: any) => Promise<any>) | undefined;
   const queries: Array<{ table: string; filters: Array<[string, unknown]> }> = [];
   const analyticsSummary = {
@@ -35,7 +35,7 @@ function captureDashboardHandler(profile: { business_id: string | null; role: st
         maybeSingle: async () => ({ data: table === "businesses" ? { id: ownBusiness, name: "Studio" } : null, error: null }),
         single: async () => ({ data: { status: "active", ...profile }, error: null }),
         then: (resolve: (value: any) => unknown, reject: (error: unknown) => unknown) =>
-          Promise.resolve({ count: 0, data: [], error: null }).then(resolve, reject),
+          Promise.resolve({ count: failTable === table ? null : 0, data: [], error: failTable === table ? {message:"Database unavailable"} : null }).then(resolve, reject),
       };
       return builder;
     },
@@ -109,4 +109,25 @@ test("dashboard analytics aggregation stays service-only and bounds raw row tran
   assert.ok(source.includes('.select("id,name,email,phone,message,status,created_at")'));
   assert.ok(source.includes('.select("id,customer_name,service,date,time,status,created_at")'));
   assert.ok(!source.includes('from("ai_credit_balances")'));
+});
+
+
+test("dashboard summary fails closed when a data source fails instead of reporting zero", async () => {
+  const { handler } = captureDashboardHandler({ business_id: ownBusiness, role: "business_admin" }, "leads");
+  const response = await request(handler, ownBusiness);
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.body.stats, undefined);
+});
+test("dashboard summary rejects non-customer roles with attached business IDs", async () => {
+  const { handler, queries } = captureDashboardHandler({ business_id: ownBusiness, role: "affiliate" });
+  const response = await request(handler, ownBusiness);
+  assert.equal(response.statusCode, 403);
+  assert.deepEqual(queries.map(q=>q.table), ["profiles"]);
+});
+test("tracked interactions are not counted as actual enquiries", async () => {
+  const { handler } = captureDashboardHandler({ business_id: ownBusiness, role: "client" });
+  const response = await request(handler, ownBusiness);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.conversionInsights.totalEnquiries, 0);
+  assert.equal(response.body.conversionInsights.totalActions, 9);
 });

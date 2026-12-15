@@ -279,6 +279,7 @@ export function Sidebar({
           { to: "/dashboard/appointments", icon: CalendarIcon, label: "Appointments", featureId: "booking" },
           { to: "/dashboard/funnels", icon: Waypoints, label: "Sales Funnels", featureId: "sales_funnels" },
           { to: "/dashboard/blog", icon: FileText, label: "Blog CMS", featureId: "blog", marketingCapabilityId: "blog" },
+          { to: "/dashboard/approvals", icon: ShieldCheck, label: "Review & Approvals" },
           { to: "/dashboard/update-requests", icon: FileText, label: "Update Requests" },
           { to: "/dashboard/support", icon: Headphones, label: "Support" },
         ]},
