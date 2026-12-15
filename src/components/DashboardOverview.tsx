@@ -44,8 +44,6 @@ import {
 } from "./ui/card";
 import { cn } from "../lib/utils";
 import { LegalDisclaimer } from "./LegalDisclaimer";
-import { findPlan } from "../constants/plans";
-import { getLocalSeoLimits } from "../constants/localSeoEngine";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { toast } from "sonner";
 import type { MonthlyWebsiteResult, WebsiteImprovement } from "../types";
@@ -239,11 +237,12 @@ export default function DashboardOverview() {
   };
 
   React.useEffect(() => {
+    if (!isDevelopmentMode) return;
     const checkMobile = () => setIsMobile(window.innerWidth < 640);
     checkMobile();
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
-  }, []);
+  }, [isDevelopmentMode]);
 
   React.useEffect(() => {
     if (!profile?.businessId) {
@@ -591,38 +590,16 @@ export default function DashboardOverview() {
   const activeProject = projects[0];
   const latestApproval = approvals.find(item => item.status === "pending") || approvals[0];
   const openUpdateRequests = updateRequests.filter((request) => !["completed", "declined", "cancelled"].includes(String(request.status || "")));
-  const currentPlan = findPlan(undefined, business?.plan || "starter");
-  const limits = getLocalSeoLimits(business?.plan || "starter", currentPlan.maxPages, currentPlan);
   const completedWebsiteImprovements = updateRequests.filter((request) => {
     const samePeriod = request.allowance_period === new Date().toISOString().slice(0, 7);
     return samePeriod && String(request.status || "") === "completed";
   });
-  const completedUpdateRequestsThisMonth = updateRequests.filter((request) => {
-    const samePeriod = request.allowance_period === new Date().toISOString().slice(0, 7);
-    return samePeriod && !["declined", "cancelled"].includes(String(request.status || ""));
-  }).length;
-  const numericMonthlyAllowance = Math.max(0, Number(currentPlan.monthlyUpdateLimit ?? 1));
-  const remainingUpdateAllowance = Math.max(0, numericMonthlyAllowance - completedUpdateRequestsThisMonth);
   const paymentComplete =
     business?.subscription_status === "active" ||
     (business?.subscription_status === "trialing" && business?.stripe_subscription_id);
   const websitePublished = website?.status === "published" || website?.status === "live";
   const websiteApproved = latestApproval?.status === "approved" || website?.seo?.workflowStatus === "ready_to_launch" || websitePublished;
   const domainConnected = Boolean((business as any)?.custom_domain && (business as any)?.custom_domain_status === "connected");
-  const portalTimeline = [
-    ["Payment confirmed", paymentComplete],
-    ["Onboarding started", Boolean(business?.onboarding_steps && Object.keys(business.onboarding_steps || {}).length)],
-    ["Onboarding completed", Boolean(business?.onboarding_completed || business?.onboarding_steps?.step4?.completed)],
-    ["Content received", Boolean(website?.pages?.length || business?.onboarding_steps?.contentReceived)],
-    ["Draft in preparation", Boolean(activeProject && ["ready_for_build", "in_production", "development", "design"].includes(activeProject.status))],
-    ["Draft ready", Boolean(website?.id)],
-    ["Customer review", Boolean(latestApproval && latestApproval.status === "pending")],
-    ["Revisions", Boolean(activeProject && ["changes_requested", "final_revisions", "revisions"].includes(activeProject.status))],
-    ["Approval", websiteApproved],
-    ["Domain connection", domainConnected],
-    ["Published", websitePublished],
-    ["Ongoing support", websitePublished && remainingUpdateAllowance >= 0],
-  ];
   const nextAction = (() => {
     if (!isCustomerAdmin && latestApproval?.status === "pending") return { title: "Review your website draft", owner: "Customer", due: "Awaiting review", href: "/dashboard/approvals" };
     if (!isCustomerAdmin && openUpdateRequests.some(request => request.status === "waiting_for_customer")) return { title: "Review updates awaiting your response", owner: "Customer", due: "Response required", href: "/dashboard/update-requests" };
@@ -637,7 +614,7 @@ export default function DashboardOverview() {
     if (!websitePublished) return { title: "Approve your website for publication", owner: "Customer", due: "Before launch", href: "/dashboard/approvals" };
     return { title: "Use your support and update allowance", owner: "Shared", due: verifiedRemainingAllowance === null ? "Allowance unavailable — open requests to verify" : `${verifiedRemainingAllowance} request(s) remaining`, href: "/dashboard/update-requests" };
   })();
-  const growthOpportunities = WEBSITE_GROWTH_OPPORTUNITIES.map((item) => {
+  const growthOpportunities = isDevelopmentMode ? WEBSITE_GROWTH_OPPORTUNITIES.map((item) => {
     if (item.id === "seo") {
       return {
         ...item,
@@ -655,8 +632,8 @@ export default function DashboardOverview() {
       };
     }
     return item;
-  });
-  const enquiryActions = conversionInsights?.actions?.length
+  }) : [];
+  const enquiryActions = !isDevelopmentMode ? [] : conversionInsights?.actions?.length
     ? conversionInsights.actions
     : ENQUIRY_PATH_TRACKER.sampleActions.map((action) => ({
         ...action,
@@ -768,6 +745,8 @@ export default function DashboardOverview() {
   };
 
   const generatedOffer = React.useMemo(() => {
+    // The legacy development workspace is not mounted in production.
+    if (!isDevelopmentMode) return {headline:"",cta:"",packageCopy:"",faq:"",whatsappScript:""};
     const service = offerDraft.mainService || "your service";
     const audience = offerDraft.targetCustomer || "your ideal customers";
     const price = offerDraft.priceRange ? ` from ${offerDraft.priceRange}` : "";
@@ -780,18 +759,18 @@ export default function DashboardOverview() {
       faq: `Is this right for me? This is best if you need ${service} and want ${reassurance}.`,
       whatsappScript: `Hi, I found your website and I’m interested in ${service}. Can I get more details?`,
     };
-  }, [offerDraft]);
-  const activeCompetitors = competitorUrls.filter((url) => url.trim().length > 0);
+  }, [offerDraft, isDevelopmentMode]);
+  const activeCompetitors = isDevelopmentMode ? competitorUrls.filter((url) => url.trim().length > 0) : [];
   const activeTrustProof = trustInputs.length;
-  const reviewLines = reviewImportText
+  const reviewLines = isDevelopmentMode ? reviewImportText
     .split(/\n+/)
     .map((line) => line.trim())
-    .filter(Boolean);
-  const reviewSignals = reviewLines.slice(0, 4).map((line) => {
+    .filter(Boolean) : [];
+  const reviewSignals = isDevelopmentMode ? reviewLines.slice(0, 4).map((line) => {
     const words = line.split(/\s+/).slice(0, 9).join(" ");
     return words ? `"${words}${line.split(/\s+/).length > 9 ? "..." : ""}"` : "";
-  }).filter(Boolean);
-  const localSearchChecks = [
+  }).filter(Boolean) : [];
+  const localSearchChecks = isDevelopmentMode ? [
       business?.location,
       business?.email || business?.phone || business?.whatsapp_number,
       website?.seo?.title,
@@ -800,14 +779,14 @@ export default function DashboardOverview() {
       activeTrustProof,
       reviewSignals.length,
       measuredResults?.enquiries || measuredResults?.whatsAppClicks || measuredResults?.callClicks || measuredResults?.bookings,
-    ].map(Boolean);
+    ].map(Boolean) : [];
   const receptionistSummary = `${receptionistDraft.service || "Service"} enquiry in ${receptionistDraft.location || "target location"} (${receptionistDraft.urgency}). Budget: ${receptionistDraft.budget || "not provided"}. Follow up via ${receptionistDraft.contact || "preferred contact"}.`;
-  const enquiryLossSignals = [
+  const enquiryLossSignals = isDevelopmentMode ? [
     conversionInsights?.totalEnquiries
       ? `Total tracked enquiry actions this month: ${conversionInsights.totalEnquiries}`
       : "No tracked enquiry actions yet.",
     ...ENQUIRY_LOSS_DETECTOR.signals.slice(0, 3),
-  ];
+  ] : [];
 
   const submitDoneForYouRequest = async () => {
     if (!profile?.businessId) {
