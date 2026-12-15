@@ -133,6 +133,7 @@ import { registerCustomerAppointmentRoutes } from "../server/customerAppointment
 import { registerAdminAccountLifecycleRoutes } from "../server/adminAccountLifecycleRoutes.js";
 import { registerAdminRevenueHealthRoutes } from "../server/adminRevenueHealthRoutes.js";
 import { registerAdminLeadReadRoutes, registerAdminLeadMutationRoutes } from "../server/adminLeadOperationsRoutes.js";
+import { registerLocalCustomerMail } from "../server/localCustomerMail.js";
 import { registerAdminTerminationExportRoutes } from "../server/adminTerminationExportRoutes.js";
 import { HANDOVER_GRACE_DAYS, handoverGraceUntil, subscriptionAllowsPermanentDeletion } from "../src/lib/billingLifecycle.js";
 import { registerSimpleFunnelAddonRoutes } from "../server/simpleFunnelAddon.js";
@@ -1854,6 +1855,44 @@ async function startServer() {
   });
 
   registerAdminLeadMutationRoutes({ app, authenticate, rateLimit, getClientIp, getProfileForUser, canManageLeadInbox, supabaseAdmin, UUID_SCHEMA, validateBody, handleAccessError });
+
+  // Explicit, single-recipient responses to verified studio inbound requests.
+  // The local prospect sender and automation remain loopback-only.
+  registerLocalCustomerMail({
+    app, db: supabaseAdmin, authenticate, rateLimit,
+    adminReplyOnly: { authorize: async (req:any,res,next) => {
+      try {
+        if (!canManageLeadInbox(await getProfileForUser(req.user.id))) {
+          res.status(403).json({error:"Forbidden: sales access required"}); return;
+        }
+        next();
+      } catch(error:any) {
+        handleAccessError(res,error);
+      }
+    }},
+    provider: {
+      check: async () => { if(process.env.E2E_TEST==="true") throw Error("CUSTOMER_MAIL_TEST_DISABLED"); await refreshPlatformSettings(); await getResendProvider("sales"); },
+      sendCustomerRequest: async (input) => {
+        if(process.env.E2E_TEST==="true") throw Error("CUSTOMER_MAIL_TEST_DISABLED");
+        const {client,from}=await getResendProvider("sales");
+        const replyTo=(await managedEmailConfig(supabaseAdmin,"SALES_REPLY_TO"))||process.env.SALES_REPLY_TO||platformSettings?.supportEmail||undefined;
+        const {data,error}=await client.emails.send({from,to:input.recipient,subject:input.subject,text:input.text,replyTo,tags:[{name:"sales_message_id",value:input.id}]},{idempotencyKey:input.key});
+        if(error){
+          const category=classifyResendSendError(error);
+          if([400,401,403,422,429].includes(category.status)||["validation_error","invalid_api_key","missing_api_key","restricted_api_key","rate_limit_exceeded"].includes(category.code))throw Error("CUSTOMER_MAIL_PROVIDER_REJECTED");
+          throw Error("CUSTOMER_MAIL_OUTCOME_UNVERIFIED");
+        }
+        if(!data?.id)throw Error("CUSTOMER_MAIL_OUTCOME_UNVERIFIED");
+        return {id:data.id,fromAddress:from,replyToAddress:replyTo};
+      },
+      readReceipt: async (id) => {
+        if(process.env.E2E_TEST==="true")throw Error("CUSTOMER_MAIL_TEST_DISABLED");
+        const {data,error}=await (await getResendProvider("sales")).client.emails.get(id);
+        if(error||!data)throw Error("CUSTOMER_MAIL_RECEIPT_UNAVAILABLE");
+        return data as unknown as Record<string,any>;
+      }
+    }
+  });
 
   app.post(
     "/api/platform-events",

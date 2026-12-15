@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {verifyCustomerReceipt} from "../server/localCustomerMail.js";
+import {verifyCustomerReceipt,isStudioInboundReplyEligible,registerLocalCustomerMail} from "../server/localCustomerMail.js";
 import {localWorkspaceApiAllowed} from "../server/localWorkspaceBoundary.js";
 const read=(p:string)=>readFileSync(p,"utf8");
 const id="12345678-1234-4234-8234-123456789abc";
@@ -46,4 +46,27 @@ test("collapsed dashboard check-in no longer loads its form until opened; bundle
  assert.match(dash,/opened\s*&&\s*<React.Suspense/);
  assert.match(budget,/return 350_000 - bytes/);
  assert.match(dash,/import\("\.\.\/lib\/customerReportDownload"\)/);
+});
+
+test("admin direct reply eligibility is limited to verified studio intake",()=>{
+ const lead={source_platform:"bennie_studio",source_page:"/website-audit?source=home",raw_fields:{leadType:"website_audit"}};
+ assert.equal(isStudioInboundReplyEligible(lead),true);
+ assert.equal(isStudioInboundReplyEligible({...lead,source_page:"/generate-preview",raw_fields:{leadType:"free_website_preview"}}),true);
+ assert.equal(isStudioInboundReplyEligible({...lead,source_page:"/generate-preview?sales=1",raw_fields:{leadType:"free_website_preview"}}),false);
+ assert.equal(isStudioInboundReplyEligible({...lead,source:"sales_preview"}),false);
+ for(const patch of [{source_platform:"website"},{source_page:"/generate-preview?sales=1"},{raw_fields:{leadType:"sales_preview"}},{source_page:"https://other.example/website-audit"},{raw_fields:{}}])assert.equal(isStudioInboundReplyEligible({...lead,...patch}),false);
+});
+test("admin reply endpoints require additional authorization and expose no review repair",()=>{
+ const registered=new Map<string,any[]>();const authenticate=()=>{},authorize=()=>{},limit=()=>{};
+ const app={get:(p:string,...h:any[])=>registered.set("GET "+p,h),post:(p:string,...h:any[])=>registered.set("POST "+p,h)};
+ registerLocalCustomerMail({app:app as any,db:{} as any,authenticate,rateLimit:()=>limit,provider:{} as any,adminReplyOnly:{authorize}});
+ for(const [verb,path] of [["GET","mail"],["POST","send"],["POST","reconcile"]])assert.deepEqual(registered.get(verb+" /api/admin/leads/:leadId/"+path)?.slice(0,3),[authenticate,authorize,limit]);
+ assert.equal(registered.has("POST /api/admin/leads/:leadId/prepare-review"),false);
+});
+test("lead detail exposes full text and requires explicit send approval",()=>{
+ const ui=read("src/components/SuperAdmin/AdminLeadInbox.tsx"),detail=read("src/components/SuperAdmin/LeadEnquiryDetail.tsx");
+ assert.match(ui,/View full enquiry/);assert.match(ui,/<LeadEnquiryDetail/);
+ assert.match(detail,/whitespace-pre-wrap break-words/);assert.match(detail,/SEND CUSTOMER RESPONSE/);
+ assert.match(detail,/!confirmed/);assert.match(detail,/requestId.current\?\?=crypto.randomUUID/);
+ assert.match(detail,/result.status!=="accepted"/);
 });

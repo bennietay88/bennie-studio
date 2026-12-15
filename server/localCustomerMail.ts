@@ -20,11 +20,23 @@ export function verifyCustomerReceipt(receipt:Record<string,any>,row:Record<stri
  const created=Date.parse(String(receipt.created_at||""));
  return receipt.id===providerId&&recipients.length===1&&normalizeSalesEmail(recipients[0])===normalizeSalesEmail(row.recipient)&&receipt.subject===row.subject&&typeof receipt.text==="string"&&cleanText(receipt.text)===cleanText(row.body_text)&&Number.isFinite(created)&&created>=Date.parse(row.attempted_at)-120000&&created<=Date.now()+120000&&["sent","delivered","opened","clicked"].includes(String(receipt.last_event||""));
 }
-export function registerLocalCustomerMail({app,db,authenticate,rateLimit,provider}:{app:Express;db:SupabaseClient;authenticate:RequestHandler;rateLimit:(o:{windowMs:number;max:number;keyPrefix:string})=>RequestHandler;provider:Provider}){
- const base="/api/local-workspace/customers/:leadId";
+// Admin replies are limited to known studio intake forms, never tenant contact lists,
+ // imported leads or outbound sales previews. Missing evidence fails closed.
+export function isStudioInboundReplyEligible(lead:Record<string,any>){
+ const [page,query=""]=String(lead.source_page||"").split("?");
+ if(new URLSearchParams(query).get("sales")==="1"||lead.source==="sales_preview")return false;
+ const kind=lead.raw_fields?.leadType;
+ return lead.source_platform==="bennie_studio"&&
+  ((kind==="website_audit"&&page==="/website-audit")||
+   (kind==="free_website_preview"&&page==="/generate-preview"));
+}
+export function registerLocalCustomerMail({app,db,authenticate,rateLimit,provider,adminReplyOnly}:{app:Express;db:SupabaseClient;authenticate:RequestHandler;rateLimit:(o:{windowMs:number;max:number;keyPrefix:string})=>RequestHandler;provider:Provider;adminReplyOnly?:{authorize:RequestHandler}}){
+ const base=adminReplyOnly?"/api/admin/leads/:leadId":"/api/local-workspace/customers/:leadId";
+ const access=adminReplyOnly?[authenticate,adminReplyOnly.authorize]:[authenticate];
  const ownedLead=async(id:string)=>{
-  const {data,error}=await db.from("leads").select("id,name,email,status,business_id,raw_fields,source_page,created_at").eq("id",id).maybeSingle();
+  const {data,error}=await db.from("leads").select("id,name,email,status,business_id,raw_fields,source,source_platform,source_page,created_at").eq("id",id).maybeSingle();
   if(error||!data)throw Error("CUSTOMER_NOT_FOUND");
+  if(adminReplyOnly&&!isStudioInboundReplyEligible(data))throw Error("INBOUND_REQUEST_NOT_VERIFIED");
   const recipient=normalizeSalesEmail(data.email);
   if(!recipient||!z.string().email().max(254).safeParse(recipient).success)throw Error("INVALID_CUSTOMER_EMAIL");
   return {...data,recipient};
@@ -41,7 +53,7 @@ export function registerLocalCustomerMail({app,db,authenticate,rateLimit,provide
   const rendered=renderTransactionalTemplate("website_review",await loadTransactionalTemplate(db,"website_review"),{website:String(job.payload?.businessName||job.result?.report?.analyzedUrl||"your website").slice(0,160)},url);
   return {jobId:job.id,recipient:lead.recipient,subject:rendered.subject,text:rendered.text,reportUrl:url,previewHash:hash(rendered.subject,rendered.text)};
  };
- app.get(base+"/mail",authenticate,rateLimit({windowMs:60000,max:30,keyPrefix:"local-customer-mail-history"}),async(req,res)=>{
+ app.get(base+"/mail",...access,rateLimit({windowMs:60000,max:30,keyPrefix:"local-customer-mail-history"}),async(req,res)=>{
   if(!uuid.safeParse(req.params.leadId).success)return res.status(400).json({error:"Invalid customer ID."});
   try{
    const lead=await ownedLead(req.params.leadId);
@@ -50,13 +62,14 @@ export function registerLocalCustomerMail({app,db,authenticate,rateLimit,provide
    return res.json({messages:(data||[]).map(m=>({id:m.id,direction:m.direction,subject:m.subject,text:String(m.body_text||"").slice(0,12000),status:m.status,delivery:m.delivery_state,providerId:m.provider_message_id,acceptedAt:m.provider_accepted_at,createdAt:m.created_at,attemptedAt:m.attempted_at,customerRequestMail:m.provider_payload?.customerRequestMail===true,kind:m.provider_payload?.customerRequestKind||null}))});
   }catch{return res.status(503).json({error:"Customer email history unavailable."});}
  });
- app.post(base+"/prepare-review",authenticate,rateLimit({windowMs:60000,max:5,keyPrefix:"local-prepare-customer-review"}),async(req,res)=>{
+ if(!adminReplyOnly) app.post(base+"/prepare-review",...access,rateLimit({windowMs:60000,max:5,keyPrefix:"local-prepare-customer-review"}),async(req,res)=>{
   if(!uuid.safeParse(req.params.leadId).success||req.body?.confirm!=="PREPARE PRIVATE LINK")return res.status(400).json({error:"Explicit link preparation required."});
   try{return res.json(await reviewPreview(await ownedLead(req.params.leadId)));}catch(e){return res.status(409).json({error:publicError(e)});}
  });
- app.post(base+"/send",authenticate,rateLimit({windowMs:60000,max:3,keyPrefix:"local-customer-mail-send"}),async(req:any,res)=>{
+ app.post(base+"/send",...access,rateLimit({windowMs:60000,max:3,keyPrefix:"local-customer-mail-send"}),async(req:any,res)=>{
   const parsed=inputSchema.safeParse(req.body);if(!parsed.success||!uuid.safeParse(req.params.leadId).success)return res.status(400).json({error:"Invalid or unconfirmed customer message."});
   const input=parsed.data;
+  if(adminReplyOnly&&input.kind!=="reply")return res.status(403).json({error:"Only personal replies to verified inbound requests are permitted."});
   let reservedId:string|null=null,attempted=false,receiptId:string|null=null;
   try{
    const lead=await ownedLead(req.params.leadId);
@@ -99,7 +112,7 @@ export function registerLocalCustomerMail({app,db,authenticate,rateLimit,provide
    return res.status(409).json({error:uncertain?"Email outcome needs verification. Check history and reconcile the provider receipt before any new send.":rejected?"CUSTOMER_MAIL_PROVIDER_REJECTED":publicError(e),...(receiptId?{providerId:receiptId}:{})});
   }
  });
- app.post(base+"/reconcile",authenticate,rateLimit({windowMs:60000,max:5,keyPrefix:"local-customer-mail-reconcile"}),async(req,res)=>{
+ app.post(base+"/reconcile",...access,rateLimit({windowMs:60000,max:5,keyPrefix:"local-customer-mail-reconcile"}),async(req,res)=>{
   const input=z.object({messageId:uuid,providerId:uuid}).strict().safeParse(req.body);
   if(!input.success||!uuid.safeParse(req.params.leadId).success)return res.status(400).json({error:"Valid message and provider receipt IDs required."});
   try{
