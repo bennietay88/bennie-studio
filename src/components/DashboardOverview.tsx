@@ -1,3 +1,4 @@
+import { choosePrimaryWebsite } from "../lib/primaryWebsite";
 import { MonthlyCheckin } from "./CustomerOutcomes";
 import { createDashboardRefresh } from "../lib/dashboardRefresh";
 import React from "react";
@@ -312,7 +313,7 @@ export default function DashboardOverview() {
           { count: reviewsTotal, error: reviewsError },
           { data: growthActions, error: growthActionsError },
         ] = await Promise.all([
-          supabase.from("websites").select("id,status,pages,seo,updated_at,is_primary").eq("business_id", businessId).order("is_primary", { ascending: false }).order("updated_at", { ascending: false }).limit(1).abortSignal(controller.signal).maybeSingle(),
+          supabase.from("websites").select("id,status,pages,seo,updated_at,is_primary").eq("business_id", businessId).order("is_primary", { ascending: false }).order("updated_at", { ascending: false }).limit(2).abortSignal(controller.signal),
           supabase.from("projects").select("*").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(5).abortSignal(controller.signal),
           supabase.from("customer_approvals").select("*").eq("business_id", businessId).order("requested_at", { ascending: false }).limit(5).abortSignal(controller.signal),
           supabase.from("monthly_update_requests").select("*").eq("business_id", businessId).order("created_at", { ascending: false }).limit(10).abortSignal(controller.signal),
@@ -322,8 +323,11 @@ export default function DashboardOverview() {
         ]);
         if (!active) return;
         setDashboardError("");
-        setPartialDataError(Boolean(websiteError || projectError || approvalError || updateError || ticketError || reviewsError || growthActionsError));
-        setWebsite(websiteData || null);
+        let primaryWebsite = null;
+        let ambiguousWebsite = false;
+        try { primaryWebsite = choosePrimaryWebsite(websiteData || []); } catch { ambiguousWebsite = true; }
+        setPartialDataError(Boolean(websiteError || ambiguousWebsite || projectError || approvalError || updateError || ticketError || reviewsError || growthActionsError));
+        setWebsite(primaryWebsite);
         setProjects(projectData || []);
         setApprovals(approvalData || []);
         setUpdateRequests(updateData || []);
@@ -1252,7 +1256,7 @@ export default function DashboardOverview() {
           ))}
         </section>
 
-        {isCustomerAdmin && <><section className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+        {isCustomerAdmin && <section className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
           <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
             <CardHeader>
               <CardTitle className="text-xl font-black text-slate-950">
@@ -1309,9 +1313,9 @@ export default function DashboardOverview() {
               </Button>
             </CardContent>
           </Card>
-        </section>
+        </section>}
 
-        {profile?.businessId && <MonthlyCheckin key={profile.businessId} businessId={profile.businessId}/>}
+        {isCustomerAdmin && profile?.businessId && <MonthlyCheckin key={profile.businessId} businessId={profile.businessId}/>}
         <section className="grid gap-6 lg:grid-cols-2">
           <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
             <CardHeader>
@@ -1335,6 +1339,7 @@ export default function DashboardOverview() {
               </div>)}
             </CardContent>
           </Card>
+          {isCustomerAdmin && <>
           <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
             <CardHeader><CardTitle className="text-xl font-black text-slate-950">What We Improved</CardTitle><CardDescription>Completed website update records from this month.</CardDescription></CardHeader>
             <CardContent className="space-y-3">
@@ -1347,9 +1352,9 @@ export default function DashboardOverview() {
             <CardHeader><CardTitle className="text-xl font-black text-slate-950">Opportunity Found</CardTitle><CardDescription>Shown only when measured activity supports the observation.</CardDescription></CardHeader>
             <CardContent><div className="rounded-2xl bg-amber-50 p-4 text-sm font-bold leading-6 text-slate-700">{measuredResults?.opportunity || "Not enough data yet"}</div></CardContent>
           </Card>
+          </>}
         </section>
 
-        </>}
         {(recentLeads.length > 0 || recentAppointments.length > 0) && (
           <section className="grid gap-6 lg:grid-cols-2">
             <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
