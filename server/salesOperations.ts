@@ -212,6 +212,7 @@ export async function runSalesDelivery(input: {
   messageIds?: string[];
   scope?: "all"|"prospects"|"non-prospects";
   stopOnSharedProviderFailure?: boolean;
+  excludeLocalAutomatic?: boolean;
   automaticFollowUpGuard?: (message:Row)=>Promise<{decision:"send"|"defer"|"cancel";reason:string;threadId?:string}>;
 }) {
   const { db, send } = input;
@@ -224,7 +225,7 @@ export async function runSalesDelivery(input: {
       .eq("channel", "email").lte("scheduled_at", now);
     if(input.automaticFollowUpGuard)result=result.contains("provider_payload",{localAutoFollowUp:true}).is("enrollment_id",null);
     if(input.scope==="prospects")result=result.not("prospect_id","is",null).is("lead_id",null);
-    if(!input.automaticFollowUpGuard&&input.scope==="prospects")result=result.not("provider_payload","cs",JSON.stringify({localAutoFollowUp:true}));
+    if(!input.automaticFollowUpGuard&&(input.excludeLocalAutomatic||input.scope==="prospects"))result=result.not("provider_payload","cs",JSON.stringify({localAutoFollowUp:true}));
     if(input.scope==="non-prospects")result=result.or("prospect_id.is.null,lead_id.not.is.null");
     if (input.messageIds?.length) result = result.in("id", input.messageIds);
     return result.order("scheduled_at").limit(limit);
