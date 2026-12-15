@@ -42,7 +42,8 @@ test("repair is owner-matched, atomic and duplicate fenced",()=>{
 });
 test("collapsed dashboard check-in no longer loads its form until opened; bundle budget unchanged",()=>{
  const dash=read("src/components/DashboardOverview.tsx"),budget=read("scripts/audit-bundle-budget.mjs");
- assert.match(dash,/React.lazy\(\(\) => import\("\.\/CustomerOutcomes"\)/);
- assert.match(dash,/opened&&<React.Suspense/);
- assert.match(budget,/dashboardGzipBytes: 350_000/);
+ assert.match(dash,/const MonthlyCheckinForm = lazy\(\(\) => import\("\.\/CustomerOutcomes"\)/);
+ assert.match(dash,/opened\s*&&\s*<React.Suspense/);
+ assert.match(budget,/return 350_000 - bytes/);
+ assert.match(dash,/import\("\.\.\/lib\/customerReportDownload"\)/);
 });
