@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CalendarClock, ChevronLeft, ChevronRight, Loader2, RefreshCw } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { Button } from "../ui/button";
@@ -26,7 +26,10 @@ function dueAge(iso: string, now: number) {
 
 export function OverdueSalesTasks() {
   const [page, setPage] = React.useState(1);
-  const [highOnly,setHighOnly]=React.useState(()=>new URLSearchParams(window.location.search).get("priority")==="high");
+  const [params,setParams]=useSearchParams();
+  const highOnly=params.get("priority")!=="all";
+  const setHighOnly=(value:boolean)=>{const next=new URLSearchParams(params);next.set("priority",value?"high":"all");setParams(next,{replace:true});};
+  React.useEffect(()=>{setPage(1);},[highOnly]);
   const [updating,setUpdating]=React.useState("");
   const resolveTask=async(id:string,status:"completed"|"dismissed")=>{if(!window.confirm(status==="completed"?"Confirm the actual task was completed? No message is sent.":"Dismiss this task after checking the CRM record?"))return;setUpdating(id);try{const {data:{session}}=await supabase.auth.getSession();const r=await fetch("/api/admin/sales-tasks/"+id,{method:"PATCH",headers:{Authorization:"Bearer "+session?.access_token,"Content-Type":"application/json"},body:JSON.stringify({status})});if(!r.ok)throw Error("Task could not be updated");setPage(1);setRefresh(n=>n+1);}catch(e:any){setError(e.message);}finally{setUpdating("");}};
   const [result, setResult] = React.useState<{ tasks: Task[]; total: number; pageSize: number } | null>(null);
@@ -37,6 +40,7 @@ export function OverdueSalesTasks() {
   React.useEffect(() => {
     let active = true;
     setLoading(true);
+    setResult(null);
     setError("");
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -60,7 +64,7 @@ export function OverdueSalesTasks() {
       <div>
         <p className="text-sm font-semibold text-indigo-600">Sales operations / Follow-up queue</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Overdue follow-ups</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">All open overdue sales tasks across inbound leads and prospects. Same criteria as the Sales Pipeline overview, not only prospect outreach.</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Urgent tasks are shown first by default. Review genuine replies, new enquiries and payment or delivery issues before routine follow-ups. Check consent and suppression status before any outreach. Completing a task does not send a message.</p>
       </div>
       <Button type="button" variant="outline" onClick={() => setRefresh((n) => n + 1)}><RefreshCw className="mr-2 h-4 w-4" />Refresh queue</Button>
     </header>
@@ -85,7 +89,7 @@ export function OverdueSalesTasks() {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800">{dueAge(task.due_at, now)}</span>
-                  <span className="text-xs font-semibold uppercase text-slate-500">{task.lead_id ? "Inbound lead" : task.prospect_id ? "Prospect" : "General task"}</span>
+                  <span className="rounded-full border px-2 py-1 text-xs font-semibold uppercase">{task.priority || "Unspecified"} priority</span><span className="text-xs font-semibold uppercase text-slate-500">{task.lead_id ? "Inbound lead" : task.prospect_id ? "Prospect" : "General task"}</span>
                   <span className="text-xs text-slate-500">{new Date(task.due_at).toLocaleString()}</span>
                 </div>
                 <p className="mt-2 font-semibold text-slate-900">{task.title || "Follow up"} · {label}</p>

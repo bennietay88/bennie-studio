@@ -53,6 +53,7 @@ export function RevenueCommand() {
     } catch (error: any) {
       console.error("Failed to load sales overview", error);
       setCounts(null);
+      setLeads([]);
       setLoadError(error?.message || "Sales data could not be loaded.");
     } finally {
       setLoading(false);
@@ -139,8 +140,8 @@ export function RevenueCommand() {
           <CardHeader className="p-5"><CardTitle className="text-base">What to do next</CardTitle></CardHeader>
           <CardContent className="space-y-3 px-5 pb-5 pt-0">
             {(metrics.newLeads??0) > 0 && <ActionButton icon={Inbox} label={`Respond to ${metrics.newLeads} new ${metrics.newLeads === 1 ? "enquiry" : "enquiries"}`} onClick={() => navigate("/admin/inbound_leads")} />}
-            {(metrics.followUpsDue??0) > 0 && <ActionButton icon={MessageSquare} label={`Complete ${metrics.followUpsDue} due follow-up${metrics.followUpsDue === 1 ? "" : "s"}`} onClick={() => navigate("/admin/overdue_followups")} />}
             {(counts?.highPriorityOverdueTasks??0)>0&&<ActionButton icon={MessageSquare} label={`Review ${counts?.highPriorityOverdueTasks} high-priority tasks first`} onClick={()=>navigate("/admin/overdue_followups?priority=high")}/>}
+            {(metrics.followUpsDue??0) > 0 && <ActionButton icon={MessageSquare} label={`Review ${metrics.followUpsDue} due follow-ups after urgent actions`} onClick={() => navigate("/admin/overdue_followups?priority=all")} />}
             <ActionButton icon={Search} label="Add or review prospects" onClick={() => navigate("/admin/prospect_explorer")} />
             <ActionButton icon={MessageSquare} label="Prepare personalised outreach" onClick={() => navigate("/admin/outreach_lab")} />
           </CardContent>

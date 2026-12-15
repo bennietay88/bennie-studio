@@ -198,7 +198,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
-      fail-fast: ${{ needs.scope.outputs.design_matrix == '1' }}
+      # Keep independent shards running so one failure does not hide other regressions.
+      fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.scope.outputs.matrix || '[1]') }}
     steps:
@@ -240,9 +241,8 @@ jobs:
             full) ;;
             *) echo "Invalid test scope: $BROWSER_SCOPE"; exit 1 ;;
           esac
-          limits=()
-          if [[ "$DESIGN_MATRIX" == 1 ]]; then limits+=(--max-failures=1); fi
-          npm run e2e -- "${specs[@]}" "${limits[@]}" --project=chromium-desktop --project=mobile-chromium --shard="$SHARD/$SHARDS"
+          # Collect all failures in this verification cycle; the aggregate gate still requires success.
+          npm run e2e -- "${specs[@]}" --max-failures=0 --project=chromium-desktop --project=mobile-chromium --shard="$SHARD/$SHARDS"
       - name: Preserve design matrix screenshots
         if: always() && needs.scope.outputs.design_matrix == '1'
         uses: actions/upload-artifact@v4

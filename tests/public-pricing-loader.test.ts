@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPublicPricingLoader } from "../src/lib/publicPricingLoader.ts";
+import { createPublicPricingLoader, completeVerifiedPublicCatalogue } from "../src/lib/publicPricingLoader.ts";
 const response = (market = "INTL", currency = "USD") => ({ ok: true, json: async () => ({ products: [{ slug: "managed-website", price: { market, currency, monthlyPrice: 99 } }] }) }) as Response;
 test("concurrent live pricing requests share only an in-flight read, not cached prices", async () => {
   let calls = 0;
@@ -37,4 +37,15 @@ test("pricing requests are bounded even when the fetch adapter ignores abort", a
   const load = createPublicPricingLoader(async () => { calls++; return new Promise<Response>(() => {}); }, 10);
   await assert.rejects(load("INTL"), /too long/);
   assert.equal(calls, 2);
+});
+
+test("partial catalogue never exposes historical fallback prices for missing plans",()=>{
+  const result=completeVerifiedPublicCatalogue([]);
+  assert.equal(result.length,5);
+  assert.ok(result.every(p=>p.prices.length===0));
+});
+test("public catalogue rejects incomplete money and commitment fields",async()=>{
+  const load=createPublicPricingLoader(async()=>response());
+  const result=completeVerifiedPublicCatalogue(await load("INTL"));
+  assert.ok(result.every(p=>p.prices.length===0));
 });

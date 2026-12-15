@@ -1802,7 +1802,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
               {cmsPage?.primaryCtaHref ? <Link className="s33-primary" to={cmsPage.primaryCtaHref}>{cmsPage.primaryCtaLabel || "Start your free website preview"} <ArrowRight size={18} aria-hidden="true" /></Link> : <a className="s33-primary" href="#preview-brief">Start your free website preview <ArrowRight size={18} aria-hidden="true"/></a>}
               <Link className="s33-secondary" to="/portfolio/sample/dental" onClick={() => trackPublicEvent({eventType:"sales_cta_clicked",label:"Preview sample before lead form",target:"/portfolio/sample/dental"})}>See a sample first <ArrowRight size={17} aria-hidden="true"/></Link>
             </div>
-            <p className="s33-preview-disclaimer">No card required · No obligation · A submitted preview request uses your email for the enquiry, not an automatic newsletter subscription.</p>
+            <p className="s33-preview-disclaimer">No card required · No obligation · Try a quick first look without email, or save a personalized preview. Your submitted email is for the enquiry; marketing permission is separate.</p>
           </div>
           <aside className="s33-preview-guide" aria-label="What to expect from a free website preview">
             <div className="s33-preview-guide-top"><span className="s33-preview-guide-dots" aria-hidden="true"><i/><i/><i/></span><span>BENNIE STUDIO / A FIRST DIRECTION</span></div>

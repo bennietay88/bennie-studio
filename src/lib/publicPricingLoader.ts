@@ -1,4 +1,4 @@
-import type { CommercialMarket, CommercialProduct } from "./commercialPricing.js";
+import { COMMERCIAL_FALLBACK_PRODUCTS, type CommercialMarket, type CommercialProduct } from "./commercialPricing.js";
 
 type Payload = { products?: Array<Omit<CommercialProduct, "prices"> & { price?: CommercialProduct["prices"][number] | null }> };
 export function createPublicPricingLoader(fetcher: typeof fetch = (input, init) => fetch(input, init), timeoutMs = 8000) {
@@ -53,3 +53,18 @@ export function createPublicPricingLoader(fetcher: typeof fetch = (input, init) 
   };
 }
 export const loadPublicCommercialPricing = createPublicPricingLoader();
+
+/** Missing or incomplete public rows must never resurrect historical fallback amounts. */
+export function completeVerifiedPublicCatalogue(products: CommercialProduct[]): CommercialProduct[] {
+  return COMMERCIAL_FALLBACK_PRODUCTS.map(fallback=>{
+    const verified=products.find(p=>p.slug===fallback.slug);
+    if(!verified)return {...fallback,prices:[]};
+    return {...verified,prices:verified.prices.filter(price=>price.market==="INTL"&&price.currency==="USD"&&(
+      verified.salesMotion==="quote"||(
+        typeof price.monthlyPrice==="number"&&Number.isFinite(price.monthlyPrice)&&price.monthlyPrice>0&&
+        typeof price.setupFee==="number"&&Number.isFinite(price.setupFee)&&price.setupFee>=0&&
+        typeof price.minimumTermMonths==="number"&&Number.isInteger(price.minimumTermMonths)&&price.minimumTermMonths>=0
+      )
+    ))};
+  });
+}

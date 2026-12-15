@@ -1047,11 +1047,11 @@ export default function DashboardOverview() {
                 Customer Portal
               </Badge>
               <h1 className="text-3xl font-black tracking-tight text-slate-950 md:text-5xl">
-                {isCustomerAdmin ? "Business overview" : "My workspace"}
+                {isCustomerAdmin ? "Your website and service" : "My workspace"}
               </h1>
               <p className="mt-4 text-base font-semibold leading-7 text-slate-600 md:text-lg">
                 {profile?.role === "business_admin"
-                  ? "View enquiries, appointments and website performance, manage your service, and request changes or support from one focused workspace."
+                  ? "See your website status, complete the next step, and request changes or support. Your available tools depend on your plan."
                   : "View enquiries and appointments, request website updates, and contact support from one focused workspace."}
               </p>
             </div>
@@ -1097,14 +1097,14 @@ export default function DashboardOverview() {
               onClick={() => navigate(nextAction.href)}
               className="shrink-0 rounded-2xl bg-indigo-600 px-5 font-black hover:bg-indigo-700"
             >
-              Continue
+              Open next step
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </div>
         </section>
 
         <section aria-label="Customer service actions" className="rounded-3xl border border-slate-200 bg-white p-5">
-          <h2 className="text-lg font-bold">Your service actions</h2>
+          <h2 className="text-lg font-bold">Approvals, changes and support</h2>
           <p className="text-sm text-slate-500">Recent saved records; open the linked workspace for the complete queue.</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {[
