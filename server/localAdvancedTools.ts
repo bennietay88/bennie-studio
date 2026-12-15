@@ -5,6 +5,21 @@ import {freemem,totalmem} from "node:os";
 import {z} from "zod";
 
 export const LocalResearchInput=z.object({url:z.string().url().max(2048),businessName:z.string().max(160).optional(),industry:z.string().max(160).optional()}).strict();
+export const LocalDiscoveryInput=z.object({url:z.string().url().max(2048)}).strict();
+export function extractResearchCandidates(html:string,source:string){
+ const origin=new URL(source);const candidates=new Map<string,{url:string;source:string;label:string}>();
+ for(const match of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+  if(candidates.size>=50)break;
+  try{
+   const target=new URL(match[1].replace(/&amp;/g,"&"),origin);
+   if(!["http:","https:"].includes(target.protocol)||target.username||target.password||target.hostname===origin.hostname||target.port||/\.(pdf|zip|png|jpg|jpeg|gif|webp)$/i.test(target.pathname))continue;
+   const host=target.hostname.toLowerCase().replace(/^www\./,"");
+   if(!host.includes(".")||/^(?:\d+\.){3}\d+$/.test(host)||["facebook.com","instagram.com","linkedin.com","youtube.com","twitter.com","x.com","tiktok.com","google.com"].some(x=>host===x||host.endsWith("."+x)))continue;
+   if(!candidates.has(host))candidates.set(host,{url:target.origin,source:origin.href,label:match[2].replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,160)||host});
+  }catch{/* Ignore malformed links. */}
+ }
+ return [...candidates.values()];
+}
 export const LocalDraftInput=z.object({model:z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$/),kind:z.enum(["website","seo","social","proposal"]),brief:z.string().min(10).max(6000)}).strict();
 export const FinanceExportInput=z.object({from:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),to:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}).strict();
 
@@ -17,6 +32,17 @@ export function createLocalAdvancedTools(db:SupabaseClient){
   researchBusy=true;
   try{await audits.assertPublicAuditUrl(input.url);return await audits.runWebsiteAudit({...input,leadId:null,leadEmail:null,requestId:randomUUID()});}
   finally{researchBusy=false;}
+ }
+ async function discover(input:z.infer<typeof LocalDiscoveryInput>){
+  requireLocal();if(researchBusy)throw Error("RESEARCH_BUSY");researchBusy=true;
+  try{
+   await audits.assertPublicAuditUrl(input.url);
+   const fetched=await audits.fetchAuditResource(input.url,"GET");
+   if(!fetched.response.ok||!/text\/html|application\/xhtml\+xml/i.test(fetched.response.headers.get("content-type")||""))throw Error("DIRECTORY_UNAVAILABLE");
+   const html=await fetched.response.text();
+   if(html.length>1500000)throw Error("DIRECTORY_TOO_LARGE");
+   return {candidates:extractResearchCandidates(html,fetched.finalUrl),source:fetched.finalUrl};
+  }finally{researchBusy=false;}
  }
  async function models(){
   requireLocal();
@@ -53,5 +79,5 @@ export function createLocalAdvancedTools(db:SupabaseClient){
   }
   return {rows,truncated:true,timezone:"UTC"};
  }
- return {research,models,draft,finance};
+ return {research,discover,models,draft,finance};
 }
