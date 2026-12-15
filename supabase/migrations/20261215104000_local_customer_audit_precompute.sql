@@ -37,7 +37,7 @@ begin
  and not exists(select 1 from private.local_customer_audit_cache c where c.job_id=a.id)
  order by a.created_at limit 1 for update of a skip locked;
  if not found then return; end if;
- insert into private.local_customer_audit_cache(job_id,worker) values(j.id,p_worker) on conflict do nothing returning job_id into claimed;
+ insert into private.local_customer_audit_cache as c(job_id,worker) values(j.id,p_worker) on conflict do nothing returning c.job_id into claimed;
  if claimed is null then return; end if;
  return query select j.id,j.payload->>'url',j.payload->>'businessName',j.payload->>'industry';
 end $$;
