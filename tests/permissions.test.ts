@@ -50,3 +50,20 @@ test("central can helper enforces role, tenant and feature gates", () => {
   assert.equal(can("website.view", { profile: { role: "client", businessId: "b1" }, business, businessId: "b1", featureEnabled: false }), false);
   assert.equal(can("commercial.manage", { profile: { role: "super_admin" }, business: null }), true);
 });
+
+
+test("past-due access is bounded by explicit billing grace", () => {
+  const now = Date.now();
+  const role = { role: "business_admin" as const };
+  assert.equal(hasSubscriptionAccess(role, {subscription_status: "past_due", subscription_grace_until: new Date(now + 60_000).toISOString()}, now), true);
+  assert.equal(hasSubscriptionAccess(role, {subscription_status: "past_due", subscription_grace_until: new Date(now - 1).toISOString()}, now), false);
+  assert.equal(hasSubscriptionAccess(role, {subscription_status: "past_due"}, now), false);
+  assert.equal(hasSubscriptionAccess(role, {subscription_status: "canceled", subscription_grace_until: new Date(now + 60_000).toISOString()}, now), false);
+});
+
+test("entitlement overrides cannot elevate roles or bypass tenant boundaries", () => {
+  const business = {id: "b1", status: "active" as const, subscriptionStatus: "active" as const, trialEndsAt: 0};
+  assert.equal(can("billing.manage", {profile: {role: "staff", businessId: "b1"}, business, customerOverride: true}), false);
+  assert.equal(can("website.view", {profile: {role: "staff"}, business, businessId: "b1"}), false);
+  assert.equal(can("website.view", {profile: {role: "staff", businessId: "b2"}, business}), false);
+});
