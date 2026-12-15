@@ -64,12 +64,13 @@ export function registerFinanceRoutes(app: Express, supabaseAdmin: SupabaseClien
     const from = req.query.from ? new Date(String(req.query.from)) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     const to = req.query.to ? new Date(String(req.query.to)) : new Date();
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return res.status(400).json({ error: "Invalid date range" });
+    const localDate=(value:Date)=>new Date(value.getTime()+28800000).toISOString().slice(0,10);
     const [transactions, attention, invoices, bills, close] = await Promise.all([
       supabaseAdmin.from("finance_transactions").select("*").gte("transaction_date", from.toISOString()).lte("transaction_date", to.toISOString()).order("transaction_date", { ascending: true }),
       supabaseAdmin.from("finance_needs_attention").select("*").eq("status", "OPEN"),
-      supabaseAdmin.from("finance_invoices").select("*").gte("issue_date", from.toISOString().slice(0, 10)).lte("issue_date", to.toISOString().slice(0, 10)),
-      supabaseAdmin.from("finance_vendor_bills").select("*").gte("invoice_date", from.toISOString().slice(0, 10)).lte("invoice_date", to.toISOString().slice(0, 10)),
-      supabaseAdmin.from("finance_close_periods").select("*").eq("period_start", from.toISOString().slice(0, 10)).eq("period_end", to.toISOString().slice(0, 10)).maybeSingle(),
+      supabaseAdmin.from("finance_invoices").select("*").gte("issue_date", localDate(from)).lte("issue_date", localDate(to)),
+      supabaseAdmin.from("finance_vendor_bills").select("*").gte("invoice_date", localDate(from)).lte("invoice_date", localDate(to)),
+      supabaseAdmin.from("finance_close_periods").select("*").eq("period_start", localDate(from)).eq("period_end", localDate(to)).maybeSingle(),
     ]);
     if (transactions.error || attention.error || invoices.error || bills.error || close.error) return res.status(503).json({ error: "Accountant package unavailable" });
     const rows = transactions.data || []; const safeAmount = (row: any) => row.base_currency_amount == null ? null : Number(row.base_currency_amount); const income = rows.filter((row: any) => row.transaction_type === "income").reduce((sum: number, row: any) => sum + (safeAmount(row) ?? 0), 0); const refunds = rows.filter((row: any) => row.transaction_type === "refund").reduce((sum: number, row: any) => sum + (safeAmount(row) ?? 0), 0); const expenses = rows.filter((row: any) => ["expense", "fee"].includes(row.transaction_type)).reduce((sum: number, row: any) => sum + (safeAmount(row) ?? 0), 0);

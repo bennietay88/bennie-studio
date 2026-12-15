@@ -1,5 +1,5 @@
 import React from "react";
-import { loadPublicCommercialPricing } from "../lib/publicPricingLoader";
+import { loadPublicCommercialPricing, completeVerifiedPublicCatalogue } from "../lib/publicPricingLoader";
 import {
   COMMERCIAL_FALLBACK_PRODUCTS,
   type CommercialMarket,
@@ -34,7 +34,7 @@ export function usePublicCommercialPricing(_market: CommercialMarket) {
     // Concurrent subscribers share a bounded request; unmounting one subscriber
     // must not cancel another subscriber's verified pricing response.
     loadPublicCommercialPricing(market).then(products => {
-      if (active) setState({ market, products, loading: false, error: null });
+      if (active) setState({ market, products: completeVerifiedPublicCatalogue(products), loading: false, error: null });
     }).catch((error: unknown) => {
       if (active) setState({ market, products: unpricedProducts(), loading: false,
         error: error instanceof Error ? error.message : "Live pricing is temporarily unavailable." });

@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CalendarClock, ChevronLeft, ChevronRight, Loader2, RefreshCw } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { Button } from "../ui/button";
@@ -26,7 +26,10 @@ function dueAge(iso: string, now: number) {
 
 export function OverdueSalesTasks() {
   const [page, setPage] = React.useState(1);
-  const [highOnly,setHighOnly]=React.useState(()=>new URLSearchParams(window.location.search).get("priority")!=="all");
+  const [params,setParams]=useSearchParams();
+  const highOnly=params.get("priority")!=="all";
+  const setHighOnly=(value:boolean)=>{const next=new URLSearchParams(params);next.set("priority",value?"high":"all");setParams(next,{replace:true});};
+  React.useEffect(()=>{setPage(1);},[highOnly]);
   const [updating,setUpdating]=React.useState("");
   const resolveTask=async(id:string,status:"completed"|"dismissed")=>{if(!window.confirm(status==="completed"?"Confirm the actual task was completed? No message is sent.":"Dismiss this task after checking the CRM record?"))return;setUpdating(id);try{const {data:{session}}=await supabase.auth.getSession();const r=await fetch("/api/admin/sales-tasks/"+id,{method:"PATCH",headers:{Authorization:"Bearer "+session?.access_token,"Content-Type":"application/json"},body:JSON.stringify({status})});if(!r.ok)throw Error("Task could not be updated");setPage(1);setRefresh(n=>n+1);}catch(e:any){setError(e.message);}finally{setUpdating("");}};
   const [result, setResult] = React.useState<{ tasks: Task[]; total: number; pageSize: number } | null>(null);
@@ -37,6 +40,7 @@ export function OverdueSalesTasks() {
   React.useEffect(() => {
     let active = true;
     setLoading(true);
+    setResult(null);
     setError("");
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();

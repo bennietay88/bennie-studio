@@ -194,7 +194,7 @@ export const Pricing: React.FC<PricingProps> = ({ currentPlan, onSelectPlan, onD
   return <div id="plans" aria-busy={loading} className={cn("brand-shell scroll-mt-24", hideIntro ? "py-14 sm:py-20" : "py-14 sm:py-20")}>
     <div aria-live="polite" aria-atomic="true">
       {loading ? <div role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-900"><Loader2 className="h-4 w-4 animate-spin" /> Checking current {COMMERCIAL_MARKETS[publicMarket].label} rates…</div> : null}
-      {pricingError ? <div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Verified prices are temporarily unavailable. Plan details remain visible; please contact the studio for a quote. Checkout has been disabled.</div> : null}
+      {pricingError ? <div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Verified prices are temporarily unavailable. Plan details remain visible; <button type="button" className="font-semibold underline" onClick={()=>navigate("/book-demo")}>request a confirmed quotation</button>. Checkout has been disabled.</div> : null}
     </div>
     <div className="relative h-0 overflow-visible" aria-hidden="true">
       {planSet.map(([product]) => (

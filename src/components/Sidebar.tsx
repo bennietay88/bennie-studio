@@ -292,8 +292,8 @@ export function Sidebar({
           { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
         ]},
         { label: "My Website", items: [
-          { to: "/dashboard/websites", icon: Globe, label: "My Websites" },
-          { to: "/dashboard/my-website", icon: Globe, label: "Managed Website" },
+          { to: "/dashboard/my-website", icon: Globe, label: "My Website" },
+          { to: "/dashboard/websites", icon: Globe, label: "Website Portfolio" },
           { to: "/dashboard/approvals", icon: ShieldCheck, label: "Review & Approvals" },
           { to: "/dashboard/website", icon: Layout, label: "Website Editor", featureId: "ai_synthesis" },
         ]},
@@ -304,7 +304,7 @@ export function Sidebar({
         { label: "Growth & Marketing", items: [
           { to: "/dashboard/funnels", icon: Waypoints, label: "Sales Funnels", featureId: "sales_funnels" },
           ...(import.meta.env.VITE_UNIFIED_FUNNEL_TIERS_ENABLED === "true"
-            ? [{ to: "/dashboard/funnels/plans", icon: CreditCard, label: "Funnel Plans" }]
+            ? [{ to: "/dashboard/funnels/plans", icon: CreditCard, label: "Funnel Plans", featureId: "sales_funnels" }]
             : []),
           { to: "/dashboard/blog", icon: FileText, label: "Blog CMS", featureId: "blog", marketingCapabilityId: "blog" },
           { to: "/dashboard/marketing-hub", icon: Megaphone, label: "Marketing Pro" },
