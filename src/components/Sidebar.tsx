@@ -393,6 +393,8 @@ export function Sidebar({
   const [selection,setSelection]=React.useState(0);
   const [dragged,setDragged]=React.useState("");
   const salesCounts=useWorkspaceSalesCounts(role==="super_admin"||role==="platform_staff"&&Boolean(profile?.staffPermissions?.includes("sales")),profile?.uid||"");
+  // Stable, per-instance IDs for accessible navigation disclosure panels.
+  const navigationId=React.useId();
   const paletteInput=React.useRef<HTMLInputElement>(null);
   const paletteResults=React.useRef<HTMLDivElement>(null);
   const matches=(label:string)=>label.toLowerCase().includes(query.trim().toLowerCase());
@@ -497,7 +499,7 @@ export function Sidebar({
             const active=group.items.some(link=>link.to===activePath);
             const expanded=Boolean(active||expandedSections[group.label]);
             const Icon=group.items[0].icon;
-            const id=layoutId+"-section-"+index;
+            const id=navigationId+"-section-"+index;
             if(isCollapsed)return <DropdownMenu key={group.label}><DropdownMenuTrigger aria-label={group.label} title={group.label} className={cn("relative flex w-full items-center justify-center rounded-lg p-3 transition-colors",active?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300":"text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800")}>{active&&<span className="absolute inset-y-1 left-0 w-[3px] rounded-full bg-indigo-600"/>}<Icon className="h-5 w-5"/><ChevronRight className="absolute right-0.5 h-3 w-3"/></DropdownMenuTrigger><DropdownMenuContent side="right" align="start" sideOffset={8} className="w-64 min-w-56"><DropdownMenuLabel>{group.label}</DropdownMenuLabel>{allLinks.filter(link=>link.group===group.label).map(link=><DropdownMenuItem key={link.to} onClick={()=>visit(link.to)} className={cn("gap-2 py-2",link.to===activePath&&"font-semibold text-indigo-600")}><link.icon/><span className="flex-1">{link.label}</span>{displayBadge(link.to)}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>;
             return <section key={group.label} className="space-y-1">
               <button type="button" aria-expanded={expanded} aria-controls={id} onClick={()=>toggleSection(group.label)} disabled={active} title={active?"Current section stays expanded":undefined} className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs font-semibold text-slate-500 hover:text-indigo-600 disabled:cursor-default">

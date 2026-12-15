@@ -106,3 +106,12 @@ test("customer first-view shell uses CSS instead of a heavyweight animation runt
   assert.match(source("src/styles/workspaceUi.css"), /prefers-reduced-motion: no-preference/);
   assert.match(source("src/components/DashboardLayout.tsx"), /bt-workspace-enter/);
 });
+
+test("sidebar disclosure panels retain unique accessible IDs without animation dependencies", () => {
+  const sidebar = source("src/components/Sidebar.tsx");
+  assert.match(sidebar, /const navigationId=React\.useId\(\)/);
+  assert.match(sidebar, /const id=navigationId\+"-section-"\+index/);
+  assert.match(sidebar, /aria-controls=\{id\}/);
+  assert.match(sidebar, /<div id=\{id\} hidden=\{!expanded\}/);
+  assert.doesNotMatch(sidebar, /\blayoutId\b/);
+});
