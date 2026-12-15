@@ -4,6 +4,14 @@ create unique index if not exists customer_request_mail_one_uncertain
  where direction='outbound' and channel='email' and status='sending'
  and provider_payload->>'customerRequestMail'='true';
 
+-- One live repair per audit across devices. A definitive pre-submission
+-- rejection can be retried by explicit approval using a fresh request ID.
+create unique index if not exists customer_request_review_one_live
+ on public.sales_messages((provider_payload->>'reviewJobId'))
+ where provider_payload->>'customerRequestMail'='true'
+ and provider_payload->>'customerRequestKind'='review'
+ and status not in ('failed','cancelled');
+
 -- Verify a completed report against the actual request before issuing a bearer link.
 -- Legacy unowned records are allowed only when BOTH owners are null and the
 -- submitted website is an exact match. No guessed tenant assignment.
