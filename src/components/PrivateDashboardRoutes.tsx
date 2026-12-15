@@ -322,7 +322,7 @@ export function CustomerDashboardRoute(){
                               path="analytics"
                               element={
                                 <FeatureGate featureId="analytics">
-                                  <DashboardOverview key={`${profile?.uid ?? ""}:${profile?.businessId ?? ""}`} />
+                                  <Navigate to="/dashboard" replace />
                                 </FeatureGate>
                               }
                             />
