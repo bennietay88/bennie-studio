@@ -545,3 +545,21 @@ test("customer dashboard distinguishes failed summary from zero activity", async
   await expect(page.getByRole("heading", {name: "Dashboard unavailable"})).toBeVisible();
   await expect(page.getByRole("button", {name: "Retry dashboard"})).toBeVisible();
 });
+
+
+test("customer user can move from dashboard to the existing approval queue", async ({page}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop", "Run customer service navigation once in Chromium.");
+  await installPersona(page, "client");
+  await page.route(`**/api/dashboard/summary/${businessId}`, route => json(route, {
+    stats: {leads:0, websites:1, appointments:0}, recentLeads:[], recentAppointments:[],
+    business:{id:businessId,name:"Example Dental",plan:"business",subscription_status:"active",onboarding_completed:true},
+    analytics:[], conversionInsights:null, measuredResults:null,
+  }));
+  await page.route("**/rest/v1/rpc/get_monthly_update_allowance", route=>json(route,[{remaining_allowance:3}]));
+  await signIn(page,"client");
+  const queue=page.getByRole("region",{name:"Customer service actions"});
+  await expect(queue.getByRole("button",{name:/Website approvals/})).toContainText("1 pending in recent records");
+  await queue.getByRole("button",{name:/Website approvals/}).click();
+  await expect(page).toHaveURL(/\/dashboard\/approvals$/);
+  await expect(page.getByRole("button",{name:"Review & Respond"})).toBeVisible();
+});
