@@ -41,6 +41,8 @@ export const ProtectedRoute = ({
     );
   }
 
+  if (!profile) return <div role="alert" className="p-6 text-center"><p>Unable to verify account access.</p><Button variant="outline" onClick={() => window.location.reload()}>Retry</Button></div>;
+
   if (profile?.status === "suspended" || profile?.status === "terminated") {
     const terminated = profile.status === "terminated";
     return (
@@ -78,11 +80,12 @@ export const ProtectedRoute = ({
 
   const hasActiveSubscription = hasSubscriptionAccess(profile, business);
   const isTrialExpired = !!business && !hasActiveSubscription;
-  const isBillingPage = location.pathname.includes("/billing");
+  const isBillingPage = location.pathname === "/dashboard/billing";
+  const isSupportPage = location.pathname === "/dashboard/support";
 
   if (
     isTrialExpired &&
-    !isBillingPage &&
+    !isBillingPage && !isSupportPage &&
     ["business_admin", "staff", "client"].includes(profile?.role || "")
   ) {
     return (
@@ -100,9 +103,9 @@ export const ProtectedRoute = ({
         <div className="flex flex-col sm:flex-row gap-4 mt-8">
           <Button
             className="h-12 px-8 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-200 dark:shadow-none"
-            onClick={() => navigate("/dashboard/billing")}
+            onClick={() => navigate(profile.role === "business_admin" ? "/dashboard/billing" : "/dashboard/support")}
           >
-            Activate Subscription
+            {profile.role === "business_admin" ? "Activate Subscription" : "Contact support about access"}
           </Button>
           <Button
             variant="outline"
