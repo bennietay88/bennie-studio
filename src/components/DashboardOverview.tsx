@@ -1102,7 +1102,7 @@ export default function DashboardOverview() {
 
     return (
       <div className="mx-auto w-full max-w-6xl space-y-6 pb-16">
-        {partialDataError && <div role="alert" className="rounded-xl border border-amber-300 p-4 text-sm">Unavailable sources: {unavailableSources.join(", ")}. Missing records should not be interpreted as zero activity. <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Retry</Button></div>}
+        {partialDataError && <div role="alert" className="rounded-xl border border-amber-300 p-4 text-sm">Unavailable sources: {unavailableSources.join(", ")}. Missing records should not be interpreted as zero activity. <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Retry service data</Button></div>}
         <section className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm md:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
@@ -1297,7 +1297,7 @@ export default function DashboardOverview() {
               <Button onClick={downloadMonthlyReport} className="w-full rounded-xl bg-indigo-600 font-black uppercase tracking-widest">Download current report</Button>
               <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
                 <p className="text-xs font-black uppercase tracking-widest text-slate-500">Reviewed reports</p>
-                {publishedReportsError && <Button variant="outline" size="sm" onClick={loadPublishedMonthlyReports} className="rounded-lg">Retry</Button>}
+                {publishedReportsError && <Button variant="outline" size="sm" onClick={loadPublishedMonthlyReports} className="rounded-lg">Retry reports</Button>}
               </div>
               {publishedReportsLoading && <p role="status" className="text-xs font-semibold text-slate-500">Loading reviewed reports…</p>}
               {publishedReportsError && <p role="alert" className="text-xs font-semibold text-rose-700">{publishedReportsError}</p>}
@@ -2181,7 +2181,7 @@ export default function DashboardOverview() {
                 <div className="border-t border-slate-100 pt-3">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs font-black uppercase tracking-widest text-slate-500">Published reports</p>
-                    {publishedReportsError && <Button variant="outline" size="sm" onClick={loadPublishedMonthlyReports} className="rounded-lg">Retry</Button>}
+                    {publishedReportsError && <Button variant="outline" size="sm" onClick={loadPublishedMonthlyReports} className="rounded-lg">Retry reports</Button>}
                   </div>
                   <div className="mt-3 space-y-2">
                     {publishedReportsLoading && <p role="status" className="text-xs font-semibold text-slate-500">Loading reviewed reports…</p>}
