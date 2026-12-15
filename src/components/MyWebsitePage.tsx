@@ -119,7 +119,7 @@ export function MyWebsitePage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {profile?.businessId && website && <a href={`/w/${profile.businessId}?draft=1`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center rounded-xl bg-[#0d1426] px-4 text-sm font-bold text-white hover:bg-[#5746e8]"><ExternalLink className="mr-2 h-4 w-4" />Open Preview</a>}
+            {profile?.businessId && website && <a href="/preview/my-website" target="_blank" rel="noreferrer" className="inline-flex h-10 items-center rounded-xl bg-[#0d1426] px-4 text-sm font-bold text-white hover:bg-[#5746e8]"><ExternalLink className="mr-2 h-4 w-4" />Open Preview</a>}
             {siteUrl && <a href={siteUrl} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-800 hover:border-[#b9b1ff]"><Globe className="mr-2 h-4 w-4" />Live Site</a>}
           </div>
         </div>

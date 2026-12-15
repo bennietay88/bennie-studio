@@ -365,6 +365,7 @@ export function WebsiteRenderer({
   businessIdOverride,
   websiteIdOverride,
   isTemplatePreview = false,
+  isAccountPreview = false,
   enableRealtime = true,
   isEditingPreview = false,
   visualCanvas,
@@ -374,6 +375,7 @@ export function WebsiteRenderer({
   businessIdOverride?: string;
   websiteIdOverride?: string;
   isTemplatePreview?: boolean;
+  isAccountPreview?: boolean;
   enableRealtime?: boolean;
   isEditingPreview?: boolean;
   visualCanvas?: VisualCanvasOptions;
@@ -385,9 +387,10 @@ export function WebsiteRenderer({
   const businessId = initialData?.businessId || businessIdOverride || businessIdFromParams;
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
-  const draftPreview = !websiteIdOverride && (searchParams.get("draft") === "1" || searchParams.get("draft") === "true");
-  const isThumbnail = searchParams.get("thumbnail") === "1";
-  const requestedWebsiteId = websiteIdOverride || searchParams.get("website");
+  // Account previews always use the authenticated primary website, never a URL-selected tenant or site.
+  const draftPreview = isAccountPreview || (!websiteIdOverride && (searchParams.get("draft") === "1" || searchParams.get("draft") === "true"));
+  const isThumbnail = !isAccountPreview && searchParams.get("thumbnail") === "1";
+  const requestedWebsiteId = isAccountPreview ? null : websiteIdOverride || searchParams.get("website");
   const accountThumbnail=Boolean(isThumbnail&&draftPreview&&requestedWebsiteId&&businessId);
   const { isFeatureEnabled } = useFeatures();
   const [website, setWebsite] = useState<Website | null>(initialData || null);

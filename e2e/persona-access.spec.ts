@@ -386,3 +386,21 @@ test("staff command search does not expose admin-only billing",async({page})=>{
  await expect(page.getByText("No matching modules.")).toBeVisible();
  await page.keyboard.press("Escape");
 });
+
+
+test("clean customer preview requires login and ignores a supplied website identifier", async ({page}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop", "Run account preview scope once in Chromium.");
+  await installPersonaMocks(page,testPersonas.businessAdmin);
+  await page.goto("/preview/my-website");
+  await expect(page).toHaveURL(/\/login\?redirectTo=/);
+  await page.getByTestId("auth-email").fill(testPersonas.businessAdmin.email);
+  await page.getByTestId("auth-password").fill("Password123!");
+  await page.getByTestId("auth-submit").click();
+  await expect(page).toHaveURL(/\/preview\/my-website$/);
+  const foreignWebsite="00000000-0000-4000-8000-000000000999";
+  const request=page.waitForRequest(req=>new URL(req.url()).pathname.endsWith("/rest/v1/websites")&&new URL(req.url()).searchParams.get("business_id")==="eq."+businessId);
+  await page.goto("/preview/my-website?website="+foreignWebsite);
+  const observed=new URL((await request).url());
+  expect(observed.searchParams.get("business_id")).toBe("eq."+businessId);
+  expect(observed.searchParams.has("id")).toBe(false);
+});
