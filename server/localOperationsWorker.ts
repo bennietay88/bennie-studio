@@ -18,7 +18,7 @@ export function isInternalLocalJob(job:Pick<AsyncJobRecord,"job_type"|"payload"|
 export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
  if(process.env.VERCEL||process.env.VERCEL_ENV||process.env.CI)throw Error("LOCAL_OPERATIONS_TRUSTED_RUNTIME_REQUIRED");
  const audit=createWebsiteAuditService(db);
- const owner="local-ops-"+randomUUID();
+ const owner="local-ops-v2-"+randomUUID();
  let enabled=false,active=0,completed=0,failed=0,localCpuMs=0,lastError="",lastRun:string|null=null,concurrency=2,pollSeconds=60,closed=false;
  const configDir=join(homedir(),".config","bennie-studio");
  const configPath=join(configDir,"operations.json");
@@ -49,10 +49,12 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
     if(!p.reportAccessKey&&!p.shareCode)throw Error("SECURE_REPORT_LINK_MISSING");
     const report=await audit.runWebsiteAudit({url:target.href,businessName:p.businessName||null,industry:p.industry||null,leadId:null,leadEmail:null,requestId:job.id});
     const completedAt=new Date().toISOString(),reportUrl=appUrl+auditReportPath(job);
-    const {error:saveError}=await db.from("prospects").update({preview_url:reportUrl,audit_report_url:reportUrl,preview_generated_at:completedAt,last_audit_at:completedAt,opportunity_level:report.findings.some((f:any)=>f.priority==="high")?"high":"medium"}).eq("id",p.prospectId).is("deleted_at",null);
-    if(saveError)throw saveError;
+    
     let sourceProfile;try{sourceProfile=await audit.captureProspectProfile({websiteUrl:target.href,businessName:p.businessName});}catch{/* Optional source cache. */}
     result={success:true,report,deliveryStatus:"skipped",completedAt,sourceProfile,aiCreditsUsed:0};
+    const {data:published,error:publishError}=await db.rpc("complete_local_prospect_audit",{p_job_id:job.id,p_worker:job.locked_by,p_attempt:job.attempts,p_domain:prospect.domain,p_result:result,p_report_url:reportUrl});
+    if(publishError||published!==true)throw Error("LOCAL_AUDIT_COMMIT_UNCONFIRMED");
+    completed++;return true;
    }
    await completeAsyncJob(db,job.id,result,job.locked_by);completed++;
   }catch(e){
@@ -68,9 +70,8 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
   const cycleCpu=process.cpuUsage();
   try{
    if(!enabled||freemem()/totalmem()<0.12)return;
-   if(Date.now()-lastPreparation>300000){await queueProspectAssets(db,appUrl,new Date(),10);lastPreparation=Date.now();}
-   // No automatic recovery of expired attempts: a suspended Mac can resume an
-   // in-flight task. Reconcile stale leases before authorizing an explicit retry.
+   if(Date.now()-lastPreparation>300000){const {error}=await db.rpc("recover_expired_local_audits");if(error)throw Error("LOCAL_RECOVERY_MIGRATION_REQUIRED");await queueProspectAssets(db,appUrl,new Date(),10);lastPreparation=Date.now();}
+   // Only v2 fenced audit attempts are eligible for automatic lease recovery. Design and old attempts require review.
    const outcomes=await Promise.allSettled(Array.from({length:concurrency},()=>processOne()));
    if(outcomes.some(r=>r.status==="rejected"))lastError="LOCAL_JOB_STATE_UNAVAILABLE";
   }catch{lastError="LOCAL_QUEUE_UNAVAILABLE";}finally{const cpu=process.cpuUsage(cycleCpu);localCpuMs+=Math.round((cpu.user+cpu.system)/1000);cycling=false;sleep();}
