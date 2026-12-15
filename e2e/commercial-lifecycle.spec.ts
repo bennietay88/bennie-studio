@@ -249,7 +249,8 @@ test("customer dashboard shows only reviewed monthly reports with loading, empty
   await expect(page.getByRole("alert").filter({ hasText: "Reviewed reports could not be loaded" })).toBeVisible();
   requestFails = false;
   includePublished = true;
-  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("button", { name: "Retry service data", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Retry reports", exact: true }).click();
   await expect(page.getByText("2026-10", { exact: true })).toBeVisible();
 });
 
