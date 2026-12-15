@@ -363,9 +363,20 @@ test("workspace navigation saves desktop size, collapse and authorized favourite
  await page.keyboard.press("Control+k");
  await expect(page.getByRole("dialog",{name:"Search workspace"})).toBeVisible();
  await page.getByRole("textbox",{name:"Search modules"}).fill("support");
- await expect(page.getByRole("dialog",{name:"Search workspace"}).getByRole("button",{name:/Support/})).toBeVisible();
+ const searchDialog=page.getByRole("dialog",{name:"Search workspace"});
+ const supportResult=searchDialog.getByRole("button",{name:"Support Service & Support",exact:true});
+ const updateResult=searchDialog.getByRole("button",{name:"Update Requests Service & Support",exact:true});
+ await expect(supportResult).toBeVisible();
+ await expect(updateResult).toBeVisible();
+ await expect(supportResult).toHaveAttribute("data-selected","true");
  await page.keyboard.press("Escape");
- await expect(page.getByRole("dialog",{name:"Search workspace"})).toBeHidden();
+ await expect(searchDialog).toBeHidden();
+ await page.keyboard.press("Control+k");
+ await page.getByRole("textbox",{name:"Search modules"}).fill("support");
+ await expect(supportResult).toHaveAttribute("data-selected","true");
+ await page.getByRole("textbox",{name:"Search modules"}).press("Enter");
+ await expect(page).toHaveURL(/\/dashboard\/support$/);
+ await expect(searchDialog).toBeHidden();
 });
 test("staff command search does not expose admin-only billing",async({page})=>{
  await page.setViewportSize({width:1440,height:900});
