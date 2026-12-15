@@ -1,0 +1,56 @@
+name: Local Operations verified source package
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/local*.ts'
+      - 'scripts/local-*.ts'
+      - 'scripts/*outreach*.mjs'
+      - 'src/localOutreachMain.tsx'
+      - 'src/components/SuperAdmin/Local*.tsx'
+      - '.github/workflows/local-operations-package.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Create source-only portable app
+        run: |
+          set -euo pipefail
+          release=$(git rev-parse HEAD)
+          mkdir -p package/Bennie-Studio-Local
+          git archive HEAD | tar -xf - -C package/Bennie-Studio-Local
+          cd package/Bennie-Studio-Local
+          find . -type f \( -name '.env' -o -name '.env.*' -o -name 'worker.env' -o -name '*.pem' -o -name '*.key' -o -name '*.dump' -o -name '*.p12' \) -delete
+          rm -rf .github
+          chmod +x 'Start Bennie Outreach.command' 'Start Bennie Outreach.sh' 'Configure Login Startup.command' 'Install Local Browser.command' 'Backup Database.command'
+          printf '%s\n' "$release" > RELEASE-COMMIT.txt
+          test -f package-lock.json
+          test -f scripts/local-outreach-server.ts
+          test -f server/localAdvancedTools.ts
+          test -f server/localDocumentTools.ts
+          test -f src/components/SuperAdmin/LocalAdvancedStudio.tsx
+          bash -n 'Start Bennie Outreach.command'
+          bash -n 'Configure Login Startup.command'
+          bash -n 'Install Local Browser.command'
+          bash -n 'Backup Database.command'
+          node --check scripts/macos-login-startup.mjs
+          node --check scripts/local-database-backup.mjs
+          node --check scripts/portable-outreach.mjs
+          cd ..
+          zip -qr ../Bennie-Studio-Local-Advanced.zip Bennie-Studio-Local
+          cd ..
+          unzip -tq Bennie-Studio-Local-Advanced.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bennie-Studio-Local-Advanced
+          path: Bennie-Studio-Local-Advanced.zip
+          if-no-files-found: error
+          retention-days: 7

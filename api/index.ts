@@ -1251,6 +1251,7 @@ async function startServer() {
 
   const processDueSalesMessages = async (limit = 40, messageIds?: string[]) => runSalesDelivery({
     scope: (await salesExecutionMode(supabaseAdmin))==="local"?"non-prospects":"all",
+    excludeLocalAutomatic:true,
     db: supabaseAdmin,
     limit,
     messageIds,
@@ -1473,6 +1474,13 @@ async function startServer() {
             .eq("id", body.leadId).eq("email", body.leadEmail).maybeSingle();
           if (leadLookupError) throw leadLookupError;
           if (!matchingLead?.business_id) return res.status(403).json({ error: "The website review request could not be verified." });
+          // Offer the local worker a short opportunity only while it is healthy.
+          // QStash still invokes the hosted worker regardless of the local result.
+          let preferLocalCalculation=false;
+          if(process.env.QSTASH_TOKEN&&getJobWorkerSecret()&&process.env.VERCEL_ENV==="production"){
+            const {data:localReady,error:localReadyError}=await supabaseAdmin.rpc("local_customer_precompute_ready");
+            preferLocalCalculation=!localReadyError&&localReady===true;
+          }
           const { job, existing } = await createAsyncJob(supabaseAdmin, {
             jobType: "website_audit",
             businessId: matchingLead.business_id,
@@ -1482,12 +1490,13 @@ async function startServer() {
               industry: body.industry || null,
               leadId: body.leadId,
               leadEmail: body.leadEmail,
+              ...(preferLocalCalculation?{localPrecomputeRequested:true}:{}),
               reportAccessKey: crypto.randomBytes(32).toString("hex"),
               shareCode: createAuditShareCode(),
             },
             idempotencyKey: `website_audit:${crypto.createHash("sha256").update(`${body.url}:${body.leadId || ""}:${body.leadEmail || ""}`).digest("hex")}`,
           });
-          const dispatch = await publishJobToQstash(job.id).catch((error) => {
+          const dispatch = await publishJobToQstash(job.id,preferLocalCalculation&&!existing?25:0).catch((error) => {
             console.warn(`[AsyncJobs:${job.id}] QStash dispatch skipped:`, error?.message || error);
             return { published: false, reason: "QStash dispatch failed" };
           });

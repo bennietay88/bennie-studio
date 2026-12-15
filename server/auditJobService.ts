@@ -218,7 +218,21 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         if(!buildPreviewProfileFromWebsite)throw new Error("PROSPECT_PROFILE_GENERATOR_UNAVAILABLE");
         return generateProspectDesign(supabaseAdmin,job,publicAppUrl(),buildPreviewProfileFromWebsite);
       }
-      const report = await runWebsiteAudit({
+      let preparedReport:any=null;
+      if(job.payload?.localPrecomputeRequested===true&&job.payload?.leadId&&job.payload?.leadEmail&&job.business_id&&job.locked_by){
+        try{
+          const {data,error}=await supabaseAdmin.rpc("read_local_customer_precompute",{p_job_id:job.id,p_worker:job.locked_by});
+          if(!error&&data?.schemaVersion===2&&Array.isArray(data.findings)){
+            // Preserve the same customer report persistence path when reusing local computation.
+            const {data:lead,error:lookupError}=await supabaseAdmin.from("leads").select("id,raw_fields").eq("id",job.payload.leadId).eq("email",job.payload.leadEmail).eq("business_id",job.business_id).maybeSingle();
+            if(!lookupError&&lead){
+              const {error:saveError}=await supabaseAdmin.from("leads").update({raw_fields:{...(lead.raw_fields||{}),websiteAudit:data,auditCompletedAt:data.analyzedAt}}).eq("id",lead.id);
+              if(!saveError)preparedReport=data;
+            }
+          }
+        }catch{/* The hosted computation remains available. */}
+      }
+      const report = preparedReport||await runWebsiteAudit({
         url: String(job.payload?.url || ""),
         businessName: job.payload?.businessName || null,
         industry: job.payload?.industry || null,

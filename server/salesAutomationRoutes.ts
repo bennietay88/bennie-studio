@@ -1,3 +1,4 @@
+import {readLocalCampaignPolicy} from "./localCampaignPolicy.js";
 import {hasWebsiteProof} from "../src/lib/outreachSegmentation.js";
 import {safeContactGreeting} from "../src/lib/previewLedOutreach.js";
 import {verifiedStageAsset} from "./salesOperations.js";
@@ -98,6 +99,8 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
           const queued=await enqueueLocalOutreach(supabaseAdmin,{...body,channel:"email",prospectId:req.params.prospectId,actorId:req.user.id});
           return res.status(202).json({success:true,...queued});
         }
+        const policy=await readLocalCampaignPolicy(supabaseAdmin);
+        const localAutoPolicyId=policy?.state==="active"?policy.id:undefined;
         const result = await sendDirectProspectOutreach(
           supabaseAdmin,
           {
@@ -105,6 +108,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
             channel: "email",
             prospectId: req.params.prospectId,
             actorId: req.user.id,
+            localAutoPolicyId,
             deliver: sendDirectSalesEmail,
           },
           new Date().toISOString(),
@@ -135,6 +139,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       );
     } catch (error: any) {
       const errors: Record<string, { status: number; message: string }> = {
+        LOCAL_AUTOMATIC_FOLLOWUP_OWNS_SEQUENCE:{status:409,message:"Automatic follow-up owns this sequence. Reconcile pending or uncertain delivery before manual follow-up."},
         LOCAL_OUTREACH_ALREADY_PENDING: {status:409,message:"This prospect or recipient already has a local outreach request awaiting execution. Review the queue."},
         LOCAL_OUTREACH_ALREADY_FINISHED: {status:409,message:"This request already finished. Review the queue and provider records before retrying."},
         LOCAL_QUEUE_UNAVAILABLE: {status:503,message:"Local queue unavailable. No email was submitted by this request."},
