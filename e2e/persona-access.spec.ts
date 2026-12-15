@@ -349,7 +349,10 @@ test("workspace navigation saves desktop size, collapse and authorized favourite
  await expect(sidebar.getByRole("button",{name:"Open favourite Overview"})).toBeVisible();
  await sidebar.getByRole("button",{name:"Collapse sidebar"}).click();
  await expect(sidebar.getByRole("button",{name:"Expand sidebar"})).toBeVisible();
- await sidebar.getByRole("button",{name:"Website",exact:true}).click();
+ await sidebar.getByRole("button",{name:"My Website",exact:true}).click();
+ await expect(page.getByRole("menuitem",{name:"My Websites",exact:true})).toBeVisible();
+ await page.keyboard.press("Escape");
+ await sidebar.getByRole("button",{name:"Overview",exact:true}).click();
  await expect(page.getByRole("menuitem",{name:"Overview",exact:true})).toBeVisible();
  await page.keyboard.press("Escape");
  await sidebar.getByRole("button",{name:"Expand sidebar"}).click();
