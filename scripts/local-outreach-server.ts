@@ -1,3 +1,4 @@
+import {createLocalAdvancedTools,LocalResearchInput,LocalDraftInput,FinanceExportInput} from "../server/localAdvancedTools.js";
 import {createLocalOperationsWorker} from "../server/localOperationsWorker.js";
 import {registerCampaignManagementRoutes} from "../server/campaignManagementRoutes.js";
 import {registerOutreachCompletionRoutes} from "../server/outreachCompletionRoutes.js";
@@ -46,6 +47,7 @@ async function main(){
  const sender=createLocalResendSender(db,publicAppUrl());
  const automation=createLocalCampaignAutomation(db,sender);
  const operations=createLocalOperationsWorker(db,publicAppUrl());
+ const advanced=createLocalAdvancedTools(db);
  const authenticateUser=createAuthenticateRequest(browserAuth);
  const {getProfileForUser}=createBusinessAccess(db);
  const authenticate:RequestHandler=(req,res,next)=>{void authenticateUser(req,res,async()=>{
@@ -93,6 +95,10 @@ async function main(){
  registerSalesAdministrationRoutes(common);
  registerOutreachCompletionRoutes({app,db,authenticate,getProfileForUser,getStripe:blocked,rateLimit});
  registerCampaignManagementRoutes({app,db,authenticate,getProfileForUser,rateLimit,controller:automation});
+ app.get("/api/local-operations/models",authenticate,async(_req,res)=>{try{return res.json({models:await advanced.models()});}catch{return res.status(503).json({error:"Local Ollama is not running or has no available models."});}});
+ app.post("/api/local-operations/research",authenticate,rateLimit({windowMs:60000,max:3,keyPrefix:"local-technical-research"}),async(req,res)=>{const body=validateBody(LocalResearchInput,req,res);if(!body)return;try{return res.json(await advanced.research(body));}catch{return res.status(422).json({error:"Research failed. Check the public website address, worker resources and connectivity."});}});
+ app.post("/api/local-operations/draft",authenticate,rateLimit({windowMs:60000,max:2,keyPrefix:"local-ai-draft"}),async(req,res)=>{const body=validateBody(LocalDraftInput,req,res);if(!body)return;try{return res.json(await advanced.draft(body));}catch{return res.status(422).json({error:"Local model unavailable, busy or failed. Check Ollama and installed models."});}});
+ app.post("/api/local-operations/finance",authenticate,rateLimit({windowMs:60000,max:3,keyPrefix:"local-finance-export"}),async(req,res)=>{const body=validateBody(FinanceExportInput,req,res);if(!body)return;try{return res.json(await advanced.finance(body));}catch{return res.status(422).json({error:"Finance export failed. Check the date range and shared records."});}});
  app.get("/api/local-operations/status",authenticate,async(_req,res)=>{try{return res.json(await operations.status());}catch{return res.status(503).json({error:"Local operations unavailable."});}});
  app.post("/api/local-operations/control",authenticate,rateLimit({windowMs:60000,max:6,keyPrefix:"local-operations-control"}),async(req,res)=>{
  const body=validateBody(z.object({action:z.enum(["enable","pause","resume","return_online"]),confirm:z.literal("CHANGE LOCAL JOB ROUTING"),concurrency:z.number().int().min(1).max(2).optional(),pollSeconds:z.number().int().min(30).max(300).optional()}).strict(),req,res);if(!body)return;
