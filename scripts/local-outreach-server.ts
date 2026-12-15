@@ -1,5 +1,5 @@
 import {createLocalDocumentTools,LocalScreenshotInput,LocalPdfInput} from "../server/localDocumentTools.js";
-import {createLocalAdvancedTools,LocalResearchInput,LocalDraftInput,FinanceExportInput} from "../server/localAdvancedTools.js";
+import {createLocalAdvancedTools,LocalResearchInput,LocalDiscoveryInput,LocalDraftInput,FinanceExportInput} from "../server/localAdvancedTools.js";
 import {createLocalOperationsWorker} from "../server/localOperationsWorker.js";
 import {registerCampaignManagementRoutes} from "../server/campaignManagementRoutes.js";
 import {registerOutreachCompletionRoutes} from "../server/outreachCompletionRoutes.js";
@@ -98,6 +98,7 @@ async function main(){
  registerOutreachCompletionRoutes({app,db,authenticate,getProfileForUser,getStripe:blocked,rateLimit});
  registerCampaignManagementRoutes({app,db,authenticate,getProfileForUser,rateLimit,controller:automation});
  app.get("/api/local-operations/models",authenticate,async(_req,res)=>{try{return res.json({models:await advanced.models()});}catch{return res.status(503).json({error:"Local Ollama is not running or has no available models."});}});
+ app.post("/api/local-operations/discover",authenticate,rateLimit({windowMs:60000,max:3,keyPrefix:"local-directory-research"}),async(req,res)=>{const body=validateBody(LocalDiscoveryInput,req,res);if(!body)return;try{return res.json(await advanced.discover(body));}catch{return res.status(422).json({error:"Directory research unavailable. Use a public permitted source page."});}});
  app.post("/api/local-operations/research",authenticate,rateLimit({windowMs:60000,max:3,keyPrefix:"local-technical-research"}),async(req,res)=>{const body=validateBody(LocalResearchInput,req,res);if(!body)return;try{return res.json(await advanced.research(body));}catch{return res.status(422).json({error:"Research failed. Check the public website address, worker resources and connectivity."});}});
  app.post("/api/local-operations/draft",authenticate,rateLimit({windowMs:60000,max:2,keyPrefix:"local-ai-draft"}),async(req,res)=>{const body=validateBody(LocalDraftInput,req,res);if(!body)return;try{return res.json(await advanced.draft(body));}catch{return res.status(422).json({error:"Local model unavailable, busy or failed. Check Ollama and installed models."});}});
  app.post("/api/local-operations/finance",authenticate,rateLimit({windowMs:60000,max:3,keyPrefix:"local-finance-export"}),async(req,res)=>{const body=validateBody(FinanceExportInput,req,res);if(!body)return;try{return res.json(await advanced.finance(body));}catch{return res.status(422).json({error:"Finance export failed. Check the date range and shared records."});}});
