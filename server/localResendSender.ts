@@ -68,7 +68,12 @@ export function createLocalResendSender(db:SupabaseClient,appUrl:string,env:Node
   const provider=await configuration();
   // A one-to-one response to an actual inbound request, not a campaign or opt-in.
   const {data,error}=await provider.client.emails.send({from:provider.from,to:input.recipient,subject:input.subject,text:input.text,replyTo:provider.replyTo,tags:[{name:"sales_message_id",value:input.id}]},{idempotencyKey:input.key});
-  if(error||!data?.id)throw Error("CUSTOMER_MAIL_OUTCOME_UNVERIFIED");
+  if(error){
+   const category=classifyResendSendError(error);
+   if([400,401,403,422,429].includes(category.status)||["validation_error","invalid_api_key","missing_api_key","restricted_api_key","rate_limit_exceeded"].includes(category.code))throw Error("CUSTOMER_MAIL_PROVIDER_REJECTED");
+   throw Error("CUSTOMER_MAIL_OUTCOME_UNVERIFIED");
+  }
+  if(!data?.id)throw Error("CUSTOMER_MAIL_OUTCOME_UNVERIFIED");
   return {id:data.id,fromAddress:provider.from,replyToAddress:provider.replyTo};
  }
  return {sendCustomerRequest,sendMailboxProbe,send:(message:Record<string,any>)=>deliver(message),sendExplicitDirect:(message:Record<string,any>)=>deliver(message,true),check:async()=>{await configuration();return {configured:true};},replyMailbox:async()=>normalizeSalesEmail((await configuration()).replyTo),readReceipt:async(id:string)=>{const {data,error}=await (await configuration()).client.emails.get(id);if(error||!data)throw Error("LOCAL_PROVIDER_RECEIPT_UNAVAILABLE");return data as unknown as Record<string,any>;}};
