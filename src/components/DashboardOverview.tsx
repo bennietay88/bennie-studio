@@ -940,42 +940,16 @@ export default function DashboardOverview() {
   };
 
   const downloadMonthlyReport = async () => {
-    const resultLine = (label: string, value: unknown) => `${label}: ${value ?? "Not enough data yet"}`;
-    const completedChanges = completedWebsiteImprovements.length
-      ? completedWebsiteImprovements.map((request) => `- ${request.title || request.details || "Website improvement completed"}`)
-      : ["- No completed website updates recorded this month yet."];
-    const report = [
-      MONTHLY_WEBSITE_REPORT.title,
-      `Business: ${business?.name || "Your Business"}`,
-      "",
-      "YOUR WEBSITE THIS MONTH",
-      resultLine("Enquiries received", measuredResults?.enquiries),
-      resultLine("WhatsApp clicks", measuredResults?.whatsAppClicks),
-      resultLine("Call clicks", measuredResults?.callClicks),
-      resultLine("Bookings", measuredResults?.bookings),
-      resultLine("Page views", measuredResults?.pageViews),
-      resultLine("Top enquiry page", measuredResults?.topEnquiryPage),
-      resultLine("Most-used enquiry path", measuredResults?.mostUsedEnquiryPath),
-      "",
-      "WHAT CHANGED",
-      ...completedChanges,
-      "",
-      "WHAT WE NOTICED",
-      measuredResults?.opportunity || "Not enough data yet for an evidence-based observation.",
-      "",
-      "RECOMMENDED NEXT IMPROVEMENT",
-      recommendedConversionImprovement,
-      "",
-      "CUSTOMER ACTION",
-      "Request this improvement from the Bennie Studio update portal.",
-    ].join("\n");
-    const blob = new Blob([report], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "monthly-website-growth-report.txt";
-    link.click();
-    URL.revokeObjectURL(url);
+    let report: string;
+    try {
+      const {formatCurrentReport, saveReportText} = await import("../lib/customerReportDownload");
+      report = formatCurrentReport(business?.name, measuredResults, completedWebsiteImprovements, recommendedConversionImprovement);
+      saveReportText(report, "monthly-website-growth-report.txt");
+    } catch (error) {
+      console.error("Report download failed:", error);
+      toast.error("Report could not be downloaded. Please try again.");
+      return;
+    }
     if (profile?.businessId) {
       const { error: reportError } = await supabase.from("monthly_growth_reports").upsert({
         business_id: profile.businessId,
@@ -1015,37 +989,14 @@ export default function DashboardOverview() {
     });
   };
 
-  const downloadPublishedMonthlyReport = (report: any) => {
-    const measured = report.payload?.measured || {};
-    const completedWork = Array.isArray(report.payload?.completedWork) ? report.payload.completedWork : [];
-    const reportText = [
-      MONTHLY_WEBSITE_REPORT.title,
-      `Business: ${business?.name || "Your Business"}`,
-      `Report period: ${report.report_month}`,
-      "",
-      "VERIFIED WEBSITE ACTIVITY",
-      `Page views: ${measured.pageViews ?? "Not enough data yet"}`,
-      `Recorded sessions: ${measured.viewSessions ?? "Not enough data yet"}`,
-      `Enquiries: ${measured.enquiries ?? report.lead_count ?? "Not enough data yet"}`,
-      `WhatsApp clicks: ${measured.whatsappClicks ?? "Not enough data yet"}`,
-      `Call clicks: ${measured.callClicks ?? "Not enough data yet"}`,
-      `Bookings: ${measured.bookings ?? "Not enough data yet"}`,
-      `Top enquiry page: ${measured.topEnquiryPage || "Not enough data yet"}`,
-      `Most-used enquiry path: ${measured.mostUsedEnquiryPath || "Not enough data yet"}`,
-      "",
-      "COMPLETED WEBSITE UPDATES",
-      ...(completedWork.length ? completedWork.map((item: any) => `- ${item.title}${item.details ? `: ${item.details}` : ""}`) : ["- No completed updates recorded for this period."]),
-      "",
-      report.summary || "Not enough verified data yet.",
-      "",
-      ...(report.recommendations || []).map((item: string) => "Reviewed next action: " + item),
-    ].join("\n");
-    const url = URL.createObjectURL(new Blob([reportText], { type: "text/plain;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `monthly-website-report-${report.report_month}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const downloadPublishedMonthlyReport = async (report: any) => {
+    try {
+      const {formatPublishedReport, saveReportText} = await import("../lib/customerReportDownload");
+      saveReportText(formatPublishedReport(business?.name, report), `monthly-website-report-${report.report_month}.txt`);
+    } catch (error) {
+      console.error("Published report download failed:", error);
+      toast.error("Report could not be downloaded. Please try again.");
+    }
   };
 
   if (dashboardError) return <div role="alert" className="mx-auto max-w-2xl space-y-4 rounded-2xl border p-6"><h1 className="text-xl font-bold">Dashboard unavailable</h1><p>{dashboardError}</p><Button onClick={() => window.location.reload()}>Retry dashboard</Button><Button variant="outline" onClick={() => navigate("/dashboard/support")}>Contact support</Button></div>;
