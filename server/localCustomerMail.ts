@@ -73,8 +73,8 @@ export function registerLocalCustomerMail({app,db,authenticate,rateLimit,provide
    const now=new Date().toISOString();
    const {data:claimed,error:claimError}=await db.from("sales_messages").insert({id,lead_id:lead.id,direction:"outbound",channel:"email",recipient:lead.recipient,subject,body_text:text,status:"sending",attempted_at:now,idempotency_key:key,provider_name:"resend",provider_payload:{customerRequestMail:true,customerRequestKind:input.kind,actorId:req.user.id,...(review?{reviewJobId:review.jobId}:{}),approvedCopyHash:hash(subject,text)}}).select("id").maybeSingle();
    if(claimError||!claimed){
-    const {data:prior}=await db.from("sales_messages").select("id,status,provider_message_id,provider_accepted_at").eq("id",id).maybeSingle();
-    if(prior?.provider_message_id&&prior.provider_accepted_at)return res.json({status:"accepted",id:prior.id,providerId:prior.provider_message_id,alreadyRecorded:true});
+    const {data:prior}=await db.from("sales_messages").select("id,status,subject,body_text,recipient,provider_message_id,provider_accepted_at").eq("id",id).maybeSingle();
+    if(prior?.provider_message_id&&prior.provider_accepted_at&&prior.subject===subject&&prior.body_text===text&&normalizeSalesEmail(prior.recipient)===lead.recipient)return res.json({status:"accepted",id:prior.id,providerId:prior.provider_message_id,alreadyRecorded:true});
     return res.status(409).json({error:"A previous or unresolved customer email attempt exists. Check email history; do not send again."});
    }
    reservedId=id;
@@ -90,7 +90,9 @@ export function registerLocalCustomerMail({app,db,authenticate,rateLimit,provide
    if(reservedId){
     // After provider invocation, even an error could mean a message was accepted.
     // Leave a durable sending lock; never retry automatically.
-    await db.from("sales_messages").update({status:attempted?"sending":"failed",delivery_state:attempted?"uncertain":"failed",error:publicError(e),...(receiptId?{provider_message_id:receiptId}:{}),updated_at:new Date().toISOString()}).eq("id",reservedId).eq("status","sending");
+    const {data:existing}=await db.from("sales_messages").select("delivery_state,provider_message_id").eq("id",reservedId).maybeSingle();
+    const state=existing?.delivery_state;
+    await db.from("sales_messages").update({status:attempted?"sending":"failed",delivery_state:["delivery_confirmed","bounced","complained","rejected","failed"].includes(state)?state:attempted?"uncertain":"failed",error:publicError(e),...(receiptId?{provider_message_id:receiptId}:{}),updated_at:new Date().toISOString()}).eq("id",reservedId).eq("status","sending");
    }
    return res.status(409).json({error:attempted?"Email outcome needs verification. Check history and reconcile the provider receipt before any new send.":publicError(e),...(receiptId?{providerId:receiptId}:{})});
   }
