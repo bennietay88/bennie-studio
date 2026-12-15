@@ -19,7 +19,7 @@ export function LocalCommandCenter(){
   if(outcomes.some(o=>o.status==="rejected"))setError("Some shared records or worker states could not be verified. Refresh before making decisions.");
   setBusy(false);
  }
- useEffect(()=>{void refresh();},[]);
+ useEffect(()=>{void refresh();const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh();},60000);return()=>window.clearInterval(timer);},[]);
  const tasks=[
  {title:"Review delivery needs attention",description:"Confirm the report was prepared and submitted to the provider.",count:summary?.pending,href:"/admin/local_customers?view=delivery",icon:ClipboardCheck},
  {title:"Customers awaiting a first response",description:"Open form submissions and contact the customer personally.",count:summary?.awaiting,href:"/admin/local_customers?view=awaiting",icon:Inbox},
