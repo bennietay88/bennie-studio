@@ -139,6 +139,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       );
     } catch (error: any) {
       const errors: Record<string, { status: number; message: string }> = {
+        LOCAL_AUTOMATIC_FOLLOWUP_OWNS_SEQUENCE:{status:409,message:"Automatic follow-up owns this sequence. Reconcile pending or uncertain delivery before manual follow-up."},
         LOCAL_OUTREACH_ALREADY_PENDING: {status:409,message:"This prospect or recipient already has a local outreach request awaiting execution. Review the queue."},
         LOCAL_OUTREACH_ALREADY_FINISHED: {status:409,message:"This request already finished. Review the queue and provider records before retrying."},
         LOCAL_QUEUE_UNAVAILABLE: {status:503,message:"Local queue unavailable. No email was submitted by this request."},
