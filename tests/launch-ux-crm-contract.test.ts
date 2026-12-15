@@ -51,3 +51,18 @@ test("contact-to-preview handoff uses browser session and never includes persona
   assert.match(order, /sessionStorage\.getItem\("bt_preview_intent"/);
   assert.doesNotMatch(preview, /localStorage\.setItem\("bt_preview_intent"/);
 });
+
+test("sales commitment cards link to full enquiries instead of completing unresolved reports",()=>{
+ const automation=root("src/components/SuperAdmin/SalesAutomation.tsx");
+ const detail=root("src/components/SuperAdmin/LeadEnquiryDetail.tsx");
+ assert.match(automation,/overdueTasks\.map\(task=>renderTask\(task,true\)\)/);
+ assert.match(automation,/openTasks\.map\(task=>renderTask\(task\)\)/);
+ assert.match(automation,/Open review request/);
+ assert.match(automation,/!review&&<Button[^>]*type="button"/);
+ assert.match(automation,/Task details/);
+ assert.match(inbox,/query\.get\("detail"\)==="1"\?query\.get\("lead"\)/);
+ assert.match(detail,/request\(lead.id,"review"\)/);
+ assert.match(detail,/Open existing report/);
+ assert.match(api,/registerAdminLeadReadRoutes\(\{/);
+ assert.match(queue,/task.task_type!=="review_request_delivery"/);
+});
