@@ -564,3 +564,32 @@ test("customer user can move from dashboard to the existing approval queue", asy
   await expect(page).toHaveURL(/\/dashboard\/approvals$/);
   await expect(page.getByRole("button",{name:"Review & Respond"})).toBeVisible();
 });
+
+
+test("monthly business check-in loads on first opening and preserves unsaved input", async ({page}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop", "Run deferred customer form flow once in Chromium.");
+  await installPersona(page, "business_admin");
+  await page.route(`**/api/dashboard/summary/${businessId}`, route=>json(route,{
+    stats:{leads:0,websites:1,appointments:0}, recentLeads:[],recentAppointments:[],
+    business:{id:businessId,name:"Example Dental",plan:"business",subscription_status:"active",onboarding_completed:true},
+    analytics:[], conversionInsights:null, measuredResults:null,
+  }));
+  await page.route("**/rest/v1/rpc/get_monthly_update_allowance", route=>json(route,[{remaining_allowance:3}]));
+  let checkinReads=0;
+  await page.route("**/rest/v1/owner_monthly_checkins*", route=>{
+    if(route.request().method()==="GET")checkinReads++;
+    return json(route,{priority:"Existing priority",route_verified:false});
+  });
+  await signIn(page,"business_admin");
+  const disclosure=page.getByText("Monthly business check-in",{exact:true});
+  await expect(disclosure).toBeVisible();
+  expect(checkinReads).toBe(0);
+  await disclosure.click();
+  const priority=page.getByLabel("Which jobs would you like more of?");
+  await expect(priority).toHaveValue("Existing priority");
+  expect(checkinReads).toBeGreaterThan(0);
+  await priority.fill("Unsaved check-in");
+  await disclosure.click();
+  await disclosure.click();
+  await expect(priority).toHaveValue("Unsaved check-in");
+});

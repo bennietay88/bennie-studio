@@ -132,7 +132,7 @@ jobs:
         if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
         run: |
           set -o pipefail
-          env VITE_SUPABASE_URL=https://e2e.supabase.co VITE_SUPABASE_ANON_KEY=e2e-anon-key npm run build 2>&1 | tee /tmp/bennie-ci-build.log
+          env CI_DASHBOARD_HEADROOM_BYTES=1000 VITE_SUPABASE_URL=https://e2e.supabase.co VITE_SUPABASE_ANON_KEY=e2e-anon-key npm run build 2>&1 | tee /tmp/bennie-ci-build.log
       - name: Build isolated local outreach frontend with non-production fixture config
         if: needs.scope.outputs.unit_scope == 'full' && needs.scope.outputs.reused != 'true'
         run: |

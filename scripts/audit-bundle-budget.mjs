@@ -36,7 +36,18 @@ export function measureJavaScriptFiles(manifest, roots, distDirectory) {
   };
 }
 
-export function auditBundleBudgets(manifest, distDirectory) {
+// CI uses synthetic public configuration, while production embeds different
+// public values. Reserve a small amount of headroom during CI without raising
+// the production transfer limit or changing how the first-view graph is measured.
+export function dashboardBudgetWithReserve(reserve = 0) {
+  const bytes = Number(reserve);
+  if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes >= 350_000) {
+    throw new Error("Invalid dashboard bundle reserve");
+  }
+  return 350_000 - bytes;
+}
+
+export function auditBundleBudgets(manifest, distDirectory, {dashboardReserveBytes = 0} = {}) {
   const entries = Object.entries(manifest);
   const mainEntry = entries.find(([, entry]) => entry.name === "main" || /assets\/main-[^/]+\.js$/.test(entry.file || ""))?.[0];
   if (!mainEntry) throw new Error("Build manifest is missing the main frontend entry.");
@@ -44,7 +55,7 @@ export function auditBundleBudgets(manifest, distDirectory) {
   const homepage = measureJavaScriptFiles(manifest, [mainEntry, "src/components/BrandLedLandingPage.tsx"], distDirectory);
   const privateShell = "src/components/PrivateDashboardRoutes.tsx";
   const dashboard = measureJavaScriptFiles(manifest, [mainEntry, ...dashboardEntries, ...(manifest[privateShell] ? [privateShell] : [])], distDirectory);
-  const budgets = { initialGzipBytes: 200_000, dashboardGzipBytes: 350_000 };
+  const budgets = { initialGzipBytes: 200_000, dashboardGzipBytes: dashboardBudgetWithReserve(dashboardReserveBytes) };
   return {
     initial: { ...initial, budgetBytes: budgets.initialGzipBytes, withinBudget: initial.gzipBytes <= budgets.initialGzipBytes },
     // Report the entire first-view code closure, not only the entry bundle.
@@ -64,7 +75,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   }
   if (manifest) {
     try {
-      const result = auditBundleBudgets(manifest, distDirectory);
+      const result = auditBundleBudgets(manifest, distDirectory, {dashboardReserveBytes: process.env.CI_DASHBOARD_HEADROOM_BYTES || 0});
       console.log(JSON.stringify(result, null, 2));
       if (!result.initial.withinBudget || !result.dashboard.withinBudget) process.exitCode = 1;
     } catch (error) {
