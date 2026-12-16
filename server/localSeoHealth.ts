@@ -2,27 +2,28 @@ import type {Express,RequestHandler} from "express";
 import {homedir} from "node:os";
 import {join} from "node:path";
 import {mkdirSync,readFileSync,writeFileSync,renameSync} from "node:fs";
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHash} from "node:crypto";
 const hosts=["bennietay.com","www.bennietay.com","resources.bennietay.com","app.bennietay.com","portfolio.bennietay.com","web.bennietay.com","sitesprint.bennietay.com"];
 const origins=hosts.filter(h=>!h.startsWith("www.")).map(h=>"https://"+h);
 const cap=2500;
 type Item={url:string;source:string};
 export type SeoRow=Item&{status:number|null;issues:string[];redirect:string|null;title:string;canonical:string|null;links:string[];checkedAt:string};
 type Run={id:string;startedAt:string;queue:Item[];rows:SeoRow[];capped:boolean};
-export type RecoveryItem={url:string;eligible:boolean;reason:string;importedAt:string;decision:"review"|"restore"|"redirect"|"retain_404"|"fix_link";target:string;note:string;updatedAt:string};
+export type RecoveryItem={url:string;eligible:boolean;reason:string;importedAt:string;lastCrawled?:string;decision:"review"|"restore"|"redirect"|"retain_404"|"fix_link";target:string;note:string;updatedAt:string};
 type Store={version:1;recovery?:RecoveryItem[];run:Run|null;history:{date:string;checked:number;errors:number;redirects:number;pending:number}[]};
 export function publicSeoUrl(raw:string,base?:string):string|null{
  try{const u=new URL(raw,base);if(!["https:","http:"].includes(u.protocol)||!hosts.includes(u.hostname)||u.port||u.username||u.password||u.search||u.pathname.length>600||!/^\/[a-zA-Z0-9/_%.~-]*$/.test(u.pathname)||/%(?:2f|5c|25|00|2e)/i.test(u.pathname)||/^\/(?:admin|api|go|r|download|checkout|account|dashboard|auth|login|logout|unsubscribe|wp-admin|wp-login|customer|portal)(?:[/.]|$)/i.test(u.pathname))return null;u.hash="";return u.href;}catch{return null;}
 }
 export function recoveryImport(raw:string,prior:RecoveryItem[]=[]):RecoveryItem[]{
  const now=new Date().toISOString(),items=new Map(prior.map(x=>[x.url,x]));
- for(const match of raw.matchAll(/https?:\/\/[^\s"',<>]+/gi)){
+ for(const line of raw.split(/\r?\n/))for(const match of line.matchAll(/https?:\/\/[^\s"',<>]+/gi)){
   try{
    const u=new URL(match[0]);if(!["http:","https:"].includes(u.protocol)||u.username||u.password||!(u.hostname==="bennietay.com"||u.hostname.endsWith(".bennietay.com")))continue;
    // Never persist query values, fragments or credentials from historical URLs.
-   const clean=publicSeoUrl(u.href);const display=clean||u.origin+u.pathname.slice(0,600)+(u.search?"?[query omitted]":"");
-   if(items.has(display)||items.size>=5000)continue;
-   items.set(display,{url:display,eligible:!!clean,reason:clean?"":"Excluded from automated requests: private, unsupported, query-bearing or unknown host",importedAt:now,decision:"review",target:"",note:"",updatedAt:now});
+   const clean=publicSeoUrl(u.href);const display=clean||u.origin+u.pathname.slice(0,600)+(u.search?"?[query omitted "+createHash("sha256").update(u.search).digest("hex").slice(0,16)+"]":"");
+   const lastCrawled=line.match(/(?:,|\t)\s*"?([0-9]{4}-[0-9]{2}-[0-9]{2})"?\s*$/)?.[1];
+   const old=items.get(display);if(old){if(lastCrawled&&(!old.lastCrawled||lastCrawled>old.lastCrawled))items.set(display,{...old,lastCrawled});continue;}if(items.size>=5000)continue;
+   items.set(display,{url:display,eligible:!!clean,reason:clean?"":"Excluded from automated requests: private, unsupported, query-bearing or unknown host",importedAt:now,...(lastCrawled?{lastCrawled}:{}),decision:"review",target:"",note:"",updatedAt:now});
   }catch{/* malformed URLs are not requested */}
  }
  return [...items.values()];
