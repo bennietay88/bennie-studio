@@ -4,6 +4,8 @@ export function localWorkspaceRequestAllowed(request:{host?:string;origin?:strin
 }
 const id="[0-9a-fA-F-]{36}";
 const rules:[string,RegExp][]=[
+ ["GET",/^\/api\/local-workspace\/seo-health$/],
+ ["POST",/^\/api\/local-workspace\/seo-health$/],
  ["GET",new RegExp("^/api/local-workspace/customers/"+id+"/mail$")],
  ["POST",new RegExp("^/api/local-workspace/customers/"+id+"/(prepare-review|send|reconcile)$")],
  ["GET",/^\/api\/local-workspace\/(summary|customers|tasks)$/],
