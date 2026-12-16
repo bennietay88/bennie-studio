@@ -11,7 +11,7 @@ export type SeoRow=Item&{status:number|null;issues:string[];redirect:string|null
 type Run={id:string;startedAt:string;queue:Item[];rows:SeoRow[];capped:boolean};
 type Store={version:1;run:Run|null;history:{date:string;checked:number;errors:number;redirects:number;pending:number}[]};
 export function publicSeoUrl(raw:string,base?:string):string|null{
- try{const u=new URL(raw,base);if(u.protocol!=="https:"||!hosts.includes(u.hostname)||u.port||u.username||u.password||u.search||u.pathname.length>600||!/^\/[a-zA-Z0-9/_%.~-]*$/.test(u.pathname)||/%(?:2f|5c|25|00|2e)/i.test(u.pathname)||/^\/(?:admin|api|go|r|download|checkout|account|dashboard|auth|login|logout|unsubscribe|wp-admin|wp-login|customer|portal)(?:[/.]|$)/i.test(u.pathname))return null;u.hash="";return u.href;}catch{return null;}
+ try{const u=new URL(raw,base);if(!["https:","http:"].includes(u.protocol)||!hosts.includes(u.hostname)||u.port||u.username||u.password||u.search||u.pathname.length>600||!/^\/[a-zA-Z0-9/_%.~-]*$/.test(u.pathname)||/%(?:2f|5c|25|00|2e)/i.test(u.pathname)||/^\/(?:admin|api|go|r|download|checkout|account|dashboard|auth|login|logout|unsubscribe|wp-admin|wp-login|customer|portal)(?:[/.]|$)/i.test(u.pathname))return null;u.hash="";return u.href;}catch{return null;}
 }
 const unique=(xs:Item[])=>[...new Map(xs.map(x=>[x.url,x])).values()];
 export function seedSeoRun(raw=""):Run{
@@ -27,7 +27,7 @@ export async function inspectSeo(item:Item,fetcher:typeof fetch=fetch):Promise<S
  try{
  const r=await fetcher(item.url,{redirect:"manual",signal:AbortSignal.timeout(8000),headers:{"user-agent":"BennieStudioSEOHealth/1.0","accept":"text/html,application/xml,text/plain"}});
  row.status=r.status;
- if(r.status>=300&&r.status<400){row.redirect=publicSeoUrl(r.headers.get("location")||"",item.url);row.issues.push(row.redirect?"redirect":"redirect_target_unverified");await r.body?.cancel();return row;}
+ if(r.status>=300&&r.status<400){const location=r.headers.get("location");row.redirect=location?publicSeoUrl(location,item.url):null;row.issues.push(row.redirect?"redirect":"redirect_target_unverified");await r.body?.cancel();return row;}
  if(r.status!==200){row.issues.push("http_"+r.status);await r.body?.cancel();return row;}
  const {body,truncated}=await boundedBody(r);if(truncated){row.issues.push("body_limit");return row;}
  const path=new URL(item.url).pathname;
@@ -46,7 +46,10 @@ export async function inspectSeo(item:Item,fetcher:typeof fetch=fetch):Promise<S
  if((body.match(/<h1(?:\s|>)/gi)||[]).length!==1)row.issues.push("h1_review");
  for(const t of body.match(/<a\b[^>]*>/gi)||[]){const href=attr(t,"href");if(href)links.push(href.replaceAll("&amp;","&"));}
  }
- row.links=[...new Set(links.map(l=>publicSeoUrl(l,item.url)).filter((l):l is string=>!!l&&l!==item.url))].slice(0,250);
+ const discovered=[...new Set(links.map(l=>publicSeoUrl(l,item.url)).filter((l):l is string=>!!l&&l!==item.url))];
+ const limit=/<sitemapindex\\b|<urlset\\b/i.test(body)?cap:250;
+ if(discovered.length>limit)row.issues.push("link_limit");
+ row.links=discovered.slice(0,limit);
  return row;
  }catch{row.issues.push("unavailable");return row;}
 }
@@ -54,7 +57,7 @@ export async function seoBatch(run:Run,fetcher:typeof fetch=fetch):Promise<Run>{
  const seen=new Set(run.rows.map(r=>r.url)),next=run.queue.filter(x=>!seen.has(x.url)).slice(0,8);
  const rows=await Promise.all(next.map(x=>inspectSeo(x,fetcher)));
  const queue=unique([...run.queue,...rows.flatMap(r=>[...r.links,...(r.redirect?[r.redirect]:[])].map(url=>({url,source:r.url})))]);
- return {...run,rows:[...run.rows,...rows],queue:queue.slice(0,cap),capped:run.capped||queue.length>cap};
+ return {...run,rows:[...run.rows,...rows],queue:queue.slice(0,cap),capped:run.capped||queue.length>cap||rows.some(r=>r.issues.includes("link_limit")||r.issues.includes("body_limit"))};
 }
 export function seoSummary(run:Run|null){
  const rows=run?.rows||[],lookup=new Map(rows.map(r=>[r.url,r]));
