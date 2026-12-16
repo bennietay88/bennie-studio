@@ -27,9 +27,9 @@ export function recoveryImport(raw:string,prior:RecoveryItem[]=[]):RecoveryItem[
  }
  return [...items.values()];
 }
-export function recoveryEvidence(item:RecoveryItem,rows:SeoRow[]){
+export function recoveryEvidence(item:RecoveryItem,rows:SeoRow[]|Map<string,SeoRow>){
  if(!item.eligible)return "excluded";
- const lookup=new Map(rows.map(r=>[r.url,r])),source=lookup.get(item.url);
+ const lookup=rows instanceof Map?rows:new Map(rows.map(r=>[r.url,r])),source=lookup.get(item.url);
  if(!source||source.status===null||source.issues.includes("unavailable")||source.issues.includes("body_limit"))return "unverified";
  if(item.decision==="retain_404"&&item.note.trim()&&[404,410].includes(source.status))return "intentional_removal";
  if(item.decision==="redirect"&&item.target&&[301,308].includes(source.status)&&source.redirect===item.target){
@@ -107,7 +107,7 @@ export function registerLocalSeoHealth({app,authenticate,dir=join(homedir(),".co
  const file=(id:string)=>{if(!/^[0-9a-f-]{36}$/i.test(id))throw Error("Invalid owner");return join(dir,"seo-health-"+id+".json");};
  const load=(id:string):Store=>{try{return JSON.parse(readFileSync(file(id),"utf8"));}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return {version:1,run:null,history:[]};throw e;}};
  const save=(id:string,s:Store)=>{mkdirSync(dir,{recursive:true,mode:0o700});const tmp=file(id)+"."+randomUUID();writeFileSync(tmp,JSON.stringify(s),{mode:0o600,flag:"wx"});renameSync(tmp,file(id));};
- const output=(s:Store)=>({...s,recovery:(s.recovery||[]).map(item=>({...item,evidence:recoveryEvidence(item,s.run?.rows||[])})),summary:seoSummary(s.run)});
+ const output=(s:Store)=>{const lookup=new Map((s.run?.rows||[]).map(r=>[r.url,r]));return {...s,recovery:(s.recovery||[]).map(item=>({...item,evidence:recoveryEvidence(item,lookup)})),summary:seoSummary(s.run)};};
  app.get(route,authenticate,(req:any,res)=>{try{return res.json(output(load(req.user.id)));}catch{return res.status(503).json({error:"SEO records unavailable."});}});
  app.post(route,authenticate,async(req:any,res)=>{const id=String(req.user.id);if(active.has(id))return res.status(409).json({error:"Crawl batch already running."});active.add(id);try{
  const s=load(id);const action=req.body?.action;
