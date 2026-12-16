@@ -25,7 +25,7 @@ jobs:
       - name: TypeScript check
         run: npm run lint
       - name: Local sprint and workspace regressions
-        run: node --import tsx --test tests/local-sales-sprint.test.ts tests/local-sales-operating.test.ts tests/local-outreach-workspace.test.ts tests/local-customer-mail.test.ts tests/sales-task-routes.test.ts
+        run: node --import tsx --test tests/local-seo-health.test.ts tests/local-sales-sprint.test.ts tests/local-sales-operating.test.ts tests/local-outreach-workspace.test.ts tests/local-customer-mail.test.ts tests/sales-task-routes.test.ts
       - name: Build local-only frontend with fixture public configuration
         run: env LOCAL_WORKER_PROJECT_REF=aaaaaaaaaaaaaaaaaaaa VITE_SUPABASE_URL=https://aaaaaaaaaaaaaaaaaaaa.supabase.co VITE_SUPABASE_ANON_KEY=sb_publishable_fixture node node_modules/vite/bin/vite.js build --config vite.local-outreach.config.ts
       - name: Package verified local source only
