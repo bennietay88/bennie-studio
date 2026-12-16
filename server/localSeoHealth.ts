@@ -3,7 +3,7 @@ import {homedir} from "node:os";
 import {join} from "node:path";
 import {mkdirSync,readFileSync,writeFileSync,renameSync} from "node:fs";
 import {randomUUID} from "node:crypto";
-const hosts=["bennietay.com","www.bennietay.com","resources.bennietay.com","app.bennietay.com","portfolio.bennietay.com","web.bennietay.com"];
+const hosts=["bennietay.com","www.bennietay.com","resources.bennietay.com","app.bennietay.com","portfolio.bennietay.com","web.bennietay.com","sitesprint.bennietay.com"];
 const origins=hosts.filter(h=>!h.startsWith("www.")).map(h=>"https://"+h);
 const cap=2500;
 type Item={url:string;source:string};
