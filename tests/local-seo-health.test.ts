@@ -58,3 +58,10 @@ test("large sitemap is not silently truncated at the ordinary page link limit",a
  const result=await inspectSeo({url:root+"/sitemap.xml",source:"seed"},async()=>new Response(xml,{headers:{"content-type":"application/xml"}}));
  assert.equal(result.links.length,300);assert.ok(!result.issues.includes("link_limit"));
 });
+
+test("query variants remain distinct without storing query values",()=>{
+ const rows=recoveryImport("URL,Last crawled\nhttps://bennietay.com/old?token=first,2026-12-01\nhttps://bennietay.com/old?token=second,2026-12-02");
+ assert.equal(rows.length,2);assert.ok(rows.every(x=>!x.eligible));assert.equal(rows[0].lastCrawled,"2026-12-01");
+ assert.ok(!JSON.stringify(rows).includes("token="));
+ assert.equal(recoveryImport("https://bennietay.com/old?token=first,2026-12-03",rows)[0].lastCrawled,"2026-12-03");
+});
