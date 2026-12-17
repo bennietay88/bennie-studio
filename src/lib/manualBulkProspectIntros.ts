@@ -84,11 +84,10 @@ export function prepareManualBulkIntro(
     return skip("An email already exists in this prospect's history. Review it individually.");
   }
 
-  if (!/^https:\/\//i.test(String(prospect.design_preview_url || ""))) return skip("Prepare and save this prospect’s website preview before drafting the first email.");
-
   // Draft-only previews are not authorization to dispatch. The send endpoint independently verifies recipient eligibility.
   const permissionReason = options.draftOnly ? null : salesEmailPermissionBlockReason(prospect);
   if (permissionReason) return { ...base, kind: "permission_review", reason: describeSalesEmailPermissionBlockReason(permissionReason) };
+  if (!/^https:\/\//i.test(String(prospect.design_preview_url || ""))) return skip("Prepare and save this prospect’s website preview before drafting the first email.");
   const rendered = renderProspectIntroduction(prospect, overrides);
   if (!rendered.subject.trim() || !rendered.body_text.trim()
     || /\{\{[^}]+\}\}|\[[^\]\n]{3,}\]/.test(rendered.subject + "\n" + rendered.body_text)) {
