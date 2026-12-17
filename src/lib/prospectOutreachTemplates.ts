@@ -329,18 +329,18 @@ export function chooseProspectIntroTemplate(prospect: {website_status?: unknown;
 function cleanIntroDetail(value: unknown): string {
   return String(value || "").replace(/[\r\n\t{}]/g, " ").replace(/\s+/g, " ").trim().slice(0, 500);
 }
-function firstOutreachImprovement(prospect: Record<string, any>, verified: boolean): string {
+function firstOutreachImprovement(prospect: Record<string, any>, verified: boolean, hasPreview: boolean): string {
   const status = String(prospect.website_status || "").trim().toLowerCase();
   const finding = cleanIntroDetail(prospect.website_finding);
   if (verified && ["weak", "average", "strong"].includes(status) && finding.length >= 15) {
-    return "One improvement I focused on in the preview: " + finding;
+    return (hasPreview ? "One improvement I focused on in the preview: " : "One change I noticed on your site: ") + finding;
   }
   const summary = prospect.raw_fields?.salesPreviewSummary;
   const saved = cleanIntroDetail(summary && typeof summary === "object" ? summary.opportunitySummary : "");
-  if (saved.length >= 15) return "One improvement this preview explores: " + saved;
+  if (saved.length >= 15) return (hasPreview ? "One improvement this preview explores: " : "One improvement idea to consider: ") + saved;
   const angle = cleanIntroDetail(previewLedProfile(prospect.industry).angle);
   if (angle.length >= 15 && angle !== "A clear website can help customers understand your services and find the right way to enquire.") {
-    return "One improvement this preview explores: " + angle;
+    return (hasPreview ? "One improvement this preview explores: " : "One improvement idea to consider: ") + angle;
   }
   return "";
 }
@@ -353,7 +353,7 @@ export function renderProspectIntroduction(prospect: Record<string, any>, overri
   const templateId = chooseProspectIntroTemplate(prospect, verified, overrides);
   const rawPreviewUrl = typeof prospect.design_preview_url === "string" ? prospect.design_preview_url.trim() : "";
   const previewUrl = /^https:\/\//i.test(rawPreviewUrl) ? rawPreviewUrl : "";
-  const recommendation = firstOutreachImprovement(prospect, verified);
+  const recommendation = firstOutreachImprovement(prospect, verified, Boolean(previewUrl));
   if (!previewUrl && !recommendation) return {
     subject: "Draft blocked — preview or improvement unavailable",
     body_text: "Add the prospect’s preview link or a specific, useful website improvement before drafting this first email.",
