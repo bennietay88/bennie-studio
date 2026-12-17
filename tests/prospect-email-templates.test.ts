@@ -7,7 +7,7 @@ import {
 } from "../src/lib/prospectOutreachTemplates.ts";
 import { renderProspectFollowUpStage, renderProspectInitialEmail } from "../server/salesOperations.ts";
 
-const siteEvidence = { website_evidence_source_url: "https://example.org", website_verified_at: "2026-11-05T00:00:00.000Z",
+const siteEvidence = { design_preview_url: "https://app.bennietay.com/preview/prospect/example_12345678", website_evidence_source_url: "https://example.org", website_verified_at: "2026-11-05T00:00:00.000Z",
   website_verification_method: "Manual review", website_finding: "Verified website status", website_verified_by: "admin", website_evidence_confidence: "high" };
 const noSite = { name: "American Carpentry NC LLC", website_status: "no_website", domain: null, ...siteEvidence };
 const existing = { name: "Example Dental", website_status: "weak", domain: "example.org", ...siteEvidence };
@@ -66,7 +66,7 @@ test("custom Day 8 and final variants override sent email copy for the correct p
 
 test("initial email is editable for first-message previews", () => {
   const rendered = renderProspectInitialEmail({...noSite, website_verified_at:null}, {
-    intro: { subject: "Hello {{business_name}}", body: "Hi {{first_name}},\n\nI'd like to introduce Bennie Studio." },
+    intro: { subject: "Hello {{business_name}}", body: "Hi {{first_name}},\n\nI'd like to introduce Bennie Studio. {{asset_url}}" },
   });
   assert.equal(rendered.subject, "Hello American Carpentry NC LLC");
   assert.match(rendered.body_text, /introduce Bennie Studio/);
@@ -113,8 +113,9 @@ test("missing audit observation uses neutral copy without an unsupported audit c
   assert.match(rendered.body_text, /Bennie Studio/);
 });
 test("generic introduction identifies the sender when no observation exists", () => {
-  const rendered = renderProspectEmailTemplate("intro", { first_name: "Alex", business_name: "Example" });
-  assert.match(rendered.body_text, /clickable homepage/);
+  const rendered = renderProspectEmailTemplate("intro", { first_name: "Alex", business_name: "Example", asset_url:"https://app.bennietay.com/preview/prospect/example_12345678" });
+  assert.match(rendered.body_text, /website preview/);
+  assert.match(rendered.body_text, /preview\/prospect\/example_12345678/);
   assert.match(rendered.body_text, /If this isn\x27t relevant/);
   assert.doesNotMatch(rendered.body_text, /I looked at your website|\{\{/);
 });
@@ -123,11 +124,11 @@ test("generic introduction identifies the sender when no observation exists", ()
 test("segmented introduction prefers saved segment copy and never uses a generic override for verified status", async () => {
   const {PREVIEW_LED_TEMPLATES} = await import("../src/lib/previewLedOutreach.ts");
   const defaultDraft = renderProspectInitialEmail(noSite, PREVIEW_LED_TEMPLATES);
-  assert.equal(defaultDraft.subject, "Finding American Carpentry NC LLC online");
-  const generic = {subject:"Custom {{business_name}}",body:"Hi {{first_name}},\n\nCustom introduction."};
+  assert.equal(defaultDraft.subject, "A website preview for American Carpentry NC LLC");
+  const generic = {subject:"Custom {{business_name}}",body:"Hi {{first_name}},\n\nCustom introduction. {{asset_url}}"};
   const specific = {...PREVIEW_LED_TEMPLATES.preview_no_site_intro,subject:"Specific {{business_name}}"};
-  assert.equal(renderProspectInitialEmail(noSite,{...PREVIEW_LED_TEMPLATES,intro:generic}).subject,"Finding American Carpentry NC LLC online");
+  assert.equal(renderProspectInitialEmail(noSite,{...PREVIEW_LED_TEMPLATES,intro:generic}).subject,"A website preview for American Carpentry NC LLC");
   assert.equal(renderProspectInitialEmail({...noSite,website_verified_at:null},{...PREVIEW_LED_TEMPLATES,intro:generic}).subject,"Custom American Carpentry NC LLC");
   assert.equal(renderProspectInitialEmail(noSite,{...PREVIEW_LED_TEMPLATES,intro:generic,preview_no_site_intro:specific}).subject,"Specific American Carpentry NC LLC");
-  assert.equal(renderProspectInitialEmail(existing, PREVIEW_LED_TEMPLATES).subject,"Quick question about Example Dental's homepage");
+  assert.equal(renderProspectInitialEmail(existing, PREVIEW_LED_TEMPLATES).subject,"A website preview for Example Dental");
 });
