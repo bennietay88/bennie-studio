@@ -116,7 +116,7 @@ test("generic introduction identifies the sender when no observation exists", ()
   const rendered = renderProspectEmailTemplate("intro", { first_name: "Alex", business_name: "Example", asset_url:"https://app.bennietay.com/preview/prospect/example_12345678" });
   assert.match(rendered.body_text, /website preview/);
   assert.match(rendered.body_text, /preview\/prospect\/example_12345678/);
-  assert.match(rendered.body_text, /If this isn\x27t relevant/);
+  assert.match(rendered.body_text, /If you’re interested, just reply and let me know/);
   assert.doesNotMatch(rendered.body_text, /I looked at your website|\{\{/);
 });
 
