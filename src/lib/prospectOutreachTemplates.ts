@@ -331,6 +331,7 @@ export function renderProspectIntroduction(prospect: Record<string, any>, overri
   const verified = hasWebsiteProof(prospect, now);
   const finding = verified ? String(prospect.website_finding || "").trim() : "";
   const templateId = chooseProspectIntroTemplate(prospect, verified, overrides);
+  const previewUrl = typeof prospect.design_preview_url === "string" ? prospect.design_preview_url.trim() : "";
   const rendered = renderProspectEmailTemplate(templateId, {
     first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name, name),
     business_name: name, industry: prospect.industry, source_url: prospect.website_evidence_source_url,
