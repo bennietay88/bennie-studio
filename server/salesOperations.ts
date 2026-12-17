@@ -842,10 +842,10 @@ export async function sendDirectProspectOutreach(
     if(!followUpStage && configuration?.settings?.outreachPolicy===PREVIEW_LED_POLICY)outreachPolicy=PREVIEW_LED_POLICY;
     if(!followUpStage && configuration?.settings?.outreachPolicy===REVIEW_FIRST_POLICY){outreachPolicy=REVIEW_FIRST_POLICY;campaignOffsets=[...configuredOutreachOffsets(outreachPolicy,configuration.settings.reviewFirstOffsets)];}
   }
-  const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["introduction","general-introduction","preview_existing_intro","preview_no_site_intro","verified_no_site_intro","verified_existing_site_intro","social_first_intro","recent_launch_intro","booking_friction_intro"].includes(String(input.templateId || "")));
+  const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["intro","introduction","general-introduction","preview_existing_intro","preview_no_site_intro","verified_no_site_intro","verified_existing_site_intro","social_first_intro","recent_launch_intro","booking_friction_intro"].includes(String(input.templateId || "")));
   const isDesignFollowUp = ["day3_design", "preview_existing_design", "preview_no_site_design"].includes(String(input.templateId));
   const isFirstPreviewEmail = !input.replyToMessageId && !followUpStage
-    && ["introduction", "general-introduction", "bulk-introduction", "preview_existing_intro", "preview_no_site_intro",
+    && ["intro", "introduction", "general-introduction", "bulk-introduction", "preview_existing_intro", "preview_no_site_intro",
       "verified_no_site_intro", "verified_existing_site_intro", "social_first_intro", "recent_launch_intro", "booking_friction_intro"]
       .includes(String(input.templateId || ""));
   if(input.templateId==="day3_audit" || isDesignFollowUp){
@@ -1083,7 +1083,7 @@ export async function sendDirectProspectOutreach(
   // observation, still require a current, matching, source-backed finding.
   // Keep the existing research requirement for all other research-led emails.
   const standardIntro = bulkIntro || ["introduction", "general-introduction"].includes(String(input.templateId || ""));
-  const previewIntro = ["preview_existing_intro", "preview_no_site_intro", "introduction", "general-introduction", "bulk-introduction"].includes(String(input.templateId || ""));
+  const previewIntro = ["intro", "preview_existing_intro", "preview_no_site_intro", "introduction", "general-introduction", "bulk-introduction"].includes(String(input.templateId || ""));
   const claimedObservation = String(input.observation || "").trim();
   if (input.channel === "email" && !input.replyToMessageId && !followUpStage && !input.experimentId) {
     const verifiedFinding = String(prospect.website_finding || "").trim();
@@ -1135,7 +1135,7 @@ export async function sendDirectProspectOutreach(
   let templateRevision: string | null=null;
   if((outreachPolicy===PREVIEW_LED_POLICY||outreachPolicy===REVIEW_FIRST_POLICY) && !input.replyToMessageId && !input.experimentId){
     const overrides=await loadProspectEmailOverrides(db);
-    const isIntroduction=["introduction","general-introduction","bulk-introduction"].includes(String(input.templateId));
+    const isIntroduction=["intro","introduction","general-introduction","bulk-introduction"].includes(String(input.templateId));
     const templateKey=(isIntroduction ? chooseProspectIntroTemplate(prospect, hasWebsiteProof(prospect), overrides) : input.templateId) as ProspectEmailTemplateKey;
     try{
       const raw=getEditableProspectTemplate(templateKey,overrides);
