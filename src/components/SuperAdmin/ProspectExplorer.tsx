@@ -756,7 +756,6 @@ export function ProspectExplorer() {
   };
 
   const prepareDesignConcept = (prospect: any) => {
-    if(LOCAL_OUTREACH_WORKSPACE){toast.info("Design generation remains in the hosted workspace.");return;}
     const hasSite = Boolean(prospect.domain) && prospect.website_status !== "no_website";
     const params = new URLSearchParams({
       sales: "1", prospectId: String(prospect.id),
@@ -1170,33 +1169,19 @@ export function ProspectExplorer() {
       await openOutreachComposer(prospect);
       return;
     }
-    if (LOCAL_OUTREACH_WORKSPACE || !prospect.domain || prospect.website_status === "no_website") {
-      openOutreachComposer(prospect, undefined, "", "general-introduction");
-      toast.info("No website review is available. Opened a general introduction without website-specific claims.");
-      return;
-    }
-    const previewUrl = await prepareRecipientReview(prospect, { silentFailure: true });
+    let previewUrl = "";
+    try {
+      const parsed = new URL(String(prospect.design_preview_url || ""), window.location.origin);
+      if (parsed.origin === window.location.origin && !parsed.hash
+        && (/^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(parsed.pathname)
+          || /^\/p\/s_[A-Za-z0-9_-]{20}$/.test(parsed.pathname))) previewUrl = parsed.href;
+    } catch { /* Missing, generic or foreign previews cannot be used in the first email. */ }
     if (!previewUrl) {
-      openOutreachComposer({ ...prospect, _websiteReviewUnavailable: true }, undefined, "", "general-introduction");
-      toast.info("The website could not be reviewed. Opened a general introduction without website-specific claims.");
+      prepareDesignConcept(prospect);
+      toast.info("The personalized preview builder is open. Finish and save the preview, then refresh this prospect and prepare the email.");
       return;
     }
-    let observation = reviewCache.current.get(prospect.id)?.observation || "";
-    if (!observation) {
-      try {
-        const parsed = new URL(previewUrl);
-        const jobId = parsed.searchParams.get("report");
-        const key = parsed.searchParams.get("key");
-        if (jobId && key) {
-          const response = await fetch(`/api/public/website-audit/jobs/${encodeURIComponent(jobId)}?key=${encodeURIComponent(key)}`, { cache: "no-store" });
-          const payload = response.ok ? await response.json() : null;
-          const insight = getConfirmedReviewInsight(payload?.report);
-          observation = insight?.observation || getConfirmedReviewObservation(payload?.report);
-          if (observation) reviewCache.current.set(prospect.id, { url: previewUrl, observation, recommendation: insight?.recommendation || "" });
-        }
-      } catch { /* Do not invent an observation for inaccessible older reports. */ }
-    }
-    openOutreachComposer({ ...prospect, preview_url: previewUrl }, undefined, observation);
+    await openOutreachComposer({ ...prospect, design_preview_url: previewUrl });
   };
 
   const convertProspect = async () => {
