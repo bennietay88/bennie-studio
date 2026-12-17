@@ -35,7 +35,7 @@ test("all first-contact subjects are distinct and the immediately prior pack upg
 
 test("previous generic introduction is upgraded without changing custom neutral edits",()=>{
   assert.deepEqual(getEditableProspectTemplate("intro",{intro:PRE_SET_AB_NEUTRAL_INTRO}),CONCISE_PROSPECT_EMAIL_TEMPLATES.intro);
-  assert.equal(getEditableProspectTemplate("intro").subject,"A website idea for {{business_name}}");
+  assert.equal(getEditableProspectTemplate("intro").subject,"A website preview for {{business_name}}");
   const custom={...PRE_SET_AB_NEUTRAL_INTRO,subject:"My neutral subject"};
   assert.deepEqual(getEditableProspectTemplate("intro",{intro:custom}),custom);
 });
@@ -47,14 +47,14 @@ test("previous generic introduction is upgraded without changing custom neutral 
     const custom={...old,subject:"Custom subject"};
     assert.deepEqual(getEditableProspectTemplate(key,{[key]:custom}),custom);
   }
-  const context={first_name:"Qdos Training team",business_name:"Qdos Training",industry:"Vocational training provider"};
+  const context={first_name:"Qdos Training team",business_name:"Qdos Training",industry:"Vocational training provider",asset_url:"https://app.bennietay.com/preview/prospect/qdos_12345678"};
   const result=renderProspectEmailTemplate("intro",context,{intro:PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES.intro});
-  assert.match(result.body_text,/course information/i);
-  assert.match(result.body_text,/build and manage websites/);
-  assert.match(result.body_text,/employer enquiry/);
+  assert.match(result.body_text,/I’ve built a website preview for Qdos Training/);
+  assert.match(result.body_text,/preview\/prospect\/qdos_12345678/);
+  assert.match(result.body_text,/free to view/);
   assert.doesNotMatch(result.body_text,/past work|request a quote|I was looking|\{\{/);
   const missing=renderProspectEmailTemplate("preview_existing_intro",context);
-  assert.equal(missing.subject,result.subject);
+  assert.equal(missing.subject,"Draft blocked — website preview unavailable");
   const verified=renderProspectEmailTemplate("preview_existing_intro",{...context,specific_observation:"Course dates are listed on a separate page."});
   assert.match(verified.body_text,/Course dates are listed on a separate page/);
 });
