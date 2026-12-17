@@ -69,8 +69,8 @@ const LEGACY_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
   { id:"preview_review_first_report",stage:"Day 2",label:"Review-first · share report",description:"Requires a saved, completed prospect-specific review.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_report },
   { id:"preview_review_first_design",stage:"Day 5",label:"Review-first · share design",description:"Requires a current, saved, seven-day prospect preview.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_design },
   { id:"preview_review_first_offer",stage:"Day 7",label:"Review-first · managed website offer",description:"After the review and design stages have been sent.",defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_offer },
-  { id: "preview_existing_intro", stage: "Day 1", label: "Set A · existing website · introduction", description: "Requires a checked website finding and actual website status.", requiredTokens: ["specific_observation","portfolio_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_intro },
-  { id: "preview_no_site_intro", stage: "Day 1", label: "Set B · no website · introduction", description: "Requires verified website absence, source and one true observation.", requiredTokens: ["specific_observation","source_name","portfolio_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_intro },
+  { id: "preview_existing_intro", stage: "Day 1", label: "Set A · existing website · introduction", description: "Requires a checked website finding and actual website status.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_intro },
+  { id: "preview_no_site_intro", stage: "Day 1", label: "Set B · no website · introduction", description: "Requires verified website absence, source and one true observation.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_intro },
   { id: "preview_existing_design", stage: "Day 4", label: "Set A · existing website · share sketch", description: "Only use a real, prospect-specific design preview; verify described elements before sending.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_design },
   { id: "preview_no_site_design", stage: "Day 4", label: "Set B · no website · share sketch", description: "Only use a real, prospect-specific one-page design preview; verify described elements before sending.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_design },
   { id: "preview_existing_close", stage: "Day 10", label: "Set A · existing website · close the loop", description: "Include a sketch link only when a verified design preview exists; otherwise close without a link.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_close },
@@ -78,7 +78,7 @@ const LEGACY_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
   {
     id: "intro", stage: "Day 1", label: "Neutral introduction · website unverified",
     description: "Used when the website status or evidence is unavailable. Never claims that a site was reviewed or is missing.",
-    defaultTemplate: CONCISE_PROSPECT_EMAIL_TEMPLATES.intro,
+    requiredTokens: ["asset_url"], defaultTemplate: CONCISE_PROSPECT_EMAIL_TEMPLATES.intro,
   },
   {
     id: "verified_no_site_intro", stage: "Day 0", label: "Verified no website · new website",
@@ -334,7 +334,7 @@ export function renderProspectIntroduction(prospect: Record<string, any>, overri
   const rendered = renderProspectEmailTemplate(templateId, {
     first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name, name),
     business_name: name, industry: prospect.industry, source_url: prospect.website_evidence_source_url,
-    portfolio_url: PORTFOLIO_URL, specific_observation: finding,
+    asset_url: String(prospect.design_preview_url || ""), portfolio_url: PORTFOLIO_URL, specific_observation: finding,
   }, overrides);
   return { ...rendered, templateId, observation: finding && rendered.body_text.includes(finding) ? finding : "" };
 }
