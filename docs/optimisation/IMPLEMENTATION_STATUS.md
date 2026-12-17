@@ -1,5 +1,13 @@
 # Architecture V2 implementation tracker
 
+## First outreach preview handoff (2026-12-17)
+
+- The active first-contact copy now says that Bennie Studio built a website preview, includes the saved prospect-specific link, says it is free to view, and asks the recipient to reply if interested. Existing evidence-based observations are omitted from this first message; later stages remain separate.
+- The individual composer routes prospects without a saved preview to the prospect-specific preview builder. The local builder is enabled. Both individual and manual bulk first-email drafts are blocked unless the saved preview URL appears in the rendered message; saved override copy cannot bypass this check.
+- The public preview uses the business-scoped saved draft website and bounded business/preview summary; no blank starter is published as the prospect’s preview. Preview validity and retention remain enforced by the existing share-token/public preview routes.
+- Verification on commit b8e0e96ca0ec9cd6379f52f05963af0da339fdd5: GitHub Actions TypeScript check, client/server build and isolated local frontend build passed; all 1,235 regression tests passed. The full CI job remains red because the dependency audit reports Vite 6.4.5 (critical) and semver 6.3.1 (moderate). Dependency remediation is tracked separately. Vercel production deployment was still building when this status was recorded. No email was sent.
+- The offline ZIP includes the same first-email copy and the bulk saved-link check; ZIP integrity check passed. The local Mac runtime/build has not been re-run in this environment.
+
 ## Evidence-first outreach pack and reply progression (2026-12-15)
 
 - New canonical 26-entry default library (evidence-reply-v1) with recipient-specific proof tokens, neutral introductions without fabricated findings, and verified asset or neutral fallback copy. Historical stored overrides are preserved until owner explicitly applies the pack. Existing direct campaigns retain recorded policy/offsets; current copy may affect future drafts.
