@@ -14,6 +14,7 @@ export const PORTFOLIO_URL = "https://app.bennietay.com/portfolio";
 
 export type ProspectEmailTemplateKey =
   | "intro"
+  | "fallback_intro"
   | "verified_no_site_intro"
   | "verified_existing_site_intro"
   | "social_first_intro"
@@ -66,6 +67,17 @@ type TemplateDefinition = {
 const body = (...paragraphs: string[]) => paragraphs.join("\n\n");
 
 const LEGACY_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
+  {
+    id: "fallback_intro", stage: "Day 1", label: "No preview or site finding · conversion-first introduction",
+    description: "Use when no prospect-specific preview or verified website recommendation is available. Offers a small, useful next step without claiming research was completed.",
+    defaultTemplate: {
+      subject: "A practical website idea for {{business_name}}",
+      body: body("Hi {{first_name}},",
+        "I’m Bennie from Bennie Studio. I help small businesses make their websites clearer and easier for customers to enquire through.",
+        "If improving your website is on your list, reply “ideas” and I’ll send a short, no-obligation outline of a few practical options for {{business_name}}.",
+        "Bennie\\nBennie Studio"),
+    },
+  },
   { id:"preview_review_first_report",stage:"Day 2",label:"Review-first · share report",description:"Requires a saved, completed prospect-specific review.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_report },
   { id:"preview_review_first_design",stage:"Day 5",label:"Review-first · share design",description:"Requires a current, saved, seven-day prospect preview.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_design },
   { id:"preview_review_first_offer",stage:"Day 7",label:"Review-first · managed website offer",description:"After the review and design stages have been sent.",defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_offer },
@@ -346,15 +358,11 @@ export function renderProspectIntroduction(prospect: Record<string, any>, overri
   const name = String(prospect.name || prospect.business_name || "your business").trim();
   const verified = hasWebsiteProof(prospect, now);
   const finding = verified ? cleanIntroDetail(prospect.website_finding) : "";
-  const templateId = chooseProspectIntroTemplate(prospect, verified, overrides);
+  let templateId = chooseProspectIntroTemplate(prospect, verified, overrides);
   const rawPreviewUrl = typeof prospect.design_preview_url === "string" ? prospect.design_preview_url.trim() : "";
   const previewUrl = /^https:\/\//i.test(rawPreviewUrl) ? rawPreviewUrl : "";
   const recommendation = firstOutreachImprovement(prospect, verified, Boolean(previewUrl));
-  if (!previewUrl && !recommendation) return {
-    subject: "Draft blocked — preview or improvement unavailable",
-    body_text: "Add the prospect’s preview link or a specific, useful website improvement before drafting this first email.",
-    templateId, observation: "",
-  };
+  if (!previewUrl && !recommendation) templateId = "fallback_intro";
   const rendered = renderProspectEmailTemplate(templateId, {
     first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name, name),
     business_name: name, industry: prospect.industry, source_url: prospect.website_evidence_source_url,
