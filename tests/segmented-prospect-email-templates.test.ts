@@ -11,11 +11,12 @@ test("two verified introduction variants and neutral fallback",()=>{
   assert.equal(prospectSourceName(context.source_url),"Facebook");
   const a=renderProspectEmailTemplate("preview_existing_intro",context,PREVIEW_LED_TEMPLATES);
   const b=renderProspectEmailTemplate("preview_no_site_intro",context,PREVIEW_LED_TEMPLATES);
-  assert.equal(a.subject,"Quick question about Example Co's homepage");
-  assert.equal(b.subject,"Finding Example Co online");
-  assert.match(b.body_text,/on Facebook/);
-  assert.doesNotMatch(b.body_text,/I was looking at/);
-  assert.doesNotMatch(renderProspectEmailTemplate("preview_no_site_intro",{...context,source_url:undefined},PREVIEW_LED_TEMPLATES).body_text,/couldn't find a website/);
+  assert.equal(a.subject,"A website preview for Example Co");
+  assert.equal(b.subject,"A website preview for Example Co");
+  assert.match(a.body_text,/preview\/prospect\/abcdefgh/);
+  assert.match(b.body_text,/preview\/prospect\/abcdefgh/);
+  assert.match(b.body_text,/free to view/);
+  assert.doesNotMatch(b.body_text,/Facebook|couldn't find a website/);
 });
 test("preview-led follow-ups route by website status and actual asset; legacy stays intact",()=>{
   for(const status of [true,false]){
