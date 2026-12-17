@@ -3,6 +3,7 @@ import type { ProspectEmailTemplate, ProspectEmailTemplateKey } from "./prospect
 
 /** Optional copy-only pack. Applying it saves overrides through the existing API; never changes the sending policy. */
 export const REPLY_FIRST_TEMPLATES: Record<ProspectEmailTemplateKey, ProspectEmailTemplate> = {
+  "fallback_intro": { "subject": "A practical website idea for {{business_name}}", "body": "Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. I help small businesses make their websites clearer and easier for customers to enquire through.\n\nIf improving your website is on your list, reply “ideas” and I’ll send a short, no-obligation outline of a few practical options for {{business_name}}.\n\nBennie\nBennie Studio" },
   ...REVIEW_FIRST_STAGE_TEMPLATES,
   "intro": {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
   "preview_existing_intro": {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
