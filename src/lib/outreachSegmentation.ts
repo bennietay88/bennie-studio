@@ -58,7 +58,7 @@ export function previewIntroContentError(
   body: string,
   now = new Date(),
 ): string | null {
-  if (!["preview_existing_intro", "preview_no_site_intro", "introduction", "general-introduction", "bulk-introduction"].includes(String(templateId || ""))) return null;
+  if (!["preview_existing_intro", "preview_no_site_intro", "intro", "introduction", "general-introduction", "bulk-introduction"].includes(String(templateId || ""))) return null;
   const text = String(observation || "").trim();
   const savedUrl = typeof prospect.design_preview_url === "string" ? prospect.design_preview_url.trim() : "";
   const hasPreview = /^https:\/\//i.test(savedUrl) && String(body || "").includes(savedUrl);
