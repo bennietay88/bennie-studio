@@ -72,7 +72,7 @@ test("preview-to-outreach workflow is visible in the prospect table", () => {
   // One authenticated, prospect-specific review is persisted before composing an email.
   assert.match(prospects, /\/api\/admin\/prospects\/\$\{encodeURIComponent\(prospect\.id\)\}\/website-review/);
   assert.match(prospects, /getConfirmedReviewObservation\(payload\.report\)/);
-  assert.match(prospects, /openOutreachComposer\(\{ \.\.\.prospect, design_preview_url: designUrl \}/);
+  assert.match(prospects, /openOutreachComposer\(\{ \.\.\.prospect, design_preview_url: previewUrl \}/);
 });
 
 test("approval requests and customer responses update lifecycle", () => {
