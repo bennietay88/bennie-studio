@@ -20,6 +20,7 @@ export type ManualBulkIntroPreview = {
 type Prospect = {
   id: string;
   website_status?: string | null;
+  design_preview_url?: string | null;
   website_verified_at?: string | null;
   website_evidence_source_url?: string | null;
   website_verification_method?: string | null;
@@ -82,6 +83,8 @@ export function prepareManualBulkIntro(
   if (messages.some((message) => message.direction === "outbound" && message.channel === "email")) {
     return skip("An email already exists in this prospect's history. Review it individually.");
   }
+
+  if (!/^https:\/\//i.test(String(prospect.design_preview_url || ""))) return skip("Prepare and save this prospect’s website preview before drafting the first email.");
 
   // Draft-only previews are not authorization to dispatch. The send endpoint independently verifies recipient eligibility.
   const permissionReason = options.draftOnly ? null : salesEmailPermissionBlockReason(prospect);
