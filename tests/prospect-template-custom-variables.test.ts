@@ -16,5 +16,5 @@ test("first outreach blocks only when both preview and improvement are unavailab
  const rendered=renderProspectEmailTemplate("intro",context,{intro:draft});
  assert.equal(rendered.subject,"Draft blocked — preview or improvement unavailable");
  assert.match(rendered.body_text,/Add the prospect’s preview link or a specific, useful website improvement/);
- assert.match(validateProspectEmailTemplate("intro",{...draft,body:"{{unknown_field}}"} )||"","Unsupported variable");
+ assert.match(validateProspectEmailTemplate("intro",{...draft,body:"{{unknown_field}}"} )||"",/Unsupported variable/);
 });
