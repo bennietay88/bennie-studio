@@ -4,7 +4,7 @@ import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES, previewLedProfile, inboundTh
 import { PROSPECT_TEMPLATE_KEYS, renderProspectEmailTemplate, validateProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.ts";
 import { chooseProspectFollowUp } from "../src/lib/prospectFollowUpComposer.ts";
 test("all preview-led templates are valid and neutral intro can render without website proof",()=>{
-  assert.equal(Object.keys(PREVIEW_LED_TEMPLATES).length,26);
+  assert.equal(Object.keys(PREVIEW_LED_TEMPLATES).length,27);
   for(const key of PROSPECT_TEMPLATE_KEYS)assert.equal(validateProspectEmailTemplate(key,PREVIEW_LED_TEMPLATES[key]),null,key);
   const draft=renderProspectEmailTemplate("intro",{first_name:"there",business_name:"Example Landscapes",industry:"Landscaping",asset_url:"https://app.bennietay.com/preview/prospect/example_12345678"},PREVIEW_LED_TEMPLATES);
   assert.match(draft.body_text,/I’ve built a website preview for Example Landscapes/);
