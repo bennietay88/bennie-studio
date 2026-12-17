@@ -61,7 +61,7 @@ export const PRE_SET_AB_NEUTRAL_INTRO: ProspectEmailTemplate = {
   };
 
 /** Customer-first copy. One concrete benefit and a single reply CTA per message. */
-export const PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<Exclude<ProspectEmailTemplateKey,ReviewFirstTemplateKey>,ProspectEmailTemplate>={
+export const PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<Exclude<ProspectEmailTemplateKey,ReviewFirstTemplateKey|"fallback_intro">,ProspectEmailTemplate>={
   ...PREVIOUS_SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
   "intro": {"subject":"Quick question about {{business_name}}","body":"Hi {{first_name}},\n\nWould it be useful if I mocked up a clickable homepage showing your services, past work and a simple way for customers to request a quote?\n\nI'd send it as a link, no cost, nothing to prepare.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."},
   "verified_no_site_intro": {
