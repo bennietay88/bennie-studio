@@ -134,13 +134,12 @@ test("draft-only composition remains read-only and dispatch validates eligibilit
   assert.match(server, /CONTACT_PERMISSION_NOT_VERIFIED/);
 });
 
-test("new prospects receive neutral introduction drafts regardless of website status or missing evidence", () => {
+test("saved preview remains usable when website status or audit evidence is missing", () => {
   for (const website_status of [null, "unknown", "no_website", "weak", "average", "strong"]) {
     for (const prospect of [{...CONTACT, website_verified_at:null}, {...CONTACT, website_verified_at:"2020-01-01T00:00:00Z"}, {...CONTACT,website_evidence_confidence:"low"}]) {
       const preview = prepareManualBulkIntro({...prospect, website_status}, [], {}, {draftOnly:true});
-      assert.equal(preview.kind,"skip");
-      assert.match(preview.reason || "",/preview or improvement unavailable/);
-      assert.equal(preview.bodyText,undefined);
+      assert.equal(preview.kind,"ready");
+      assert.ok(preview.bodyText?.includes(CONTACT.design_preview_url));
     }
   }
   const verified = prepareManualBulkIntro(CONTACT, []);
