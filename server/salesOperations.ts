@@ -824,8 +824,6 @@ export async function sendDirectProspectOutreach(
     await db.from("prospects").select("*").eq("id", input.prospectId).maybeSingle(),
   );
   if (!prospect) throw new Error("CONTACT_NOT_FOUND");
-  const firstIntroBlock = previewIntroContentError(input.templateId, prospect, input.observation, input.bodyText, new Date(now));
-  if (firstIntroBlock) throw new Error(firstIntroBlock);
   const segmentBlock = segmentIntroEvidenceError(input.templateId, prospect, input.observation, input.bodyText, new Date(now));
   if (segmentBlock) throw new Error(segmentBlock);
 
@@ -1082,6 +1080,8 @@ export async function sendDirectProspectOutreach(
   // Standard introductions may be neutral. When the caller supplies a website
   // observation, still require a current, matching, source-backed finding.
   // Keep the existing research requirement for all other research-led emails.
+  const firstIntroBlock = previewIntroContentError(input.templateId, prospect, input.observation, input.bodyText, new Date(now));
+  if (firstIntroBlock) throw new Error(firstIntroBlock);
   const standardIntro = bulkIntro || ["introduction", "general-introduction"].includes(String(input.templateId || ""));
   const previewIntro = ["intro", "preview_existing_intro", "preview_no_site_intro", "introduction", "general-introduction", "bulk-introduction"].includes(String(input.templateId || ""));
   const claimedObservation = String(input.observation || "").trim();
