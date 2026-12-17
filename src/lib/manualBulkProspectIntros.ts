@@ -93,7 +93,7 @@ export function prepareManualBulkIntro(
     || /\{\{[^}]+\}\}|\[[^\]\n]{3,}\]/.test(rendered.subject + "\n" + rendered.body_text)) {
     return skip("Email template contains missing information. Fix the saved template before sending.");
   }
-  if (!rendered.body_text.includes(String(prospect.design_preview_url || "").trim())) return skip("Email template does not include the saved website preview link.");
+  if (!rendered.body_text.includes(String(prospect.design_preview_url || "").trim())) return skip("Email template contains missing information: include the saved website preview link.");
   return { ...base, kind: "ready", subject: rendered.subject, bodyText: rendered.body_text,
     templateId: rendered.templateId, observation: rendered.observation };
 }
