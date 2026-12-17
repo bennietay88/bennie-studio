@@ -59,7 +59,7 @@ type TemplateDefinition = {
   label: string;
   stage: string;
   description: string;
-  requiredTokens?: readonly ("asset_url" | "portfolio_url" | "specific_observation" | "source_name")[];
+  requiredTokens?: readonly ("asset_url" | "portfolio_url" | "specific_observation" | "source_name" | "recommended_improvement")[];
   defaultTemplate: ProspectEmailTemplate;
 };
 
@@ -69,15 +69,15 @@ const LEGACY_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
   { id:"preview_review_first_report",stage:"Day 2",label:"Review-first · share report",description:"Requires a saved, completed prospect-specific review.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_report },
   { id:"preview_review_first_design",stage:"Day 5",label:"Review-first · share design",description:"Requires a current, saved, seven-day prospect preview.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_design },
   { id:"preview_review_first_offer",stage:"Day 7",label:"Review-first · managed website offer",description:"After the review and design stages have been sent.",defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_offer },
-  { id: "preview_existing_intro", stage: "Day 1", label: "Set A · existing website · introduction", description: "Requires a checked website finding and actual website status.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_intro },
-  { id: "preview_no_site_intro", stage: "Day 1", label: "Set B · no website · introduction", description: "Requires verified website absence, source and one true observation.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_intro },
+  { id: "preview_existing_intro", stage: "Day 1", label: "Set A · existing website · introduction", description: "Shares a preview and any specific, supported improvement available.", requiredTokens: [], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_intro },
+  { id: "preview_no_site_intro", stage: "Day 1", label: "Set B · no website · introduction", description: "Shares a preview and any specific, clearly framed improvement available.", requiredTokens: [], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_intro },
   { id: "preview_existing_design", stage: "Day 4", label: "Set A · existing website · share sketch", description: "Only use a real, prospect-specific design preview; verify described elements before sending.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_design },
   { id: "preview_no_site_design", stage: "Day 4", label: "Set B · no website · share sketch", description: "Only use a real, prospect-specific one-page design preview; verify described elements before sending.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_design },
   { id: "preview_existing_close", stage: "Day 10", label: "Set A · existing website · close the loop", description: "Include a sketch link only when a verified design preview exists; otherwise close without a link.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_close },
   { id: "preview_no_site_close", stage: "Day 10", label: "Set B · no website · close the loop", description: "Include a sketch link only when a verified design preview exists; otherwise close without a link.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_close },
   {
     id: "intro", stage: "Day 1", label: "Neutral introduction · website unverified",
-    description: "Used when the website status or evidence is unavailable. Requires the prospect-specific preview link.",
+    description: "Shares whichever prospect-specific preview or useful improvement information is available.",
     defaultTemplate: CONCISE_PROSPECT_EMAIL_TEMPLATES.intro,
   },
   {
@@ -325,29 +325,62 @@ export function chooseProspectIntroTemplate(prospect: {website_status?: unknown;
   return "intro";
 }
 
+/** Return a short, one-line detail suitable for the first outreach note. */
+function cleanIntroDetail(value: unknown): string {
+  return String(value || "").replace(/[\r\n\t{}]/g, " ").replace(/\s+/g, " ").trim().slice(0, 500);
+}
+function firstOutreachImprovement(prospect: Record<string, any>, verified: boolean): string {
+  const status = String(prospect.website_status || "").trim().toLowerCase();
+  const finding = cleanIntroDetail(prospect.website_finding);
+  if (verified && ["weak", "average", "strong"].includes(status) && finding.length >= 15) {
+    return "One improvement I focused on in the preview: " + finding;
+  }
+  const summary = prospect.raw_fields?.salesPreviewSummary;
+  const saved = cleanIntroDetail(summary && typeof summary === "object" ? summary.opportunitySummary : "");
+  if (saved.length >= 15) return "One improvement this preview explores: " + saved;
+  const angle = cleanIntroDetail(previewLedProfile(prospect.industry).angle);
+  if (angle.length >= 15 && angle !== "A clear website can help customers understand your services and find the right way to enquire.") {
+    return "One improvement this preview explores: " + angle;
+  }
+  return "";
+}
+
 /** Shared first-contact composition for individual, bulk and server-side previews. */
 export function renderProspectIntroduction(prospect: Record<string, any>, overrides: ProspectEmailOverrides = {}, now = new Date()) {
   const name = String(prospect.name || prospect.business_name || "your business").trim();
   const verified = hasWebsiteProof(prospect, now);
-  const finding = verified ? String(prospect.website_finding || "").trim() : "";
+  const finding = verified ? cleanIntroDetail(prospect.website_finding) : "";
   const templateId = chooseProspectIntroTemplate(prospect, verified, overrides);
-  const previewUrl = typeof prospect.design_preview_url === "string" ? prospect.design_preview_url.trim() : "";
-  if (!/^https:\/\//i.test(previewUrl)) return {
-    subject: "Draft blocked — website preview unavailable",
-    body_text: "Prepare and publish this prospect’s website preview before drafting the first outreach email.",
+  const rawPreviewUrl = typeof prospect.design_preview_url === "string" ? prospect.design_preview_url.trim() : "";
+  const previewUrl = /^https:\/\//i.test(rawPreviewUrl) ? rawPreviewUrl : "";
+  const recommendation = firstOutreachImprovement(prospect, verified);
+  if (!previewUrl && !recommendation) return {
+    subject: "Draft blocked — preview or improvement unavailable",
+    body_text: "Add the prospect’s preview link or a specific, useful website improvement before drafting this first email.",
     templateId, observation: "",
   };
   const rendered = renderProspectEmailTemplate(templateId, {
     first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name, name),
     business_name: name, industry: prospect.industry, source_url: prospect.website_evidence_source_url,
-    asset_url: String(prospect.design_preview_url || ""), portfolio_url: PORTFOLIO_URL, specific_observation: finding,
+    portfolio_url: PORTFOLIO_URL, specific_observation: finding, asset_url: previewUrl,
+    recommended_improvement: recommendation,
   }, overrides);
-  if (!rendered.body_text.includes(previewUrl)) return {
-    subject: "Draft blocked — website preview link missing",
-    body_text: "Add the saved prospect-specific website preview link before drafting the first outreach email.",
-    templateId, observation: "",
+  const paragraphs = rendered.body_text.split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter((paragraph) => {
+    if (!previewUrl && (/^I['’]ve built a website preview/i.test(paragraph) || /^The preview is free to view/i.test(paragraph))) return false;
+    return true;
+  });
+  if (recommendation && !paragraphs.includes(recommendation)) {
+    const signature = paragraphs.findIndex((paragraph) => paragraph.startsWith("Bennie"));
+    paragraphs.splice(signature < 0 ? paragraphs.length : signature, 0, recommendation);
+  }
+  const bodyText = paragraphs.join("\n\n");
+  return {
+    ...rendered,
+    subject: previewUrl ? rendered.subject : "A website improvement idea for " + name.slice(0, 110),
+    body_text: bodyText,
+    templateId,
+    observation: recommendation,
   };
-  return { ...rendered, templateId, observation: finding && rendered.body_text.includes(finding) ? finding : "" };
 }
 export function renderProspectEmailTemplate(
   key: ProspectEmailTemplateKey,
@@ -356,9 +389,9 @@ export function renderProspectEmailTemplate(
 ): { subject: string; body_text: string } {
   // Never render an audit or design claim with missing supporting context.
   // First-contact preview variants must never render without the saved, prospect-specific preview URL.
-  if ((key === "preview_existing_intro" || key === "preview_no_site_intro") && !context.asset_url?.trim()) return { subject: "Draft blocked — website preview unavailable", body_text: "Prepare and publish this prospect’s website preview before drafting the first outreach email." };
+  if (["intro", "preview_existing_intro", "preview_no_site_intro"].includes(key) && !context.asset_url?.trim() && !context.recommended_improvement?.trim()) return { subject: "Draft blocked — preview or improvement unavailable", body_text: "Add the prospect’s preview link or a specific, useful website improvement before drafting this first email." };
   if ((key === "preview_review_first_report" || key === "preview_review_first_design") && !context.asset_url?.trim()) return { subject: "Draft blocked — required asset missing", body_text: "Prepare the prospect-specific asset before approving this follow-up." };
-  if ((key === "preview_existing_intro" || key === "preview_no_site_intro") && (!context.specific_observation?.trim() || (key === "preview_no_site_intro" && !prospectSourceName(context.source_url)))) return renderProspectEmailTemplate("intro", {...context, specific_observation: ""}, overrides);
+
   if ((key === "preview_existing_design" || key === "preview_no_site_design") && !context.asset_url?.trim()) return renderProspectEmailTemplate(key === "preview_existing_design" ? "day3_portfolio_existing" : "day3_portfolio_no_site", context, overrides);
   if ((key === "day3_audit" && (!context.asset_url?.trim() || !context.specific_observation?.trim()))
     || (key === "day3_design" && !context.asset_url?.trim())) {
@@ -384,7 +417,7 @@ export function renderProspectEmailTemplate(
     source_name: prospectSourceName(context.source_url),
     industry: String(context.industry || "service").trim().replace(/[\r\n{}]/g, " ").slice(0,100) || "service",
     verified_observation: context.specific_observation?.trim() || "{{verified_observation}}",
-    recommended_improvement: context.recommended_improvement?.trim() || "{{recommended_improvement}}",
+    recommended_improvement: context.recommended_improvement?.trim() || "",
     specific_observation: context.specific_observation || (key === "intro" && !template.body.includes("{{industry_angle}}") ? "I’m writing from Bennie Studio, which provides managed website services." : ""),
   };
   const substitute = (text: string) => text.replace(/\{\{\s*(first_name|business_name|asset_url|portfolio_url|specific_observation|industry_angle|industry_name|source_name|industry|verified_observation|recommended_improvement)\s*\}\}/g,
