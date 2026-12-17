@@ -7,6 +7,26 @@ export const REPLY_FIRST_TEMPLATES: Record<ProspectEmailTemplateKey, ProspectEma
   "intro": {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
   "preview_existing_intro": {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
   "preview_no_site_intro": {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
+  "verified_no_site_intro": {
+    "subject": "A simple website idea for {{business_name}}",
+    "body": "Hi {{first_name}},\n\n{{specific_observation}}\n\n{{industry_angle}}\n\nI build and manage websites through Bennie Studio.\n\nWould you like me to send a free clickable homepage concept for {{business_name}}?\n\nBennie\nBennie Studio\n\nIf this isn't relevant, just let me know and I won't follow up."
+  },
+  "verified_existing_site_intro": {
+    "subject": "One website improvement for {{business_name}}",
+    "body": "Hi {{first_name}},\n\n{{specific_observation}}\n\n{{industry_angle}}\n\nI build and manage websites through Bennie Studio.\n\nWould you like me to send a free clickable homepage concept for {{business_name}}?\n\nBennie\nBennie Studio\n\nIf this isn't relevant, just let me know and I won't follow up."
+  },
+  "social_first_intro": {
+    "subject": "One link for {{business_name}}",
+    "body": "Hi {{first_name}},\n\n{{specific_observation}}\n\nA dedicated website could complement your social channels and give customers one place to enquire.\n\nI build and manage websites through Bennie Studio.\n\nWould you like me to send a free clickable homepage concept for {{business_name}}?\n\nBennie\nBennie Studio\n\nIf this isn't relevant, just let me know and I won't follow up."
+  },
+  "recent_launch_intro": {
+    "subject": "A website starting point for {{business_name}}",
+    "body": "Hi {{first_name}},\n\n{{specific_observation}}\n\n{{industry_angle}}\n\nI build and manage websites through Bennie Studio.\n\nWould you like me to send a free clickable homepage concept for {{business_name}}?\n\nBennie\nBennie Studio\n\nIf this isn't relevant, just let me know and I won't follow up."
+  },
+  "booking_friction_intro": {
+    "subject": "A simpler enquiry journey",
+    "body": "Hi {{first_name}},\n\n{{specific_observation}}\n\n{{industry_angle}}\n\nI build and manage websites through Bennie Studio.\n\nWould you like me to send a free clickable homepage concept for {{business_name}}?\n\nBennie\nBennie Studio\n\nIf this isn't relevant, just let me know and I won't follow up."
+  },
   "preview_existing_design": {
     "subject": "Homepage concept for {{business_name}}",
     "body": "Hi {{first_name}},\n\nHere's a clickable concept for {{business_name}}: {{asset_url}}\n\nIt's a design preview, not a live website. We can build and manage it if the direction works for you.\n\nWould you like a simple breakdown of setup and monthly costs?\n\nBennie\nBennie Studio\n\nIf this isn't relevant, just let me know and I won't follow up."
