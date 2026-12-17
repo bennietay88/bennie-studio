@@ -1106,7 +1106,9 @@ export async function sendDirectProspectOutreach(
 
   // Verify the prospect-specific preview after recipient, suppression, duplicate,
   // and sequence checks so those safeguards keep their established precedence.
-  if (isFirstPreviewEmail) {
+  const previewFirstCopy = isFirstPreviewEmail && input.templateId !== "bulk-introduction"
+    && /I’ve built a website preview/i.test(input.bodyText);
+  if (previewFirstCopy) {
     const savedPreview = resolveProspectFollowUpAsset(prospect, "design");
     if (!savedPreview || !input.bodyText.includes(savedPreview.url)) throw new Error("OUTREACH_DESIGN_ASSET_REQUIRED");
   }
