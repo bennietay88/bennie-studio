@@ -6,8 +6,8 @@ import {PROSPECT_EMAIL_TEMPLATE_DEFINITIONS,validateProspectEmailTemplate,render
 import {outreachOffsets,outreachGaps,PREVIEW_LED_POLICY,REVIEW_FIRST_POLICY} from "../src/lib/previewLedOutreach.js";
 import {SALES_REPLY_DRAFTS} from "../src/lib/salesReplyDrafts.js";
 test("all 26 evidence-first defaults pass the shared validator",()=>{
- assert.equal(Object.keys(EVIDENCE_REPLY_TEMPLATES).length,26);
- assert.equal(PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.length,26);
+ assert.equal(Object.keys(EVIDENCE_REPLY_TEMPLATES).length,27);
+ assert.equal(PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.length,27);
  for(const row of PROSPECT_EMAIL_TEMPLATE_DEFINITIONS){
   assert.deepEqual(row.defaultTemplate,EVIDENCE_REPLY_TEMPLATES[row.id]);
   assert.equal(validateProspectEmailTemplate(row.id,row.defaultTemplate),null,row.id);
