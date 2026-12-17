@@ -23,13 +23,13 @@ test("manual bulk introductions show up to 25 personalized opening emails", () =
 });
 
 test("saved intro template overrides are rendered for every individual prospect", () => {
-  const preview = prepareManualBulkIntro({ ...CONTACT, contact_first_name: "Jamie", website_verified_at:null }, [], {
+  const preview = prepareManualBulkIntro({ ...CONTACT, contact_first_name: "Jamie", website_verified_at:null, design_preview_url:"https://previews.example.com/carpentry" }, [], {
     intro: { subject: "Hello {{business_name}}", body: "Hi {{first_name}},\n\n{{specific_observation}}\n\nPreview: {{asset_url}}\n\nHere is our portfolio: {{portfolio_url}}\n\nBennie" },
   });
   assert.equal(preview.kind, "ready");
   assert.equal(preview.subject, "Hello Example Carpentry");
   assert.match(String(preview.bodyText), /Hi Jamie,/);
-  assert.match(String(preview.bodyText), /https:\/\/app\.bennietay\.com\/portfolio/);
+  assert.match(String(preview.bodyText), /https:\/\/previews\.example\.com\/carpentry/);
 });
 
 test("manual bulk introductions skip any existing email record, including drafts, failures and cancellations", () => {
@@ -138,15 +138,14 @@ test("new prospects receive neutral introduction drafts regardless of website st
   for (const website_status of [null, "unknown", "no_website", "weak", "average", "strong"]) {
     for (const prospect of [{...CONTACT, website_verified_at:null}, {...CONTACT, website_verified_at:"2020-01-01T00:00:00Z"}, {...CONTACT,website_evidence_confidence:"low"}]) {
       const preview = prepareManualBulkIntro({...prospect, website_status}, [], {}, {draftOnly:true});
-      assert.equal(preview.kind,"ready");
-      assert.equal(preview.observation,"");
-      assert.ok(preview.bodyText?.includes("Bennie Studio"));
-      assert.ok(!preview.bodyText?.includes(CONTACT.website_finding));
+      assert.equal(preview.kind,"skip");
+      assert.match(preview.reason || "",/preview or improvement unavailable/);
+      assert.equal(preview.bodyText,undefined);
     }
   }
   const verified = prepareManualBulkIntro(CONTACT, []);
-  assert.equal(verified.observation, "");
-  assert.ok(!verified.bodyText?.includes(CONTACT.website_finding));
+  assert.equal(verified.observation, "One change I noticed on your site: " + CONTACT.website_finding);
+  assert.ok(verified.bodyText?.includes(verified.observation));
   const generic = prepareManualBulkIntro({...CONTACT,website_verified_at:null}, [], {intro:{subject:"Hello",body:"Hi there, a generic message: {{asset_url}}"}});
   assert.equal(generic.kind,"ready");
   assert.equal(generic.observation,"");
