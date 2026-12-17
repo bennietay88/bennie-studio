@@ -40,7 +40,7 @@ export type ProspectEmailTemplateKey =
   | ReviewFirstTemplateKey;
 
 export type SegmentedProspectEmailTemplateKey = "preview_existing_intro" | "preview_no_site_intro" | "preview_existing_design" | "preview_no_site_design" | "preview_existing_close" | "preview_no_site_close";
-export type LegacyProspectEmailTemplateKey = Exclude<ProspectEmailTemplateKey, SegmentedProspectEmailTemplateKey | ReviewFirstTemplateKey>;
+export type LegacyProspectEmailTemplateKey = Exclude<ProspectEmailTemplateKey, "fallback_intro" | SegmentedProspectEmailTemplateKey | ReviewFirstTemplateKey>;
 
 export type ProspectEmailTemplate = { subject: string; body: string };
 export type ProspectEmailOverrides = Partial<Record<ProspectEmailTemplateKey, ProspectEmailTemplate>>;
