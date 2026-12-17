@@ -143,7 +143,7 @@ test("saved preview remains usable when website status or audit evidence is miss
     }
   }
   const verified = prepareManualBulkIntro(CONTACT, []);
-  assert.equal(verified.observation, "One change I noticed on your site: " + CONTACT.website_finding);
+  assert.equal(verified.observation, "One improvement I focused on in the preview: " + CONTACT.website_finding);
   assert.ok(verified.bodyText?.includes(verified.observation));
   const generic = prepareManualBulkIntro({...CONTACT,website_verified_at:null}, [], {intro:{subject:"Hello",body:"Hi there, a generic message: {{asset_url}}"}});
   assert.equal(generic.kind,"ready");
