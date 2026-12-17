@@ -12,9 +12,9 @@ test("custom draft supports industry and evidence variables with matching previe
  assert.match(rendered.body_text,/simplifying enrolment enquiries/);
  assert.doesNotMatch(rendered.body_text,/\{\{/);
 });
-test("missing evidence and recommendation remain unresolved rather than fabricated",()=>{
+test("first outreach blocks only when both preview and improvement are unavailable",()=>{
  const rendered=renderProspectEmailTemplate("intro",context,{intro:draft});
- assert.match(rendered.body_text,/\{\{verified_observation\}\}/);
- assert.match(rendered.body_text,/\{\{recommended_improvement\}\}/);
- assert.match(validateProspectEmailTemplate("intro",{...draft,body:"{{unknown_field}}"} )||"",/Unsupported variable/);
+ assert.equal(rendered.subject,"Draft blocked — preview or improvement unavailable");
+ assert.match(rendered.body_text,/Add the prospect’s preview link or a specific, useful website improvement/);
+ assert.match(validateProspectEmailTemplate("intro",{...draft,body:"{{unknown_field}}"} )||"","Unsupported variable");
 });
