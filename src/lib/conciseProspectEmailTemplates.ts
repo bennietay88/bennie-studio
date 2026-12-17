@@ -133,8 +133,8 @@ export const PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<Exclude<ProspectEm
 /** Managed-service outreach refresh. Previous shipped values remain available for exact-match migration. */
 export const SEGMENTED_PROSPECT_EMAIL_TEMPLATES: Record<SegmentedProspectEmailTemplateKey, ProspectEmailTemplate> = {
   ...PREVIOUS_SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
-  preview_existing_intro: {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
-  preview_no_site_intro: {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
+  preview_existing_intro: {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
+  preview_no_site_intro: {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
   preview_existing_design: {"subject":"Re: Quick question about {{business_name}}'s homepage","body":"Hi {{first_name}},\n\nI put together a clickable homepage concept for {{business_name}}: {{asset_url}}\n\nIt's a design preview, not a live website. If the direction works for you, we can discuss building and managing it for you.\n\nWhat would you change?\n\nBennie"},
   preview_no_site_design: {"subject":"Re: Finding {{business_name}} online","body":"Hi {{first_name}},\n\nI put together a clickable homepage concept for {{business_name}}: {{asset_url}}\n\nIt's a design preview, not a live website. If the direction works for you, we can discuss building and managing it for you.\n\nWhat would you change?\n\nBennie"},
 };
@@ -143,5 +143,5 @@ export const CONCISE_PROSPECT_EMAIL_TEMPLATES: Record<ProspectEmailTemplateKey, 
   ...PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES,
   ...SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
   ...REVIEW_FIRST_STAGE_TEMPLATES,
-  intro: {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\\n\\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\\n\\nThe preview is free to view. If you’re interested, just reply and let me know.\\n\\nBennie\\nBennie Studio"},
+  intro: {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
 };
