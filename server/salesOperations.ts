@@ -11,7 +11,7 @@ import { PORTFOLIO_URL, renderProspectEmailTemplate, getEditableProspectTemplate
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../src/lib/prospectOutreachTemplates.js";
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, FOLLOW_UP_TEMPLATE_STAGES, requiredFollowUpAssetKind } from "../src/lib/prospectFollowUpComposer.js";
 import { scheduleNoReplyArchive } from "./prospectLifecycle.js";
-import { segmentIntroEvidenceError, hasWebsiteProof } from "../src/lib/outreachSegmentation.js";
+import { segmentIntroEvidenceError, previewIntroContentError, hasWebsiteProof } from "../src/lib/outreachSegmentation.js";
 import { salesPreviewActive } from "../src/lib/prospectPreviewLifetime.js";
 import { prepareExperimentCopy } from "../src/lib/outreachExperiments.js";
 
@@ -824,6 +824,8 @@ export async function sendDirectProspectOutreach(
     await db.from("prospects").select("*").eq("id", input.prospectId).maybeSingle(),
   );
   if (!prospect) throw new Error("CONTACT_NOT_FOUND");
+  const firstIntroBlock = previewIntroContentError(input.templateId, prospect, input.observation, input.bodyText, new Date(now));
+  if (firstIntroBlock) throw new Error(firstIntroBlock);
   const segmentBlock = segmentIntroEvidenceError(input.templateId, prospect, input.observation, input.bodyText, new Date(now));
   if (segmentBlock) throw new Error(segmentBlock);
 
@@ -860,7 +862,7 @@ export async function sendDirectProspectOutreach(
       if (!savedAsset || savedAsset.kind !== "design" || !input.bodyText.includes(savedAsset.url)) throw new Error("OUTREACH_DESIGN_ASSET_REQUIRED");
     }
   }
-  if (!input.replyToMessageId && !input.experimentId && input.templateId !== "general-introduction" && input.templateId !== "introduction" && !bulkIntro && !followUpStage && String(input.observation || "").trim().length < 10 && !reviewUrl) {
+  if (!input.replyToMessageId && !input.experimentId && !["general-introduction", "introduction", "preview_existing_intro", "preview_no_site_intro"].includes(String(input.templateId || "")) && !bulkIntro && !followUpStage && String(input.observation || "").trim().length < 10 && !reviewUrl) {
     throw new Error("OUTREACH_OBSERVATION_REQUIRED");
   }
   if (/\[[^\]\n]{3,}\]|\{\{[^}]+\}\}/.test(`${input.subject || ""}\n${input.bodyText}`)) {
@@ -909,11 +911,6 @@ export async function sendDirectProspectOutreach(
     }
     if(evidencePackActive && !input.replyToMessageId){
       const kind=String(input.templateId||"");
-      const introKind=kind==="preview_existing_intro"?"verified_existing_site_intro":kind==="preview_no_site_intro"?"verified_no_site_intro":null;
-      if(introKind){
-        const evidenceError=segmentIntroEvidenceError(introKind,prospect,input.observation,input.bodyText,new Date(now));
-        if(evidenceError)throw Error(evidenceError);
-      }
       const requiredAsset=kind==="day3_audit"||kind==="preview_review_first_report"?"audit":
         ["day3_design","preview_existing_design","preview_no_site_design","preview_review_first_design"].includes(kind)?"design":null;
       if(requiredAsset){
@@ -1086,10 +1083,11 @@ export async function sendDirectProspectOutreach(
   // observation, still require a current, matching, source-backed finding.
   // Keep the existing research requirement for all other research-led emails.
   const standardIntro = bulkIntro || ["introduction", "general-introduction"].includes(String(input.templateId || ""));
+  const previewIntro = ["preview_existing_intro", "preview_no_site_intro", "introduction", "general-introduction", "bulk-introduction"].includes(String(input.templateId || ""));
   const claimedObservation = String(input.observation || "").trim();
   if (input.channel === "email" && !input.replyToMessageId && !followUpStage && !input.experimentId) {
     const verifiedFinding = String(prospect.website_finding || "").trim();
-    if ((!standardIntro || claimedObservation) && (!hasWebsiteProof(prospect, new Date(now))
+    if (!previewIntro && (!standardIntro || claimedObservation) && (!hasWebsiteProof(prospect, new Date(now))
       || !input.bodyText.includes(verifiedFinding) || (standardIntro && claimedObservation !== verifiedFinding))) {
       throw new Error("OUTREACH_VERIFIED_FINDING_REQUIRED");
     }
