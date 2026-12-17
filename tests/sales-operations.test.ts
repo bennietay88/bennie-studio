@@ -678,7 +678,7 @@ test("manual introductions and due staged follow-ups retain historical eligibili
     return {id:"manual-fixture-"+ ++sends};
   };
   const intro={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:websiteProof.website_finding,requestId:"manual-intro-historical",actorId:"admin",deliver};
-  await assert.rejects(sendDirectProspectOutreach(db as any,{...intro,observation:websiteProof.website_finding,bodyText:"No verified finding"},NOW),/OUTREACH_VERIFIED_FINDING_REQUIRED/);
+  await assert.rejects(sendDirectProspectOutreach(db as any,{...intro,observation:websiteProof.website_finding,bodyText:"No verified finding"},NOW),/OUTREACH_(?:VERIFIED_FINDING_REQUIRED|PREVIEW_IMPROVEMENT_MISMATCH)/);
   assert.equal(sends,0);
   await sendDirectProspectOutreach(db as any,intro,NOW);
   assert.equal(sends,1);
@@ -696,11 +696,11 @@ test("manual introductions and due staged follow-ups retain historical eligibili
 });
 
 
-test("manual bulk introduction dispatch accepts unknown website status with neutral copy", async () => {
-  const db = new MemoryDb({ prospects: [{ id: "p1", name: "Example Clinic", status: "qualified", outreach_status: "not_started", contact_email: "clinic@example.com", marketing_consent: false, website_status: "unknown", notes: "" }] });
+test("manual bulk introduction uses the preview when no verified site finding is available", async () => {
+  const db = new MemoryDb({ prospects: [{ id: "p1", name: "Example Clinic", status: "qualified", outreach_status: "not_started", contact_email: "clinic@example.com", marketing_consent: false, website_status: "unknown", design_preview_url: "https://previews.example.com/clinic", notes: "" }] });
   let sends = 0;
-  const input = { prospectId: "p1", channel: "email" as const, templateId: "bulk-introduction", subject: "Hello", bodyText: "Hi Example Clinic team, Bennie Studio builds and manages websites.", observation: "", requestId: "neutral-bulk-intro", actorId: "admin", deliver: async () => { sends++; return { id: "neutral-provider-id" }; } };
-  await assert.rejects(sendDirectProspectOutreach(db as any, { ...input, observation: "Unverified website finding", bodyText: input.bodyText + " Unverified website finding" }, NOW), /OUTREACH_VERIFIED_FINDING_REQUIRED/);
+  const input = { prospectId: "p1", channel: "email" as const, templateId: "bulk-introduction", subject: "A website preview", bodyText: "Hi Example Clinic team, preview: https://previews.example.com/clinic", observation: "", requestId: "neutral-bulk-intro", actorId: "admin", deliver: async () => { sends++; return { id: "neutral-provider-id" }; } };
+  await assert.rejects(sendDirectProspectOutreach(db as any, { ...input, observation: "Unverified website finding", bodyText: input.bodyText + " Unverified website finding" }, NOW), /OUTREACH_PREVIEW_IMPROVEMENT_MISMATCH/);
   assert.equal(sends, 0);
   await sendDirectProspectOutreach(db as any, input, NOW);
   assert.equal(sends, 1);
@@ -720,10 +720,10 @@ test("operator reconciliation links an existing inbound record to a verified ear
   assert.equal(db.tables.sales_tasks.find(t=>t.task_type==="reply_reconciliation")?.status,"dismissed");
 });
 test("preview-led manual policy preserves historical eligibility and schedules two manual drafts only",async()=>{
-  const prospect={id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",...permissioned};
+  const prospect={id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",design_preview_url:"https://previews.example.com/clinic",...permissioned};
   const config={id:"s1",name:"Permissioned website review",status:"paused",settings:{outreachPolicy:"preview_led_v1",emailTemplateOverrides:{}}};
   let calls=0;
-  const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Website idea",bodyText:"Would you like to see a free website concept?",requestId:"v2-intro",actorId:"admin",deliver:async()=>{calls++;return {id:"v2-provider"};}};
+  const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Website idea",bodyText:"Preview: https://previews.example.com/clinic",requestId:"v2-intro",actorId:"admin",deliver:async()=>{calls++;return {id:"v2-provider"};}};
   const manualProspect={...prospect,marketing_consent:false,consent_timestamp:null,consent_email:null,consent_source:null,contact_jurisdiction:null,contact_recipient_type:null,contact_lawful_basis:null};
   const withdrawn=new MemoryDb({prospects:[{...manualProspect,consent_timestamp:NOW}],outreach_sequences:[config]});
   await assert.rejects(sendDirectProspectOutreach(withdrawn as any,input,NOW),/CONTACT_SUPPRESSED/);
@@ -777,10 +777,10 @@ test("local approved delivery stops before claiming a second message after a sha
 });
 
 test("evidence-first template activation preserves previously supported manual outreach without a CRM consent record",async()=>{
- const prospect={id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",marketing_consent:false,website_status:"unknown",notes:""};
+ const prospect={id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",marketing_consent:false,website_status:"unknown",design_preview_url:"https://previews.example.com/clinic",notes:""};
  const db=new MemoryDb({prospects:[prospect],outreach_sequences:[{id:"s1",name:"Permissioned website review",status:"active",settings:{evidencePackVersion:"evidence-reply-v1",outreachPolicy:"preview_led_v1"}}]});
  let sends=0;
- const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:"Hi Example Clinic team, Bennie Studio builds and manages websites.",observation:"",requestId:"manual-evidence-regression",actorId:"admin",deliver:async(message:Row)=>{sends++;assert.equal(message.provider_payload.manualProspectEmail,true);assert.equal(message.provider_payload.recipientPermissionVerified,false);assert.equal(message.provider_payload.permissionVerifiedAt,null);return {id:"manual-evidence-provider",provider:"resend"};}};
+ const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:"Hi Example Clinic team, preview: https://previews.example.com/clinic",observation:"",requestId:"manual-evidence-regression",actorId:"admin",deliver:async(message:Row)=>{sends++;assert.equal(message.provider_payload.manualProspectEmail,true);assert.equal(message.provider_payload.recipientPermissionVerified,false);assert.equal(message.provider_payload.permissionVerifiedAt,null);return {id:"manual-evidence-provider",provider:"resend"};}};
  await sendDirectProspectOutreach(db as any,input,NOW);
  assert.equal(sends,1);
  assert.equal(db.tables.prospects[0].marketing_consent,false);
