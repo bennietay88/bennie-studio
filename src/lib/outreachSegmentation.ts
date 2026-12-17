@@ -49,3 +49,28 @@ export function segmentIntroEvidenceError(
   }
   return null;
 }
+
+/** First-contact preview drafts may contain either the saved preview, a useful improvement, or both. */
+export function previewIntroContentError(
+  templateId: string | undefined,
+  prospect: ProspectSegmentInput,
+  observation: string | undefined,
+  body: string,
+  now = new Date(),
+): string | null {
+  if (!["preview_existing_intro", "preview_no_site_intro", "introduction", "general-introduction", "bulk-introduction"].includes(String(templateId || ""))) return null;
+  const text = String(observation || "").trim();
+  const savedUrl = typeof prospect.design_preview_url === "string" ? prospect.design_preview_url.trim() : "";
+  const hasPreview = /^https:\/\//i.test(savedUrl) && String(body || "").includes(savedUrl);
+  if (text && (text.length < 15 || !String(body || "").includes(text))) return "OUTREACH_PREVIEW_IMPROVEMENT_MISMATCH";
+  const focusPrefix = "One improvement I focused on in the preview: ";
+  if (text.startsWith(focusPrefix)) {
+    const status = String(prospect.website_status || "").trim().toLowerCase();
+    const finding = String(prospect.website_finding || "").trim();
+    if (!hasWebsiteProof(prospect, now) || !["weak", "average", "strong"].includes(status) || text.slice(focusPrefix.length).trim() !== finding) {
+      return "OUTREACH_SEGMENT_FINDING_MISMATCH";
+    }
+  }
+  if (!hasPreview && !text) return "OUTREACH_PREVIEW_OR_IMPROVEMENT_REQUIRED";
+  return null;
+}
