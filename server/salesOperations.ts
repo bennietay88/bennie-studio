@@ -842,6 +842,14 @@ export async function sendDirectProspectOutreach(
   }
   const manualProspectEmail = input.channel === "email" && !input.replyToMessageId && !input.experimentId && (bulkIntro || Boolean(followUpStage) || ["introduction","general-introduction","preview_existing_intro","preview_no_site_intro","verified_no_site_intro","verified_existing_site_intro","social_first_intro","recent_launch_intro","booking_friction_intro"].includes(String(input.templateId || "")));
   const isDesignFollowUp = ["day3_design", "preview_existing_design", "preview_no_site_design"].includes(String(input.templateId));
+  const isFirstPreviewEmail = !input.replyToMessageId && !followUpStage
+    && ["introduction", "general-introduction", "bulk-introduction", "preview_existing_intro", "preview_no_site_intro",
+      "verified_no_site_intro", "verified_existing_site_intro", "social_first_intro", "recent_launch_intro", "booking_friction_intro"]
+      .includes(String(input.templateId || ""));
+  if (isFirstPreviewEmail) {
+    const savedPreview = resolveProspectFollowUpAsset(prospect, "design");
+    if (!savedPreview || !input.bodyText.includes(savedPreview.url)) throw new Error("OUTREACH_DESIGN_ASSET_REQUIRED");
+  }
   if(input.templateId==="day3_audit" || isDesignFollowUp){
     const savedAsset=resolveProspectFollowUpAsset(prospect,input.templateId==="day3_audit"?"audit":"design");
     if(input.templateId==="day3_audit" && (!savedAsset || savedAsset.kind!=="audit" || !hasWebsiteProof(prospect,new Date(now))
