@@ -31,11 +31,11 @@ const PREVIOUS_SEGMENTED_PROSPECT_EMAIL_TEMPLATES: Record<SegmentedProspectEmail
   "preview_existing_intro": {
     "subject": "A website preview for {{business_name}}",
     "body": "Hi {{first_name}},\\n\\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\\n\\nThe preview is free to view. If you’re interested, just reply and let me know.\\n\\nBennie\\nBennie Studio"
-  }
+  },
   "preview_no_site_intro": {
     "subject": "A website preview for {{business_name}}",
     "body": "Hi {{first_name}},\\n\\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\\n\\nThe preview is free to view. If you’re interested, just reply and let me know.\\n\\nBennie\\nBennie Studio"
-  }
+  },
   "preview_existing_design": {
     "subject": "Re: Quick question about {{business_name}}'s homepage",
     "body": "Hi {{first_name}},\n\nI put together a rough homepage idea for {{business_name}}: {{asset_url}}\n\nIt shows your best projects up top, a clear \"what we do and where\", and a short quote form. It's a sketch, so everything can change.\n\nIf it's useful, tell me what you'd change. If not, no worries, and you can keep the ideas.\n\nBennie"
