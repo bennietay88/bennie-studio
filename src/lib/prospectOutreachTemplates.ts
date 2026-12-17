@@ -338,10 +338,6 @@ function firstOutreachImprovement(prospect: Record<string, any>, verified: boole
   const summary = prospect.raw_fields?.salesPreviewSummary;
   const saved = cleanIntroDetail(summary && typeof summary === "object" ? summary.opportunitySummary : "");
   if (saved.length >= 15) return (hasPreview ? "One improvement this preview explores: " : "One improvement idea to consider: ") + saved;
-  const angle = cleanIntroDetail(previewLedProfile(prospect.industry).angle);
-  if (angle.length >= 15 && angle !== "A clear website can help customers understand your services and find the right way to enquire.") {
-    return (hasPreview ? "One improvement this preview explores: " : "One improvement idea to consider: ") + angle;
-  }
   return "";
 }
 
