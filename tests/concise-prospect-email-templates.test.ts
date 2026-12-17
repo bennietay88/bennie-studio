@@ -57,5 +57,6 @@ test("previous generic introduction is upgraded without changing custom neutral 
   const missing=renderProspectEmailTemplate("preview_existing_intro",{...context,asset_url:undefined});
   assert.equal(missing.subject,"Draft blocked — website preview unavailable");
   const verified=renderProspectEmailTemplate("preview_existing_intro",{...context,specific_observation:"Course dates are listed on a separate page."});
-  assert.match(verified.body_text,/Course dates are listed on a separate page/);
+  assert.match(verified.body_text,/I’ve built a website preview for Qdos Training/);
+  assert.doesNotMatch(verified.body_text,/Course dates are listed on a separate page/);
 });
