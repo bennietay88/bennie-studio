@@ -77,8 +77,8 @@ const LEGACY_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
   { id: "preview_no_site_close", stage: "Day 10", label: "Set B · no website · close the loop", description: "Include a sketch link only when a verified design preview exists; otherwise close without a link.", requiredTokens: ["asset_url"], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_close },
   {
     id: "intro", stage: "Day 1", label: "Neutral introduction · website unverified",
-    description: "Used when the website status or evidence is unavailable. Never claims that a site was reviewed or is missing.",
-    requiredTokens: ["asset_url"], defaultTemplate: CONCISE_PROSPECT_EMAIL_TEMPLATES.intro,
+    description: "Used when the website status or evidence is unavailable. Requires the prospect-specific preview link.",
+    defaultTemplate: CONCISE_PROSPECT_EMAIL_TEMPLATES.intro,
   },
   {
     id: "verified_no_site_intro", stage: "Day 0", label: "Verified no website · new website",
@@ -336,6 +336,11 @@ export function renderProspectIntroduction(prospect: Record<string, any>, overri
     business_name: name, industry: prospect.industry, source_url: prospect.website_evidence_source_url,
     asset_url: String(prospect.design_preview_url || ""), portfolio_url: PORTFOLIO_URL, specific_observation: finding,
   }, overrides);
+  if (!rendered.body_text.includes(previewUrl)) return {
+    subject: "Draft blocked — website preview link missing",
+    body_text: "Add the saved prospect-specific website preview link before drafting the first outreach email.",
+    templateId, observation: "",
+  };
   return { ...rendered, templateId, observation: finding && rendered.body_text.includes(finding) ? finding : "" };
 }
 export function renderProspectEmailTemplate(
