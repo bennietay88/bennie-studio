@@ -114,7 +114,7 @@ test("manual bulk intro sends with verified eligibility without modifying consen
     outreach_status: "not_started", contact_email: "clinic@example.com", ...permissioned, notes: "" }] });
   let sends = 0;
   const input = { prospectId: "p1", channel: "email" as const, templateId: "bulk-introduction",
-    subject: "A website question", bodyText: websiteProof.website_finding + ". Can we help?",
+    subject: "A website question", bodyText: websiteProof.website_finding + ". Can we help?", observation: websiteProof.website_finding,
     requestId: "bulk-intro-1", actorId: "admin",
     deliver: async () => { sends++; return { id: "provider-bulk-intro" }; } };
   await sendDirectProspectOutreach(db as any, input, NOW);
@@ -223,7 +223,7 @@ test("no-website prospect receives no automated follow-ups and can be manually c
   });
   const started = await sendDirectProspectOutreach(db as any, {
     prospectId: "p1", channel: "email", templateId: "general-introduction",
-    subject: "A website question", bodyText: "No independent website found after checking company profile and search listings. We build and manage websites.",
+    subject: "A website question", bodyText: "One improvement idea to consider: A simple page could list your services and contact details.", observation: "One improvement idea to consider: A simple page could list your services and contact details.",
     requestId: "no-site-intro-1", actorId: "admin", recipientPermissionConfirmed: true,
     deliver: async () => ({ id: "intro-accepted" }),
   }, NOW);
@@ -648,7 +648,7 @@ test("manual bulk send accepts verified external evidence without CRM consent mu
  const prospect = {...websiteProof,id:"p1",name:"Example Clinic",status:"qualified",outreach_status:"not_started",contact_email:"clinic@example.com",marketing_consent:false,notes:""};
  const evidence = {email:"clinic@example.com",timestamp:"2026-08-25T10:00:00Z",reference:"Recipient signup form record 123",jurisdiction:"MY",recipientType:"business" as const};
  let sends=0;
- const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:websiteProof.website_finding + ". A website question for you.",requestId:"manual-external-intro",actorId:"admin",
+ const input={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:websiteProof.website_finding + ". A website question for you.",observation:websiteProof.website_finding,requestId:"manual-external-intro",actorId:"admin",
   recipientEvidence:evidence,deliver:async(message:Row)=>{sends++;assert.equal(message.provider_payload.recipientPermissionVerified,true);assert.equal(message.provider_payload.permissionSource,"external_record");assert.match(message.provider_payload.permissionEvidenceHash,/^[a-f0-9]{64}$/);return {id:"fixture-external-provider"};}};
  const blocked = new MemoryDb({prospects:[{...prospect}]});
  await assert.rejects(sendDirectProspectOutreach(blocked as any,{...input,templateId:undefined,observation:"Verified contact page enquiry button is missing",recipientEvidence:undefined},NOW),/CONTACT_PERMISSION_NOT_VERIFIED/);
@@ -677,7 +677,7 @@ test("manual introductions and due staged follow-ups retain historical eligibili
     assert.equal(message.provider_payload.permissionVerifiedAt,null);
     return {id:"manual-fixture-"+ ++sends};
   };
-  const intro={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:websiteProof.website_finding,requestId:"manual-intro-historical",actorId:"admin",deliver};
+  const intro={prospectId:"p1",channel:"email" as const,templateId:"bulk-introduction",subject:"Hello",bodyText:websiteProof.website_finding,observation:websiteProof.website_finding,requestId:"manual-intro-historical",actorId:"admin",deliver};
   await assert.rejects(sendDirectProspectOutreach(db as any,{...intro,observation:websiteProof.website_finding,bodyText:"No verified finding"},NOW),/OUTREACH_(?:VERIFIED_FINDING_REQUIRED|PREVIEW_IMPROVEMENT_MISMATCH)/);
   assert.equal(sends,0);
   await sendDirectProspectOutreach(db as any,intro,NOW);
