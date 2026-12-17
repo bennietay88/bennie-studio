@@ -1,3 +1,10 @@
+## First outreach: preview plus one useful improvement (2026-12-17)
+
+- The first email now leads with the prospect’s saved preview link and one specific site finding or a clearly framed improvement idea when available. If either piece is missing, the draft uses the other available piece; it blocks only when neither is available.
+- Existing-site findings are included only when the prospect has current source-backed website evidence. Preview-generated opportunity summaries and matched industry recommendations are described as ideas the preview explores, not as audited facts.
+- The rule is shared by the individual composer, bulk first-email composition, saved template packs, and the server send guard. Older operator overrides gain the improvement line at composition time; sender validation accepts the available preview or improvement and checks claims against their supporting record.
+- The same updated sources are included in the offline ZIP. No email was sent. CI runs on the source commit; broad browser CI previously had one unrelated commercial-lifecycle failure at `e2e/commercial-lifecycle.spec.ts:257`, so that result is tracked separately.
+
 # Architecture V2 implementation tracker
 
 ## First outreach preview handoff (2026-12-17)
