@@ -87,13 +87,15 @@ export function prepareManualBulkIntro(
   // Draft-only previews are not authorization to dispatch. The send endpoint independently verifies recipient eligibility.
   const permissionReason = options.draftOnly ? null : salesEmailPermissionBlockReason(prospect);
   if (permissionReason) return { ...base, kind: "permission_review", reason: describeSalesEmailPermissionBlockReason(permissionReason) };
-  if (!/^https:\/\//i.test(String(prospect.design_preview_url || ""))) return skip("Prepare and save this prospect’s website preview before drafting the first email.");
   const rendered = renderProspectIntroduction(prospect, overrides);
   if (!rendered.subject.trim() || !rendered.body_text.trim()
     || /\{\{[^}]+\}\}|\[[^\]\n]{3,}\]/.test(rendered.subject + "\n" + rendered.body_text)) {
     return skip("Email template contains missing information. Fix the saved template before sending.");
   }
-  if (!rendered.body_text.includes(String(prospect.design_preview_url || "").trim())) return skip("Email template contains missing information: include the saved website preview link.");
+  const savedPreview = String(prospect.design_preview_url || "").trim();
+  const hasPreview = /^https:\/\//i.test(savedPreview) && rendered.body_text.includes(savedPreview);
+  const hasImprovement = Boolean(rendered.observation && rendered.body_text.includes(rendered.observation));
+  if (!hasPreview && !hasImprovement) return skip("Add a saved preview or a specific website improvement before drafting this first email.");
   return { ...base, kind: "ready", subject: rendered.subject, bodyText: rendered.body_text,
     templateId: rendered.templateId, observation: rendered.observation };
 }
