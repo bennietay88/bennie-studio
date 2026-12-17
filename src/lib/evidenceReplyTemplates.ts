@@ -3,11 +3,12 @@ import type {ProspectEmailTemplate,ProspectEmailTemplateKey} from "./prospectOut
 export const EVIDENCE_PACK_VERSION="evidence-reply-v1";
 const mail=(subject:string,...paragraphs:string[]):ProspectEmailTemplate=>({subject,body:["Hi {{first_name}},",...paragraphs,"Bennie\nBennie Studio","If this isn't relevant or you prefer not to hear from me again, just reply and I will stop."].join("\n\n")});
 
-/** All 26 catalog entries. Evidence-dependent entries retain the existing
+/** All catalog entries. Evidence-dependent entries retain the existing
  * required tokens. No implied audit, completed asset, guaranteed results or
  * fabricated personalisation in the neutral variants.
  */
 export const EVIDENCE_REPLY_TEMPLATES:Record<ProspectEmailTemplateKey,ProspectEmailTemplate>={
+ fallback_intro:{subject:"A practical website idea for {{business_name}}",body:"Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. I help small businesses make their websites clearer and easier for customers to enquire through.\n\nIf improving your website is on your list, reply “ideas” and I’ll send a short, no-obligation outline of a few practical options for {{business_name}}.\n\nBennie\nBennie Studio"},
  intro:{subject:"A website preview for {{business_name}}",body:"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
  verified_no_site_intro:mail("A link for {{business_name}}'s customers","{{verified_observation}}","A dedicated page could give referrals one place to see your services and contact details.","Would a free concept be useful?"),
  verified_existing_site_intro:mail("One possible change to {{business_name}}'s site","{{verified_observation}}","Would it be helpful if I showed a possible alternative in a free clickable concept?"),
