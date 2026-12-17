@@ -63,14 +63,16 @@ export function previewIntroContentError(
   const savedUrl = typeof prospect.design_preview_url === "string" ? prospect.design_preview_url.trim() : "";
   const hasPreview = /^https:\/\//i.test(savedUrl) && String(body || "").includes(savedUrl);
   if (text && (text.length < 15 || !String(body || "").includes(text))) return "OUTREACH_PREVIEW_IMPROVEMENT_MISMATCH";
-  const focusPrefix = "One improvement I focused on in the preview: ";
-  if (text.startsWith(focusPrefix)) {
-    const status = String(prospect.website_status || "").trim().toLowerCase();
-    const finding = String(prospect.website_finding || "").trim();
-    if (!hasWebsiteProof(prospect, now) || !["weak", "average", "strong"].includes(status) || text.slice(focusPrefix.length).trim() !== finding) {
-      return "OUTREACH_SEGMENT_FINDING_MISMATCH";
-    }
-  }
+  const status = String(prospect.website_status || "").trim().toLowerCase();
+  const finding = String(prospect.website_finding || "").trim();
+  const focusedPrefix = "One improvement I focused on in the preview: ";
+  const exploredPrefix = "One improvement this preview explores: ";
+  const focusedFinding = text.startsWith(focusedPrefix) && hasWebsiteProof(prospect, now)
+    && ["weak", "average", "strong"].includes(status) && text.slice(focusedPrefix.length).trim() === finding;
+  const directFinding = text === finding && hasWebsiteProof(prospect, now) && ["weak", "average", "strong"].includes(status);
+  const clearlyFramedRecommendation = text.startsWith(exploredPrefix);
+  if (text && !focusedFinding && !directFinding && !clearlyFramedRecommendation) return "OUTREACH_PREVIEW_IMPROVEMENT_MISMATCH";
+  if (text.startsWith(focusedPrefix) && !focusedFinding) return "OUTREACH_SEGMENT_FINDING_MISMATCH";
   if (!hasPreview && !text) return "OUTREACH_PREVIEW_OR_IMPROVEMENT_REQUIRED";
   return null;
 }
