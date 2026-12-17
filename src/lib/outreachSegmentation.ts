@@ -66,13 +66,18 @@ export function previewIntroContentError(
   const status = String(prospect.website_status || "").trim().toLowerCase();
   const finding = String(prospect.website_finding || "").trim();
   const focusedPrefix = "One improvement I focused on in the preview: ";
+  const sitePrefix = "One change I noticed on your site: ";
   const exploredPrefix = "One improvement this preview explores: ";
-  const focusedFinding = text.startsWith(focusedPrefix) && hasWebsiteProof(prospect, now)
+  const ideaPrefix = "One improvement idea to consider: ";
+  const focusedPrefixFinding = text.startsWith(focusedPrefix) && hasWebsiteProof(prospect, now)
     && ["weak", "average", "strong"].includes(status) && text.slice(focusedPrefix.length).trim() === finding;
+  const sitePrefixFinding = text.startsWith(sitePrefix) && hasWebsiteProof(prospect, now)
+    && ["weak", "average", "strong"].includes(status) && text.slice(sitePrefix.length).trim() === finding;
+  const focusedFinding = focusedPrefixFinding || sitePrefixFinding;
   const directFinding = text === finding && hasWebsiteProof(prospect, now) && ["weak", "average", "strong"].includes(status);
-  const clearlyFramedRecommendation = text.startsWith(exploredPrefix);
+  const clearlyFramedRecommendation = text.startsWith(exploredPrefix) || text.startsWith(ideaPrefix);
   if (text && !focusedFinding && !directFinding && !clearlyFramedRecommendation) return "OUTREACH_PREVIEW_IMPROVEMENT_MISMATCH";
-  if (text.startsWith(focusedPrefix) && !focusedFinding) return "OUTREACH_SEGMENT_FINDING_MISMATCH";
+  if ((text.startsWith(focusedPrefix) || text.startsWith(sitePrefix)) && !focusedFinding) return "OUTREACH_SEGMENT_FINDING_MISMATCH";
   if (!hasPreview && !text) return "OUTREACH_PREVIEW_OR_IMPROVEMENT_REQUIRED";
   return null;
 }
