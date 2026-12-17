@@ -355,6 +355,8 @@ export function renderProspectEmailTemplate(
   overrides: ProspectEmailOverrides = {},
 ): { subject: string; body_text: string } {
   // Never render an audit or design claim with missing supporting context.
+  // First-contact preview variants must never render without the saved, prospect-specific preview URL.
+  if ((key === "preview_existing_intro" || key === "preview_no_site_intro") && !context.asset_url?.trim()) return { subject: "Draft blocked — website preview unavailable", body_text: "Prepare and publish this prospect’s website preview before drafting the first outreach email." };
   if ((key === "preview_review_first_report" || key === "preview_review_first_design") && !context.asset_url?.trim()) return { subject: "Draft blocked — required asset missing", body_text: "Prepare the prospect-specific asset before approving this follow-up." };
   if ((key === "preview_existing_intro" || key === "preview_no_site_intro") && (!context.specific_observation?.trim() || (key === "preview_no_site_intro" && !prospectSourceName(context.source_url)))) return renderProspectEmailTemplate("intro", {...context, specific_observation: ""}, overrides);
   if ((key === "preview_existing_design" || key === "preview_no_site_design") && !context.asset_url?.trim()) return renderProspectEmailTemplate(key === "preview_existing_design" ? "day3_portfolio_existing" : "day3_portfolio_no_site", context, overrides);
