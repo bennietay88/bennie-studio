@@ -145,8 +145,8 @@ test("new prospects receive neutral introduction drafts regardless of website st
     }
   }
   const verified = prepareManualBulkIntro(CONTACT, []);
-  assert.equal(verified.observation, CONTACT.website_finding);
-  assert.ok(verified.bodyText?.includes(CONTACT.website_finding));
+  assert.equal(verified.observation, "");
+  assert.ok(!verified.bodyText?.includes(CONTACT.website_finding));
   const generic = prepareManualBulkIntro({...CONTACT,website_verified_at:null}, [], {intro:{subject:"Hello",body:"Hi there, a generic message: {{asset_url}}"}});
   assert.equal(generic.kind,"ready");
   assert.equal(generic.observation,"");
