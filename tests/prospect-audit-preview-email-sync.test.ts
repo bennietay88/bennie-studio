@@ -49,8 +49,8 @@ test("review link is not duplicated by repeated draft rendering", () => {
 
 test("prospect workflow loads evidence from an existing report but does not auto-insert report URL into the draft", () => {
   const ui = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
-  assert.match(ui, /getConfirmedReviewObservation\(payload\.report\)/);
-  assert.match(ui, /\/api\/public\/website-audit\/jobs\/\$\{encodeURIComponent\(jobId\)\}/);
+  assert.match(ui, /getConfirmedReviewInsight\(payload\.report\)/);
+  assert.match(ui, /\/api\/admin\/prospects\/\$\{encodeURIComponent\(prospect\.id\)\}\/website-review/);
   assert.match(ui, /reviewCache\.current/);
   assert.match(ui, /buildEmailTemplateDraft/);
 });
