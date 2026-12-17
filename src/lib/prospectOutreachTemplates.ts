@@ -369,6 +369,10 @@ export function renderProspectIntroduction(prospect: Record<string, any>, overri
     if (!previewUrl && (/^I['’]ve built a website preview/i.test(paragraph) || /^The preview is free to view/i.test(paragraph))) return false;
     return true;
   });
+  if (previewUrl && !paragraphs.some((paragraph) => paragraph.includes(previewUrl))) {
+    const signature = paragraphs.findIndex((paragraph) => paragraph.startsWith("Bennie"));
+    paragraphs.splice(signature < 0 ? paragraphs.length : signature, 0, "Website preview: " + previewUrl);
+  }
   if (recommendation && !paragraphs.includes(recommendation)) {
     const signature = paragraphs.findIndex((paragraph) => paragraph.startsWith("Bennie"));
     paragraphs.splice(signature < 0 ? paragraphs.length : signature, 0, recommendation);
