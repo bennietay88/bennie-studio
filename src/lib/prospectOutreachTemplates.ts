@@ -332,6 +332,11 @@ export function renderProspectIntroduction(prospect: Record<string, any>, overri
   const finding = verified ? String(prospect.website_finding || "").trim() : "";
   const templateId = chooseProspectIntroTemplate(prospect, verified, overrides);
   const previewUrl = typeof prospect.design_preview_url === "string" ? prospect.design_preview_url.trim() : "";
+  if (!/^https:\/\//i.test(previewUrl)) return {
+    subject: "Draft blocked — website preview unavailable",
+    body_text: "Prepare and publish this prospect’s website preview before drafting the first outreach email.",
+    templateId, observation: "",
+  };
   const rendered = renderProspectEmailTemplate(templateId, {
     first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name, name),
     business_name: name, industry: prospect.industry, source_url: prospect.website_evidence_source_url,
