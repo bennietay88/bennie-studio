@@ -23,7 +23,7 @@ test("first follow-up prefers a persisted bespoke design preview over a review",
   const asset = resolveProspectFollowUpAsset({ ...company, design_preview_url: designUrl, audit_report_url: auditUrl });
   assert.deepEqual(asset, { kind: "design", url: designUrl });
   const email = renderProspectFollowUpOne(company, asset!);
-  assert.match(email.subject, /website concept/i);
+  assert.match(email.subject, /homepage concept/i);
   assert.match(email.body_text, /homepage concept/i);
   assert.ok(email.body_text.includes(designUrl));
   assert.ok(email.body_text.includes("\n\n"));
