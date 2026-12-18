@@ -182,7 +182,7 @@ export default function BrandLedLandingPage() {
       <PublicSiteHeader />
 
       <main>
-        <ConversionHomepage onCta={go} managedPrice={!pricingLoading && !pricingError && priced[0].price?.monthlyPrice != null ? `${formatCommercialMoney(priced[0].price.setupFee, priced[0].price.currency)} setup + ${formatCommercialMoney(priced[0].price.monthlyPrice, priced[0].price.currency)}/month` : undefined} />
+        <ConversionHomepage onCta={go} />
         <ServicePathChooser current="services" />
 
 
@@ -301,7 +301,6 @@ export default function BrandLedLandingPage() {
       </main>
 
       <PublicSiteFooter
-        tagline="A managed website system for service businesses that need stronger trust, clearer enquiries and ongoing improvement."
         email={platformSettings?.supportEmail}
         onManageCookies={() => setManageCookies(true)}
       />

@@ -135,7 +135,7 @@ export function PublicSiteHeader() {
           <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-[#1D4ED8] text-sm font-black text-white shadow-[0_10px_24px_-14px_rgba(87,70,232,.85)]">B</span>
           <span className="min-w-0">
             <span className="block max-w-[10rem] truncate text-[15px] font-semibold tracking-[-0.035em] sm:max-w-none">Bennie Studio</span>
-            <span className="hidden text-xs font-bold uppercase tracking-[0.10em] text-slate-600 xl:block">Websites that convert</span>
+            
           </span>
         </Link>
 
@@ -205,8 +205,7 @@ export function PublicSiteFooter({ tagline, email, onManageCookies, showMobileCt
   const registrationNumber = publicIdentity?.companyRegistrationNumber || "";
   const businessAddress = publicIdentity?.businessAddress || "";
   const supportPhone = publicIdentity?.supportPhone || "";
-  const footerTagline = cms.footer.tagline || tagline || "A strategic web studio helping service businesses look more credible, communicate more clearly and convert more visitors into enquiries.";
-  const footerGroupBase = cms.footer.groups?.length === 4 ? cms.footer.groups : footerGroups.map(([title, links]) => ({ title, links }));
+    const footerGroupBase = cms.footer.groups?.length === 4 ? cms.footer.groups : footerGroups.map(([title, links]) => ({ title, links }));
   const footerRequiredLinks: Record<string, Array<{ label: string; href: string }>> = {
     Explore: [
       { label: "Website Builder", href: "/website-builder" },
@@ -235,10 +234,10 @@ export function PublicSiteFooter({ tagline, email, onManageCookies, showMobileCt
             <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-[#1D4ED8] text-sm font-black">B</span>
             <span>
               <span className="block text-lg font-semibold tracking-[-0.035em]">Bennie Studio</span>
-              <span className="block text-xs font-bold uppercase tracking-[0.11em] text-slate-200">Websites that convert</span>
+              
             </span>
           </Link>
-          <p className="max-w-md text-base font-medium leading-7 text-slate-200">{footerTagline}</p>
+          
           <div className="mt-5 space-y-1 text-sm font-semibold text-slate-300">
             {companyName && companyName.trim().toLowerCase() !== "bennie studio" ? <p className="text-slate-300">{companyName}</p> : null}
             {registrationNumber ? <p>Registration: {registrationNumber}</p> : null}
@@ -264,7 +263,7 @@ export function PublicSiteFooter({ tagline, email, onManageCookies, showMobileCt
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[88rem] flex-col gap-2 px-6 py-6 text-sm font-semibold text-slate-300 sm:flex-row sm:items-center sm:justify-between sm:px-10 lg:px-12">
           <span>{cms.footer.copyrightText || `© ${new Date().getFullYear()} Bennie Studio. All rights reserved.`}</span>
-          <span>Designed around real businesses, not generic templates.</span>
+          
         </div>
       </div>
     </footer>
