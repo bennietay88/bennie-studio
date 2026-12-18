@@ -2,7 +2,7 @@ import {projectOfferList} from "../lib/customProjectOffers";
 import {packageList} from "../lib/customWebsitePackages";
 import "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Check, Globe2, MonitorSmartphone, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Globe2, MonitorSmartphone, ShieldCheck, Sparkles } from "lucide-react";
 import { StudioProcessTimeline } from "./StudioFieldNotes";
 import { StudioSignatureStage, StudioSelectedWork } from "./StudioCreativeShowcase";
 import { StudioComparisonDemo } from "./InteractiveSiteSections";
