@@ -23,7 +23,7 @@ export function LocalOperationsCenter(){
  }
  React.useEffect(()=>{void refresh();},[]);
  async function control(action:"enable"|"pause"|"resume"|"return_online"){
-  if(action==="enable"&&!window.confirm("Move queued internal prospect audits and future internal audit jobs to local processing? Customer requests remain hosted. No emails will be sent."))return;
+  if(action==="enable"&&!window.confirm("Move queued internal prospect audits and future internal audit jobs to local processing? Customer requests remain hosted. No emails will be sent."))return;\n  if(action==="pause"&&!window.confirm("Pause local processing and return queued internal jobs to online execution? Online processing may use Vercel CPU."))return;
   if(action==="return_online"&&!window.confirm("Return queued internal jobs to online execution? This may consume Vercel CPU."))return;
   setBusy(true);setError("");
   try{setState(await request("/api/local-operations/control",{action,concurrency,pollSeconds,confirm:"CHANGE LOCAL JOB ROUTING"}));}
