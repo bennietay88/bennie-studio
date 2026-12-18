@@ -63,6 +63,12 @@ export function chooseProspectFollowUpTemplate(
   stage: 1 | 2 | 3, websiteStatus: boolean | "unknown", asset?: "design" | "audit" | null, policy?: string,
 ): keyof typeof FOLLOW_UP_TEMPLATE_STAGES {
   if(policy===REVIEW_FIRST_POLICY)return stage===1?"preview_review_first_report":stage===2?"preview_review_first_design":"preview_review_first_offer";
+  if(policy===PREVIEW_LED_POLICY){
+    if(stage===1&&asset==="design"&&websiteStatus!=="unknown")return websiteStatus?"preview_existing_design":"preview_no_site_design";
+    if(stage===1)return "day3_design";
+    if(stage===2&&websiteStatus!=="unknown")return websiteStatus?"preview_existing_close":"preview_no_site_close";
+    if(stage===2)return "day8_neutral";
+  }
   if (policy === PREVIEW_LED_POLICY && websiteStatus !== "unknown") {
     if (stage === 1 && asset === "design") return websiteStatus ? "preview_existing_design" : "preview_no_site_design";
     if (stage === 2) return websiteStatus ? "preview_existing_close" : "preview_no_site_close";
@@ -78,5 +84,6 @@ export function chooseProspectFollowUpTemplate(
 
 /** The first two stages cannot substitute a portfolio or an unrelated asset. */
 export function requiredFollowUpAssetKind(policy:unknown,stage:1|2|3):"audit"|"design"|undefined {
-  return policy===REVIEW_FIRST_POLICY?(stage===1?"audit":stage===2?"design":undefined):undefined;
+  if(policy===REVIEW_FIRST_POLICY)return stage===1?"audit":stage===2?"design":undefined;
+  return policy===PREVIEW_LED_POLICY&&stage===1?"design":undefined;
 }

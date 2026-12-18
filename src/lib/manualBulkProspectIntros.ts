@@ -13,6 +13,8 @@ export type ManualBulkIntroPreview = {
   templateId?: ProspectEmailTemplateKey;
   subject?: string;
   bodyText?: string;
+  previewUrl?: string;
+  previewBuilderUrl?: string;
   observation?: string;
   reason?: string;
 };
@@ -28,6 +30,8 @@ type Prospect = {
   website_verified_by?: string | null;
   website_evidence_confidence?: string | null;
   name?: string | null;
+  domain?: string | null;
+  location?: string | null;
   industry?: string | null;
   contact_email?: string | null;
   contact_first_name?: string | null;
@@ -63,7 +67,7 @@ export function prepareManualBulkIntro(
   const name = String(prospect.name || "Unknown prospect").trim();
   const email = String(prospect.contact_email || "").trim();
   const base = { prospectId: prospect.id, name, email };
-  const skip = (reason: string): ManualBulkIntroPreview => ({ ...base, kind: "skip", reason });
+  const skip = (reason: string, extra: Partial<ManualBulkIntroPreview> = {}): ManualBulkIntroPreview => ({ ...base, ...extra, kind: "skip", reason });
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return skip("No valid email address.");
   if (prospect.converted_business_id) return skip("Converted customer; handle communication personally.");
@@ -83,19 +87,14 @@ export function prepareManualBulkIntro(
   if (messages.some((message) => message.direction === "outbound" && message.channel === "email")) {
     return skip("An email already exists in this prospect's history. Review it individually.");
   }
-
   // Draft-only previews are not authorization to dispatch. The send endpoint independently verifies recipient eligibility.
   const permissionReason = options.draftOnly ? null : salesEmailPermissionBlockReason(prospect);
   if (permissionReason) return { ...base, kind: "permission_review", reason: describeSalesEmailPermissionBlockReason(permissionReason) };
   const rendered = renderProspectIntroduction(prospect, overrides);
   if (!rendered.subject.trim() || !rendered.body_text.trim()
     || /\{\{[^}]+\}\}|\[[^\]\n]{3,}\]/.test(rendered.subject + "\n" + rendered.body_text)) {
-    return skip("Email template contains missing information. Fix the saved template before sending.");
+    return skip("The curiosity email could not be prepared. Refresh the prospect record and try again.");
   }
-  const savedPreview = String(prospect.design_preview_url || "").trim();
-  const hasPreview = /^https:\/\//i.test(savedPreview) && rendered.body_text.includes(savedPreview);
-  const hasImprovement = Boolean(rendered.observation && rendered.body_text.includes(rendered.observation));
-  if (!hasPreview && !hasImprovement) return skip("Add a saved preview or a specific website improvement before drafting this first email.");
   return { ...base, kind: "ready", subject: rendered.subject, bodyText: rendered.body_text,
-    templateId: rendered.templateId, observation: rendered.observation };
+    templateId: rendered.templateId, observation: "" };
 }

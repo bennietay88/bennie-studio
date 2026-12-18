@@ -45,7 +45,7 @@ export function registerProspectImportRoutes({
   publicAppUrl,
   processRateLimit,
   waitUntil,
-  queueWebsiteAudits = true,
+  queueWebsiteAudits = false,
   localQueueOnly = false,
 }: Dependencies) {
   app.post("/api/admin/prospects/:prospectId/recalculate-score", authenticate, async (req: any, res: any) => {

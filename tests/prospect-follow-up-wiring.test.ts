@@ -12,7 +12,9 @@ test("contacted prospects open follow-up draft, never a generic first email or n
   const route = front.slice(start, end);
   assert.match(route, /await openOutreachComposer\(prospect\)/);
   assert.match(front, /chooseProspectFollowUp\(prospect, history.messages \|\| \[\]\)/);
-  assert.match(front, /chooseProspectFollowUpTemplate\(next.stage, websiteStatus, asset\?\.kind, next\.policy\)/);
+  assert.match(front, /requiredFollowUpAssetKind\(next\.policy,next\.stage\)/);
+  assert.match(front, /ensureProspectPreview\(prospect\)/);
+  assert.match(front, /reviewedPreviewUrlRef\.current!==asset\.url/);
   assert.match(front, /specific_observation: observation/);
   assert.match(front, /Review Day /);
 });

@@ -3,11 +3,23 @@ import type { ProspectEmailTemplate, ProspectEmailTemplateKey } from "./prospect
 
 /** Optional copy-only pack. Applying it saves overrides through the existing API; never changes the sending policy. */
 export const REPLY_FIRST_TEMPLATES: Record<ProspectEmailTemplateKey, ProspectEmailTemplate> = {
-  "fallback_intro": { "subject": "A practical website idea for {{business_name}}", "body": "Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. I help small businesses make their websites clearer and easier for customers to enquire through.\n\nIf improving your website is on your list, reply “ideas” and I’ll send a short, no-obligation outline of a few practical options for {{business_name}}.\n\nBennie\nBennie Studio" },
+  "fallback_intro": {
+    "subject": "A practical website idea for {{business_name}}",
+    "body": "Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. I help small businesses make their websites clearer and easier for customers to enquire through.\n\nIf improving your website is on your list, reply “ideas” and I’ll send a short, no-obligation outline of a few practical options for {{business_name}}.\n\nBennie\nBennie Studio"
+  },
   ...REVIEW_FIRST_STAGE_TEMPLATES,
-  "intro": {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
-  "preview_existing_intro": {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
-  "preview_no_site_intro": {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
+  "intro": {
+    "subject": "Quick question about {{business_name}}",
+    "body": "Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. Are you currently considering a new website or improvements to your existing one?\n\nIf it’s relevant, reply and I’ll send a preview idea tailored to your business. If it’s not a priority, just let me know and I’ll close this out.\n\nBennie\nBennie Studio"
+  },
+  "preview_existing_intro": {
+    "subject": "Quick question about {{business_name}}",
+    "body": "Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. Are you currently considering a new website or improvements to your existing one?\n\nIf it’s relevant, reply and I’ll send a preview idea tailored to your business. If it’s not a priority, just let me know and I’ll close this out.\n\nBennie\nBennie Studio"
+  },
+  "preview_no_site_intro": {
+    "subject": "Quick question about {{business_name}}",
+    "body": "Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. Are you currently considering a new website or improvements to your existing one?\n\nIf it’s relevant, reply and I’ll send a preview idea tailored to your business. If it’s not a priority, just let me know and I’ll close this out.\n\nBennie\nBennie Studio"
+  },
   "verified_no_site_intro": {
     "subject": "A simple website idea for {{business_name}}",
     "body": "Hi {{first_name}},\n\n{{specific_observation}}\n\n{{industry_angle}}\n\nI build and manage websites through Bennie Studio.\n\nWould you like me to send a free clickable homepage concept for {{business_name}}?\n\nBennie\nBennie Studio\n\nIf this isn't relevant, just let me know and I won't follow up."

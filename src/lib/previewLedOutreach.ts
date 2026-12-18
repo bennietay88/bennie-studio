@@ -3,8 +3,8 @@ import { CONCISE_PROSPECT_EMAIL_TEMPLATES } from "./conciseProspectEmailTemplate
 
 /** New copy is staged until a sales administrator explicitly applies the pack. */
 export const PREVIEW_LED_POLICY = "preview_led_v1";
-export const PREVIEW_LED_OFFSETS = [4, 10] as const;
-export const PREVIEW_LED_GAPS = [4, 6] as const;
+export const PREVIEW_LED_OFFSETS = [2, 5] as const;
+export const PREVIEW_LED_GAPS = [2, 3] as const;
 export const LEGACY_GAPS = [3, 2, 3] as const;
 export const REVIEW_FIRST_POLICY = "review_first_v2";
 export const REVIEW_FIRST_OFFSETS = [2,5,7] as const;
