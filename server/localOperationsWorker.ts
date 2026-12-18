@@ -103,7 +103,7 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
   }catch(error){lastError=error instanceof Error&&error.message==="LOCAL_ROUTING_UNAVAILABLE"?"LOCAL_ROUTING_UNAVAILABLE":"LOCAL_QUEUE_UNAVAILABLE";workerState="Queue unavailable; retrying automatically";}finally{const cpu=process.cpuUsage(cycleCpu);localCpuMs+=Math.round((cpu.user+cpu.system)/1000);cycling=false;sleep();}
  }
  return {
-  start(){closed=false;loadPreference();void (async()=>{try{await configureRouting(enabled);sleep(0);}catch(error){lastError=error instanceof Error?error.message:"LOCAL_ROUTING_UNAVAILABLE";workerState=lastError==="LOCAL_PREVIEW_ROUTING_MIGRATION_REQUIRED"?"Preview-only routing update is required":"Local routing unavailable";enabled=false;persistPreference();sleep();}})();},close(){closed=true;if(timer)clearTimeout(timer);},
+  start(){closed=false;loadPreference();sleep(0);},close(){closed=true;if(timer)clearTimeout(timer);},
   async configure(input:{action:"enable"|"pause"|"resume"|"return_online";concurrency?:number;pollSeconds?:number}){
    if(input.concurrency!==undefined)concurrency=Math.max(1,Math.min(2,input.concurrency));
    if(input.pollSeconds!==undefined)pollSeconds=Math.max(30,Math.min(300,input.pollSeconds));

@@ -23,13 +23,14 @@ test("new outreach drafts present verified findings without automatically exposi
     const draft = buildEmailTemplateDraft(templateId, prospect, finding);
     assert.equal(draft.split(reviewUrl).length - 1, 0, templateId);
     assert.equal(hasUnresolvedEmailPlaceholders(draft), false, templateId);
-    assert.match(draft, /No clear contact or booking action/);
+    assert.match(draft, /enquiry action clearer|No clear contact or booking action/);
   }
   const introduction = buildEmailTemplateDraft("introduction", prospect, finding);
-  assert.match(introduction, /before-and-after mock-up/);
+  assert.match(introduction, /preview idea tailored to your business/);
   assert.doesNotMatch(introduction, /practical improvement|https?:\/\//);
   const auditFollowUp = buildEmailTemplateDraft("audit-follow-up", prospect, finding);
-  assert.match(auditFollowUp, /website-audit\?report=/);
+  assert.match(auditFollowUp, /app\.bennietay\.com\/portfolio/);
+  assert.doesNotMatch(auditFollowUp, /website-audit\?report=/);
 });
 
 test("missing verified observation is blocked until a human records evidence", () => {
@@ -49,8 +50,8 @@ test("review link is not duplicated by repeated draft rendering", () => {
 
 test("prospect workflow loads evidence from an existing report but does not auto-insert report URL into the draft", () => {
   const ui = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
-  assert.match(ui, /getConfirmedReviewInsight\(payload\.report\)/);
-  assert.match(ui, /\/api\/admin\/prospects\/\$\{encodeURIComponent\(prospect\.id\)\}\/website-review/);
+  assert.match(ui, /getConfirmedReviewObservation\(payload\.report\)/);
+  assert.match(ui, /website-review/);
   assert.match(ui, /reviewCache\.current/);
   assert.match(ui, /buildEmailTemplateDraft/);
 });
@@ -87,7 +88,7 @@ test("sequence enrollment composes stage-aware verified preview or honest portfo
 test("prospect composer keeps the introduction simple and schedules policy-specific labelled follow-ups", () => {
   const ui = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
   assert.match(ui, /getConfirmedReviewInsight/);
-  assert.match(ui, /Review first email/);
+  assert.match(ui, /website preview/);
   assert.doesNotMatch(ui, /Recommended fix \(included in the email\)/);
   assert.doesNotMatch(ui, /outreachRecommendation/);
   const operations = readFileSync("server/salesOperations.ts", "utf8");

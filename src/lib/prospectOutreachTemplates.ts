@@ -359,10 +359,11 @@ export function renderProspectIntroduction(prospect: Record<string, any>, overri
   const verified = hasWebsiteProof(prospect, now);
   const finding = verified ? cleanIntroDetail(prospect.website_finding) : "";
   let templateId = chooseProspectIntroTemplate(prospect, verified, overrides);
-  const rawPreviewUrl = typeof prospect.design_preview_url === "string" ? prospect.design_preview_url.trim() : "";
-  const previewUrl = /^https:\/\//i.test(rawPreviewUrl) ? rawPreviewUrl : "";
+  // First contact is a curiosity email. Hold any saved preview link for the explicitly requested follow-up stage.
+  const previewUrl = "";
   const recommendation = firstOutreachImprovement(prospect, verified, Boolean(previewUrl));
-  if (!previewUrl && !recommendation) templateId = "fallback_intro";
+  if (!previewUrl && !recommendation && templateId === "intro") templateId = overrides.intro ? "intro" : "fallback_intro";
+  const customSubject = Boolean(overrides[templateId]?.subject?.trim());
   const rendered = renderProspectEmailTemplate(templateId, {
     first_name: safeContactGreeting(prospect.contact_first_name || prospect.contact_name, name),
     business_name: name, industry: prospect.industry, source_url: prospect.website_evidence_source_url,
@@ -384,7 +385,7 @@ export function renderProspectIntroduction(prospect: Record<string, any>, overri
   const bodyText = paragraphs.join("\n\n");
   return {
     ...rendered,
-    subject: previewUrl ? rendered.subject : "A website improvement idea for " + name.slice(0, 110),
+    subject: previewUrl || customSubject || templateId.startsWith("preview_") ? rendered.subject : "A website improvement idea for " + name.slice(0, 110),
     body_text: bodyText,
     templateId,
     observation: recommendation,
@@ -395,9 +396,8 @@ export function renderProspectEmailTemplate(
   context: ProspectEmailContext,
   overrides: ProspectEmailOverrides = {},
 ): { subject: string; body_text: string } {
-  // Never render an audit or design claim with missing supporting context.
-  // First-contact preview variants must never render without the saved, prospect-specific preview URL.
-  if (["intro", "preview_existing_intro", "preview_no_site_intro"].includes(key) && !context.asset_url?.trim() && !context.recommended_improvement?.trim()) return { subject: "Draft blocked — preview or improvement unavailable", body_text: "Add the prospect’s preview link or a specific, useful website improvement before drafting this first email." };
+  // First-touch messages are curiosity questions and do not depend on a preview.
+  // Preview claims remain gated by the stage-specific design checks below.
   if ((key === "preview_review_first_report" || key === "preview_review_first_design") && !context.asset_url?.trim()) return { subject: "Draft blocked — required asset missing", body_text: "Prepare the prospect-specific asset before approving this follow-up." };
 
   if ((key === "preview_existing_design" || key === "preview_no_site_design") && !context.asset_url?.trim()) return renderProspectEmailTemplate(key === "preview_existing_design" ? "day3_portfolio_existing" : "day3_portfolio_no_site", context, overrides);

@@ -10,9 +10,9 @@ import type { Express, RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { normalizeDomainInput } from "../src/lib/tenantDomains.js";
-import { structuredLog } from "../server/observability.js";
-import { archiveDueNoReplyProspects } from "../server/prospectLifecycle.js";
-import { reconcileSalesReply, exactEmailPattern, canManageSalesOperations, isSalesSuppressed, normalizeSalesEmail, renderProspectFollowUpStage, renderProspectInitialEmail, resolveProspectFollowUpAsset, saveManualOutreach, saveSalesCallOutcome, sendDirectProspectOutreach } from "../server/salesOperations.js";
+import { structuredLog } from "./observability.js";
+import { archiveDueNoReplyProspects } from "./prospectLifecycle.js";
+import { reconcileSalesReply, exactEmailPattern, canManageSalesOperations, isSalesSuppressed, normalizeSalesEmail, renderProspectFollowUpStage, renderProspectInitialEmail, resolveProspectFollowUpAsset, saveManualOutreach, saveSalesCallOutcome, sendDirectProspectOutreach } from "./salesOperations.js";
 import { manualRecipientEvidenceSchema } from "../src/lib/manualRecipientEvidence.js";
 import { PREVIEW_LED_POLICY, PREVIEW_LED_TEMPLATES, REVIEW_FIRST_POLICY, REVIEW_FIRST_OFFSETS, validReviewFirstOffsets } from "../src/lib/previewLedOutreach.js";
 import { PROSPECT_TEMPLATE_KEYS, validateProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.js";
@@ -21,8 +21,8 @@ import {isStudioNurture} from "../src/lib/studioNurture.js";
 import {salesEmailPermissionBlockReason} from "../src/lib/salesAutomation.js";
 import {recoverStudioEnquiries,studioMonetisationSnapshot,recordStudioMonetisationDay} from "./studioMonetisation.js";
 import { studioGrowthSnapshot,refreshStudioProspectScores } from "./studioGrowth.js";
-import { processDueFunnelWorkflowRuns } from "../server/funnelAutomation.js";
-import { processFunnelTriggerQueue } from "../server/funnelTriggerQueue.js";
+import { processDueFunnelWorkflowRuns } from "./funnelAutomation.js";
+import { processFunnelTriggerQueue } from "./funnelTriggerQueue.js";
 type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean;localDirectExecution?:boolean};
 export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,rateLimit,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED,localDirectExecution=false}:Deps){
   app.post("/api/admin/prospects/:prospectId/preview/generate",authenticate,rateLimit({windowMs:60000,max:20,keyPrefix:"prospect-preview-generate",key:(req:any)=>req.user?.id||"unknown"}),async(req:any,res:any)=>{

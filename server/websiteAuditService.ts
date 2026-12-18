@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyzeWebsiteHtml } from "../src/lib/websiteAudit.js";
-import { buildPublicPreviewProfile, extractPreviewEvidenceUrls } from "../server/publicPreview.js";
-import { fetchPinnedPublic, resolvePinnedPublicAddress } from "../server/fetchPinnedPublic.js";
+import { buildPublicPreviewProfile, extractPreviewEvidenceUrls } from "./publicPreview.js";
+import { fetchPinnedPublic, resolvePinnedPublicAddress } from "./fetchPinnedPublic.js";
 
 /** Shared bounded, DNS-pinned website retrieval for preview, website and SEO audits. */
 export function createWebsiteAuditService(supabaseAdmin:SupabaseClient){

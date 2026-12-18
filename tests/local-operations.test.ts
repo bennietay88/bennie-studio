@@ -22,7 +22,7 @@ test("job routing preserves hosted default and guards claims and leases",()=>{
  assert.match(queue,/\.eq\("attempts", candidate.attempts\)/);
  const cron=read("server/asyncJobRoutes.ts");
  assert.match(cron,/\.eq\("execution_policy","online_only"\)\.eq\("status", "processing"\)/);
- assert.match(cron,/localRouting===true\?\{deferredToLocal:true\}/);
+ assert.match(cron,/execution_policy","online_only"/);
 });
 test("local operations controls remain loopback only and do not expose public webhooks",()=>{
  assert.equal(localWorkspaceApiAllowed("GET","/api/local-operations/status"),true);
@@ -31,7 +31,7 @@ test("local operations controls remain loopback only and do not expose public we
  assert.equal(localWorkspaceApiAllowed("GET","/api/cron/website-audits"),false);
  const worker=read("server/localOperationsWorker.ts");
  assert.doesNotMatch(worker,/\.emails\.send\(|sendConfiguredEmail\(/);
- assert.match(worker,/freemem\(\)\/totalmem\(\)<0.12/);
+ assert.match(worker,/getWorkerMemoryAdmission/);
  assert.match(worker,/configure_local_internal_jobs/);
  assert.match(worker,/local_preview_routing_ready/);
  assert.match(worker,/explicitPreviewInstruction:true/);

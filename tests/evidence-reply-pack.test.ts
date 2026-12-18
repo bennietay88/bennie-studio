@@ -5,7 +5,7 @@ import {EVIDENCE_REPLY_TEMPLATES} from "../src/lib/evidenceReplyTemplates.js";
 import {PROSPECT_EMAIL_TEMPLATE_DEFINITIONS,validateProspectEmailTemplate,renderProspectEmailTemplate} from "../src/lib/prospectOutreachTemplates.js";
 import {outreachOffsets,outreachGaps,PREVIEW_LED_POLICY,REVIEW_FIRST_POLICY} from "../src/lib/previewLedOutreach.js";
 import {SALES_REPLY_DRAFTS} from "../src/lib/salesReplyDrafts.js";
-test("all 26 evidence-first defaults pass the shared validator",()=>{
+test("all 27 preview-first defaults pass the shared validator",()=>{
  assert.equal(Object.keys(EVIDENCE_REPLY_TEMPLATES).length,27);
  assert.equal(PROSPECT_EMAIL_TEMPLATE_DEFINITIONS.length,27);
  for(const row of PROSPECT_EMAIL_TEMPLATE_DEFINITIONS){
@@ -19,8 +19,8 @@ test("neutral introduction and closing do not invent proof or a completed previe
  assert.doesNotMatch(renderProspectEmailTemplate("preview_existing_close",context).body_text,/\{\{|link:|concept is here/);
 });
 test("new cadence uses 0/4/10; historical review-first offsets remain pinned",()=>{
- assert.deepEqual(outreachOffsets(PREVIEW_LED_POLICY),[4,10]);
- assert.deepEqual(outreachGaps(PREVIEW_LED_POLICY),[4,6]);
+ assert.deepEqual(outreachOffsets(PREVIEW_LED_POLICY),[2,5]);
+ assert.deepEqual(outreachGaps(PREVIEW_LED_POLICY),[2,3]);
  assert.deepEqual(outreachOffsets(REVIEW_FIRST_POLICY,[2,5,7]),[2,5,7]);
 });
 test("activation preserves a backup in optimistic update, and real preview is read-only",()=>{

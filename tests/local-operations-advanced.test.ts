@@ -36,7 +36,7 @@ test("customer local-preferred work never owns delivery and hosted fallback is b
  assert.match(api,/publishJobToQstash\(job.id,preferLocalCalculation&&!existing\?25:0\)/);
  assert.match(hosted,/preparedReport\|\|await runWebsiteAudit/);
  assert.match(hosted,/sendConfiguredEmail\("sales",/);
- assert.match(worker,/leadId:null,leadEmail:null,requestId:candidate.job_id/);
+ assert.match(worker,/!job\.payload\?\.leadId&&!job\.payload\?\.leadEmail/);
  assert.doesNotMatch(worker,/sendConfiguredEmail\(|\.emails\.send\(/);
 });
 test("recovery only reclaims fenced internal audit leases and publishes in one transaction",()=>{

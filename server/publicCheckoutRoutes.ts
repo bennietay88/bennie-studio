@@ -1,6 +1,6 @@
 import type { Express, RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { collectedCheckout } from "../server/commercialProposal.js";
+import { collectedCheckout } from "./commercialProposal.js";
 import crypto from "crypto";
 import Stripe from "stripe";
 import { z } from "zod";

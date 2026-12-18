@@ -13,7 +13,7 @@ async function request(path:string,body?:unknown){
 export function LocalOperationsCenter(){
  const [state,setState]=React.useState<any>(null),[error,setError]=React.useState(""),[busy,setBusy]=React.useState(false),[concurrency,setConcurrency]=React.useState(1),[pollSeconds,setPollSeconds]=React.useState(30);
  async function refresh(){setBusy(true);setError("");try{setState(await request("/api/local-operations/status"));}catch(e){setError(e instanceof Error?e.message:"Unavailable");}finally{setBusy(false);}}
- React.useEffect(()=>{void refresh();},[]);
+ React.useEffect(()=>{void refresh();const timer=window.setInterval(()=>void refresh(),10000);return()=>window.clearInterval(timer);},[]);
  async function control(action:"enable"|"pause"|"resume"|"return_online"){
   if(action==="enable"&&!window.confirm("Route explicitly requested prospect previews to this computer? This does not create previews automatically."))return;
   if(action==="pause"&&!window.confirm("Pause the local preview worker and return queued previews to online execution? Online execution may use Vercel CPU."))return;

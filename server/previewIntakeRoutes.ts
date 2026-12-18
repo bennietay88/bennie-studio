@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 import { SALES_PREVIEW_TTL_MS, SALES_PREVIEW_UNVIEWED_TTL_MS, salesPreviewActive, salesPreviewExpiresAt } from "../src/lib/prospectPreviewLifetime.js";
 import { z } from "zod";
-import { canManageSalesOperations } from "../server/salesOperations.js";
+import { canManageSalesOperations } from "./salesOperations.js";
 import type { createWebsiteAuditService } from "./websiteAuditService.js";
 type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;PUBLIC_URL_SCHEMA:z.ZodType<string>;buildPreviewProfileFromWebsite:ReturnType<typeof createWebsiteAuditService>["buildPreviewProfileFromWebsite"]};
 export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,validateBody,getClientIp,getProfileForUser,publicAppUrl,PUBLIC_URL_SCHEMA,buildPreviewProfileFromWebsite}:Deps){

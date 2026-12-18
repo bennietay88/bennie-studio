@@ -29,7 +29,7 @@ test("invalid CRM responses become recoverable panel errors",()=>{
 });
 test("tab-specific React keys reset old state and late responses cannot replace current records",()=>{
  const ui=readFileSync("src/localOutreachMain.tsx","utf8");
- for(const kind of ["followups","inbox","history"])assert.ok(ui.includes('<RecordList key="'+kind+'" kind="'+kind+'"/>'));
+ for(const kind of ["inbox","history"])assert.ok(ui.includes('<RecordList key="'+kind+'" kind="'+kind+'"/>'));
  assert.match(ui,/const current=\+\+generation\.current/);
  assert.match(ui,/if\(current===generation\.current\)setRows\(records\)/);
  assert.match(ui,/return\(\)=>\{generation\.current\+\+;\}/);

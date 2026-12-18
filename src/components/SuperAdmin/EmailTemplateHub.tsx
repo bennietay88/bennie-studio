@@ -1,4 +1,5 @@
 import React from "react";
+import { safeContactGreeting } from "../../lib/previewLedOutreach";
 import { BookOpen, Search, ShieldCheck } from "lucide-react";
 import { Input } from "../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
@@ -7,100 +8,100 @@ export type EmailTemplate = { id: string; name: string; problem: string; stage: 
 
 export const EMAIL_TEMPLATES: EmailTemplate[] = [
   {
-    id: "general-introduction", name: "General service introduction", problem: "Website could not be reviewed", stage: "First contact",
-    note: "Use when the website is unavailable or a review could not be prepared. This draft does not claim to have reviewed the site.",
-    subject: "Could customers find you in 10 seconds?",
-    body: "Hi {{first_name}},\n\nA quick test for {{company}}: see whether someone can find your services, proof of your work and contact details in 10 seconds.\n\nWant me to mock up a clickable page for {{company}}, free?\n\nBennie\nBennie Studio",
+    id: "general-introduction", name: "Curiosity introduction", problem: "First contact", stage: "First contact",
+    note: "Opens a conversation without requiring a preview or website analysis.",
+    subject: "Quick question about {{company}}",
+    body: "Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. Are you currently considering a new website or improvements to your existing one?\n\nIf it’s relevant, reply and I’ll send a preview idea tailored to your business. If it’s not a priority, just let me know and I’ll close this out.\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
-    id: "introduction", name: "Verified website insight", problem: "Specific enquiry improvement", stage: "First contact",
-    note: "Only send to an opted-in contact. Include one checked observation and ask one easy reply question.",
-    subject: "A small change to {{company}}'s site",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nHere's where I'd start: {{recommendation}}.\n\nRather than explain it in an email, can I show you a free before-and-after mock-up?\n\nBennie\nBennie Studio",
+    id: "introduction", name: "Curiosity introduction", problem: "First contact", stage: "First contact",
+    note: "Opens a conversation without requiring a preview or website analysis.",
+    subject: "Quick question about {{company}}",
+    body: "Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. Are you currently considering a new website or improvements to your existing one?\n\nIf it’s relevant, reply and I’ll send a preview idea tailored to your business. If it’s not a priority, just let me know and I’ll close this out.\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
-    id: "audit-follow-up", name: "Day 3 — share the website review", problem: "No response", stage: "Contacted",
-    note: "A separate follow-up with the prepared website audit, scheduled three days after the introduction.",
-    subject: "Your review: where I'd start",
-    body: "Hi {{first_name}},\n\nHere's the website review for {{company}}:\n\n{{review_url}}\n\nI'd start with the simplest useful improvement. Want me to sketch what it could look like?\n\nBennie\nBennie Studio",
+    id: "audit-follow-up", name: "Preview follow-up", problem: "No response", stage: "Contacted",
+    note: "Shares the checked website preview. When there is no saved preview, uses the portfolio example.",
+    subject: "A website preview for {{company}}",
+    body: "Hi {{first_name}},\n\nHere is the website preview idea for {{company}}:\n\n{{preview_url}}\n\nThis is a draft concept, not a live site. What would you change?\n\nBennie\nBennie Studio",
   },
   {
     id: "enquiry", name: "More quotation enquiries", problem: "Quotation journey", stage: "First contact",
     note: "Best when the quote action or form is visibly hard to use.",
-    subject: "From browsing to requesting a quote",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nOne change I'd make: {{recommendation}}.\n\nWant me to show what that looks like, free?\n\nBennie\nBennie Studio",
+    subject: "A question about your quote form",
+    body: "Hi {{first_name}},\n\nI was looking at {{company}} and noticed the following: {{finding}}.\n\nOne improvement I'd suggest is: {{recommendation}}.\n\nRather than suggest a full redesign, I can show how that change could look and give you an indicative cost. Would that be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "portfolio", name: "Turn project views into enquiries", problem: "Portfolio / trust", stage: "First contact",
     note: "Use on actual project-page friction; show an enquiry action next to real work.",
-    subject: "Make your best work do more",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nI'd try this: {{recommendation}}.\n\nCan I sketch a page that lets customers see the work and take the next step?\n\nBennie\nBennie Studio",
+    subject: "An idea for your project pages",
+    body: "Hi {{first_name}},\n\nI was looking at {{company}} and noticed the following: {{finding}}.\n\nOne improvement I'd suggest is: {{recommendation}}.\n\nRather than suggest a full redesign, I can show how that change could look and give you an indicative cost. Would that be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "services", name: "Help visitors choose a service", problem: "Service clarity", stage: "First contact",
     note: "Use only with a verified service/navigation gap.",
-    subject: "Which service should I choose?",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nI'd start here: {{recommendation}}.\n\nWant me to show how a customer could find the right service faster?\n\nBennie\nBennie Studio",
+    subject: "A change to your service pages",
+    body: "Hi {{first_name}},\n\nI was looking at {{company}} and noticed the following: {{finding}}.\n\nOne improvement I'd suggest is: {{recommendation}}.\n\nRather than suggest a full redesign, I can show how that change could look and give you an indicative cost. Would that be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "mobile", name: "Win more mobile enquiries", problem: "Mobile UX", stage: "First contact",
     note: "Use only after checking the actual mobile contact path.",
-    subject: "Try this on your phone",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nI'd try this: {{recommendation}}.\n\nWant a free mobile mock-up so you can see the difference?\n\nBennie\nBennie Studio",
+    subject: "Your mobile enquiry page",
+    body: "Hi {{first_name}},\n\nI was looking at {{company}} and noticed the following: {{finding}}.\n\nOne improvement I'd suggest is: {{recommendation}}.\n\nRather than suggest a full redesign, I can show how that change could look and give you an indicative cost. Would that be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "no-site", name: "Give customers an official home", problem: "No website", stage: "First contact",
     note: "Use only for a verified directory listing without an official website link.",
-    subject: "A link you can send to every referral",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nA starting point: {{recommendation}}.\n\nWant me to sketch a clickable page for {{company}}, free?\n\nBennie\nBennie Studio",
+    subject: "A website for {{company}}",
+    body: "Hi {{first_name}},\n\nI came across {{company}} and noticed {{finding}}.\n\nI'd start with {{recommendation}}.\n\nI run Bennie Studio and handle the build and ongoing updates. Would a homepage concept and indicative price be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "managed", name: "Hand off website upkeep", problem: "Ongoing care", stage: "First contact",
     note: "Use when a verified outdated detail suggests maintenance matters.",
-    subject: "One less website chore",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nI'd start with: {{recommendation}}.\n\nWe can handle the changes and agreed updates for you. Want a simple scope and price?\n\nBennie\nBennie Studio",
+    subject: "Website maintenance for {{company}}",
+    body: "Hi {{first_name}},\n\nI was looking at {{company}} and noticed the following: {{finding}}.\n\nOne improvement I'd suggest is: {{recommendation}}.\n\nRather than suggest a full redesign, I can show how that change could look and give you an indicative cost. Would that be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "booking", name: "Make appointments easier to book", problem: "Booking journey", stage: "First contact",
     note: "Verify the appointment flow before use.",
-    subject: "One less step to an appointment",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nI'd try this: {{recommendation}}.\n\nCan I show you a shorter route to an appointment enquiry in a free mock-up?\n\nBennie\nBennie Studio",
+    subject: "A question about your booking page",
+    body: "Hi {{first_name}},\n\nI was looking at {{company}} and noticed the following: {{finding}}.\n\nOne improvement I'd suggest is: {{recommendation}}.\n\nRather than suggest a full redesign, I can show how that change could look and give you an indicative cost. Would that be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "local", name: "Clarify the areas you serve", problem: "Local service area", stage: "First contact",
     note: "Use only where location coverage is genuinely unclear.",
-    subject: "Do you cover my area?",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nHere's what I'd change: {{recommendation}}.\n\nWant me to show how visitors could find that answer before contacting you?\n\nBennie\nBennie Studio",
+    subject: "The areas you serve",
+    body: "Hi {{first_name}},\n\nI was looking at {{company}} and noticed the following: {{finding}}.\n\nOne improvement I'd suggest is: {{recommendation}}.\n\nRather than suggest a full redesign, I can show how that change could look and give you an indicative cost. Would that be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "trust", name: "Put proof near the enquiry", problem: "Trust signals", stage: "First contact",
     note: "Use only with verified public reviews, credentials or proof that can be shown.",
-    subject: "Before someone requests a quote",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nI'd start with: {{recommendation}}.\n\nWant a free sketch showing how your existing proof could help customers decide?\n\nBennie\nBennie Studio",
+    subject: "A thought on your service page",
+    body: "Hi {{first_name}},\n\nI was looking at {{company}} and noticed the following: {{finding}}.\n\nOne improvement I'd suggest is: {{recommendation}}.\n\nRather than suggest a full redesign, I can show how that change could look and give you an indicative cost. Would that be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "pricing-clarity", name: "Make quoting easier", problem: "Pricing clarity", stage: "First contact",
     note: "Use only after confirming confusion in published pricing/scope.",
-    subject: "Help customers ask for the right quote",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nI'd try this: {{recommendation}}.\n\nCan I show you a clearer way to present that information?\n\nBennie\nBennie Studio",
+    subject: "Your quotation process",
+    body: "Hi {{first_name}},\n\nI was looking at {{company}} and noticed the following: {{finding}}.\n\nOne improvement I'd suggest is: {{recommendation}}.\n\nRather than suggest a full redesign, I can show how that change could look and give you an indicative cost. Would that be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "location", name: "Put contact options up front", problem: "Contact details", stage: "First contact",
     note: "Use with a verified issue in contact choices, location or working hours.",
-    subject: "Can customers reach you in one tap?",
-    body: "Hi {{first_name}},\n\nFor {{company}}, here's the finding: {{finding}}.\n\nI'd start with: {{recommendation}}.\n\nWant to see a free mobile mock-up with the contact action up front?\n\nBennie\nBennie Studio",
+    subject: "Making it easier to reach you",
+    body: "Hi {{first_name}},\n\nI was looking at {{company}} and noticed the following: {{finding}}.\n\nOne improvement I'd suggest is: {{recommendation}}.\n\nRather than suggest a full redesign, I can show how that change could look and give you an indicative cost. Would that be useful?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "follow-up", name: "Day 3 — offer the concept", problem: "No response", stage: "Contacted",
     note: "Only when a real first email was sent and follow-up is permitted.",
-    subject: "Rather than just describe it",
-    body: "Hi {{first_name}},\n\n{{finding}}.\n\nOne change I'd make: {{recommendation}}.\n\nWant me to show a clickable before-and-after design instead?\n\nBennie\nBennie Studio",
+    subject: "A smaller website update",
+    body: "Hi {{first_name}},\n\nOne additional thought after my earlier email: {{recommendation}}.\n\nYou may not need a complete rebuild. Would a written scope and indicative cost by email be useful? No meeting needed.\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "follow-up-last", name: "Day 7 — final specific offer", problem: "No response", stage: "Contacted",
     note: "Last permitted follow-up, then stop if there is no response.",
-    subject: "Should I leave this here?",
-    body: "Hi {{first_name}},\n\nI'll close the loop. If {{finding}} is something you'd like to address, the change I'd suggest is: {{recommendation}}.\n\nHappy to help when the timing is right.\n\nBennie\nBennie Studio",
+    subject: "Closing the loop",
+    body: "Hi {{first_name}},\n\nI'll leave this with you for now. If website improvements or ongoing website management become a priority, feel free to get in touch. I can outline the options and costs by email.\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop.",
   },
   {
     id: "interested", name: "Interested — move to a scoping call", problem: "Interested prospect", stage: "Replied",
@@ -120,6 +121,9 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
     subject: "Anything holding the project back?",
     body: "Hi {{first_name}},\n\nYou've had the proposal for {{company}}. Is there anything in the scope, timing or price you'd like me to clarify before you decide?\n\nBennie\nBennie Studio",
   },
+  {"id": "new-site-planning", "name": "Website under construction", "problem": "Verified unfinished website", "stage": "First contact", "note": "Only after confirming the company explicitly says the website is under construction; use the actual observation.", "subject": "Your new website — {{company}}", "body": "Hi {{first_name}},\n\nI came across your website and noticed the following: {{finding}}.\n\nAre you already working with someone on the new site?\n\nI run Bennie Studio. If you are still exploring options, I can put together a homepage concept and an indicative price, including hosting and ongoing updates.\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop."},
+  {"id": "singapore-service", "name": "Singapore service business — specific improvement", "problem": "Verified enquiry improvement", "stage": "First contact", "note": "Only for a verified Singapore service business. Check contact eligibility and the source-backed finding.", "subject": "A website question for {{company}}", "body": "Hi {{first_name}},\n\nI came across {{company}} while researching businesses in Singapore. I noticed the following: {{finding}}.\n\nOne improvement I would suggest is: {{recommendation}}.\n\nI run Bennie Studio. Would you like a suggested layout and indicative cost for the improvement?\n\nBennie\nBennie Studio\n\nIf this isn't relevant or you prefer not to hear from me again, just reply and I will stop."},
+
 ];
 
 
@@ -139,6 +143,11 @@ const DEFAULT_EMAIL_RECOMMENDATIONS: Record<string, string> = {
   "follow-up-last": "Make the contact or quotation action easier to find on the page"
 };
 
+function safeDesignPreviewUrl(prospect: any) {
+  const raw=String(prospect?.design_preview_url||"").trim();
+  try { const url=new URL(raw); if(url.protocol!=="https:"||url.origin!=="https://app.bennietay.com"||url.username||url.password||url.hash)return ""; return /^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(url.pathname)||/^\/p\/s_[A-Za-z0-9_-]{20}$/.test(url.pathname)?url.toString():""; } catch { return ""; }
+}
+
 export function buildEmailTemplateDraft(id: string, prospect: any, finding: string, confirmedRecommendation = "") {
   const template = EMAIL_TEMPLATES.find((item) => item.id === id) || EMAIL_TEMPLATES[0];
   const company = String(prospect?.name || "[business name]").trim();
@@ -147,10 +156,11 @@ export function buildEmailTemplateDraft(id: string, prospect: any, finding: stri
   const recommendation = confirmedRecommendation.trim().length >= 10 ? confirmedRecommendation.trim().replace(/[.!?]$/, "") : DEFAULT_EMAIL_RECOMMENDATIONS[template.id] || DEFAULT_EMAIL_RECOMMENDATIONS.enquiry;
   const fill = (value: string) => value
     .replace(/\{\{company\}\}/g, company)
-    .replace(/\{\{first_name\}\}/g, contactName || `${company} team`)
+    .replace(/\{\{first_name\}\}/g, safeContactGreeting(contactName, company))
     .replace(/\{\{finding\}\}/g, observation)
     .replace(/\{\{recommendation\}\}/g, recommendation)
-    .replace(/\{\{review_url\}\}/g, String(prospect?.review_url || prospect?.preview_url || "[prepared website review link]"));
+    .replace(/\{\{review_url\}\}/g, "https://app.bennietay.com/portfolio")
+    .replace(/\{\{preview_url\}\}/g, safeDesignPreviewUrl(prospect) || "https://app.bennietay.com/portfolio");
   const market = String(prospect?.location || "");
   const isSG = /(^|[,\s])(?:SG|Singapore)(?=$|[,\s])/i.test(market);
   const subject = fill(template.subject);

@@ -23,7 +23,7 @@ test("first follow-up prefers a persisted bespoke design preview over a review",
   const asset = resolveProspectFollowUpAsset({ ...company, design_preview_url: designUrl, audit_report_url: auditUrl });
   assert.deepEqual(asset, { kind: "design", url: designUrl });
   const email = renderProspectFollowUpOne(company, asset!);
-  assert.match(email.subject, /homepage concept/i);
+  assert.match(email.subject, /website concept/i);
   assert.match(email.body_text, /homepage concept/i);
   assert.ok(email.body_text.includes(designUrl));
   assert.ok(email.body_text.includes("\n\n"));
@@ -61,17 +61,17 @@ test("no-site Day 3 follow-up requires documented investigation and avoids nonex
     website_verification_method: "Search official profile and local listings", website_finding: "No independent website found",
     website_verified_by: "admin", website_evidence_confidence: "high" };
   const message = renderProspectFollowUpOne(prospect, resolveProspectFollowUpAsset(prospect));
-  assert.match(message.subject, /starter business website/);
-  assert.match(message.body_text, /service overview/);
+  assert.match(message.subject, /simpler website starting point/);
+  assert.match(message.body_text, /services, proof of your work and an enquiry option/);
   assert.ok(message.body_text.includes(BENNIE_STUDIO_PORTFOLIO_URL));
-  assert.match(message.body_text, /simple site be useful/i);
+  assert.match(message.body_text, /scope and indicative cost by email/i);
   assert.doesNotMatch(message.body_text, /I (prepared|audited|reviewed)|your current website/i);
 });
 
 test("an unreviewable existing website gets a neutral portfolio follow-up without false findings", () => {
   const prospect = { name: "Example Dental", website_status: "unreviewable", domain: "example.com" };
   const message = renderProspectFollowUpStage(prospect, 1, null);
-  assert.match(message.body_text, /services, examples of work and an enquiry option/i);
+  assert.match(message.body_text, /single useful page rather than a full rebuild/i);
   assert.doesNotMatch(message.body_text, /I prepared a short review|I put together a homepage concept/i);
 });
 
@@ -82,9 +82,9 @@ test("Day 8 and Day 15 templates are tailored to site availability without claim
   const existing = { name: "Example Dental", domain: "example.com", website_status: "strong", ...evidence };
   const noSiteDay8 = renderProspectFollowUpStage(greenfield, 2);
   const existingDay8 = renderProspectFollowUpStage(existing, 2);
-  assert.match(noSiteDay8.body_text, /initial scope/);
-  assert.match(noSiteDay8.body_text, /ongoing maintenance costs/);
-  assert.match(existingDay8.body_text, /small first phase rather than a full redesign/);
+  assert.match(noSiteDay8.body_text, /setup and ongoing costs by email/);
+  assert.match(noSiteDay8.body_text, /ongoing costs by email/);
+  assert.match(existingDay8.body_text, /website improvements or ongoing website support become a priority/);
   assert.doesNotMatch(noSiteDay8.body_text, /review|audited|identified|I noticed/i);
   assert.doesNotMatch(existingDay8.body_text, /I noticed|audit found/i);
   for (const [prospect, expectedSubject] of [[greenfield, "Closing my website enquiry"], [existing, "Closing the loop on your website"]] as const) {

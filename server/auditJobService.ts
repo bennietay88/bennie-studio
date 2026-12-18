@@ -1,14 +1,14 @@
 import { generateProspectDesign } from "./prospectAssetJobs.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { finalizeSeoAuditCompletion } from "../server/seo/auditCompletion.js";
+import { finalizeSeoAuditCompletion } from "./seo/auditCompletion.js";
 import crypto from "crypto";
 import { managedEmailConfig } from "./environmentManager.js";
 import { loadTransactionalTemplate } from "./transactionalEmailTemplates.js";
 import { renderTransactionalTemplate } from "../src/lib/transactionalEmailTemplates.js";
-import { auditReportPath } from "../server/auditShareLinks.js";
-import { claimAsyncJob, completeAsyncJob, failAsyncJob, publishJobToQstash, type AsyncJobRecord } from "../server/jobQueue.js";
-import { captureServerError } from "../server/observability.js";
-import { analyzeTechnicalSeo } from "../server/seo/auditEngine.js";
+import { auditReportPath } from "./auditShareLinks.js";
+import { claimAsyncJob, completeAsyncJob, failAsyncJob, publishJobToQstash, type AsyncJobRecord } from "./jobQueue.js";
+import { captureServerError } from "./observability.js";
+import { analyzeTechnicalSeo } from "./seo/auditEngine.js";
 import type { createWebsiteAuditService } from "./websiteAuditService.js";
 type AuditService=ReturnType<typeof createWebsiteAuditService>;
 type Deps={supabaseAdmin:SupabaseClient;fetchAuditResource:AuditService["fetchAuditResource"];safeStatus:AuditService["safeStatus"];runWebsiteAudit:AuditService["runWebsiteAudit"];buildPreviewProfileFromWebsite?:AuditService["buildPreviewProfileFromWebsite"];captureProspectProfile?:AuditService["captureProspectProfile"];getPlatformSettings:()=>any;publicAppUrl:()=>string;loadHostingerSettings:()=>Promise<NodeJS.ProcessEnv>;getResendProvider:(purpose?:"sales"|"transactional")=>Promise<any>;escapeHtml:(value:any)=>string;sendConfiguredEmail:(purpose:"sales"|"transactional",input:any,idempotencyKey?:string)=>Promise<any>;safeErrorMessage:(error:any)=>string};
@@ -214,6 +214,11 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
 
   const runAsyncJob = async (job: AsyncJobRecord) => {
     if (job.job_type === "website_audit") {
+      // Prospect outreach no longer runs website reviews. Keep the separate
+      // design-preview worker available, but retire queued prospect audit jobs.
+      if (job.payload?.prospectId && job.payload?.outreachAssetKind !== "design") {
+        return { skipped: true, reason: "Prospect website reviews are disabled; use the saved site preview workflow." };
+      }
       if(job.payload?.outreachAssetKind==="design"){
         if(!buildPreviewProfileFromWebsite)throw new Error("PROSPECT_PROFILE_GENERATOR_UNAVAILABLE");
         return generateProspectDesign(supabaseAdmin,job,publicAppUrl(),buildPreviewProfileFromWebsite);

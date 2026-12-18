@@ -17,10 +17,9 @@ test("exact previously shipped preview-led copy upgrades but operator edits surv
   assert.deepEqual(getEditableProspectTemplate("intro",{intro:old}),PREVIEW_LED_TEMPLATES.intro);
   const custom={...old,subject:"My own subject"};
   assert.deepEqual(getEditableProspectTemplate("intro",{intro:custom}),custom);
-  const result=renderProspectEmailTemplate("intro",{first_name:"Alex",business_name:"Example",industry:"landscaping",asset_url:"https://app.bennietay.com/preview/prospect/example_12345678"}, {intro:old});
-  assert.match(result.body_text,/website preview for Example/);
-  assert.match(result.body_text,/preview\/prospect\/example_12345678/);
-  assert.doesNotMatch(result.body_text,/I reviewed|I'm Bennie from|\{\{/);
+  const result=renderProspectEmailTemplate("intro",{first_name:"Alex",business_name:"Example",industry:"landscaping"}, {intro:old});
+  assert.match(result.body_text,/preview idea tailored to your business/);
+  assert.doesNotMatch(result.body_text,/I reviewed|\{\{/);
 });
 test("demonstration never invents a personalized preview and offer closes the loop",()=>{
   const context={first_name:"Alex",business_name:"Example",industry:"landscaping"};
@@ -36,7 +35,7 @@ test("all first-contact subjects are distinct and the immediately prior pack upg
 
 test("previous generic introduction is upgraded without changing custom neutral edits",()=>{
   assert.deepEqual(getEditableProspectTemplate("intro",{intro:PRE_SET_AB_NEUTRAL_INTRO}),CONCISE_PROSPECT_EMAIL_TEMPLATES.intro);
-  assert.equal(getEditableProspectTemplate("intro").subject,"A website preview for {{business_name}}");
+  assert.equal(getEditableProspectTemplate("intro").subject,"Quick question about {{business_name}}");
   const custom={...PRE_SET_AB_NEUTRAL_INTRO,subject:"My neutral subject"};
   assert.deepEqual(getEditableProspectTemplate("intro",{intro:custom}),custom);
 });
@@ -48,15 +47,14 @@ test("previous generic introduction is upgraded without changing custom neutral 
     const custom={...old,subject:"Custom subject"};
     assert.deepEqual(getEditableProspectTemplate(key,{[key]:custom}),custom);
   }
-  const context={first_name:"Qdos Training team",business_name:"Qdos Training",industry:"Vocational training provider",asset_url:"https://app.bennietay.com/preview/prospect/qdos_12345678"};
+  const context={first_name:"Qdos Training team",business_name:"Qdos Training",industry:"Vocational training provider"};
   const result=renderProspectEmailTemplate("intro",context,{intro:PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES.intro});
-  assert.match(result.body_text,/I’ve built a website preview for Qdos Training/);
-  assert.match(result.body_text,/preview\/prospect\/qdos_12345678/);
-  assert.match(result.body_text,/free to view/);
+  assert.match(result.body_text,/Are you currently considering a new website/i);
+  assert.match(result.body_text,/Bennie Studio/);
+  assert.match(result.body_text,/reply and I\’ll send a preview idea/i);
   assert.doesNotMatch(result.body_text,/past work|request a quote|I was looking|\{\{/);
-  const missing=renderProspectEmailTemplate("preview_existing_intro",{...context,asset_url:undefined});
-  assert.equal(missing.subject,"Draft blocked — preview or improvement unavailable");
+  const missing=renderProspectEmailTemplate("preview_existing_intro",context);
+  assert.equal(missing.subject,"Quick question about Qdos Training");
   const verified=renderProspectEmailTemplate("preview_existing_intro",{...context,specific_observation:"Course dates are listed on a separate page."});
-  assert.match(verified.body_text,/I’ve built a website preview for Qdos Training/);
   assert.doesNotMatch(verified.body_text,/Course dates are listed on a separate page/);
 });

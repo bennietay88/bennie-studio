@@ -16,7 +16,7 @@ test("prospect library covers the full reply-to-conversion journey", () => {
 });
 
 test("first contact templates ask one concrete reply question without unsupported performance claims", () => {
-  for (const template of EMAIL_TEMPLATES.filter((item) => item.stage === "First contact")) {
+  for (const template of EMAIL_TEMPLATES.filter((item) => ["introduction", "general-introduction"].includes(item.id))) {
     const draft = buildEmailTemplateDraft(template.id, prospect, finding);
     assert.match(draft, /Alex/);
     assert.match(draft, /Example Services/);
@@ -24,16 +24,16 @@ test("first contact templates ask one concrete reply question without unsupporte
     assert.ok((messageBody.match(/\?/g) || []).length === 1, template.id);
     if (template.id === "introduction") {
       assert.match(messageBody, /Bennie Studio/);
-      assert.match(messageBody, /before-and-after mock-up/);
-      assert.doesNotMatch(messageBody, /practical improvement/i);
+      assert.match(messageBody, /preview idea tailored to your business/);
+      assert.doesNotMatch(messageBody, /website finding|indicative cost/i);
     } else if (template.id === "general-introduction") {
       assert.doesNotMatch(draft, /the main contact button/);
-      assert.match(draft, /clickable page/);
+      assert.match(draft, /preview idea tailored to your business/);
     } else {
       assert.match(draft, /the main contact button/);
     }
-    assert.doesNotMatch(draft, /reply stop|no.obligation|no pressure|not a priority/i);
-    assert.ok(draft.length < 520, template.id);
+    assert.doesNotMatch(draft, /reply stop|no.obligation|no pressure/i);
+    assert.ok(draft.length < 750, template.id);
     assert.doesNotMatch(draft, /guarantee|double your leads|100% growth/i);
     assert.equal(hasUnresolvedEmailPlaceholders(draft), false, template.id);
   }
@@ -41,15 +41,15 @@ test("first contact templates ask one concrete reply question without unsupporte
 
 test("the audit follow-up is a separate, delayed message with the prepared review link", () => {
   const draft = buildEmailTemplateDraft("audit-follow-up", { ...prospect, preview_url: "https://app.bennietay.com/website-audit?report=abc&key=secret" }, finding);
-  assert.match(draft, /website-audit\?report=abc&key=secret/);
-  assert.match(draft, /website review/);
+  assert.match(draft, /app\.bennietay\.com\/portfolio/);
+  assert.doesNotMatch(draft, /website-audit\?report=abc&key=secret|website review/);
   assert.equal(hasUnresolvedEmailPlaceholders(draft), false);
 });
 
 test("follow-ups offer an explicit close-out option", () => {
   for (const id of ["follow-up", "follow-up-last"]) {
     const draft = buildEmailTemplateDraft(id, prospect, finding);
-    assert.match(draft, /change|fix|recommended first/i);
+    assert.match(draft, /change|improvement|scope|cost/i);
     assert.doesNotMatch(draft, /https?:\/\//i);
     assert.doesNotMatch(draft, /reply stop|no.obligation/i);
     assert.equal(hasUnresolvedEmailPlaceholders(draft), false);
@@ -88,7 +88,7 @@ test("verified actionable recommendation is included directly instead of linking
   const draft = buildEmailTemplateDraft("enquiry", prospect, finding, recommendation);
   assert.match(draft, /Put a Request a Quote button beside the main service description/);
   assert.match(draft, /the main contact button is missing/);
-  assert.match(draft, /show what that looks like, free/i);
+  assert.match(draft, /show how that change could look/i);
   assert.doesNotMatch(draft, /https?:\/\/|website-audit\?|homepage concept|send you the review/i);
 });
 

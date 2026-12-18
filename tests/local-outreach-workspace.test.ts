@@ -26,7 +26,7 @@ test("browser key guard accepts only publishable or anon JWT claims",()=>{
 test("local import queues internal audits without dispatching hosted invocations",()=>{
  const code=readFileSync("server/prospectImportRoutes.ts","utf8");
  const server=readFileSync("scripts/local-outreach-server.ts","utf8");
- assert.match(code,/queueWebsiteAudits = true/);
+ assert.match(code,/queueWebsiteAudits = false/);
  assert.ok(code.indexOf("if(!queueWebsiteAudits)")<code.indexOf('job_type: "website_audit"'));
  assert.match(code,/auditsQueued:0,auditSkipped:\[\],auditsDeferred:true/);
  assert.match(server,/queueWebsiteAudits:true,localQueueOnly:true/);

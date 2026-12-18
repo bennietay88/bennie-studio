@@ -6,10 +6,11 @@ import { chooseProspectFollowUp } from "../src/lib/prospectFollowUpComposer.ts";
 test("all preview-led templates are valid and neutral intro can render without website proof",()=>{
   assert.equal(Object.keys(PREVIEW_LED_TEMPLATES).length,27);
   for(const key of PROSPECT_TEMPLATE_KEYS)assert.equal(validateProspectEmailTemplate(key,PREVIEW_LED_TEMPLATES[key]),null,key);
-  const draft=renderProspectEmailTemplate("intro",{first_name:"there",business_name:"Example Landscapes",industry:"Landscaping",asset_url:"https://app.bennietay.com/preview/prospect/example_12345678"},PREVIEW_LED_TEMPLATES);
-  assert.match(draft.body_text,/I’ve built a website preview for Example Landscapes/);
-  assert.match(draft.body_text,/preview\/prospect\/example_12345678/);
-  assert.match(draft.body_text,/free to view/);
+  const draft=renderProspectEmailTemplate("intro",{first_name:"there",business_name:"Example Landscapes",industry:"Landscaping"},PREVIEW_LED_TEMPLATES);
+  assert.match(draft.body_text,/Are you currently considering/i);
+  assert.match(draft.body_text,/Bennie Studio/);
+  assert.match(draft.body_text,/If it’s not a priority/);
+  assert.match(draft.body_text,/preview idea tailored to your business/i);
   assert.doesNotMatch(draft.body_text,/\{\{|I reviewed|I noticed/);
   const followup=renderProspectEmailTemplate("day3_neutral",{first_name:"there",business_name:"Example Landscapes",industry:"landscaping"},PREVIEW_LED_TEMPLATES);
   assert.match(followup.body_text,/\/case-studies\/showcase\/landscape-design\/preview/);
@@ -22,12 +23,12 @@ test("industry and greeting fallbacks do not fabricate recipient identity or cla
 });
 test("new direct campaigns use day 4 and 10 while historic campaigns remain unchanged",()=>{
   const first={direction:"outbound",channel:"email",status:"sent",sent_at:"2026-12-01T00:00:00Z",provider_payload:{outreachPolicy:PREVIEW_LED_POLICY}};
-  assert.deepEqual(outreachGaps(PREVIEW_LED_POLICY),[4,6]);
-  assert.equal(chooseProspectFollowUp({},[first],new Date("2026-12-04T00:00:00Z")).kind,"wait");
-  assert.equal(chooseProspectFollowUp({},[first],new Date("2026-12-05T00:00:00Z")).stage,1);
-  const second={...first,sent_at:"2026-12-05T00:00:00Z"};
-  assert.equal(chooseProspectFollowUp({},[first,second],new Date("2026-12-11T00:00:00Z")).stage,2);
-  assert.equal(chooseProspectFollowUp({},[first,second,{...first,sent_at:"2026-12-11T00:00:00Z"}],new Date("2026-12-20")).kind,"stop");
+  assert.deepEqual(outreachGaps(PREVIEW_LED_POLICY),[2,3]);
+  assert.equal(chooseProspectFollowUp({},[first],new Date("2026-12-02T00:00:00Z")).kind,"wait");
+  assert.equal(chooseProspectFollowUp({},[first],new Date("2026-12-03T00:00:00Z")).stage,1);
+  const second={...first,sent_at:"2026-12-03T00:00:00Z"};
+  assert.equal(chooseProspectFollowUp({},[first,second],new Date("2026-12-07T00:00:00Z")).stage,2);
+  assert.equal(chooseProspectFollowUp({},[first,second,{...first,sent_at:"2026-12-07T00:00:00Z"}],new Date("2026-12-20")).kind,"stop");
   assert.equal(chooseProspectFollowUp({},[{...first,provider_payload:{}}],new Date("2026-12-04")).stage,1);
 });
 test("extract thread references from case-insensitive RFC headers without guessing identities",()=>{

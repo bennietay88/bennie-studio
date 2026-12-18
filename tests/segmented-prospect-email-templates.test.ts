@@ -11,11 +11,12 @@ test("two verified introduction variants and neutral fallback",()=>{
   assert.equal(prospectSourceName(context.source_url),"Facebook");
   const a=renderProspectEmailTemplate("preview_existing_intro",context,PREVIEW_LED_TEMPLATES);
   const b=renderProspectEmailTemplate("preview_no_site_intro",context,PREVIEW_LED_TEMPLATES);
-  assert.equal(a.subject,"A website preview for Example Co");
-  assert.equal(b.subject,"A website preview for Example Co");
-  assert.match(a.body_text,/preview\/prospect\/abcdefgh/);
-  assert.match(b.body_text,/preview\/prospect\/abcdefgh/);
-  assert.match(b.body_text,/free to view/);
+  assert.equal(a.subject,"Quick question about Example Co");
+  assert.equal(b.subject,"Quick question about Example Co");
+  assert.match(a.body_text,/reply/i);
+  assert.match(b.body_text,/reply/i);
+  assert.doesNotMatch(a.body_text,/preview\/prospect\/abcdefgh/);
+  assert.doesNotMatch(b.body_text,/preview\/prospect\/abcdefgh/);
   assert.doesNotMatch(b.body_text,/Facebook|couldn't find a website/);
 });
 test("preview-led follow-ups route by website status and actual asset; legacy stays intact",()=>{
@@ -30,6 +31,6 @@ test("preview-led follow-ups route by website status and actual asset; legacy st
     assert.equal(safe.subject,"Closing the loop");
     assert.doesNotMatch(safe.body_text,/sketch|\{\{/i);
   }
-  assert.equal(chooseProspectFollowUpTemplate(1,true,null,PREVIEW_LED_POLICY),"day3_portfolio_existing");
+  assert.equal(chooseProspectFollowUpTemplate(1,true,null,PREVIEW_LED_POLICY),"day3_design");
   assert.equal(chooseProspectFollowUpTemplate(1,"unknown","design",PREVIEW_LED_POLICY),"day3_design");
 });

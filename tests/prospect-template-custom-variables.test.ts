@@ -12,9 +12,9 @@ test("custom draft supports industry and evidence variables with matching previe
  assert.match(rendered.body_text,/simplifying enrolment enquiries/);
  assert.doesNotMatch(rendered.body_text,/\{\{/);
 });
-test("first outreach blocks only when both preview and improvement are unavailable",()=>{
+test("first outreach uses curiosity copy and remains draftable without an asset",()=>{
  const rendered=renderProspectEmailTemplate("intro",context,{intro:draft});
- assert.equal(rendered.subject,"Draft blocked — preview or improvement unavailable");
- assert.match(rendered.body_text,/Add the prospect’s preview link or a specific, useful website improvement/);
+ assert.equal(rendered.subject,"An idea for Example Training");
+ assert.doesNotMatch(rendered.body_text,/Add the prospect’s preview link/);
  assert.match(validateProspectEmailTemplate("intro",{...draft,body:"{{unknown_field}}"} )||"",/Unsupported variable/);
 });

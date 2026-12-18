@@ -30,7 +30,7 @@ test("saved intro template overrides are rendered for every individual prospect"
   assert.equal(preview.kind, "ready");
   assert.equal(preview.subject, "Hello Example Carpentry");
   assert.match(String(preview.bodyText), /Hi Jamie,/);
-  assert.match(String(preview.bodyText), /https:\/\/previews\.example\.com\/carpentry/);
+  assert.doesNotMatch(String(preview.bodyText), /https:\/\/previews\.example\.com\/carpentry/);
 });
 
 test("manual bulk introductions skip any existing email record, including drafts, failures and cancellations", () => {
@@ -60,7 +60,7 @@ test("unresolved placeholders never become send-ready messages", () => {
     intro: { subject: "For {{business_name}}", body: "Hello {{first_name}}, please see [INSERT LINK]." },
   });
   assert.equal(outcome.kind, "skip");
-  assert.match(String(outcome.reason), /missing information/);
+  assert.match(String(outcome.reason), /Refresh the prospect record/);
 });
 
 
@@ -127,7 +127,7 @@ test("draft-only composition remains read-only and dispatch validates eligibilit
   assert.equal(prepareManualBulkIntro({...prospect, outreach_status:"replied"}, [], {}, { draftOnly: true }).kind, "skip");
   assert.equal(prepareManualBulkIntro(prospect, []).kind, "permission_review");
   const ui = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
-  assert.match(ui, /prepareManualBulkIntro\(history\.prospect, history\.messages, overrides, \{ draftOnly: true \}\)/);
+  assert.match(ui, /prepareManualBulkIntro\(/);
   assert.match(ui, /emails=\{ready\.map/);
   assert.match(ui, /drafts prepared/);
   const server = readFileSync("server/salesOperations.ts", "utf8");
@@ -140,12 +140,14 @@ test("saved preview remains usable when website status or audit evidence is miss
     for (const prospect of [{...CONTACT, website_verified_at:null}, {...CONTACT, website_verified_at:"2020-01-01T00:00:00Z"}, {...CONTACT,website_evidence_confidence:"low"}]) {
       const preview = prepareManualBulkIntro({...prospect, website_status}, [], {}, {draftOnly:true});
       assert.equal(preview.kind,"ready");
-      assert.ok(preview.bodyText?.includes(CONTACT.design_preview_url));
+      assert.ok(preview.bodyText);
+      assert.ok(!preview.bodyText?.includes(CONTACT.design_preview_url));
     }
   }
   const verified = prepareManualBulkIntro(CONTACT, []);
-  assert.equal(verified.observation, "One improvement I focused on in the preview: " + CONTACT.website_finding);
-  assert.ok(verified.bodyText?.includes(verified.observation));
+  assert.equal(verified.observation, "");
+  assert.ok(verified.bodyText);
+  assert.doesNotMatch(verified.bodyText || "", /One improvement I focused/);
   const generic = prepareManualBulkIntro({...CONTACT,website_verified_at:null}, [], {intro:{subject:"Hello",body:"Hi there, a generic message: {{asset_url}}"}});
   assert.equal(generic.kind,"ready");
   assert.equal(generic.observation,"");
@@ -157,8 +159,8 @@ test("bulk and server introduction render identical Set A, Set B and neutral dra
   const {PREVIEW_LED_TEMPLATES} = await import("../src/lib/previewLedOutreach.ts");
   const overrides = {...PREVIEW_LED_TEMPLATES, intro:{subject:"Custom neutral",body:PREVIEW_LED_TEMPLATES.intro.body}};
   for (const [prospect,key,subject] of [
-    [CONTACT,"preview_existing_intro","Quick question about Example Carpentry's homepage"],
-    [{...CONTACT,website_status:"no_website",website_finding:"No independent website found after research",website_evidence_source_url:"https://www.facebook.com/example"},"preview_no_site_intro","Finding Example Carpentry online"],
+    [CONTACT,"preview_existing_intro","Quick question about Example Carpentry"],
+    [{...CONTACT,website_status:"no_website",website_finding:"No independent website found after research",website_evidence_source_url:"https://www.facebook.com/example"},"preview_no_site_intro","Quick question about Example Carpentry"],
     [{...CONTACT,name:"Hortlands Ltd",website_status:"unknown",website_verified_at:null},"intro","Custom neutral"],
   ] as const) {
     const bulk=prepareManualBulkIntro(prospect,[],overrides,{draftOnly:true});

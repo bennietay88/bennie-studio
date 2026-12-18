@@ -10,7 +10,7 @@ test("portable launcher parses and opens only the reported loopback address",()=
  assert.match(source,/homedir\(\)/);
  assert.match(source,/npm ci --include=dev/);
  assert.match(source,/platform\+":"\+process\.arch\+":"\+version/);
- assert.match(source,/line==="Bennie Outreach Workspace: http:\/\/127\.0\.0\.1:"\+port/);
+ assert.match(source,/safe\.includes\("Bennie Outreach Workspace: http:\/\/127\.0\.0\.1:"\+port\)/);
  assert.match(source,/const env=\{\.\.\.safeEnvironment\(\),NODE_ENV:"development"\}/);
  assert.match(source,/"SUPABASE_SERVICE_ROLE_KEY="/);
  assert.match(source,/"RESEND_API_KEY="/);
