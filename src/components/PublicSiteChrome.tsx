@@ -206,7 +206,24 @@ export function PublicSiteFooter({ tagline, email, onManageCookies, showMobileCt
   const businessAddress = publicIdentity?.businessAddress || "";
   const supportPhone = publicIdentity?.supportPhone || "";
   const footerTagline = cms.footer.tagline || tagline || "A strategic web studio helping service businesses look more credible, communicate more clearly and convert more visitors into enquiries.";
-  const footerGroupsToRender = cms.footer.groups?.length === 4 ? cms.footer.groups : footerGroups.map(([title, links]) => ({ title, links }));
+  const footerGroupBase = cms.footer.groups?.length === 4 ? cms.footer.groups : footerGroups.map(([title, links]) => ({ title, links }));
+  const footerRequiredLinks: Record<string, Array<{ label: string; href: string }>> = {
+    Explore: [
+      { label: "Website Builder", href: "/website-builder" },
+      { label: "Managed Websites", href: "/services" },
+      { label: "Templates", href: "/templates" },
+    ],
+    Company: [
+      { label: "Get started", href: "/signup" },
+      { label: "Client login", href: "/login" },
+    ],
+  };
+  const footerGroupsToRender = footerGroupBase.map((group: any) => {
+    const required = footerRequiredLinks[group.title] || [];
+    if (!required.length) return group;
+    const links = Array.isArray(group.links) ? group.links : [];
+    return { ...group, links: [...required, ...links.filter((link: any) => !required.some((item) => item.href === link.href))] };
+  });
 
   return (
     <>
