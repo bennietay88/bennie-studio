@@ -56,7 +56,7 @@ test("public brand uses product-led positioning guardrails", async () => {
   ]);
 
   assert.match(homepage, /<ConversionHomepage onCta=\{go\}/);
-  assert.match(conversionHomepage, /Your business deserves a website that <em>works for you\.<\/em>/);
+  assert.match(conversionHomepage, /Build and manage your business website\./);
   const startup = await import("node:fs/promises").then(fs => fs.readFile(new URL("../index.html", import.meta.url), "utf8"));
   const startupTitle = startup.match(/class="bt-start-title" role="heading" aria-level="1">([^]*?)<\/div>/)?.[1];
   const hydratedTitle = conversionHomepage.match(/<h1 id="c26-title">([^]*?)<\/h1>/)?.[1];

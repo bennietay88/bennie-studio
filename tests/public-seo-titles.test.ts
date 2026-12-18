@@ -81,7 +81,7 @@ test("homepage and pricing HTML use verified checkout catalogue and fail closed 
  test("homepage SEO, first paint and preview entry are industry neutral", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(html.includes("<title>" + HOME_SEO_TITLE + "</title>"));
-  assert.match(html, /Your business deserves a website that <em>works for you\.<\/em>/);
+  assert.match(html, /Build and manage your business website\./);
   assert.match(html, /href="\/book-demo">Book a website consultation/);
   assert.doesNotMatch(html, /generate-preview\?industry=contractor|websites for renovation contractors/i);
   assert.match(html, /href="\/examples"/);
