@@ -71,7 +71,7 @@ test("no-site Day 3 follow-up requires documented investigation and avoids nonex
 test("an unreviewable existing website gets a neutral portfolio follow-up without false findings", () => {
   const prospect = { name: "Example Dental", website_status: "unreviewable", domain: "example.com" };
   const message = renderProspectFollowUpStage(prospect, 1, null);
-  assert.match(message.body_text, /single useful page rather than a full rebuild/i);
+  assert.match(message.body_text, /illustrative example, not a review of your site/i);
   assert.doesNotMatch(message.body_text, /I prepared a short review|I put together a homepage concept/i);
 });
 
