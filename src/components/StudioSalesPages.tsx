@@ -99,13 +99,26 @@ const pricingFaqs=[
  ["Can I change or cancel my plan?","Plans bill month-to-month. Review the cancellation notice period and applicable change terms before payment. Any changes are subject to your selected service agreement."],
 ];
 
+export function WebsiteBuilderSalesPage(){
+ return <main id="main-content" className="bs-sales bs-sales-services s31-sales">
+  <section className="s28-hero s28-services-hero s31-services-hero" aria-labelledby="website-builder-title">
+   <div className="brand-shell s28-services-layout">
+    <div className="s28-services-copy"><p className="s31-eyebrow">Build your own website</p><h1 id="website-builder-title">Your website, built by you.</h1><p className="s28-large-copy">Use the Bennie Studio website builder to create and manage your business website in your account. Choose a design, shape your pages and content, preview your site and publish it when it is ready.</p><div className="s28-hero-actions"><Link to="/signup" className="s28-button">Start Building Your Website <ArrowUpRight size={19}/></Link><Link to="/templates" className="s28-text-link">Explore templates <ArrowRight size={17}/></Link></div><p className="s28-tiny-note">Already have an account? <Link to="/login" className="font-semibold underline">Log in</Link>.</p></div>
+    <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xl sm:p-5"><img src="/images/design-directions/editorial-premium-desktop.webp" alt="Example website design direction available to explore" className="w-full rounded-xl"/><p className="px-2 pb-1 pt-3 text-xs font-medium text-slate-500">Example website direction. Browse the full collection before you start.</p></div>
+   </div>
+  </section>
+  <section className="brand-shell py-12 sm:py-16" aria-labelledby="builder-flow-title"><p className="s31-eyebrow">A clear path from idea to live website</p><h2 id="builder-flow-title" className="mt-3">Create, preview and publish from your account.</h2><div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[["01","Choose a starting point","Browse available website designs and start with one that fits your business."],["02","Shape your pages","Customise your website pages and business content in the editor."],["03","Preview your site","Review the website before you publish it."],["04","Publish and manage","Publish your website and return to your account to manage it."]].map(([n,title,copy])=><article key={n} className="bt-premium-card p-5"><span className="text-xs font-bold text-blue-700">{n}</span><h3 className="mt-3 text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{copy}</p></article>)}</div><div className="mt-8 flex flex-wrap gap-4"><Link to="/signup" className="c27-button">Start Building Your Website <ArrowRight className="ml-2 h-4 w-4"/></Link><Link to="/pricing" className="c27-quiet">Compare managed website plans <ArrowRight className="ml-2 h-4 w-4"/></Link></div></section>
+  <section className="brand-shell pb-14"><div className="rounded-2xl bg-slate-950 p-7 text-white sm:p-10"><p className="text-xs font-bold uppercase tracking-widest text-blue-200">Prefer a done-for-you service?</p><h2 className="mt-3 max-w-2xl text-3xl font-semibold text-white">Let Bennie Studio handle the website for you.</h2><p className="mt-3 max-w-2xl leading-7 text-slate-200">Explore managed website plans for design, build, launch and ongoing care within an agreed plan scope.</p><Link to="/services" className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-white px-5 py-3 text-sm font-semibold text-slate-950">Explore Managed Websites <ArrowRight className="ml-2 h-4 w-4"/></Link></div></section>
+ </main>
+}
+
 export function PricingSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
  return <main id="main-content" className="bs-sales bs-sales-pricing s31-sales">
   <section className="s28-pricing-hero">
    <div className="brand-shell">
     <div className="s28-pricing-hero-grid"><div className="s28-pricing-hero-content"><p className="s31-eyebrow">Transparent website plans</p>
-     <h1>{cmsPage?.heroTitle || <>Know exactly what your website will cost.</>}</h1>
-     <p>{cmsPage?.heroDescription || "Choose the level of support you need. Compare the monthly fee, one-time setup, what's included and the cancellation terms before you buy."}</p>
+     <h1>{cmsPage?.heroTitle || <>Choose how you want to build and manage your website.</>}</h1>
+     <p>{cmsPage?.heroDescription || "Use the Bennie Studio website builder to create your own site, or choose a managed plan and let the studio handle the work. Compare the published managed plan fees and scope below."}</p>
      <div className="s28-pricing-hero-links"><a href="#plans" className="s28-button" onClick={salesLink("Pricing hero compare","/pricing#plans")}>Compare the plans <ArrowRight size={18}/></a><Link to="/generate-preview" className="s28-text-link" onClick={salesLink("Pricing hero preview","/generate-preview")}>Try a free website preview <ArrowUpRight size={17}/></Link></div>
     </div>
     <div className="s31-pricing-decision" aria-label="Illustration of four managed website service levels">
@@ -117,7 +130,9 @@ export function PricingSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
     <div className="s28-pricing-trust"><div><Check size={17}/> Setup + recurring costs visible</div><div><Check size={17}/> Setup + first month shown</div><div><Check size={17}/> Secure checkout after review</div></div>
    </div>
   </section>
+  <section className="brand-shell py-10" aria-labelledby="builder-pricing-title"><article className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-6 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8"><div><p className="s31-eyebrow">Option 1 · Build your own</p><h2 id="builder-pricing-title" className="mt-2 text-2xl font-semibold">Website Builder</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Create and manage your site through your Bennie Studio account. A separate website-builder subscription price is not listed in this public pricing catalogue.</p></div><Link to="/website-builder" className="c27-button">Explore the Website Builder <ArrowRight className="ml-2 h-4 w-4"/></Link></article></section>
   <section className="s28-pricing-body">
+   <div className="brand-shell pt-10"><p className="s31-eyebrow">Option 2 · Let us manage it</p><h2 className="mt-2 text-2xl font-semibold">Managed Website subscriptions</h2><p className="mt-2 max-w-2xl text-sm text-slate-600">Compare the setup fee, monthly service, plan scope and terms before choosing.</p></div>
    <Pricing hideIntro editorial />
   </section>
   <section className="s28-pricing-explain s31-pricing-explain"><div className="brand-shell"><div className="s28-intro-grid"><div><h2>Understand what's included, and what needs separate scoping.</h2></div><div><p>We want you to understand the service before making a purchase. Plan scope, delivery targets and ongoing changes are defined; advertising spend, custom applications and other out-of-scope work aren't automatically included.</p><Link to="/terms" className="s28-text-link">Read service terms <ArrowUpRight size={17}/></Link></div></div>

@@ -678,6 +678,7 @@ export default function App() {
               <Route path="/resources/:slug" element={<PublicResourceArticlePage />} />
               <Route path="/contact" element={<PublicMarketingPages />} />
               <Route path="/templates" element={<PublicMarketingPages />} />
+              <Route path="/website-builder" element={<PublicMarketingPages />} />
               <Route path="/pricing" element={<PublicMarketingPages />} />
               <Route path="/how-it-works" element={<PublicMarketingPages />} />
               <Route path="/case-studies" element={<Navigate to="/examples" replace />} />

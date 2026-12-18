@@ -47,7 +47,7 @@ import {
 } from "./PublicStudioPagesV3";
 import { AboutStudioPage, ProcessStudioPage, WorkStudioPage } from "./StudioEditorialRound3";
 import { FlagshipTemplateGallery } from "./FlagshipTemplateGallery";
-import { ServicesSalesPage, PricingSalesPage } from "./StudioSalesPages";
+import { ServicesSalesPage, PricingSalesPage, WebsiteBuilderSalesPage } from "./StudioSalesPages";
 import { TemplatePreviewThumbnail } from "./TemplatePreviewThumbnail";
 import "../styles/studioCaseStudies.css";
 import { TurnstileWidget } from "./TurnstileWidget";
@@ -63,6 +63,7 @@ import {
 } from "../lib/websiteAudit";
 
 type PublicPageKind =
+  | "website-builder"
   | "services"
   | "about"
   | "resources"
@@ -89,6 +90,10 @@ const PublicWebsiteRenderer = React.lazy(() =>
 );
 
 const pageMeta: Record<PublicPageKind, { title: string; description: string }> = {
+  "website-builder": {
+    title: "Website Builder for Your Business | Bennie Studio",
+    description: "Create, preview, publish and manage your business website with the Bennie Studio website builder.",
+  },
   services: {
     title: "Website Design, Hosting & Support | Bennie Studio",
     description: "Get a professional business website designed, built, hosted and maintained under one managed plan. Explore services, pricing and ongoing support.",
@@ -3131,6 +3136,8 @@ export default function PublicMarketingPages() {
   const templatePageContent =
     nichePage
       ? <NicheLandingPage page={nichePage} cmsPage={pageCms} />
+      : pageKind === "website-builder"
+      ? <WebsiteBuilderSalesPage />
       : pageKind === "services"
       ? <ServicesSalesPage cmsPage={pageCms} />
       : pageKind === "about"

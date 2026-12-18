@@ -19,13 +19,13 @@ export function ConversionHomepage({ onCta, managedPrice }: { onCta: (path: stri
       <section className="c26-hero sfn-hero" aria-labelledby="c26-title">
         <div className="c26-hero-grid brand-shell">
           <div className="c26-hero-copy">
-            <p className="sfn-hero-eyebrow"><span className="sfn-hero-dot" aria-hidden="true"/> PROFESSIONAL WEBSITES FOR SERVICE BUSINESSES</p>
-            <h1 id="c26-title">Make it easier for customers to <em>enquire.</em></h1>
-            <p className="c26-intro">Choose a managed website with hosting and ongoing care, or a custom project tailored to your business. We design around your services and customer trust, making it easier to request a quote or book an appointment.</p>
+            <p className="sfn-hero-eyebrow"><span className="sfn-hero-dot" aria-hidden="true"/> YOUR COMPLETE WEBSITE PLATFORM</p>
+            <h1 id="c26-title">Your business deserves a website that <em>works for you.</em></h1>
+            <p className="c26-intro">Create, launch and manage your business website with Bennie Studio. Build it yourself with our website builder, or let us handle the design, development and ongoing management.</p>
             {managedPrice && <p className="mt-4 text-sm font-semibold">Managed business websites: {managedPrice} before tax.</p>}
             <div className="c26-actions">
-              <button type="button" className="c26-button c26-button-blue" onClick={() => cta("Homepage primary free preview")}>See my free website preview <ArrowUpRight aria-hidden="true" size={19} /></button>
-              <Link className="c26-quiet-link" to="/custom-websites">Explore custom projects <ArrowUpRight size={16} aria-hidden="true" /></Link>
+              <Link className="c26-button c26-button-blue" to="/signup">Start Building <ArrowUpRight aria-hidden="true" size={19} /></Link>
+              <Link className="c26-quiet-link" to="/services">Explore Managed Websites <ArrowUpRight size={16} aria-hidden="true" /></Link>
             </div>
             <p className="mt-3 text-sm leading-relaxed">Already have a website or prefer to speak to a person? <Link to="/book-demo?product=custom-wordpress&market=MY" onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onCta("/book-demo?product=custom-wordpress&market=MY", "Homepage direct consultation"); } }} className="font-semibold underline underline-offset-4">Book a website consultation</Link>.</p>
             <ul className="c26-assurances" aria-label="What to expect">
@@ -35,6 +35,14 @@ export function ConversionHomepage({ onCta, managedPrice }: { onCta: (path: stri
             </ul>
           </div>
           <StudioSignatureStage studies={showcases}/>
+        </div>
+      </section>
+
+      <section className="brand-shell py-12 sm:py-16" aria-labelledby="website-options-title">
+        <div className="mx-auto max-w-3xl text-center"><p className="brand-kicker">Two ways to get online</p><h2 id="website-options-title" className="mt-3">Choose how hands-on you want to be.</h2><p className="mt-3 brand-copy">Use the existing website builder to create and manage your site, or have Bennie Studio take care of the work for you.</p></div>
+        <div className="mt-7 grid gap-5 md:grid-cols-2">
+          <article className="bt-premium-card flex flex-col p-6 sm:p-8"><p className="brand-kicker">Option 1</p><h3 className="mt-2 text-2xl font-semibold">Build it yourself</h3><p className="mt-3 text-slate-600">Create and manage your business website from your Bennie Studio account. Choose a starting design, edit your pages and content, preview the result and publish when ready.</p><Link to="/website-builder" className="c27-button mt-6 self-start">Explore the Website Builder <ArrowRight className="ml-2 h-4 w-4"/></Link></article>
+          <article className="bt-premium-card flex flex-col p-6 sm:p-8"><p className="brand-kicker">Option 2</p><h3 className="mt-2 text-2xl font-semibold">Let us manage it</h3><p className="mt-3 text-slate-600">Bennie Studio handles the website design, build, launch, hosting and ongoing care according to the plan you choose.</p><Link to="/services" className="c27-button mt-6 self-start">Explore Managed Websites <ArrowRight className="ml-2 h-4 w-4"/></Link></article>
         </div>
       </section>
 

@@ -14,15 +14,18 @@ import { usePublishedPlatformCms } from "../lib/platformSiteCms";
 import { getPublicSiteConfig } from "../lib/publicSiteConfigCache";
 
 const publicNavItems = [
-  { label: "Services", href: "/services" },
-  { label: "Portfolio", href: "/portfolio" },
+  { label: "Website Builder", href: "/website-builder" },
+  { label: "Templates", href: "/templates" },
+  { label: "Managed Websites", href: "/services" },
   { label: "Pricing", href: "/pricing" },
-  { label: "Custom Websites", href: "/custom-websites" },
   { label: "About", href: "/about" },
 ] as const;
 
 const footerGroups = [
   ["Explore", [
+    { label: "Website Builder", href: "/website-builder" },
+    { label: "Managed Websites", href: "/services" },
+    { label: "Templates", href: "/templates" },
     { label: "Website Services", href: "/services" },
     { label: "Portfolio & examples", href: "/portfolio" },
     { label: "Pricing", href: "/pricing" },
@@ -38,6 +41,8 @@ const footerGroups = [
   ]],
   ["Company", [
     { label: "About Bennie Studio", href: "/about" },
+    { label: "Get started", href: "/signup" },
+    { label: "Client login", href: "/login" },
     { label: "Contact", href: "/contact" },
     { label: "Discuss your website", href: "/book-demo" },
     { label: "Custom WordPress websites", href: "/custom-websites" },
@@ -57,8 +62,8 @@ export function PublicSiteHeader() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   // The marketing shell is intentionally invariant across routes.
-  const primaryHref = user ? "/dashboard" : "/generate-preview";
-  const primaryLabel = user ? "Open Studio" : "See my free website preview";
+  const primaryHref = user ? "/dashboard/website" : "/signup";
+  const primaryLabel = user ? "Open Website Builder" : "Get Started";
   const navigation = publicNavItems;
   React.useEffect(()=>{const handle=(event:MouseEvent)=>{const anchor=event.target instanceof Element ? event.target.closest("a[href]") : null;if(!anchor)return;let url:URL;try{url=new URL(anchor.getAttribute("href") || "",window.location.href);}catch{return;}if(url.origin!==window.location.origin)return;const type:Record<string,string>={"/generate-preview":"preview_cta_clicked","/pricing":"pricing_cta_clicked","/book-demo":"book_demo_cta_clicked"};if(type[url.pathname])trackPublicEvent({eventType:type[url.pathname],label:anchor.textContent?.trim()||url.pathname,target:url.pathname+url.search});};document.addEventListener("click",handle,true);return()=>document.removeEventListener("click",handle,true);},[]);
   const primaryExternal = /^https?:\/\//i.test(primaryHref);
