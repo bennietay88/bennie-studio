@@ -65,7 +65,8 @@ export function chooseProspectFollowUpTemplate(
   if(policy===REVIEW_FIRST_POLICY)return stage===1?"preview_review_first_report":stage===2?"preview_review_first_design":"preview_review_first_offer";
   if(policy===PREVIEW_LED_POLICY){
     if(stage===1&&asset==="design"&&websiteStatus!=="unknown")return websiteStatus?"preview_existing_design":"preview_no_site_design";
-    if(stage===1)return "day3_design";
+    if(stage===1&&asset==="design")return "day3_design";
+    if(stage===1)return websiteStatus==="unknown"?"day3_neutral":websiteStatus?"day3_portfolio_existing":"day3_portfolio_no_site";
     if(stage===2&&websiteStatus!=="unknown")return websiteStatus?"preview_existing_close":"preview_no_site_close";
     if(stage===2)return "day8_neutral";
   }
