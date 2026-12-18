@@ -97,19 +97,14 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
   }catch{lastError="LOCAL_QUEUE_UNAVAILABLE";}finally{const cpu=process.cpuUsage(cycleCpu);localCpuMs+=Math.round((cpu.user+cpu.system)/1000);cycling=false;sleep();}
  }
  return {
-  start(){closed=false;loadPreference();sleep();urgentTimer=setTimeout(()=>void customerPrecompute(),1000);},close(){closed=true;enabled=false;if(timer)clearTimeout(timer);if(urgentTimer)clearTimeout(urgentTimer);},
+  start(){closed=false;loadPreference();void db.rpc("configure_local_internal_jobs",{p_enabled:enabled}).then(({error})=>{if(error){lastError="LOCAL_ROUTING_MIGRATION_REQUIRED";enabled=false;persistPreference();}sleep();}).catch(()=>{lastError="LOCAL_ROUTING_UNAVAILABLE";enabled=false;persistPreference();sleep();});urgentTimer=setTimeout(()=>void customerPrecompute(),1000);},close(){closed=true;enabled=false;if(timer)clearTimeout(timer);if(urgentTimer)clearTimeout(urgentTimer);},
   async configure(input:{action:"enable"|"pause"|"resume"|"return_online";concurrency?:number;pollSeconds?:number}){
    if(input.concurrency!==undefined)concurrency=Math.max(1,Math.min(2,input.concurrency));
    if(input.pollSeconds!==undefined)pollSeconds=Math.max(30,Math.min(300,input.pollSeconds));
-   if(input.action==="return_online"){
-    if(cycling||active)throw Error("WAIT_FOR_ACTIVE_JOBS");
-    enabled=false;
-    const {error}=await db.rpc("configure_local_internal_jobs",{p_enabled:false});if(error)throw Error("LOCAL_ROUTING_MIGRATION_REQUIRED");
-   }
-   if(input.action==="enable"){
-    const {error}=await db.rpc("configure_local_internal_jobs",{p_enabled:true});if(error)throw Error("LOCAL_ROUTING_MIGRATION_REQUIRED");
-   }
-   enabled=input.action==="enable"||input.action==="resume";
+   if(input.action==="return_online"&&(cycling||active))throw Error("WAIT_FOR_ACTIVE_JOBS");
+   const nextEnabled=input.action==="enable"||input.action==="resume";
+   const {error}=await db.rpc("configure_local_internal_jobs",{p_enabled:nextEnabled});if(error)throw Error("LOCAL_ROUTING_MIGRATION_REQUIRED");
+   enabled=nextEnabled;
    persistPreference();
    return this.status();
   },
