@@ -29,12 +29,12 @@ export const PRIOR_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<LegacyProspectEmailTe
 /** Operator-supplied, website-status-specific three-message copy. */
 const PREVIOUS_SEGMENTED_PROSPECT_EMAIL_TEMPLATES: Record<SegmentedProspectEmailTemplateKey, ProspectEmailTemplate> = {
   "preview_existing_intro": {
-    "subject": "A website preview for {{business_name}}",
-    "body": "Hi {{first_name}},\\n\\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\\n\\nThe preview is free to view. If you’re interested, just reply and let me know.\\n\\nBennie\\nBennie Studio"
+    "subject": "Quick question about {{business_name}}'s homepage",
+    "body": "Hi {{first_name}},\n\nI was looking at {{business_name}}'s website. {{specific_observation}}\n\nFor {{industry_name}} businesses, showing past work and a short quote form near the top usually means better-prepared enquiries.\n\nWould it be useful if I mocked up a clickable version of your homepage? I'd send it as a link, no cost, nothing to prepare.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."
   },
   "preview_no_site_intro": {
-    "subject": "A website preview for {{business_name}}",
-    "body": "Hi {{first_name}},\\n\\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\\n\\nThe preview is free to view. If you’re interested, just reply and let me know.\\n\\nBennie\\nBennie Studio"
+    "subject": "Finding {{business_name}} online",
+    "body": "Hi {{first_name}},\n\nI found {{business_name}} on {{source_name}}. {{specific_observation}} But I couldn't find a website to see your services and past work.\n\nMany customers check a website before they call, and without one, some of them move on to whoever they can find. A simple one-page site with your services, photos of your work and a way to contact you usually fixes that.\n\nWould it help if I sketched what a homepage for {{business_name}} could look like? I'd send a link, no cost, nothing to prepare.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."
   },
   "preview_existing_design": {
     "subject": "Re: Quick question about {{business_name}}'s homepage",
@@ -61,8 +61,9 @@ export const PRE_SET_AB_NEUTRAL_INTRO: ProspectEmailTemplate = {
   };
 
 /** Customer-first copy. One concrete benefit and a single reply CTA per message. */
-export const PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<Exclude<ProspectEmailTemplateKey,ReviewFirstTemplateKey|"fallback_intro">,ProspectEmailTemplate>={
+export const PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<Exclude<ProspectEmailTemplateKey,ReviewFirstTemplateKey>,ProspectEmailTemplate>={
   ...PREVIOUS_SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
+  "fallback_intro": {"subject":"A practical website idea for {{business_name}}","body":"Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. I help small businesses make their websites clearer and easier for customers to enquire through.\n\nIf improving your website is on your list, reply ‘ideas’ and I’ll send a short, no-obligation outline for {{business_name}}.\n\nBennie\nBennie Studio"},
   "intro": {"subject":"Quick question about {{business_name}}","body":"Hi {{first_name}},\n\nWould it be useful if I mocked up a clickable homepage showing your services, past work and a simple way for customers to request a quote?\n\nI'd send it as a link, no cost, nothing to prepare.\n\nBennie\nBennie Studio | {{portfolio_url}}\n\nIf this isn't relevant, just tell me and I won't email again."},
   "verified_no_site_intro": {
     "subject": "Where should customers go next?",
@@ -133,8 +134,8 @@ export const PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES:Record<Exclude<ProspectEm
 /** Managed-service outreach refresh. Previous shipped values remain available for exact-match migration. */
 export const SEGMENTED_PROSPECT_EMAIL_TEMPLATES: Record<SegmentedProspectEmailTemplateKey, ProspectEmailTemplate> = {
   ...PREVIOUS_SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
-  preview_existing_intro: {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
-  preview_no_site_intro: {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
+  preview_existing_intro: {"subject":"I made a website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
+  preview_no_site_intro: {"subject":"I made a website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
   preview_existing_design: {"subject":"Re: Quick question about {{business_name}}'s homepage","body":"Hi {{first_name}},\n\nI put together a clickable homepage concept for {{business_name}}: {{asset_url}}\n\nIt's a design preview, not a live website. If the direction works for you, we can discuss building and managing it for you.\n\nWhat would you change?\n\nBennie"},
   preview_no_site_design: {"subject":"Re: Finding {{business_name}} online","body":"Hi {{first_name}},\n\nI put together a clickable homepage concept for {{business_name}}: {{asset_url}}\n\nIt's a design preview, not a live website. If the direction works for you, we can discuss building and managing it for you.\n\nWhat would you change?\n\nBennie"},
 };
@@ -143,6 +144,8 @@ export const CONCISE_PROSPECT_EMAIL_TEMPLATES: Record<ProspectEmailTemplateKey, 
   ...PREVIOUS_CONCISE_PROSPECT_EMAIL_TEMPLATES,
   ...SEGMENTED_PROSPECT_EMAIL_TEMPLATES,
   ...REVIEW_FIRST_STAGE_TEMPLATES,
-  fallback_intro: {"subject":"A practical website idea for {{business_name}}","body":"Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. I help small businesses make their websites clearer and easier for customers to enquire through.\n\nIf improving your website is on your list, reply “ideas” and I’ll send a short, no-obligation outline of a few practical options for {{business_name}}.\n\nBennie\nBennie Studio"},
-  intro: {"subject":"A website preview for {{business_name}}","body":"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},
+  fallback_intro: { subject: "A practical website idea for {{business_name}}", body: "Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. I help small businesses make their websites clearer and easier for customers to enquire through.\n\nIf improving your website is on your list, reply “ideas” and I’ll send a short, no-obligation outline of a few practical options for {{business_name}}.\n\nBennie\nBennie Studio" },
+  intro: {"subject":"Quick question about {{business_name}}","body":"Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. Are you currently considering a new website or improvements to your existing one?\n\nIf it’s relevant, reply and I’ll send a preview idea tailored to your business. If it’s not a priority, just let me know and I’ll close this out.\n\nBennie\nBennie Studio"},
+  preview_existing_intro: {"subject":"Quick question about {{business_name}}","body":"Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. Are you considering any changes to your website at the moment?\n\nIf it’s relevant, reply and I’ll send a preview idea tailored to your business.\n\nBennie\nBennie Studio"},
+  preview_no_site_intro: {"subject":"Quick question about {{business_name}}","body":"Hi {{first_name}},\n\nI’m Bennie from Bennie Studio. Are you currently considering a website for your business?\n\nIf it’s relevant, reply and I’ll send a preview idea tailored to your industry.\n\nBennie\nBennie Studio"},
 };

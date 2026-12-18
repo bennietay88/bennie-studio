@@ -2,6 +2,8 @@ import {readLocalCampaignPolicy} from "./localCampaignPolicy.js";
 import {hasWebsiteProof} from "../src/lib/outreachSegmentation.js";
 import {safeContactGreeting} from "../src/lib/previewLedOutreach.js";
 import {verifiedStageAsset} from "./salesOperations.js";
+import {createAsyncJob} from "./jobQueue.js";
+import {randomUUID} from "node:crypto";
 import {EVIDENCE_REPLY_TEMPLATES,EVIDENCE_PACK_VERSION} from "../src/lib/evidenceReplyTemplates.js";
 import {salesExecutionMode,enqueueLocalOutreach,localQueueSummary} from "./localOutreachQueue.js";
 import type { Express, RequestHandler } from "express";
@@ -23,6 +25,28 @@ import { processDueFunnelWorkflowRuns } from "../server/funnelAutomation.js";
 import { processFunnelTriggerQueue } from "../server/funnelTriggerQueue.js";
 type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean;localDirectExecution?:boolean};
 export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,rateLimit,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED,localDirectExecution=false}:Deps){
+  app.post("/api/admin/prospects/:prospectId/preview/generate",authenticate,rateLimit({windowMs:60000,max:20,keyPrefix:"prospect-preview-generate",key:(req:any)=>req.user?.id||"unknown"}),async(req:any,res:any)=>{
+    res.setHeader("Cache-Control","private, no-store");
+    const prospectId=String(req.params.prospectId||"");
+    if(!UUID_SCHEMA.safeParse(prospectId).success)return res.status(400).json({error:"Invalid prospect ID"});
+    try{
+      if(!canManageSalesOperations(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Sales access required"});
+      const {data:p,error}=await supabaseAdmin.from("prospects").select("id,name,domain,industry,location,website_status,outreach_status,outreach_exhausted_at,deleted_at,archived_at,converted_business_id,design_preview_url").eq("id",prospectId).maybeSingle();
+      if(error)throw error;
+      if(!p||p.deleted_at||p.archived_at||p.converted_business_id||p.outreach_exhausted_at||["won","lost","closed","converted","paid","meeting","call_booked","appointment_booked","replied","suppressed","unsubscribed","bounced"].includes(String(p.outreach_status||"")))return res.status(409).json({error:"This prospect is no longer eligible for a preview."});
+      const saved=await verifiedStageAsset(supabaseAdmin,p,"design");
+      if(saved)return res.json({ready:true,previewUrl:saved.url});
+      const {data:pendingJobs,error:jobsError}=await supabaseAdmin.from("async_jobs").select("id,status,execution_policy,payload").eq("job_type","website_audit").contains("payload",{prospectId,explicitPreviewInstruction:true}).in("status",["queued","processing"]).order("created_at",{ascending:false}).limit(10);
+      if(jobsError)throw jobsError;
+      const existing=(pendingJobs||[]).find((job:any)=>job.payload?.requestedBy===req.user.id);
+      if(existing)return res.json({ready:false,jobId:existing.id,status:existing.status,executionPolicy:existing.execution_policy||"online_only"});
+      let url="";
+      try{const raw=String(p.domain||"").trim();if(raw){const parsed=new URL(/^https?:\/\//i.test(raw)?raw:"https://"+raw);if(["http:","https:"].includes(parsed.protocol)&&!parsed.username&&!parsed.password)url=parsed.toString();}}catch{/* Missing or invalid domains produce a generic industry preview. */}
+      const instructionId=randomUUID();
+      const {job}=await createAsyncJob(supabaseAdmin,{jobType:"website_audit",userId:req.user.id,priority:15,maxAttempts:3,idempotencyKey:"explicit-prospect-preview:"+prospectId+":"+instructionId,payload:{prospectId,url,businessName:String(p.name||"").slice(0,160),industry:String(p.industry||"").slice(0,120),websiteStatus:p.website_status||null,outreachAssetKind:"design",explicitPreviewInstruction:true,requestedBy:req.user.id,instructionId}});
+      return res.status(202).json({ready:false,jobId:job.id,status:job.status,executionPolicy:job.execution_policy||"online_only"});
+    }catch(error){structuredLog("warn","prospect_preview_instruction_failed",{prospectId});return res.status(503).json({error:"Preview could not be queued. Refresh and try again."});}
+  });
   app.get("/api/admin/sales-automation/local-worker",authenticate,async(req:any,res)=>{
     res.setHeader("Cache-Control","private, no-store");
     try{

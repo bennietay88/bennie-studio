@@ -5,8 +5,9 @@ import { MAX_MANUAL_BULK_INTRO, prepareManualBulkIntro } from "../src/lib/manual
 
 const CONTACT = {
   id: "p1", name: "Example Carpentry", contact_email: "info@example.com",
+  design_preview_url: "https://app.bennietay.com/p/s_12345678901234567890",
   outreach_status: "not_started", status: "qualified",
-  website_status: "weak", design_preview_url: "https://app.bennietay.com/preview/prospect/example_12345678", website_verified_at: new Date(Date.now()-86400000).toISOString(), website_evidence_source_url: "https://example.com/contact", website_verification_method: "Manual browser review", website_finding: "The contact page has no visible quote button", website_verified_by: "admin", website_evidence_confidence: "high",
+  website_status: "weak", website_verified_at: new Date(Date.now()-86400000).toISOString(), website_evidence_source_url: "https://example.com/contact", website_verification_method: "Manual browser review", website_finding: "The contact page has no visible quote button", website_verified_by: "admin", website_evidence_confidence: "high",
   marketing_consent: true, consent_email: "info@example.com",
   consent_timestamp: "2026-08-25T10:00:00Z", consent_source: "Recipient requested information via website signup",
   contact_jurisdiction: "US", contact_recipient_type: "business", contact_lawful_basis: "consent",
@@ -24,7 +25,7 @@ test("manual bulk introductions show up to 25 personalized opening emails", () =
 
 test("saved intro template overrides are rendered for every individual prospect", () => {
   const preview = prepareManualBulkIntro({ ...CONTACT, contact_first_name: "Jamie", website_verified_at:null, design_preview_url:"https://previews.example.com/carpentry" }, [], {
-    intro: { subject: "Hello {{business_name}}", body: "Hi {{first_name}},\n\n{{specific_observation}}\n\nPreview: {{asset_url}}\n\nHere is our portfolio: {{portfolio_url}}\n\nBennie" },
+    intro: { subject: "Hello {{business_name}}", body: "Hi {{first_name}},\n\n{{specific_observation}}\n\nHere is our portfolio: {{portfolio_url}}\n\nBennie" },
   });
   assert.equal(preview.kind, "ready");
   assert.equal(preview.subject, "Hello Example Carpentry");
@@ -156,8 +157,8 @@ test("bulk and server introduction render identical Set A, Set B and neutral dra
   const {PREVIEW_LED_TEMPLATES} = await import("../src/lib/previewLedOutreach.ts");
   const overrides = {...PREVIEW_LED_TEMPLATES, intro:{subject:"Custom neutral",body:PREVIEW_LED_TEMPLATES.intro.body}};
   for (const [prospect,key,subject] of [
-    [CONTACT,"preview_existing_intro","A website preview for Example Carpentry"],
-    [{...CONTACT,website_status:"no_website",website_finding:"No independent website found after research",website_evidence_source_url:"https://www.facebook.com/example"},"preview_no_site_intro","A website preview for Example Carpentry"],
+    [CONTACT,"preview_existing_intro","Quick question about Example Carpentry's homepage"],
+    [{...CONTACT,website_status:"no_website",website_finding:"No independent website found after research",website_evidence_source_url:"https://www.facebook.com/example"},"preview_no_site_intro","Finding Example Carpentry online"],
     [{...CONTACT,name:"Hortlands Ltd",website_status:"unknown",website_verified_at:null},"intro","Custom neutral"],
   ] as const) {
     const bulk=prepareManualBulkIntro(prospect,[],overrides,{draftOnly:true});

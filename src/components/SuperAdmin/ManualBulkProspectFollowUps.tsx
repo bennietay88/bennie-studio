@@ -7,6 +7,7 @@ import { supabase } from "../../lib/supabase";
 import { MAX_MANUAL_BULK_FOLLOW_UP, prepareManualBulkFollowUp } from "../../lib/manualBulkProspectFollowUps";
 import type { ManualBulkFollowUpPreview } from "../../lib/manualBulkProspectFollowUps";
 import type { ProspectEmailOverrides } from "../../lib/prospectOutreachTemplates";
+import { PORTFOLIO_URL, renderProspectEmailTemplate } from "../../lib/prospectOutreachTemplates";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 
@@ -16,6 +17,9 @@ type PreviewRow = ManualBulkFollowUpPreview & {
   error?: string;
   remark?: string;
   code?: string;
+  previewReviewUrl?: string;
+  previewOpened?: boolean;
+  previewFailed?: boolean;
 };
 
 type Props = {
@@ -31,6 +35,9 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
   const [sending, setSending] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [finished, setFinished] = useState(false);
+  const [refreshEpoch,setRefreshEpoch]=useState(0);
+  const [generatingPreviewId,setGeneratingPreviewId]=useState<string|null>(null);
+  const [templateOverrides,setTemplateOverrides]=useState<ProspectEmailOverrides>({});
   const [externalRecords, setExternalRecords] = useState<ExternalEvidenceMap>({});
   const dispatchLock = useRef(false);
 
@@ -55,6 +62,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
         if (!templates.ok) throw new Error("Could not verify current email templates. No messages will be sent.");
         const templatePayload = await templates.json();
         const overrides: ProspectEmailOverrides = templatePayload.overrides || {};
+        setTemplateOverrides(overrides);
         const checked: PreviewRow[] = [];
         const emails = new Set<string>();
         // Small batches avoid overwhelming the engagement endpoint.
@@ -97,13 +105,48 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
     // Capture the selection when the dialog opens. The parent does not change the
     // selection until the operation has fully finished.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open,refreshEpoch]);
 
   const ready = rows.filter((row) => row.delivery === "ready");
   const skipped = rows.filter((row) => row.delivery === "skipped");
   const submitted = rows.filter((row) => row.delivery === "submitted");
   const queuedLocal = rows.filter(row=>row.delivery==="queued-local");
   const failed = rows.filter((row) => row.delivery === "failed");
+
+  const generatePreviewForReview=async(row:PreviewRow)=>{
+    if(generatingPreviewId)return;
+    setGeneratingPreviewId(row.prospectId);
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw new Error("Admin session expired. Sign in and try again.");
+      const headers={Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"};
+      const response=await fetch(`/api/admin/prospects/${encodeURIComponent(row.prospectId)}/preview/generate`,{method:"POST",headers,body:"{}",cache:"no-store"});
+      let result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||"Preview could not be requested.");
+      let previewUrl=String(result.previewUrl||"");
+      if(!previewUrl&&result.jobId){
+        for(let attempt=0;attempt<80;attempt++){
+          await new Promise(resolve=>window.setTimeout(resolve,3000));
+          const statusResponse=await fetch(`/api/jobs/${encodeURIComponent(result.jobId)}`,{headers:{Authorization:headers.Authorization},cache:"no-store"});
+          result=await statusResponse.json().catch(()=>({}));
+          if(!statusResponse.ok)throw new Error(result.error||"Preview progress could not be checked.");
+          if(result.status==="failed")throw new Error("Preview generation failed. Check the local preview worker and try again.");
+          if(result.status==="completed"){previewUrl=String(result.result?.previewUrl||"");break;}
+        }
+      }
+      if(!previewUrl)throw new Error("Preview is still processing. Refresh this list after the worker finishes.");
+      setRows(current=>current.map(item=>item.prospectId===row.prospectId?({...item,previewReviewUrl:previewUrl,previewOpened:false,reason:"Preview is ready. Open and inspect it, then refresh the drafts."}):item));
+      toast.success("Preview is ready to inspect. No email has been sent.");
+    }catch(error:any){setRows(current=>current.map(item=>item.prospectId===row.prospectId?({...item,previewFailed:true,error:error?.message||"Preview could not be prepared."}):item));toast.error(error?.message||"Preview could not be prepared.");}
+    finally{setGeneratingPreviewId(null);}
+  };
+  const usePortfolioFallback=(row:PreviewRow)=>{
+    const templateId="day3_portfolio_existing" as const;
+    const draft=renderProspectEmailTemplate(templateId,{first_name:"there",business_name:row.name,portfolio_url:PORTFOLIO_URL},templateOverrides);
+    setRows(current=>current.map(item=>item.prospectId===row.prospectId?({...item,kind:"ready",stage:row.stage||1,templateId,subject:draft.subject,bodyText:draft.body_text,delivery:"ready",reason:undefined,error:undefined,previewFailed:false}):item));
+  };
+  const previewsNeedingReview=rows.filter(row=>row.previewReviewUrl);
+  const allPreviewsOpened=previewsNeedingReview.length>0&&previewsNeedingReview.every(row=>row.previewOpened);
 
   const sendSelected = async () => {
     if (sending || finished || loading || !ready.length || loadError) return;
@@ -174,6 +217,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
                 {!!submitted.length && <span className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">{submitted.length} submitted</span>}
                 {!!failed.length && <span className="rounded-lg bg-rose-50 px-3 py-2 text-rose-800">{failed.length} failed / needs review</span>}
               </div>
+              {!!previewsNeedingReview.length&&<div className="flex flex-wrap items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900"><span>Open each generated preview and check it before using the link.</span><Button size="sm" disabled={!allPreviewsOpened||loading||sending} onClick={()=>{setRows([]);setFinished(false);setRefreshEpoch(value=>value+1);}}>I checked the previews — refresh drafts</Button></div>}
               <div className="space-y-3">
                 {[...rows.filter(row => row.delivery !== "skipped"), ...rows.filter(row => row.delivery === "skipped")].map((row, index) => (
                   <div key={row.prospectId} className={"rounded-xl border p-4 " + (row.delivery === "skipped" ? "border-slate-200 bg-slate-50" : row.delivery === "failed" ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-white")}>
@@ -194,7 +238,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
                           <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-6 text-slate-700">{row.bodyText}</pre>
                         </div>
                       </details>
-                    ) : <p className="mt-2 text-xs leading-5 text-slate-600">Remarks: {row.reason}</p>}
+                    ) : <div className="mt-2 space-y-2 text-xs leading-5 text-slate-600"><p>Remarks: {row.reason}</p>{row.previewReviewUrl?<a href={row.previewReviewUrl} target="_blank" rel="noreferrer" onClick={()=>setRows(current=>current.map(item=>item.prospectId===row.prospectId?({...item,previewOpened:true}):item))} className="inline-flex rounded-lg border bg-white px-3 py-2 font-semibold text-indigo-700">Open and inspect preview</a>:row.reason?.includes("Website preview is not ready")&&<div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={Boolean(generatingPreviewId)} onClick={()=>void generatePreviewForReview(row)}>{generatingPreviewId===row.prospectId?<><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin"/>Preparing preview…</>:"Generate and inspect preview"}</Button>{row.previewFailed&&row.stage===1&&<Button size="sm" variant="outline" onClick={()=>usePortfolioFallback(row)}>Use portfolio instead</Button>}</div>}</div>}
                     {row.error && <p className="mt-2 text-xs font-medium text-rose-800">Remarks: {row.error}{row.delivery==="failed"?" Do not resend until the provider delivery is checked.":""}</p>}
                   </div>
                 ))}

@@ -79,7 +79,7 @@ const LEGACY_TEMPLATE_DEFINITIONS: readonly TemplateDefinition[] = [
     },
   },
   { id:"preview_review_first_report",stage:"Day 2",label:"Review-first · share report",description:"Requires a saved, completed prospect-specific review.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_report },
-  { id:"preview_review_first_design",stage:"Day 5",label:"Review-first · share design",description:"Requires a current, saved, seven-day prospect preview.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_design },
+  { id:"preview_review_first_design",stage:"Day 5",label:"Review-first · share design",description:"Requires a current, saved prospect preview.",requiredTokens:["asset_url"],defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_design },
   { id:"preview_review_first_offer",stage:"Day 7",label:"Review-first · managed website offer",description:"After the review and design stages have been sent.",defaultTemplate:REVIEW_FIRST_STAGE_TEMPLATES.preview_review_first_offer },
   { id: "preview_existing_intro", stage: "Day 1", label: "Set A · existing website · introduction", description: "Shares a preview and any specific, supported improvement available.", requiredTokens: [], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_existing_intro },
   { id: "preview_no_site_intro", stage: "Day 1", label: "Set B · no website · introduction", description: "Shares a preview and any specific, clearly framed improvement available.", requiredTokens: [], defaultTemplate: SEGMENTED_PROSPECT_EMAIL_TEMPLATES.preview_no_site_intro },

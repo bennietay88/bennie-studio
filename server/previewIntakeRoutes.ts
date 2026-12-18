@@ -1,7 +1,7 @@
 import type { Express, RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import crypto from "crypto";
-import { SALES_PREVIEW_TTL_MS, salesPreviewActive, salesPreviewExpiresAt } from "../src/lib/prospectPreviewLifetime.js";
+import { SALES_PREVIEW_TTL_MS, SALES_PREVIEW_UNVIEWED_TTL_MS, salesPreviewActive, salesPreviewExpiresAt } from "../src/lib/prospectPreviewLifetime.js";
 import { z } from "zod";
 import { canManageSalesOperations } from "../server/salesOperations.js";
 import type { createWebsiteAuditService } from "./websiteAuditService.js";
@@ -398,7 +398,8 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
         const keepToken = /^s_[A-Za-z0-9_-]{20}$/.test(existingShareToken) && salesPreviewActive(raw);
         const shareToken = keepToken ? existingShareToken : `s_${crypto.randomBytes(15).toString("base64url")}`;
         const issuedAt = keepToken ? String(raw.previewShareIssuedAt || raw.previewPublishedAt) : new Date().toISOString();
-        const expiresAt = new Date(keepToken ? salesPreviewExpiresAt(raw) : Date.parse(issuedAt) + SALES_PREVIEW_TTL_MS).toISOString();
+        const viewed=keepToken&&Boolean(raw.previewShareViewedAt);
+        const expiresAt = new Date(keepToken ? salesPreviewExpiresAt(raw) : Date.parse(issuedAt) + (viewed?SALES_PREVIEW_TTL_MS:SALES_PREVIEW_UNVIEWED_TTL_MS)).toISOString();
         const shareUrl = `${publicAppUrl()}/p/${encodeURIComponent(shareToken)}`;
         const { error: leadUpdateError } = await supabaseAdmin.from("leads").update({
           business_id: businessId,
@@ -407,6 +408,7 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
             previewShareToken: shareToken,
             previewShareIssuedAt: issuedAt,
             previewShareExpiresAt: expiresAt,
+            previewShareViewedAt: keepToken ? raw.previewShareViewedAt || null : null,
             previewShareRevokedAt: null,
             salesPreviewSummary: body.summary,
             previewBusinessId: businessId,

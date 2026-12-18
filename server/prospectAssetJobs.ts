@@ -3,8 +3,8 @@ import crypto from "node:crypto";
 import { auditReportPath, createAuditShareCode } from "./auditShareLinks.js";
 import { createAsyncJob, type AsyncJobRecord } from "./jobQueue.js";
 import { verifiedStageAsset, salesRecordId } from "./salesOperations.js";
-import { REVIEW_FIRST_POLICY } from "../src/lib/previewLedOutreach.js";
-import { salesPreviewActive, SALES_PREVIEW_TTL_MS } from "../src/lib/prospectPreviewLifetime.js";
+import { PREVIEW_LED_POLICY, REVIEW_FIRST_POLICY } from "../src/lib/previewLedOutreach.js";
+import { salesPreviewActive, SALES_PREVIEW_TTL_MS, SALES_PREVIEW_UNVIEWED_TTL_MS } from "../src/lib/prospectPreviewLifetime.js";
 import { buildPagesFromBlueprint, getBlueprintTheme, getBlueprintSeo, inferBlueprintNiche, type BlueprintBusinessInput } from "../src/constants/pageBlueprints.js";
 import type { Website } from "../src/types.js";
 import type { PublicPreviewProfile } from "./publicPreview.js";
@@ -120,8 +120,9 @@ export function buildCreditFreeProspectConcept(p:any,profile:PublicPreviewProfil
 export async function generateProspectDesign(db:SupabaseClient,job:AsyncJobRecord,appUrl:string,loadProfile:(input:{websiteUrl:string;businessName?:string|null;location?:string|null})=>Promise<PublicPreviewProfile>){
   const prospectId=String(job.payload.prospectId||"");
   const {data:p}=checked(await db.from("prospects").select("*").eq("id",prospectId).maybeSingle());
-  const {data:message}=checked(await db.from("sales_messages").select("id,prospect_id,status,scheduled_at,provider_payload").eq("id",job.payload.salesMessageId).maybeSingle());
-  if(!eligible(p)||!message||message.prospect_id!==prospectId||!pending.includes(message.status)||message.provider_payload?.outreachPolicy!==REVIEW_FIRST_POLICY||Number(message.provider_payload?.directStage)!==2)return {success:true,skipped:"campaign_no_longer_eligible",aiCreditsUsed:0};
+  const explicit=job.payload.explicitPreviewInstruction===true&&job.user_id===job.payload.requestedBy&&/^[0-9a-f-]{36}$/i.test(String(job.payload.requestedBy||""))&&/^[0-9a-f-]{36}$/i.test(String(job.payload.instructionId||""));
+  const {data:message}=explicit?{data:null}:checked(await db.from("sales_messages").select("id,prospect_id,status,scheduled_at,provider_payload").eq("id",job.payload.salesMessageId).maybeSingle());
+  if(!eligible(p)||(!explicit&&(!message||message.prospect_id!==prospectId||!pending.includes(message.status)||message.provider_payload?.outreachPolicy!==PREVIEW_LED_POLICY||Number(message.provider_payload?.directStage)!==1)))return {success:true,skipped:"campaign_no_longer_eligible",aiCreditsUsed:0};
   const url=publicUrl(p.domain);
   if(!url||!sameDomain(url,job.payload.url))throw new Error("PROSPECT_SOURCE_CHANGED");
   if(await verifiedStageAsset(db,p,"design"))return {success:true,reused:true,aiCreditsUsed:0};
@@ -145,13 +146,13 @@ export async function generateProspectDesign(db:SupabaseClient,job:AsyncJobRecor
   checked(await db.from("websites").upsert({id:websiteId,business_id:businessId,theme:website.theme,pages:website.pages,seo:website.seo,status:"draft",slug:"prospect-"+id,generation_status:"complete",preview_status:"ready",design_profile:website.theme.designProfile||"modern",design_profile_version:"1",template_version:"1",renderer_version:"1",content_schema_version:"1"},{onConflict:"id",ignoreDuplicates:true}));
   const {data:site}=checked(await db.from("websites").select("id,business_id,status,preview_status").eq("id",websiteId).maybeSingle());
   if(!site||site.business_id!==businessId||site.status!=="draft"||site.preview_status!=="ready")throw new Error("PROSPECT_PREVIEW_SITE_UNAVAILABLE");
-  const {data:current}=checked(await db.from("sales_messages").select("status,prospect_id").eq("id",message.id).maybeSingle());
+  const {data:current}=message?checked(await db.from("sales_messages").select("status,prospect_id").eq("id",message.id).maybeSingle()):{data:null};
   const {data:latest}=checked(await db.from("prospects").select("id,outreach_status,outreach_exhausted_at,deleted_at,converted_business_id").eq("id",prospectId).maybeSingle());
-  if(!eligible(latest)||!current||!pending.includes(current.status)||current.prospect_id!==prospectId)return {success:true,skipped:"campaign_no_longer_eligible",aiCreditsUsed:0};
+  if(!eligible(latest)||(message&&(!current||!pending.includes(current.status)||current.prospect_id!==prospectId)))return {success:true,skipped:"campaign_no_longer_eligible",aiCreditsUsed:0};
   const raw=existing?.raw_fields||{};
   const issued=raw.previewShareIssuedAt||new Date().toISOString();
   const token=raw.previewShareToken||"s_"+crypto.randomBytes(15).toString("base64url");
-  const expiresAt=new Date(Date.parse(issued)+SALES_PREVIEW_TTL_MS).toISOString();
+  const expiresAt=new Date(Date.parse(issued)+(raw.previewShareViewedAt?SALES_PREVIEW_TTL_MS:SALES_PREVIEW_UNVIEWED_TTL_MS)).toISOString();
   const shareUrl=appUrl+"/p/"+token;
   const fields={prospectId,businessName:name,industry,previewProfile:{businessName:name,sourceUrl:profile.sourceUrl},internalSalesPreview:true,previewGenerationMethod:"deterministic",previewAiCostUsd:0,previewShareToken:token,previewShareIssuedAt:issued,previewShareExpiresAt:expiresAt,previewPublishedAt:issued,previewBusinessId:businessId,previewWebsiteId:websiteId,shareablePreviewUrl:shareUrl,
     salesPreviewSummary:{headline:trim(profile.heroHeadline||name,220),opportunitySummary:"A private illustrative redesign based on publicly accessible business information. Content and imagery require approval before launch.",proposedStructure:website.pages.map(page=>trim(page.title,120)).slice(0,5),proofSignals:[],primaryConversionPath:"Make it easier to understand services and enquire",recommendedProduct:{slug:"managed-website",label:"Managed Website",reason:"Review the scope and ongoing service before committing.",salesMotion:"self_serve"}}};

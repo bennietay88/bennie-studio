@@ -49,7 +49,7 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
         // or invalid expiry must never fall through to the legacy path.
         if (raw.previewShareRevokedAt) return res.status(404).json({ error: "Preview not found." });
         if (!salesPreviewActive(raw)) {
-          return res.status(410).json({ error: "This seven-day website preview has expired.", code: "PREVIEW_EXPIRED" });
+          return res.status(410).json({ error: "This website preview link has expired.", code: "PREVIEW_EXPIRED" });
         }
         const { data: business, error: businessError } = await supabaseAdmin.from("businesses")
           .select("id,owner_id").eq("id", lead.business_id).maybeSingle();
@@ -95,6 +95,29 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
       }
     },
   );
+  // Mark a real, visible page open. Until this signal arrives the link remains
+  // subject to the three-day unopened-link deadline.
+  app.post("/api/public/prospect-preview/:previewId/viewed",
+    rateLimit({ windowMs: 60 * 60 * 1000, max: 30, keyPrefix: "prospect-preview-viewed" }),
+    async (req: any, res: any) => {
+      res.setHeader?.("Cache-Control", "private, no-store");
+      const token=String(req.params.previewId||"").trim();
+      if(!/^s_[A-Za-z0-9_-]{20}$/.test(token))return res.status(404).json({error:"Preview not found."});
+      try{
+        const {data:lead,error}=await supabaseAdmin.from("leads").select("id,raw_fields,source").eq("source","sales_preview").contains("raw_fields",{previewShareToken:token}).maybeSingle();
+        if(error)throw error;
+        const raw=lead?.raw_fields&&typeof lead.raw_fields==="object"?lead.raw_fields:{};
+        if(!lead||raw.previewShareToken!==token||!salesPreviewActive(raw))return res.status(410).json({error:"This three-day website preview link has expired.",code:"PREVIEW_EXPIRED"});
+        const issued=Date.parse(String(raw.previewShareIssuedAt||raw.previewPublishedAt||""));
+        const viewedAt=Number.isFinite(Date.parse(String(raw.previewShareViewedAt||"")))?raw.previewShareViewedAt:new Date().toISOString();
+        const priorExpiry=Date.parse(String(raw.previewShareExpiresAt||""));
+        const expiresAt=new Date(raw.previewShareViewedAt&&Number.isFinite(priorExpiry)?Math.min(issued+7*86_400_000,priorExpiry):issued+7*86_400_000).toISOString();
+        const next={...raw,previewShareViewedAt:viewedAt,previewShareExpiresAt:expiresAt};
+        const {error:updateError}=await supabaseAdmin.from("leads").update({raw_fields:next}).eq("id",lead.id).contains("raw_fields",{previewShareToken:token});
+        if(updateError)throw updateError;
+        return res.json({success:true,expiresAt});
+      }catch{return res.status(503).json({error:"Preview view could not be recorded."});}
+    });
   // Request only: never issue a new token or send an email on a public request.
   app.post("/api/public/prospect-preview/:previewId/renewal-request",
     rateLimit({ windowMs: 60 * 60 * 1000, max: 8, keyPrefix: "prospect-preview-renewal" }),

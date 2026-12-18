@@ -100,6 +100,10 @@ const isRecipientReviewUrl = (value?: string | null) => {
 const LOCAL_OUTREACH_WORKSPACE = import.meta.env.VITE_LOCAL_OUTREACH_WORKSPACE === "true";
 export function ProspectExplorer() {
   const [prospects, setProspects] = useState<any[]>([]);
+  const [preparingPreviewId,setPreparingPreviewId]=useState<string|null>(null);
+  const [previewForReview,setPreviewForReview]=useState<{prospect:any;url:string;opened:boolean}|null>(null);
+  const [previewFallback,setPreviewFallback]=useState<{prospect:any;stage:1|2|3;websiteStatus:boolean|"unknown";overrides:ProspectEmailOverrides}|null>(null);
+  const reviewedPreviewUrlRef=useRef("");
   const [loading, setLoading] = useState(true);
   const prospectFetchRequest = useRef(0);
   const [prospectTotal, setProspectTotal] = useState(0);
@@ -597,6 +601,32 @@ export function ProspectExplorer() {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload?.error || "Operation failed");
     return payload;
+  };
+
+  const ensureProspectPreview = async (prospect:any):Promise<string> => {
+    if(preparingPreviewId)throw new Error("A preview is already being prepared. Please wait for it to finish.");
+    setPreparingPreviewId(String(prospect.id));
+    try{
+      const queued=await adminProspectRequest(`/api/admin/prospects/${encodeURIComponent(prospect.id)}/preview/generate`,{});
+      if(queued.ready&&queued.previewUrl)return String(queued.previewUrl);
+      if(!queued.jobId)throw new Error("Preview request was not queued.");
+      toast.info(queued.executionPolicy==="local_only"?"Preparing this preview on your local worker…":"Preparing this preview…");
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw new Error("Your admin session has expired.");
+      for(let attempt=0;attempt<80;attempt++){
+        await new Promise(resolve=>window.setTimeout(resolve,3000));
+        const response=await fetch(`/api/jobs/${encodeURIComponent(queued.jobId)}`,{headers:{Authorization:`Bearer ${session.access_token}`},cache:"no-store"});
+        const job=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(job?.error||"Could not check preview progress.");
+        if(job.status==="failed")throw new Error("Preview could not be generated. Check the local preview worker and try again.");
+        if(job.status==="completed"){
+          const url=String(job.result?.previewUrl||"");
+          if(!url)throw new Error(job.result?.skipped?"This prospect is no longer eligible for a preview.":"Preview completed without a share link.");
+          return url;
+        }
+      }
+      throw new Error("Preview is still processing. Wait a little, refresh the prospect, then prepare the follow-up again.");
+    }finally{setPreparingPreviewId(null);}
   };
 
   const reactivateProspect = async (prospect: any) => {
@@ -1251,6 +1281,7 @@ export function ProspectExplorer() {
       toast.error("Add an email address for this prospect first.");
       return;
     }
+    let previewFallbackCandidate:{prospect:any;stage:1|2|3;websiteStatus:boolean|"unknown";overrides:ProspectEmailOverrides}|null=null;
 
     // Select the next email by delivered history. Do not prepare a fresh audit
     // or recycle the opening email for a prospect already contacted.
@@ -1285,7 +1316,8 @@ export function ProspectExplorer() {
             { url: prospect.preview_url, kind: "audit" as const },
           ];
           const required=requiredFollowUpAssetKind(next.policy,next.stage);
-          const asset = assets.find(({ url, kind }) => {
+          if(required==="design"&&next.stage===1)previewFallbackCandidate={prospect,stage:next.stage,websiteStatus,overrides};
+          let asset = assets.find(({ url, kind }) => {
             if(required&&kind!==required)return false;
             try {
               const parsed = new URL(String(url || ""), window.location.origin);
@@ -1295,11 +1327,20 @@ export function ProspectExplorer() {
                 || (parsed.pathname === "/website-audit" && Boolean(parsed.searchParams.get("report") && parsed.searchParams.get("key")));
             } catch { return false; }
           });
-          if(required&&!asset){toast.info("Prepare the required "+required+" before sending this follow-up.");return;}
-          if(required==="design"&&asset&&LOCAL_OUTREACH_WORKSPACE){toast.info("Review design-linked follow-ups in the hosted workspace until local preview verification is implemented.");return;}
-          if(required==="design"&&asset){const parsed=new URL(String(asset.url),window.location.origin);const check=await fetch("/api/public/prospect-preview/"+encodeURIComponent(parsed.pathname.split("/").pop()||""),{cache:"no-store"});if(!check.ok){toast.info("This preview is unavailable or expired. Generate a new concept first.");return;}}
+          if(required&&!asset){
+            const previewUrl=await ensureProspectPreview(prospect);
+            setPreviewForReview({prospect:{...prospect,design_preview_url:previewUrl},url:previewUrl,opened:false});
+            toast.success("Preview is ready. Open it and check the pages before preparing the email.");
+            return;
+          }
+          if(required==="design"&&asset){
+            const parsed=new URL(String(asset.url),window.location.origin);
+            const check=await fetch("/api/public/prospect-preview/"+encodeURIComponent(parsed.pathname.split("/").pop()||""),{cache:"no-store"});
+            if(!check.ok){const previewUrl=await ensureProspectPreview(prospect);setPreviewForReview({prospect:{...prospect,design_preview_url:previewUrl},url:previewUrl,opened:false});toast.success("A fresh preview is ready to inspect.");return;}
+            if(reviewedPreviewUrlRef.current!==asset.url){setPreviewForReview({prospect:{...prospect,design_preview_url:asset.url},url:asset.url,opened:false});return;}
+          }
           const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding||"").trim() : "";
-          const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind, next.policy) as ProspectEmailTemplateKey;
+          const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind, next.policy) as ProspectEmailTemplateKey;
           const name = String(prospect.name || "your business");
           const firstName = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
           const draft = renderProspectEmailTemplate(templateId, {
@@ -1310,7 +1351,6 @@ export function ProspectExplorer() {
           }, overrides);
           setOutreachProspect(prospect);
           setOutreachReplyToMessageId(null);
-          setOutreachEmailOverrides(overrides);
           setOutreachTemplateId(templateId);
           setOutreachObservation("");
           setOutreachSubject(draft.subject);
@@ -1320,7 +1360,8 @@ export function ProspectExplorer() {
           return;
         }
       } catch (error: any) {
-        toast.error(error?.message || "Could not prepare follow-up safely.");
+        if(previewFallbackCandidate)setPreviewFallback(previewFallbackCandidate);
+        else toast.error(error?.message || "Could not prepare follow-up safely.");
         return;
       }
     }
@@ -1366,6 +1407,16 @@ export function ProspectExplorer() {
       setOutreachBody(bodyLines.join("\n").trim());
     }
     setOutreachRequestId(crypto.randomUUID());
+  };
+
+  const preparePortfolioFallback=()=>{
+    if(!previewFallback)return;
+    const {prospect,stage,overrides}=previewFallback;
+    const templateId:ProspectEmailTemplateKey=stage!==1?"day8_neutral":"day3_portfolio_existing";
+    const name=String(prospect.name||"your business");
+    const draft=renderProspectEmailTemplate(templateId,{first_name:safeContactGreeting(prospect.contact_first_name||prospect.contact_name,name),business_name:name,industry:prospect.industry,portfolio_url:PORTFOLIO_URL,asset_url:""},overrides);
+    setOutreachProspect(prospect);setOutreachReplyToMessageId(null);setOutreachTemplateId(templateId);setOutreachObservation("");setOutreachSubject(draft.subject);setOutreachBody(draft.body_text);setOutreachDraftTouched(true);setOutreachRequestId(crypto.randomUUID());setPreviewFallback(null);
+    toast.info("Portfolio-only follow-up prepared. No prospect preview link is included.");
   };
 
   const closeOutreachComposer = () => {
@@ -2370,6 +2421,36 @@ export function ProspectExplorer() {
                   : "Import prospects"}
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(previewForReview)} onOpenChange={(open)=>{if(!open)setPreviewForReview(null);}}>
+        <DialogContent className="max-w-lg rounded-3xl">
+          <DialogHeader>
+            <DialogTitle>Check the website preview</DialogTitle>
+            <DialogDescription>Open the preview and confirm it loads and looks suitable before the link is added to the follow-up draft. The email will not send until you review and send it separately.</DialogDescription>
+          </DialogHeader>
+          {previewForReview&&<div className="space-y-4">
+            <p className="text-sm font-semibold">{previewForReview.prospect.name}</p>
+            <a href={previewForReview.url} target="_blank" rel="noreferrer" onClick={()=>setPreviewForReview(current=>current?({...current,opened:true}):current)} className="inline-flex rounded-lg border px-4 py-2 text-sm font-semibold text-indigo-700">Open website preview</a>
+          </div>}
+          <DialogFooter>
+            <Button variant="outline" onClick={()=>setPreviewForReview(null)}>Cancel</Button>
+            <Button disabled={!previewForReview?.opened||Boolean(preparingPreviewId)} onClick={()=>{const reviewed=previewForReview;if(reviewed)reviewedPreviewUrlRef.current=reviewed.url;setPreviewForReview(null);if(reviewed)void openOutreachComposer(reviewed.prospect);}} className="bg-indigo-600 text-white hover:bg-indigo-700">I checked it — prepare follow-up</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(previewFallback)} onOpenChange={(open)=>{if(!open)setPreviewFallback(null);}}>
+        <DialogContent className="max-w-lg rounded-3xl">
+          <DialogHeader>
+            <DialogTitle>Preview unavailable</DialogTitle>
+            <DialogDescription>The prospect-specific preview could not be prepared. You can retry, or prepare a short portfolio follow-up without a preview link.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-wrap">
+            <Button variant="outline" onClick={()=>{const item=previewFallback;setPreviewFallback(null);if(item)void openOutreachComposer(item.prospect);}}>Retry preview</Button>
+            <Button onClick={preparePortfolioFallback} className="bg-indigo-600 text-white hover:bg-indigo-700">Use portfolio instead</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

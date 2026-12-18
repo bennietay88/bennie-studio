@@ -7,7 +7,7 @@ export const REVIEW_FIRST_STAGE_TEMPLATES: Record<ReviewFirstTemplateKey, Prospe
   },
   "preview_review_first_design": {
     "subject": "Here's what {{business_name}}'s website could look like",
-    "body": "Hi {{first_name}},\n\nRather than just explaining the recommendations in my earlier review, I've put together a clickable website concept for {{business_name}}.\n\n{{asset_url}}\n\nIt's a design preview, so everything can still be tailored to your preferences. The link is valid for seven days from publication. After that, you can request a fresh link or a new preview.\n\nWould you be interested in having something like this built and managed for your business?\n\nBennie\nBennie Studio\n\nIf this isn't relevant, just let me know and I won't follow up."
+    "body": "Hi {{first_name}},\n\nRather than just explaining the recommendations in my earlier review, I've put together a clickable website concept for {{business_name}}.\n\n{{asset_url}}\n\nIt's a design preview, so everything can still be tailored to your preferences. If you don't open the link within three days, ask me for a fresh one.\n\nWould you be interested in having something like this built and managed for your business?\n\nBennie\nBennie Studio\n\nIf this isn't relevant, just let me know and I won't follow up."
   },
   "preview_review_first_offer": {
     "subject": "Getting your website live",

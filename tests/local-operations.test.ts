@@ -4,10 +4,10 @@ import {readFileSync} from "node:fs";
 import {isInternalLocalJob} from "../server/localOperationsWorker.js";
 import {localWorkspaceApiAllowed} from "../server/localWorkspaceBoundary.js";
 const read=(p:string)=>readFileSync(p,"utf8");
-const internal={job_type:"website_audit" as const,execution_policy:"local_only" as const,business_id:null,payload:{prospectId:"12345678-1234-4234-8234-123456789abc",url:"https://example.com"}};
-test("local worker excludes every customer request, tenant job and hosted job",()=>{
+const internal={job_type:"website_audit" as const,execution_policy:"local_only" as const,business_id:null,payload:{prospectId:"12345678-1234-4234-8234-123456789abc",url:"https://example.com",outreachAssetKind:"design",explicitPreviewInstruction:true,requestedBy:"22345678-1234-4234-8234-123456789abc",instructionId:"32345678-1234-4234-8234-123456789abc"}};
+test("local worker accepts only explicitly requested prospect previews",()=>{
  assert.equal(isInternalLocalJob(internal),true);
- for(const patch of [{payload:{...internal.payload,leadId:"customer"}},{payload:{...internal.payload,leadEmail:"customer@example.com"}},{business_id:"tenant"},{execution_policy:"online_only" as const},{job_type:"seo_audit" as const},{payload:{prospectId:"invalid"}}])assert.equal(isInternalLocalJob({...internal,...patch}),false);
+ for(const patch of [{payload:{...internal.payload,leadId:"customer"}},{payload:{...internal.payload,leadEmail:"customer@example.com"}},{payload:{...internal.payload,explicitPreviewInstruction:false}},{payload:{...internal.payload,outreachAssetKind:"audit"}},{business_id:"tenant"},{execution_policy:"online_only" as const},{job_type:"seo_audit" as const},{payload:{prospectId:"invalid"}}])assert.equal(isInternalLocalJob({...internal,...patch}),false);
 });
 test("job routing preserves hosted default and guards claims and leases",()=>{
  const sql=read("supabase/migrations/20261215100000_local_operations_routing.sql");
@@ -33,4 +33,7 @@ test("local operations controls remain loopback only and do not expose public we
  assert.doesNotMatch(worker,/\.emails\.send\(|sendConfiguredEmail\(/);
  assert.match(worker,/freemem\(\)\/totalmem\(\)<0.12/);
  assert.match(worker,/configure_local_internal_jobs/);
+ assert.match(worker,/local_preview_routing_ready/);
+ assert.match(worker,/explicitPreviewInstruction:true/);
+ assert.doesNotMatch(worker,/queueProspectAssets|archiveDueNoReplyProspects|customerPrecompute/);
 });

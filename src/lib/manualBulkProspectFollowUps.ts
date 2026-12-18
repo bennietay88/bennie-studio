@@ -97,9 +97,9 @@ export function prepareManualBulkFollowUp(
     : status === "no_website" ? false : ["weak", "average", "strong"].includes(status) ? true : "unknown" as const;
   const required=requiredFollowUpAssetKind(next.policy,next.stage);
   const asset = safeProspectFollowUpAsset(prospect,required);
-  if(required&&!asset)return skip(required==="design"
-    ? "Website preview is not ready yet. The follow-up draft will be available when automatic preview generation finishes."
-    : "Prepare the required "+required+" before sending this stage.");
+  if(required&&!asset)return {...skip(required==="design"
+    ? "Website preview is not ready yet. Request a preview or use the portfolio fallback."
+    : "Prepare the required "+required+" before sending this stage."),stage:next.stage};
   const observation = hasWebsiteProof(prospect,now) ? String(prospect.website_finding||"").trim() : "";
   const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind, next.policy) as ProspectEmailTemplateKey;
   const contact = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);

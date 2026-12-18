@@ -1,7 +1,6 @@
 import {LOCAL_AUTO_VERSION,autoFollowUpCopy,autoCopyHash} from "./localCampaignPolicy.js";
 import {EVIDENCE_PACK_VERSION} from "../src/lib/evidenceReplyTemplates.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createAsyncJob } from "./jobQueue.js";
 import { createHash } from "node:crypto";
 import { resolveManualRecipientEvidence, type ManualRecipientEvidence } from "../src/lib/manualRecipientEvidence.js";
 import { z } from "zod";
@@ -1033,37 +1032,6 @@ export async function sendDirectProspectOutreach(
         }, updated_at: now,
       }, { onConflict: "idempotency_key", ignoreDuplicates: true });
       if (error) throw error;
-    }
-    if (policy === PREVIEW_LED_POLICY && requiredFollowUpAssetKind(policy, 1) === "design") {
-      try {
-        const savedDesign = await verifiedStageAsset(db, contact, "design", new Date(now).getTime());
-        if (!savedDesign) {
-          let url = "";
-          try {
-            const rawDomain = String(contact.domain || "").trim();
-            const source = new URL(/^https?:\/\//i.test(rawDomain) ? rawDomain : rawDomain ? "https://" + rawDomain : "");
-            if (["http:", "https:"].includes(source.protocol) && !source.username && !source.password) url = source.toString();
-          } catch { /* No public website: generate a generic company and industry concept. */ }
-          const salesMessageId = salesRecordId("direct-prospect-follow-up:" + input.requestId + ":1");
-          await createAsyncJob(db as SupabaseClient, {
-            jobType: "website_audit",
-            priority: 20,
-            maxAttempts: 3,
-            idempotencyKey: "outreach-asset:" + salesMessageId + ":design",
-            payload: {
-              prospectId: contact.id,
-              url,
-              businessName: String(contact.name || "").trim().slice(0, 160),
-              industry: String(contact.industry || "").trim().slice(0, 160),
-              websiteStatus: contact.website_status || null,
-              outreachAssetKind: "design",
-              salesMessageId,
-            },
-          });
-        }
-      } catch (error: any) {
-        console.warn("[ProspectAssets] automatic preview queue deferred", contact.id, error?.message || "unknown");
-      }
     }
     return { scheduledAt: new Date(startMs + offsets[0] * 86_400_000).toISOString(),
       status: automatic?"queued":"draft", stages: gaps.length };

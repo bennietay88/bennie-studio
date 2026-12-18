@@ -74,9 +74,25 @@ export default function ProspectPreviewPage() {
   }, [previewId]);
 
   React.useEffect(()=>{
+    const token=previewId;
+    if(!payload||!/^s_[A-Za-z0-9_-]{20}$/.test(token))return;
+    let cancelled=false,sent=false;
+    const reportView=()=>{
+      if(cancelled||sent||document.visibilityState!=="visible")return;
+      sent=true;
+      fetch(`/api/public/prospect-preview/${encodeURIComponent(token)}/viewed`,{method:"POST",cache:"no-store"})
+        .then(async response=>{const data=await response.json().catch(()=>null);if(response.status===410&&data?.code==="PREVIEW_EXPIRED"){setPayload(null);setExpired(true);setError(data.error||"This three-day preview link has expired.");return;}if(response.ok&&data?.expiresAt)setPayload(current=>current?({...current,preview:{...current.preview,expiresAt:data.expiresAt}}):current);})
+        .catch(()=>{/* A brief tracking outage must not block the preview itself. */});
+    };
+    const timer=window.setTimeout(reportView,1200);
+    document.addEventListener("visibilitychange",reportView);
+    return()=>{cancelled=true;window.clearTimeout(timer);document.removeEventListener("visibilitychange",reportView);};
+  },[payload?.preview.previewId,previewId]);
+
+  React.useEffect(()=>{
     const until=Date.parse(String(payload?.preview.expiresAt||""));
     if(!Number.isFinite(until))return;
-    const timer=window.setTimeout(()=>{setPayload(null);setExpired(true);setError("This seven-day website preview has expired.");},Math.max(0,until-Date.now()));
+    const timer=window.setTimeout(()=>{setPayload(null);setExpired(true);setError("This website preview link has expired.");},Math.max(0,until-Date.now()));
     return ()=>window.clearTimeout(timer);
   },[payload?.preview.expiresAt]);
   const requestRenewal=async(event:React.FormEvent)=>{

@@ -196,15 +196,17 @@ export async function claimAsyncJob(
   jobId?: string,
   workerId = `worker-${Date.now()}`,
   executionPolicy: "online_only" | "local_only" = "online_only",
+  payloadContains?: Record<string, unknown>,
 ) {
   let candidate: AsyncJobRecord | null = null;
   const now = new Date().toISOString();
 
   if (jobId) {
     candidate = await getAsyncJob(supabaseAdmin, jobId);
-    if (!candidate || candidate.status !== "queued" || (candidate.execution_policy || "online_only") !== executionPolicy) return null;
+    if (!candidate || candidate.status !== "queued" || (candidate.execution_policy || "online_only") !== executionPolicy
+      || (payloadContains && Object.entries(payloadContains).some(([key,value])=>candidate!.payload?.[key]!==value))) return null;
   } else {
-    const { data, error } = await supabaseAdmin
+    let query = supabaseAdmin
       .from("async_jobs")
       .select("*")
       .eq("status", "queued")
@@ -212,8 +214,9 @@ export async function claimAsyncJob(
       .lte("run_after", now)
       .order("priority", { ascending: true })
       .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .limit(1);
+    if(payloadContains)query=query.contains("payload",payloadContains);
+    const { data, error } = await query.maybeSingle();
     if (error) throw error;
     candidate = data as AsyncJobRecord | null;
   }

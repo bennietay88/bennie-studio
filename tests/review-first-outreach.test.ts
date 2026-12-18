@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { REVIEW_FIRST_POLICY,outreachGaps,outreachOffsets,validReviewFirstOffsets } from "../src/lib/previewLedOutreach.ts";
 import { chooseProspectFollowUp,chooseProspectFollowUpTemplate,requiredFollowUpAssetKind } from "../src/lib/prospectFollowUpComposer.ts";
-import { salesPreviewActive,salesPreviewExpiresAt,SALES_PREVIEW_TTL_MS } from "../src/lib/prospectPreviewLifetime.ts";
+import { salesPreviewActive,salesPreviewExpiresAt,SALES_PREVIEW_TTL_MS,SALES_PREVIEW_UNVIEWED_TTL_MS } from "../src/lib/prospectPreviewLifetime.ts";
 test("new campaigns retain the review first cadence snapshot",()=>{
  assert.deepEqual(outreachGaps(REVIEW_FIRST_POLICY),[2,3,2]);
  assert.deepEqual(outreachOffsets(REVIEW_FIRST_POLICY,[1,4,8]),[1,4,8]);
@@ -18,12 +18,14 @@ test("new campaigns retain the review first cadence snapshot",()=>{
  assert.equal(requiredFollowUpAssetKind(REVIEW_FIRST_POLICY,1),"audit");
  assert.equal(requiredFollowUpAssetKind(REVIEW_FIRST_POLICY,2),"design");
 });
-test("seven day lifetime caps legacy 90 day expiry and fails closed",()=>{
+test("unopened preview links expire after three days and opened links cap at seven days",()=>{
  const start=Date.parse("2026-12-01T00:00:00Z");
  const raw={previewPublishedAt:new Date(start).toISOString(),previewShareExpiresAt:new Date(start+90*86400000).toISOString()};
- assert.equal(salesPreviewExpiresAt(raw),start+SALES_PREVIEW_TTL_MS);
- assert.equal(salesPreviewActive(raw,start+SALES_PREVIEW_TTL_MS-1),true);
- assert.equal(salesPreviewActive(raw,start+SALES_PREVIEW_TTL_MS),false);
+ assert.equal(salesPreviewExpiresAt(raw),start+SALES_PREVIEW_UNVIEWED_TTL_MS);
+ assert.equal(salesPreviewActive(raw,start+SALES_PREVIEW_UNVIEWED_TTL_MS-1),true);
+ assert.equal(salesPreviewActive(raw,start+SALES_PREVIEW_UNVIEWED_TTL_MS),false);
+ const viewed={...raw,previewShareViewedAt:new Date(start+86400000).toISOString()};
+ assert.equal(salesPreviewExpiresAt(viewed),start+SALES_PREVIEW_TTL_MS);
  assert.equal(salesPreviewActive({}),false);
  assert.equal(salesPreviewActive({...raw,previewShareRevokedAt:"revoked"},start),false);
 });
