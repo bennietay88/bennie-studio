@@ -97,7 +97,7 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
   }catch{lastError="LOCAL_QUEUE_UNAVAILABLE";}finally{const cpu=process.cpuUsage(cycleCpu);localCpuMs+=Math.round((cpu.user+cpu.system)/1000);cycling=false;sleep();}
  }
  return {
-  start(){closed=false;loadPreference();void db.rpc("configure_local_internal_jobs",{p_enabled:enabled}).then(({error})=>{if(error){lastError="LOCAL_ROUTING_MIGRATION_REQUIRED";enabled=false;persistPreference();}sleep();}).catch(()=>{lastError="LOCAL_ROUTING_UNAVAILABLE";enabled=false;persistPreference();sleep();});urgentTimer=setTimeout(()=>void customerPrecompute(),1000);},close(){closed=true;enabled=false;if(timer)clearTimeout(timer);if(urgentTimer)clearTimeout(urgentTimer);},
+  start(){closed=false;loadPreference();void (async()=>{try{const {error}=await db.rpc("configure_local_internal_jobs",{p_enabled:enabled});if(error)throw Error("LOCAL_ROUTING_MIGRATION_REQUIRED");}catch(error){lastError=error instanceof Error&&error.message==="LOCAL_ROUTING_MIGRATION_REQUIRED"?"LOCAL_ROUTING_MIGRATION_REQUIRED":"LOCAL_ROUTING_UNAVAILABLE";enabled=false;persistPreference();}sleep();})();urgentTimer=setTimeout(()=>void customerPrecompute(),1000);},close(){closed=true;enabled=false;if(timer)clearTimeout(timer);if(urgentTimer)clearTimeout(urgentTimer);},
   async configure(input:{action:"enable"|"pause"|"resume"|"return_online";concurrency?:number;pollSeconds?:number}){
    if(input.concurrency!==undefined)concurrency=Math.max(1,Math.min(2,input.concurrency));
    if(input.pollSeconds!==undefined)pollSeconds=Math.max(30,Math.min(300,input.pollSeconds));
