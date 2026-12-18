@@ -31,6 +31,6 @@ test("preview-led follow-ups route by website status and actual asset; legacy st
     assert.equal(safe.subject,"Closing the loop");
     assert.doesNotMatch(safe.body_text,/sketch|\{\{/i);
   }
-  assert.equal(chooseProspectFollowUpTemplate(1,true,null,PREVIEW_LED_POLICY),"day3_design");
+  assert.equal(chooseProspectFollowUpTemplate(1,true,null,PREVIEW_LED_POLICY),"day3_portfolio_existing");
   assert.equal(chooseProspectFollowUpTemplate(1,"unknown","design",PREVIEW_LED_POLICY),"day3_design");
 });
