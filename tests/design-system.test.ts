@@ -56,15 +56,18 @@ test("public brand uses product-led positioning guardrails", async () => {
   ]);
 
   assert.match(homepage, /<ConversionHomepage onCta=\{go\}/);
-  assert.match(conversionHomepage, /Make it easier for customers to <em>enquire\.<\/em>/);
+  assert.match(conversionHomepage, /Your business deserves a website that <em>works for you\.<\/em>/);
   const startup = await import("node:fs/promises").then(fs => fs.readFile(new URL("../index.html", import.meta.url), "utf8"));
   const startupTitle = startup.match(/class="bt-start-title" role="heading" aria-level="1">([^]*?)<\/div>/)?.[1];
   const hydratedTitle = conversionHomepage.match(/<h1 id="c26-title">([^]*?)<\/h1>/)?.[1];
   assert.ok(startupTitle && hydratedTitle, "Both homepage hero titles must exist");
   assert.equal(startupTitle, hydratedTitle, "Startup and hydrated hero headings must agree");
-  assert.match(conversionHomepage, /Homepage primary free preview/);
+  assert.match(conversionHomepage, /Build it yourself/);
+  assert.match(conversionHomepage, /Let us manage it/);
+  assert.match(conversionHomepage, /to="\\/website-builder"/);
+  assert.match(conversionHomepage, /to="\\/signup">Start Building/);
   assert.match(homepage, /managedPrice=\{!pricingLoading && !pricingError/);
-  assert.match(conversionHomepage, /request a quote or book an appointment/);
+  assert.match(conversionHomepage, /Build it yourself with our website builder/);
   assert.match(conversionHomepage, /Book a website consultation/);
   for (const section of ["StudioSignatureStage","StudioSelectedWork","StudioComparisonDemo","StudioProcessTimeline"]) assert.ok(conversionHomepage.includes("<"+section));
   assert.doesNotMatch(conversionHomepage, /ManagedWebsiteVisual|not fabricated client projects/);
