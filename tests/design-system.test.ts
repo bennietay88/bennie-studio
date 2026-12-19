@@ -63,7 +63,8 @@ test("public brand uses product-led positioning guardrails", async () => {
   assert.ok(startupTitle && hydratedTitle, "Both homepage hero titles must exist");
   assert.equal(startupTitle, hydratedTitle, "Startup and hydrated hero headings must agree");
   assert.match(conversionHomepage, /See my free website preview/);
-  assert.match(homepage, /managedPrice=\{!pricingLoading && !pricingError/);
+  assert.match(homepage, /usePublicCommercialPricing/);
+  assert.match(homepage, /getCommercialPrice\(product, market\)/);
   assert.match(conversionHomepage, /Book a website consultation/);
   assert.match(conversionHomepage, /Book a website consultation/);
   for (const section of ["StudioSignatureStage","StudioSelectedWork","StudioComparisonDemo","StudioProcessTimeline"]) assert.ok(conversionHomepage.includes("<"+section));

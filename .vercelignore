@@ -10,11 +10,11 @@ supabase/.temp/
 audit-current/
 prospects/
 design-audit-*.png
-# Include tests in this feature's preview build for release qualification.
-# Include browser test fixtures for preview TypeScript checks.
-# included for complete preview regression validation: docs/
-# Include migration SQL for preview-only funnel security regression tests.
-# included for complete preview regression validation: scripts/
+# Release checks run in GitHub Actions, not in Vercel's deploy bundle.
+tests/
+e2e/
+docs/
+.github/
 pricing-audit/
 design-qa-*.png
 template-preview*.png

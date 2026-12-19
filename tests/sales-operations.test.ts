@@ -736,7 +736,7 @@ test("preview-led manual policy preserves historical eligibility and schedules t
   assert.deepEqual(drafts.map(m=>m.scheduled_at),["2026-09-02T10:00:00.000Z","2026-09-05T10:00:00.000Z"]);
   assert.ok(drafts.every(m=>m.status==="draft"&&m.provider_payload.autoSendEligible===false));
   assert.deepEqual(drafts.map(m=>m.provider_payload.followUpStage),["FOLLOW_UP_1_OF_2","FOLLOW_UP_2_OF_2"]);
-  assert.deepEqual(drafts.map(m=>m.provider_payload.delayHours),[96,144]);
+  assert.deepEqual(drafts.map(m=>m.provider_payload.delayHours),[48,72]);
   const stage=(templateId:string,date:string)=>sendDirectProspectOutreach(db as any,{...input,templateId,requestId:"v2-"+templateId},date);
   await assert.rejects(stage("day3_neutral","2026-09-03T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
   await stage("day3_neutral","2026-09-04T10:00:00Z");
