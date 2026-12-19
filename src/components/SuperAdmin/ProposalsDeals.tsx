@@ -153,12 +153,13 @@ export function ProposalsDeals() {
   const copyLink = async (proposal: any) => {
     if(proposal.config?.pilotId&&proposal.config?.approvalState!=="approved")return toast.error("Pilot quote is internal until approved and released.");
     if(!["Sent","Accepted"].includes(proposal.status))return toast.error("Mark the reviewed quote Sent before sharing.");
-    if (!proposal.proposal_token) return toast.error("This legacy proposal does not have a share token yet.");
+    if (!proposal.proposal_token) return toast.error("This proposal needs a new quote with a valid share link.");
     await navigator.clipboard.writeText(`${window.location.origin}/proposal/${proposal.proposal_token}`);
-    toast.success("Proposal link copied. Mark Sent only after personally sharing it.");
+    toast.success("Proposal link copied.");
   };
 
   const createCheckout = async (proposal: any) => {
+    if(!proposal.proposal_token)return toast.error("This proposal has no share link. Reissue the quote before checkout.");
     if(proposal.status!=="Accepted")return toast.error("Customer acceptance is required first.");
     if(!window.confirm("Create a Stripe payment link for this exact reviewed proposal? No email will be sent."))return;
     setSaving(true);

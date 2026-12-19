@@ -305,10 +305,11 @@ test("commercial lifecycle covers conversion, customer access and fresh launch Q
     expect(payload.subject).toBe(REPLY_FIRST_TEMPLATES.intro.subject.replace("{{business_name}}", prospect.name));
     expect(reviewedBody).toBeDefined();
     expect(payload.bodyText).toBe(reviewedBody);
-    expect(String(payload.bodyText)).toContain("Clear treatment information and appointment enquiry options");
-    expect(String(payload.bodyText)).toContain("I build and manage websites through Bennie Studio.");
-    expect(String(payload.bodyText)).toContain("Would you like me to send a free clickable homepage concept for Example Dental?");
-    expect(String(payload.bodyText)).toContain("If this isn't relevant, just let me know and I won't follow up.");
+    expect(reviewRequestCount).toBe(0);
+    expect(String(payload.bodyText)).toContain("Hi Example Dental team,");
+    expect(String(payload.bodyText)).toContain("I’m Bennie from Bennie Studio.");
+    expect(String(payload.bodyText)).toContain("reply and I’ll send a preview idea tailored to your business.");
+    expect(String(payload.bodyText)).toContain("If it’s not a priority, just let me know and I’ll close this out.");
     expect(String(payload.bodyText)).not.toMatch(/https?:\/\/|\{\{/);
     expect(String(payload.bodyText)).not.toMatch(/I was looking at|couldn't find a website|Before customers call/);
     expect(payload.observation).toBe("");
@@ -402,20 +403,15 @@ test("commercial lifecycle covers conversion, customer access and fresh launch Q
   const prospectRow = page.getByRole("row", { name: /Example Dental/ });
   await expect(prospectRow).toBeVisible();
 
-  await prospectRow.getByRole("button", { name: "Audit", exact: true }).click();
-  await expect.poll(() => reviewRequestCount).toBeGreaterThan(0);
-  await expect.poll(() => prospect.outreach_status).toBe("not_started");
-
-  await prospectRow.getByRole("button", { name: "Copy review link", exact: true }).click();
-  await expect.poll(() => reviewRequestCount).toBeGreaterThan(0);
-  expect(reviewRequestCount).toBeGreaterThan(0);
+  await expect(prospectRow.getByRole("button", { name: /^(Audit|Copy review link)$/ })).toHaveCount(0);
+  expect(prospect.outreach_status).toBe("not_started");
 
   await page.getByRole("button", { name: "Prepare & Email", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Review first email" })).toBeVisible();
   await expect(page.getByText(/A simple introduction first/i)).toBeVisible();
-  await expect(page.locator("textarea").last()).toHaveValue(/Would you like me to send a free clickable homepage concept/);
+  await expect(page.locator("textarea").last()).toHaveValue(/Are you currently considering a new website or improvements/);
   await expect(page.locator("textarea").last()).toHaveValue(/Bennie Studio/);
-  await expect(page.locator("textarea").last()).toHaveValue(/If this isn't relevant, just let me know and I won't follow up/);
+  await expect(page.locator("textarea").last()).toHaveValue(/If it’s not a priority, just let me know and I’ll close this out/);
   await expect(page.locator("textarea").last()).not.toHaveValue(/I was looking at|couldn't find a website|Before customers call/);
   await expect(page.locator("textarea").last()).not.toHaveValue(/Primary enquiry action is not prominent|https?:\/\//);
   await expect(page.getByText("View or edit saved email templates")).toBeVisible();

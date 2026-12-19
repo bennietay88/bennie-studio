@@ -284,3 +284,11 @@ Do not mark a batch complete until integration and relevant verification evidenc
 - Existing first-touch curiosity, follow-up, close/archive sequence and archive filter remain in place. This change does not send messages automatically.
 - Verification: `npm run build` passed, including bundle-budget checks and server bundling. `npm run lint` (`tsc --noEmit`) passed. The explicit portfolio fallback always includes the studio portfolio URL. The implementation migration must be applied through the protected GitHub migration workflow before local routing can be enabled in production.
 - Release status: local implementation is verified; online deployment is pending. Local routing remains migration-gated until the protected production workflow receives the required `APPLY_PRODUCTION_MIGRATIONS` acknowledgement. No migration has been applied.
+
+## December 19 — prospect workflow and legacy checks
+
+Removed review actions, import polling and report links from Prospect Explorer. Local CSV import now uses the hosted default with no audit jobs. Only the requested preview stage selects a design. First paint uses the current signup and services destinations. Proposal checkout rejects missing or invalid public tokens before any Stripe session request.
+
+Reviewed compatibility paths in billing, historical project statuses, entitlement mapping, prior email presets, issued links and integration retries. Preserve them for existing records and callers. No customer data migration. Public customer audits are separate from prospect follow-ups.
+
+The local verification tree passed npm run test:release (1,419). GitHub CI checks the committed tree and Chromium projects. Local Chromium launcher lacked the binary. No real charges or emails. This is not certification of every live account or configuration.

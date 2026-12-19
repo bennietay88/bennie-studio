@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
  * These are surfaces without image overlays or transparent gradients. */
 const samples = [
   { route: "/", selector: ".sfn-hero h1", surface: ".sfn-hero", label: "home headline" },
-  { route: "/", selector: ".sfn-hero h1 em", surface: ".sfn-hero", label: "home emphasized headline" },
+  { route: "/", selector: ".sfn-hero .c26-button-blue", surface: ".sfn-hero .c26-button-blue", label: "signup button" },
   { route: "/", selector: ".sfn-hero .c26-intro", surface: ".sfn-hero", label: "home value proposition" },
   { route: "/", selector: ".c26-value .c26-value-description", surface: ".c26-value", label: "dark benefits copy" },
   { route: "/", selector: ".sfn-work-heading p:not(.sfn-kicker)", surface: ".sfn-work-section", label: "work intro" },
@@ -15,7 +15,7 @@ const samples = [
   { route: "/services", selector: ".bt-managed-card .bt-managed-row p", surface: ".bt-managed-card .bt-managed-inner", label: "managed service visual description" },
   { route: "/services", selector: ".bt-managed-card .bt-managed-bottom span", surface: ".bt-managed-card", label: "managed service visual caption" },
   { route: "/pricing", selector: ".s28-pricing-hero h1", surface: ".s28-pricing-hero", label: "pricing headline" },
-  { route: "/pricing", selector: ".s28-pricing-hero-content > p", surface: ".s28-pricing-hero", label: "pricing description" },
+  { route: "/pricing", selector: ".s28-pricing-hero .s28-button", surface: ".s28-pricing-hero .s28-button", label: "pricing comparison button" },
   { route: "/case-studies/showcase/dental-clinic", selector: ".sfn-study-intro .c27-major", surface: ".sfn-study-intro", label: "case-study headline" },
   { route: "/case-studies/showcase/dental-clinic", selector: "[data-testid=study-subtitle]", surface: ".sfn-study-intro", label: "case-study subtitle" },
   { route: "/case-studies/showcase/dental-clinic", selector: ".sfn-study-intro .c27-quiet", surface: ".sfn-study-intro", label: "case-study back link" },
@@ -69,13 +69,13 @@ test("home portfolio contains large legible concept copy, not tiny preview thumb
 });
 
 
-test("desktop public navigation tagline stays readable", async ({ page }) => {
+test("desktop public navigation brandName stays readable", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  const tagline = page.locator("header.sfn-header").getByText("Websites that convert", { exact: true });
-  await expect(tagline).toBeVisible();
-  const fontSize = await tagline.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  expect(fontSize, "brand tagline should never render below 12px on desktop").toBeGreaterThanOrEqual(12);
+  const brandName = page.locator("header.sfn-header").getByText("Bennie Studio", { exact: true });
+  await expect(brandName).toBeVisible();
+  const fontSize = await brandName.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(fontSize, "brand name should never render below 12px on desktop").toBeGreaterThanOrEqual(12);
 });
 
 test("process copy does not promise zero commitment for every plan", async ({ page }) => {

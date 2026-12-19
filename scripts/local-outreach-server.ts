@@ -115,7 +115,7 @@ async function main(){
   }
   next();
  });
- registerProspectImportRoutes({...common,z,uuidSchema:UUID_SCHEMA,publicUrlSchema:z.string().url().refine(v=>/^https?:\/\//i.test(v)),canManageSalesOperations,parseProspectCsv,attachUploaderOutreachDeclaration,scoreProspect,publishJobToQstash:blocked,getJobWorkerSecret:()=>null,qstashConfigured:false,processQueuedJob:blocked,processRateLimit:rateLimit({windowMs:60000,max:6,keyPrefix:"admin-import-audit-process"}),waitUntil:()=>{},queueWebsiteAudits:true,localQueueOnly:true});
+ registerProspectImportRoutes({...common,z,uuidSchema:UUID_SCHEMA,publicUrlSchema:z.string().url().refine(v=>/^https?:\/\//i.test(v)),canManageSalesOperations,parseProspectCsv,attachUploaderOutreachDeclaration,scoreProspect,publishJobToQstash:blocked,getJobWorkerSecret:()=>null,qstashConfigured:false,processQueuedJob:blocked,processRateLimit:rateLimit({windowMs:60000,max:6,keyPrefix:"admin-import-audit-process"}),waitUntil:()=>{}});
  registerProspectLifecycleRoutes({...common,createActorClient:authorization=>createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}})});
  registerSalesInboxRoutes({app,authenticate,supabaseAdmin:db,getProfileForUser,canManageSalesOperations,uuidSchema:UUID_SCHEMA});
  registerSalesTaskRoutes({...common,uuidSchema:UUID_SCHEMA});

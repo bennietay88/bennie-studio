@@ -246,6 +246,11 @@ test("accepted proposal reuses an existing open Stripe session instead of creati
     } } }),
   });
 
+  acceptedProposal.proposal_token = null;
+  const missing = await invoke(routes[2].handlers.at(-1), { params: { proposalId }, user: { id: "sales-1" } });
+  assert.equal(missing.statusCode, 409);
+  assert.deepEqual(stripeCalls, []);
+  acceptedProposal.proposal_token = proposalId;
   const result = await invoke(routes[2].handlers.at(-1), { params: { proposalId }, user: { id: "sales-1" } });
   assert.equal(result.statusCode, 200);
   assert.deepEqual(result.payload, { checkoutUrl: "https://checkout.stripe.com/cs-open", reused: true });

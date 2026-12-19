@@ -23,15 +23,13 @@ test("browser key guard accepts only publishable or anon JWT claims",()=>{
  assert.equal(isPublicSupabaseKey("sb_secret_"+"x".repeat(24)),false);
  assert.equal(isPublicSupabaseKey("invalid"),false);
 });
-test("local import queues internal audits without dispatching hosted invocations",()=>{
+test("local import leaves previews and audits idle",()=>{
  const code=readFileSync("server/prospectImportRoutes.ts","utf8");
  const server=readFileSync("scripts/local-outreach-server.ts","utf8");
  assert.match(code,/queueWebsiteAudits = false/);
  assert.ok(code.indexOf("if(!queueWebsiteAudits)")<code.indexOf('job_type: "website_audit"'));
  assert.match(code,/auditsQueued:0,auditSkipped:\[\],auditsDeferred:true/);
- assert.match(server,/queueWebsiteAudits:true,localQueueOnly:true/);
- assert.match(code,/localQueueOnly\?\{execution_policy:"local_only"\}/);
- assert.match(code,/localQueueOnly \? Promise.resolve\(\)/);
+ assert.doesNotMatch(server,/queueWebsiteAudits:\s*true/);
  assert.match(server,/app\.listen\(port,"127\.0\.0\.1"/);
  assert.match(server,/profile\.role!=="super_admin"/);
  assert.match(server,/PROCESS APPROVED EMAILS/);

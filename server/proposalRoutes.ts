@@ -101,6 +101,7 @@ export function registerProposalRoutes({
       if (!canManageLeadInbox(profile)) return res.status(403).json({ error: "Sales access required" });
       const { data: proposal, error } = await supabaseAdmin.from("proposals").select("*,leads(email)").eq("id", req.params.proposalId).single();
       if (error || !proposal) return res.status(404).json({ error: "Proposal not found" });
+      if (!UUID_SCHEMA.safeParse(proposal.proposal_token).success) return res.status(409).json({ error: "Reissue the quote with a valid proposal link before checkout." });
       if (proposal.status !== "Accepted" || proposalExpired(proposal) || !proposal.config?.acceptance?.termsAcceptedAt || proposal.config?.payment?.paidAt) return res.status(409).json({ error: "Customer acceptance of a current unpaid quote is required." });
       if(isCustomAgreement(proposal))return res.status(409).json({error:"Native MYR checkout has not been released. No payment can be collected yet."});
       const email = String(proposal.accepted_email || "").toLowerCase();

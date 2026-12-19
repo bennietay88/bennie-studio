@@ -42,10 +42,10 @@ test("public site distinguishes studio examples from commissioned client work", 
   if ((page.viewportSize()?.width ?? 1440) < 1280) {
     await expect(mobileToggle).toBeVisible();
     await mobileToggle.click();
-    await expect(page.getByRole("dialog", { name: "Navigation menu" }).getByRole("link", { name: /^Portfolio$/i })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Navigation menu" }).getByRole("link", { name: /^Templates$/i })).toBeVisible();
     await page.getByRole("button", { name: "Close navigation menu" }).click();
   } else {
-    await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: /^Portfolio$/i })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: /^Templates$/i })).toBeVisible();
   }
   await expect(page.getByText(/not commissioned client projects or measured client outcomes/i)).toBeVisible();
 });
@@ -57,10 +57,12 @@ test("homepage does not display the newsletter signup while free preview remains
   await expect(page.getByRole("button", { name: /See my free website preview/i }).first()).toBeVisible();
 });
 
-test("pricing illustration accurately represents four plans and USD billing", async ({ page }) => {
+test("pricing shows four plans, comparison and USD billing", async ({ page }) => {
   await page.goto("/pricing", { waitUntil: "domcontentloaded" });
-  await expect(page.getByLabel("Illustration of four managed website service levels")).toBeVisible();
-  await expect(page.getByText("Two further options for personal profiles or expanded partnerships are compared below.")).toBeVisible();
+  await expect(page.locator(".s28-pricing-hero a[href='#plans']")).toBeVisible();
+  await expect(page.locator("article[data-plan-slug]")).toHaveCount(4);
+  await expect(page.getByText(/All published prices and new checkout charges are in US dollars/)).toBeVisible();
+  await expect(page.locator(".s28-compare")).toBeVisible();
 });
 
 test("pricing visitors can request the checklist without purchasing a plan", async ({ page }) => {

@@ -53,7 +53,7 @@ import { Label } from "../ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { buildEmailTemplateDraft, hasUnresolvedEmailPlaceholders } from "./EmailTemplateHub";
-import { getOutreachObservation, getConfirmedReviewObservation, getConfirmedReviewInsight } from "../../lib/salesAutomation";
+import { getOutreachObservation } from "../../lib/salesAutomation";
 import { hasWebsiteProof } from "../../lib/outreachSegmentation";
 import { safeContactGreeting } from "../../lib/previewLedOutreach";
 import { renderProspectEmailTemplate, PORTFOLIO_URL, renderProspectIntroduction } from "../../lib/prospectOutreachTemplates";
@@ -87,16 +87,6 @@ const toTitle = (value: string) =>
     .replace(/_/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-const isRecipientReviewUrl = (value?: string | null) => {
-  if (!value) return false;
-  try {
-    const parsed = new URL(value, window.location.origin);
-    if (parsed.origin !== window.location.origin) return false;
-    return /^\/review\/[A-Za-z0-9_-]{22}$/.test(parsed.pathname)
-      || (parsed.pathname === "/website-audit" && Boolean(parsed.searchParams.get("report") && parsed.searchParams.get("key")));
-  } catch { return false; }
-};
-
 const LOCAL_OUTREACH_WORKSPACE = import.meta.env.VITE_LOCAL_OUTREACH_WORKSPACE === "true";
 export function ProspectExplorer() {
   const [prospects, setProspects] = useState<any[]>([]);
@@ -111,20 +101,6 @@ export function ProspectExplorer() {
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [stats, setStats] = useState({ total: 0, high: 0, contacted: 0, notContacted: 0, booked: 0, due: 0 });
   const [lastImportSummary, setLastImportSummary] = useState("");
-  const [importAuditBatchId, setImportAuditBatchId] = useState(() => {
-    if(LOCAL_OUTREACH_WORKSPACE)return "";
-    try { return sessionStorage.getItem("bt_last_prospect_audit_batch") || ""; } catch { return ""; }
-  });
-  const [importAuditSkipped, setImportAuditSkipped] = useState<Array<{ prospectId: string; name: string; domain: string; status: string; reason: string }>>(() => {
-    try { return JSON.parse(sessionStorage.getItem("bt_last_prospect_audit_skipped") || "[]"); } catch { return []; }
-  });
-  const [importAuditResults, setImportAuditResults] = useState<Array<{
-    id: string; prospectId: string; name: string; domain: string; status: string;
-    findingsCount: number | null; highPriorityCount: number | null; summary: string | null;
-    topFinding: string | null; reportUrl: string | null; error: string | null;
-  }>>([]);
-  const [importAuditLoading, setImportAuditLoading] = useState(false);
-  const [importAuditError, setImportAuditError] = useState("");
   const initialProspectId=new URLSearchParams(window.location.search).get("prospect");
   const [focusedProspectId,setFocusedProspectId]=useState<string|null>(initialProspectId&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(initialProspectId)?initialProspectId:null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -144,8 +120,6 @@ export function ProspectExplorer() {
   const [outreachRequestId, setOutreachRequestId] = useState("");
   const [outreachReplyToMessageId, setOutreachReplyToMessageId] = useState<string | null>(null);
   const [outreachSending, setOutreachSending] = useState(false);
-  const [reviewLoadingId, setReviewLoadingId] = useState<string | null>(null);
-  const reviewCache = useRef<Map<string, { url: string; observation: string; recommendation: string }>>(new Map());
   const [engagement, setEngagement] = useState<{ messages: any[]; tasks: any[]; events: any[] } | null>(null);
   const [engagementLoading, setEngagementLoading] = useState(false);
   const [conversionProspect, setConversionProspect] = useState<any | null>(null);
@@ -204,110 +178,6 @@ export function ProspectExplorer() {
     if (!outreachProspect || outreachReplyToMessageId || outreachDraftTouched) return;
     applyOutreachTemplate(outreachTemplateId, outreachProspect, outreachObservation);
   }, [outreachProspect?.id, outreachTemplateId, outreachObservation, outreachReplyToMessageId, outreachDraftTouched]);
-
-  // Jobs persist on the server; a closed upload dialog never cancels audits.
-  // Poll only the current operator's most recent import batch.
-  useEffect(() => {
-    if (!importAuditBatchId) return;
-    let active = true;
-    let processing = false;
-    let poll: ReturnType<typeof setTimeout> | undefined;
-    let keepPolling = true;
-    const refresh = async () => {
-      if (processing) return true;
-      processing = true;
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.access_token) return true;
-        const endpoint = `/api/admin/prospects/import-audits/${encodeURIComponent(importAuditBatchId)}`;
-        const headers = { Authorization: `Bearer ${session.access_token}` };
-        const response = await fetch(endpoint, { headers, cache: "no-store" });
-        if (!response.ok) throw new Error("Could not load import audit progress.");
-        const result = await response.json();
-        let audits = result.audits || [];
-        if (active) { setImportAuditResults(audits); setImportAuditError(""); }
-        // Process the next bounded queue segment automatically while the results
-        // screen is open. Cron continues recovery independently if it closes.
-        const queued = audits.some((audit: any) => audit.status === "queued");
-        if (active && queued) {
-          const processed = await fetch(`${endpoint}/process`, {
-            method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-            body: "{}",
-          });
-          if (processed.ok && active) {
-            const updated = await fetch(endpoint, { headers, cache: "no-store" });
-            if (updated.ok) {
-              const latest = await updated.json();
-              audits = latest.audits || [];
-              if (active) setImportAuditResults(audits);
-            }
-          }
-          // Rate limiting or temporary worker errors do not erase the displayed
-          // queue; the next poll or scheduled worker retries it.
-        }
-        return audits.some((audit: any) => ["queued", "running", "processing"].includes(audit.status));
-      } catch (error: any) {
-        if (active) setImportAuditError(error.message || "Audit progress is temporarily unavailable.");
-        return true;
-      } finally {
-        processing = false;
-        if (active) setImportAuditLoading(false);
-      }
-    };
-    const schedule = (delay = 10000) => {
-      if (!active || !keepPolling || document.hidden) return;
-      if (poll) clearTimeout(poll);
-      poll = setTimeout(() => { void tick(); }, delay);
-    };
-    const tick = async () => {
-      poll = undefined;
-      if (!active || document.hidden) return;
-      keepPolling = await refresh();
-      schedule();
-    };
-    const onVisibilityChange = () => {
-      if (document.hidden && poll) {
-        clearTimeout(poll);
-        poll = undefined;
-      } else if (!document.hidden && keepPolling) {
-        schedule(0);
-      }
-    };
-    setImportAuditResults([]);
-    setImportAuditLoading(true);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    void tick();
-    return () => {
-      active = false;
-      if (poll) clearTimeout(poll);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [importAuditBatchId]);
-
-  const exportImportAudits = () => {
-    const rows = [
-      ["Business", "Website", "Status", "Findings", "High priority", "Top finding", "Summary", "Report link", "Error"],
-      ...importAuditResults.map((audit) => [
-        audit.name, audit.domain, audit.status, audit.findingsCount ?? "",
-        audit.highPriorityCount ?? "", audit.topFinding || "", audit.summary || "",
-        audit.reportUrl || "", audit.error || "",
-      ]),
-      ...importAuditSkipped.map((item) => [item.name, item.domain, item.status, "", "", "", item.reason, "", ""]),
-    ];
-    const cell = (value: unknown) => {
-      let content = String(value ?? "");
-      // Prevent spreadsheet formula evaluation of untrusted prospect data.
-      if (/^[=+@\-]/.test(content)) content = "'" + content;
-      return '"' + content.replace(/"/g, '""') + '"';
-    };
-    const blob = new Blob(["\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const link = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = link;
-    anchor.download = `prospect-audit-results-${importAuditBatchId || "latest"}.csv`;
-    anchor.click();
-    URL.revokeObjectURL(link);
-  };
 
   const csvPreview = useMemo(() => {
     if (!csvText.trim()) {
@@ -389,8 +259,7 @@ export function ProspectExplorer() {
         case "high": query = query.eq("opportunity_level", "high"); break;
         case "contacted": query = query.in("outreach_status", CONTACTED_OUTREACH_STATUSES); break;
         case "not_contacted": query = query.in("outreach_status", NOT_CONTACTED_OUTREACH_STATUSES); break;
-        case "audit_not_sent": query = query.is("last_audit_at", null); break;
-        case "preview": query = query.not("preview_url", "is", null); break;
+        case "preview": query = query.not("design_preview_url", "is", null); break;
         case "replied": query = query.eq("outreach_status", "replied"); break;
         case "call_booked": query = query.eq("outreach_status", "call_booked"); break;
         case "ready": query = query.in("outreach_status", ["replied", "call_booked"]).is("converted_business_id", null); break;
@@ -736,79 +605,6 @@ export function ProspectExplorer() {
     }
   };
 
-  const prepareRecipientReview = async (prospect: any, options: { refresh?: boolean; silentFailure?: boolean } = {}) => {
-    if (!options.refresh && isRecipientReviewUrl(prospect.preview_url)) return prospect.preview_url;
-    setReviewLoadingId(prospect.id);
-    try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) {
-      if (!options.silentFailure) toast.error("Your admin session has expired. Sign in again and retry.");
-      return "";
-    }
-    const response = await fetch(`/api/admin/prospects/${encodeURIComponent(prospect.id)}/website-review`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${session.access_token}` },
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || !payload?.reportUrl || !payload?.report) {
-      if (!options.silentFailure) toast.error(payload?.error || "The website could not be analysed. No recipient review was created.");
-      return "";
-    }
-    const insight = getConfirmedReviewInsight(payload.report);
-    reviewCache.current.set(prospect.id, { url: payload.reportUrl, observation: insight?.observation || getConfirmedReviewObservation(payload.report), recommendation: insight?.recommendation || "" });
-    const updated = {
-      ...prospect,
-      preview_url: payload.reportUrl,
-      audit_report_url: payload.reportUrl,
-      preview_generated_at: payload.preparedAt,
-      last_audit_at: payload.preparedAt,
-      opportunity_level: payload.report.findings?.some((finding: any) => finding.priority === "high") ? "high" : "medium",
-    };
-    setProspects((current) => current.map((item) => item.id === prospect.id ? { ...item, ...updated, _score: scoreProspect({ ...item, ...updated }) } : item));
-    setSelectedProspect((current: any) => current?.id === prospect.id ? { ...current, ...updated } : current);
-    return payload.reportUrl as string;
-    } catch (error: any) {
-      if (!options.silentFailure) toast.error(error?.message || "Website review could not be prepared.");
-      return "";
-    } finally {
-      setReviewLoadingId((current) => current === prospect.id ? null : current);
-    }
-  };
-
-  const runQuickAudit = async (prospect: any) => {
-    if(LOCAL_OUTREACH_WORKSPACE){toast.info("Website audits remain in the hosted workspace.");return;}
-    const reviewTab = window.open("about:blank", "_blank");
-    const reportUrl = await prepareRecipientReview(prospect, { refresh: true });
-    if (!reportUrl) { reviewTab?.close(); return; }
-    if (reviewTab) reviewTab.location.href = reportUrl;
-    else await navigator.clipboard.writeText(reportUrl).catch(() => undefined);
-    toast.success("Website review prepared and saved. The recipient link opens the findings and recommended direction.");
-  };
-
-  const prepareDesignConcept = (prospect: any) => {
-    const hasSite = Boolean(prospect.domain) && prospect.website_status !== "no_website";
-    const params = new URLSearchParams({
-      sales: "1", prospectId: String(prospect.id),
-      designPack: recommendDesignPack({industry:String(prospect.industry || ""),goal:"enquiries"}).pack.id,
-      mode: hasSite ? "website" : "business",
-      business: String(prospect.name || ""),
-      website: hasSite ? (/^https?:\/\//i.test(prospect.domain) ? prospect.domain : `https://${prospect.domain}`) : "",
-      location: String(prospect.location || ""),
-      service: String(prospect.industry || ""),
-    });
-    window.open(`/generate-preview?${params.toString()}`, "_blank", "noopener,noreferrer");
-  };
-
-  const generatePreviewLink = async (prospect: any) => {
-    if(LOCAL_OUTREACH_WORKSPACE){toast.info("Prepare new review links in the hosted workspace.");return "";}
-    const previewUrl = await prepareRecipientReview(prospect);
-    if (!previewUrl) return "";
-    await navigator.clipboard.writeText(previewUrl).catch(() => undefined);
-    window.open(previewUrl, "_blank", "noopener,noreferrer");
-    toast.success("Recipient website review link copied and opened.");
-    return previewUrl;
-  };
-
   const resetCsvImport = () => {
     setCsvText("");
     setCsvFileName("");
@@ -953,17 +749,7 @@ export function ProspectExplorer() {
       const imported = Number(payload.imported || 0);
       const duplicates = Number(payload.duplicates || 0);
       const reasons = payload.skippedReasons || {};
-      setLastImportSummary(`Import: ${imported} added, ${duplicates} skipped. ${Number(reasons.existingEmail || 0)} duplicate emails, ${Number(reasons.existingDomain || 0)} duplicate domains, ${Number(reasons.existingBusiness || 0)} business matches, ${Number(reasons.withinFile || 0)} duplicates within CSV. ${Number(payload.auditsQueued || 0)} automatic website audits queued.`);
-      const skippedAudits = Array.isArray(payload.auditSkipped) ? payload.auditSkipped : [];
-      setImportAuditSkipped(skippedAudits);
-      if (payload.importBatchId) {
-        try {
-          sessionStorage.setItem("bt_last_prospect_audit_batch", payload.importBatchId);
-          sessionStorage.setItem("bt_last_prospect_audit_skipped", JSON.stringify(skippedAudits));
-        } catch { /* browser storage optional */ }
-        setImportAuditBatchId(payload.importBatchId);
-      }
-      if (payload.auditQueueError) toast.error(payload.auditQueueError);
+      setLastImportSummary(`Import: ${imported} added, ${duplicates} skipped. ${Number(reasons.existingEmail || 0)} duplicate emails, ${Number(reasons.existingDomain || 0)} duplicate domains, ${Number(reasons.existingBusiness || 0)} business matches, ${Number(reasons.withinFile || 0)} duplicates within CSV.`);
       resetCsvImport();
       setIsImportModalOpen(false);
 
@@ -1041,7 +827,7 @@ export function ProspectExplorer() {
         p.opportunity_level || "",
         p.outreach_status || "",
         p.next_follow_up_at || "",
-        p.preview_url || "",
+        p.design_preview_url || "",
         p.notes || "",
         p._latestDelivery?.status || "",
         p._latestDelivery?.sent_at || "",
@@ -1296,23 +1082,17 @@ export function ProspectExplorer() {
           const websiteStatus: boolean | "unknown" = !verifiedWebsite ? "unknown"
             : String(prospect.website_status || "").toLowerCase() === "no_website" ? false
               : ["weak", "average", "strong"].includes(String(prospect.website_status || "").toLowerCase()) ? true : "unknown";
-          const assets = [
-            { url: prospect.design_preview_url, kind: "design" as const },
-            { url: prospect.audit_report_url, kind: "audit" as const },
-            { url: prospect.preview_url, kind: "audit" as const },
-          ];
           const required=requiredFollowUpAssetKind(next.policy,next.stage);
           if(required==="design"&&next.stage===1)previewFallbackCandidate={prospect,stage:next.stage,websiteStatus,overrides};
-          let asset = assets.find(({ url, kind }) => {
-            if(required&&kind!==required)return false;
+          const asset = required === "design" ? (() => {
             try {
-              const parsed = new URL(String(url || ""), window.location.origin);
-              if (parsed.origin !== (LOCAL_OUTREACH_WORKSPACE ? "https://app.bennietay.com" : window.location.origin) || parsed.hash) return false;
-              if (kind === "design") return /^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(parsed.pathname)||/^\/p\/s_[A-Za-z0-9_-]{20}$/.test(parsed.pathname);
-              return /^\/review\/[A-Za-z0-9_-]{22}$/.test(parsed.pathname)
-                || (parsed.pathname === "/website-audit" && Boolean(parsed.searchParams.get("report") && parsed.searchParams.get("key")));
-            } catch { return false; }
-          });
+              const origin = LOCAL_OUTREACH_WORKSPACE ? "https://app.bennietay.com" : window.location.origin;
+              const parsed = new URL(String(prospect.design_preview_url || ""), origin);
+              if (parsed.origin !== origin || parsed.hash || parsed.search || parsed.username || parsed.password) return null;
+              if (!/^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(parsed.pathname) && !/^\/p\/s_[A-Za-z0-9_-]{20}$/.test(parsed.pathname)) return null;
+              return {kind: "design" as const, url: parsed.href};
+            } catch { return null; }
+          })() : null;
           if(required&&!asset){
             const previewUrl=await ensureProspectPreview(prospect);
             setPreviewForReview({prospect:{...prospect,design_preview_url:previewUrl},url:previewUrl,opened:false});
@@ -1331,7 +1111,7 @@ export function ProspectExplorer() {
           const firstName = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
           const draft = renderProspectEmailTemplate(templateId, {
             first_name: firstName, business_name: name, industry: prospect.industry,
-            asset_url: asset && (!(templateId === "preview_existing_close" || templateId === "preview_no_site_close") || asset.kind === "design") ? new URL(String(asset.url), LOCAL_OUTREACH_WORKSPACE ? "https://app.bennietay.com" : window.location.origin).href : "",
+            asset_url: asset?.url || "",
             portfolio_url: PORTFOLIO_URL,
             specific_observation: observation,
           }, overrides);
@@ -1354,7 +1134,7 @@ export function ProspectExplorer() {
     const initialTemplateId = replyToMessage ? "interested" : templateIdOverride || "introduction";
     const initialObservation = templateIdOverride === "general-introduction"
       ? ""
-      : auditObservation || reviewCache.current.get(prospect.id)?.observation || getOutreachObservation(prospect.notes) || "";
+      : auditObservation || getOutreachObservation(prospect.notes) || "";
     let currentIntroOverrides = outreachEmailOverrides;
     if (!replyToMessage && ["introduction", "general-introduction"].includes(initialTemplateId)) {
       try {
@@ -1432,8 +1212,8 @@ export function ProspectExplorer() {
       toast.error("Add an email subject");
       return;
     }
-    if (!outreachReplyToMessageId && !["introduction", "general-introduction"].includes(outreachTemplateId) && !isStagedFollowUpTemplate(outreachTemplateId) && outreachObservation.trim().length < 10 && !outreachProspect.preview_url) {
-      toast.error("Prepare a website review or add a specific verified observation before sending this follow-up.");
+    if (!outreachReplyToMessageId && !["introduction", "general-introduction"].includes(outreachTemplateId) && !isStagedFollowUpTemplate(outreachTemplateId) && outreachObservation.trim().length < 10) {
+      toast.error("Add a specific verified observation before sending this follow-up.");
       return;
     }
     if (hasUnresolvedEmailPlaceholders(`${outreachSubject}\n${outreachBody}`)) {
@@ -1465,7 +1245,7 @@ export function ProspectExplorer() {
             bodyText: outreachBody.trim(),
             observation: outreachReplyToMessageId ? "" : ["introduction","general-introduction"].includes(outreachTemplateId) ? (hasWebsiteProof(outreachProspect) && outreachBody.includes(String(outreachProspect.website_finding||"").trim()) ? String(outreachProspect.website_finding).trim() : "") : outreachObservation.trim(),
             templateId: outreachTemplateId,
-            reviewUrl: outreachReplyToMessageId ? null : outreachProspect.preview_url || null,
+            reviewUrl: null,
             replyToMessageId: outreachReplyToMessageId,
             requestId: outreachRequestId || crypto.randomUUID(),
           }),
@@ -1492,7 +1272,7 @@ export function ProspectExplorer() {
       }
 
       const followUpNotice = payload?.followUp?.status === "queued"
-        ? ` Website review email scheduled for ${new Date(payload.followUp.scheduledAt).toLocaleString()}.`
+        ? ` Follow-up scheduled for ${new Date(payload.followUp.scheduledAt).toLocaleString()}.`
         : payload?.followUp?.status === "draft"
           ? ` Manual follow-up drafts prepared for review. No follow-up emails are sent automatically.`
           : "";
@@ -1525,10 +1305,7 @@ export function ProspectExplorer() {
       prospect.contact_whatsapp || prospect.contact_phone || "",
     ).replace(/[^0-9]/g, "");
     const verifiedNote = getOutreachObservation(prospect.notes);
-    const inlineFix = reviewCache.current.get(prospect.id)?.recommendation || "";
-    const whatsappText = verifiedNote && inlineFix
-      ? `Hi ${prospect.name} team, I checked your website and noticed ${verifiedNote}. I would improve that by ${inlineFix}. Bennie Studio builds and manages enquiry-focused websites. Would a scope and price for that change be useful? — Bennie`
-      : verifiedNote
+    const whatsappText = verifiedNote
         ? `Hi ${prospect.name} team, I noticed ${verifiedNote} on your website. I would make the main quote or contact action easier to find on that page. Bennie Studio can implement and maintain it. Would a scope and price be useful? — Bennie`
         : `Hi ${prospect.name} team, I help service businesses build and manage sites with a clearer path to contact, quote or book. Is improving the website a priority this quarter? — Bennie`;
     const whatsappHref = whatsappNumber
@@ -1577,7 +1354,7 @@ export function ProspectExplorer() {
             Prospect <span className="text-indigo-600">Pipeline</span>
           </h1>
           <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-slate-500">
-            Build targeted lead lists, qualify weak websites, generate preview/audit links, and track follow-up status before prospects become customers.
+            Manage prospects and follow-ups.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -1710,42 +1487,6 @@ export function ProspectExplorer() {
           </Card>
         ))}
       </div>
-
-      {(importAuditBatchId || importAuditSkipped.length > 0) && (
-        <Card className="overflow-hidden rounded-3xl border-indigo-100 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
-            <div>
-              <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-950"><Globe className="h-5 w-5 text-indigo-600" /> Latest import · automatic website audits</h2>
-              <p className="mt-1 text-xs text-slate-600">Audits run in the background. Results and private review links appear when each website analysis is complete. No outreach is sent.</p>
-              <p className="mt-1 text-xs font-semibold text-slate-500">
-                {importAuditResults.filter((item) => item.status === "completed").length} completed · {importAuditResults.filter((item) => ["queued","processing"].includes(item.status)).length} pending · {importAuditResults.filter((item) => item.status === "failed").length} failed · {importAuditSkipped.length} without a valid website
-              </p>
-            </div>
-            <Button variant="outline" size="sm" disabled={importAuditResults.length === 0 && importAuditSkipped.length === 0} onClick={exportImportAudits}><Download className="mr-2 h-4 w-4" />Export audit results CSV</Button>
-          </div>
-          {importAuditError && <p className="px-5 py-3 text-sm text-amber-700" role="alert">{importAuditError}</p>}
-          {importAuditLoading && <p className="flex items-center gap-2 px-5 py-3 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading audit progress…</p>}
-          <div className="max-h-[420px] overflow-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
-              <thead className="sticky top-0 bg-white text-xs text-slate-500"><tr><th className="px-5 py-3">Business</th><th className="px-4 py-3">Website</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Audit result</th><th className="px-4 py-3">Report</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {importAuditResults.map((item) => (
-                  <tr key={item.id}>
-                    <td className="px-5 py-3 font-semibold text-slate-900">{item.name}</td>
-                    <td className="max-w-[240px] truncate px-4 py-3 text-xs text-slate-600" title={item.domain}>{item.domain}</td>
-                    <td className="px-4 py-3"><span className="capitalize">{item.status.replace(/_/g," ")}</span></td>
-                    <td className="max-w-[350px] px-4 py-3 text-xs text-slate-600">
-                      {item.status === "completed" ? <><strong className="text-slate-900">{item.findingsCount ?? 0} findings · {item.highPriorityCount ?? 0} high priority</strong><p className="mt-1 line-clamp-2" title={item.topFinding || item.summary || ""}>{item.topFinding || item.summary}</p></> : item.error || (item.status === "processing" ? "Reviewing public website…" : "Awaiting audit")}
-                    </td>
-                    <td className="px-4 py-3">{item.reportUrl ? <a href={item.reportUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-indigo-700 underline underline-offset-2">Open report <ExternalLink className="h-3.5 w-3.5" /></a> : <span className="text-xs text-slate-400">Not ready</span>}</td>
-                  </tr>
-                ))}
-                {importAuditSkipped.map((item) => <tr key={item.prospectId}><td className="px-5 py-3 font-semibold text-slate-900">{item.name}</td><td className="px-4 py-3 text-xs text-slate-600">{item.domain || "—"}</td><td className="px-4 py-3 text-xs">Skipped</td><td className="px-4 py-3 text-xs text-slate-500">{item.reason}</td><td className="px-4 py-3 text-xs text-slate-400">—</td></tr>)}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
 
       <Card className="rounded-[2rem] border-slate-100 shadow-sm overflow-hidden">
         <div className="flex flex-wrap gap-2 border-b border-slate-100 bg-white p-4">
@@ -1902,10 +1643,7 @@ export function ProspectExplorer() {
                         <Select value={prospect.outreach_status || "not_started"} onValueChange={(value) => updateProspect(prospect.id, { outreach_status: value })}><SelectTrigger className="mt-1 h-11 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{OUTREACH_STATUSES.map((status) => <SelectItem key={status} value={status}>{toTitle(status)}</SelectItem>)}</SelectContent></Select></div>
                     </div>
                     <div className="mt-4 grid grid-cols-2 gap-2">
-                      <Button variant="outline" className="h-11 rounded-xl" disabled={LOCAL_OUTREACH_WORKSPACE || reviewLoadingId === prospect.id} onClick={() => runQuickAudit(prospect)}><Zap className="mr-2 h-4 w-4" />Audit</Button>
-                      <Button variant="outline" className="h-11 rounded-xl" disabled={LOCAL_OUTREACH_WORKSPACE || reviewLoadingId === prospect.id} onClick={() => generatePreviewLink(prospect)}><Copy className="mr-2 h-4 w-4" />Copy review link</Button>
-                      <Button variant="outline" className="h-11 rounded-xl" onClick={() => prepareDesignConcept(prospect)}><Globe className="mr-2 h-4 w-4" />Design concept</Button>
-                      {prospect.contact_email && !prospect.outreach_exhausted_at && !prospect._suppressed && !prospect._contactSafetyUnknown && !prospect.converted_business_id && <Button className="col-span-2 h-11 rounded-xl bg-indigo-600" disabled={reviewLoadingId === prospect.id} onClick={() => preparePreviewAndEmail(prospect)}><Send className="mr-2 h-4 w-4" />Prepare & Email</Button>}
+                      {prospect.contact_email && !prospect.outreach_exhausted_at && !prospect._suppressed && !prospect._contactSafetyUnknown && !prospect.converted_business_id && <Button className="col-span-2 h-11 rounded-xl bg-indigo-600" disabled={preparingPreviewId === prospect.id} onClick={() => preparePreviewAndEmail(prospect)}><Send className="mr-2 h-4 w-4" />Prepare & Email</Button>}
                       {prospect.outreach_exhausted_at && <Button type="button" variant="outline" className="col-span-2 h-11 rounded-xl border-amber-300 text-amber-800" disabled={reactivatingId === prospect.id} onClick={() => void reactivateProspect(prospect)}><RefreshCw className="mr-2 h-4 w-4" />Reactivate outreach</Button>}
                       {!prospect.converted_business_id && ["replied", "call_booked"].includes(prospect.outreach_status) && <Button variant="outline" className="col-span-2 h-11 rounded-xl border-emerald-200 text-emerald-700 hover:bg-emerald-50" disabled={LOCAL_OUTREACH_WORKSPACE} onClick={() => openConversion(prospect)}><UserPlus className="mr-2 h-4 w-4" />Convert to customer</Button>}
                     </div>
@@ -1966,8 +1704,6 @@ export function ProspectExplorer() {
                       </td>
                       <td className="min-w-0 px-3 py-6">
                         <Badge className="rounded-full border-none bg-slate-100 px-3 py-0.5 text-xs font-black uppercase text-slate-600">{toTitle(prospect.website_status || "unknown")}</Badge>
-                        <p className="mt-2 text-xs font-bold text-slate-500">Website review: {prospect.last_audit_at ? "Prepared" : "Not prepared"}</p>
-                        <p className="text-xs font-bold text-slate-400">{prospect.last_audit_at ? format(new Date(prospect.last_audit_at), "MMM dd, yyyy") : "No audit date"}</p>
                       </td>
                       <td className="min-w-0 px-3 py-6">
                         <Select value={prospect.opportunity_level || "medium"} onValueChange={(value) => updateProspect(prospect.id, { opportunity_level: value })}>
@@ -2022,14 +1758,10 @@ export function ProspectExplorer() {
                           onClick={() => openFollowUpPlan(prospect)}>
                           <CalendarDays className="mr-1 h-3.5 w-3.5" /> 3 / 8 / 15 day plan
                         </Button>
-                        {prospect.preview_url && <a href={prospect.preview_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600"><LinkIcon className="h-3 w-3" /> Preview link</a>}
                       </td>
                       <td className="min-w-0 px-3 py-6 text-right">
                         <div className="flex flex-wrap justify-end gap-1">
-                          <Button variant="ghost" size="sm" className="rounded-xl h-8 text-xs font-semibold text-indigo-600 hover:bg-indigo-50" disabled={reviewLoadingId === prospect.id} onClick={() => runQuickAudit(prospect)}><Zap className="h-3 w-3 mr-1.5" />Audit</Button>
-                          <Button variant="ghost" size="sm" className="rounded-xl h-8 text-xs font-semibold text-indigo-600 hover:bg-indigo-50" disabled={reviewLoadingId === prospect.id} onClick={() => generatePreviewLink(prospect)}><Copy className="h-3 w-3 mr-1.5" />Copy review link</Button>
-                          <Button variant="ghost" size="sm" className="rounded-xl h-8 text-xs font-semibold" onClick={() => prepareDesignConcept(prospect)}><Globe className="h-3 w-3 mr-1.5" />Design concept</Button>
-                          {prospect.contact_email && !prospect.outreach_exhausted_at && !prospect._suppressed && !prospect._contactSafetyUnknown && !prospect.converted_business_id && <Button variant="ghost" size="sm" className="rounded-xl h-8 text-xs font-semibold text-indigo-600 hover:bg-indigo-50" disabled={reviewLoadingId === prospect.id} onClick={() => preparePreviewAndEmail(prospect)}><Send className="h-3 w-3 mr-1.5" />Prepare & Email</Button>}
+                          {prospect.contact_email && !prospect.outreach_exhausted_at && !prospect._suppressed && !prospect._contactSafetyUnknown && !prospect.converted_business_id && <Button variant="ghost" size="sm" className="rounded-xl h-8 text-xs font-semibold text-indigo-600 hover:bg-indigo-50" disabled={preparingPreviewId === prospect.id} onClick={() => preparePreviewAndEmail(prospect)}><Send className="h-3 w-3 mr-1.5" />Prepare & Email</Button>}
                           {prospect.outreach_exhausted_at && <Button type="button" variant="outline" size="sm" className="rounded-xl h-8 text-xs text-amber-800" disabled={reactivatingId === prospect.id} onClick={() => void reactivateProspect(prospect)}><RefreshCw className="h-3.5 w-3.5 mr-1" />Reactivate outreach</Button>}
                           {!prospect.converted_business_id && ["replied", "call_booked"].includes(prospect.outreach_status) && <Button variant="ghost" size="sm" className="rounded-xl h-8 text-xs font-semibold text-emerald-700 hover:bg-emerald-50" onClick={() => openConversion(prospect)}><UserPlus className="h-3 w-3 mr-1.5" />Convert</Button>}
                           <Badge variant="outline">{prospectStageLabel(prospect)}</Badge>
@@ -2070,7 +1802,7 @@ export function ProspectExplorer() {
           <div className="h-16 w-16 rounded-2xl bg-indigo-600/20 backdrop-blur-md flex items-center justify-center border border-indigo-500/30"><Search className="h-8 w-8 text-indigo-400" /></div>
           <div className="flex-1 text-center md:text-left">
             <h3 className="text-xl font-semibold text-white">Manual-first prospect workflow</h3>
-            <p className="text-slate-300 text-sm font-bold">Import your list, qualify weak websites, create audit links, contact by email/phone/WhatsApp, and track every next step.</p>
+            <p className="text-slate-300 text-sm font-bold">Import prospects and track replies.</p>
           </div>
           <Button className="h-12 rounded-xl bg-indigo-600 px-8 text-sm font-semibold text-white hover:bg-indigo-700" onClick={() => setIsImportModalOpen(true)}>
             Import Lead List
@@ -2153,7 +1885,7 @@ export function ProspectExplorer() {
         <DialogContent className="rounded-3xl max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-xl font-semibold tracking-tight">Add New Prospect</DialogTitle>
-            <DialogDescription className="text-sm text-slate-500">Add a business for audit, preview, and outreach tracking.</DialogDescription>
+            <DialogDescription className="text-sm text-slate-500">Add a business for outreach.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4 md:grid-cols-2">
             <Field label="Business Name"><Input value={newProspect.name} onChange={(e) => setNewProspect({ ...newProspect, name: e.target.value })} placeholder="e.g. Acme Dental" className="rounded-xl" /></Field>
@@ -2192,7 +1924,7 @@ export function ProspectExplorer() {
               </DialogTitle>
               <DialogDescription>
                 Upload one CSV file. Bennie maps common prospect columns automatically,
-                checks the file before import and skips duplicates. {LOCAL_OUTREACH_WORKSPACE ? "Website audits are not queued by local imports." : "A website audit is automatically queued for each new prospect with a valid website URL."}
+                checks the file before import and skips duplicates.
                 Imported email addresses are treated as authorized by the uploader for manual outreach.
                 This records your declaration, not independently verified recipient opt-in.
                 Suppressions and provider sending policies still apply.
@@ -2448,16 +2180,16 @@ export function ProspectExplorer() {
       >
         <DialogContent className="!flex h-[min(92dvh,920px)] w-[calc(100vw-2rem)] !max-w-5xl min-w-0 flex-col gap-0 overflow-hidden rounded-3xl p-0">
           <DialogHeader className="shrink-0 border-b border-slate-200 px-5 py-5 pr-14 sm:px-7">
-            <DialogTitle className="text-xl font-black tracking-tight">{outreachReplyToMessageId ? "Review email reply" : isStagedFollowUpTemplate(outreachTemplateId) ? ("Review Day " + outreachTemplateId.slice(3).split("_")[0] + " follow-up") : outreachTemplateId === "audit-follow-up" ? "Review website audit follow-up" : "Review first email"}</DialogTitle>
+            <DialogTitle className="text-xl font-black tracking-tight">{outreachReplyToMessageId ? "Review email reply" : isStagedFollowUpTemplate(outreachTemplateId) ? ("Review Day " + outreachTemplateId.slice(3).split("_")[0] + " follow-up") : outreachTemplateId === "audit-follow-up" ? "Review follow-up" : "Review first email"}</DialogTitle>
             {!outreachReplyToMessageId && <button type="button" className="mt-2 w-fit text-xs font-semibold text-indigo-700 underline"
               onClick={() => window.open("/admin/email_templates", "_blank", "noopener,noreferrer")}>View or edit saved email templates</button>}
             <DialogDescription>
               {outreachTemplateId === "general-introduction"
-                ? "This introduction contains no website findings because the site could not be reviewed."
+                ? "Check the introduction before sending."
                 : isStagedFollowUpTemplate(outreachTemplateId)
                   ? "A stage-specific follow-up based on confirmed sent history, not a second introduction."
                 : outreachTemplateId === "introduction"
-                  ? "Keep this message brief. A separate website review can follow on the scheduled date."
+                  ? "Ask for a reply. No preview is needed yet."
                   : "Review the recipient and message before sending."} Provider acceptance does not confirm inbox delivery.
             </DialogDescription>
           </DialogHeader>
@@ -2472,17 +2204,13 @@ export function ProspectExplorer() {
                     <p className="mt-1 break-all text-xs font-semibold text-slate-600">{outreachProspect.contact_email}</p>
                   </div>
                   {!outreachReplyToMessageId && outreachTemplateId === "general-introduction" && (
-                    <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4 text-sm leading-6 text-indigo-950">
-                      <p className="font-bold">Website review unavailable</p>
-                      <p className="mt-1">{outreachProspect._websiteReviewUnavailable
-                        ? "This draft introduces Bennie Studio without claiming that the website was reviewed. You can retry the website review later."
-                        : "This draft introduces Bennie Studio without claiming that a website is available or that it was reviewed."}</p>
+                    <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4 text-sm leading-6 text-indigo-950">General introduction
                     </div>
                   )}
                   {!outreachReplyToMessageId && outreachTemplateId === "introduction" && (
                     <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4 text-sm leading-6 text-indigo-950">
                       <p className="font-bold">A simple introduction first</p>
-                      <p className="mt-1">The website findings stay out of this email. {outreachProspect.preview_url ? "A separate review email is scheduled for the existing follow-up date, or three days after this one by default." : "Prepare a website review first to add the audit email as a separate follow-up."}</p>
+                      <p className="mt-1">Prepare a preview when you request the follow-up.</p>
                     </div>
                   )}
                 </section>
@@ -2505,8 +2233,8 @@ export function ProspectExplorer() {
                       : isStagedFollowUpTemplate(outreachTemplateId)
                         ? "This follows the 3/2/3-day cadence. The draft is not automatically sent; respect replies and opt-outs."
                       : outreachTemplateId === "introduction"
-                        ? "Review the short introduction before sending. The audit details are reserved for the scheduled follow-up."
-                        : "Review the prepared website audit email before sending."}
+                        ? "Check the introduction before sending."
+                        : "Check the follow-up before sending."}
                   </p>
                   <p className="text-xs font-medium leading-5 text-slate-500">
                     Email is submitted through your configured provider. WhatsApp opens externally through wa.me and is not automatically delivered.
@@ -2528,7 +2256,7 @@ export function ProspectExplorer() {
             </Button>
             <Button type="button" onClick={sendOutreach}
               disabled={outreachSending || !outreachBody.trim() || !outreachSubject.trim() ||
-                (!outreachReplyToMessageId && !["introduction", "general-introduction"].includes(outreachTemplateId) && !isStagedFollowUpTemplate(outreachTemplateId) && outreachObservation.trim().length < 10 && !outreachProspect?.preview_url) ||
+                (!outreachReplyToMessageId && !["introduction", "general-introduction"].includes(outreachTemplateId) && !isStagedFollowUpTemplate(outreachTemplateId) && outreachObservation.trim().length < 10) ||
                 hasUnresolvedEmailPlaceholders(outreachSubject + "\n" + outreachBody)}
               className="rounded-xl bg-indigo-600 hover:bg-indigo-700">
               {outreachSending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
@@ -2554,9 +2282,7 @@ export function ProspectExplorer() {
 
               <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 {[
-                  ["Audit Site", Boolean(selectedProspect.last_audit_at)],
-                  ["Generate Preview", Boolean(selectedProspect.preview_url)],
-                  ["Review Preview", Boolean(selectedProspect.preview_generated_at)],
+                  ["Preview created", Boolean(selectedProspect.design_preview_url && selectedProspect.preview_generated_at)],
                   ["Send Email", Boolean((engagement?.messages || []).some((message: any) => message.direction === "outbound"))],
                   ["Viewed", Boolean((engagement?.messages || []).some((message: any) => message.direction === "outbound" && ["opened", "clicked"].includes(message.status)))],
                   ["Replied", Boolean((engagement?.messages || []).some((message: any) => message.direction === "inbound"))],
@@ -2652,7 +2378,6 @@ export function ProspectExplorer() {
                 <CalendarDays className="mr-2 h-4 w-4" />Schedule follow-ups
               </Button>
             )}
-            {selectedProspect?.preview_url && <a href={selectedProspect.preview_url} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-4 text-sm font-bold"><ExternalLink className="mr-2 h-4 w-4"/>Open Preview</a>}
             {selectedProspect && !selectedProspect.converted_business_id && (
               <Button variant="outline" onClick={() => openConversion(selectedProspect)} className="rounded-xl border-emerald-200 text-emerald-700 hover:bg-emerald-50">
                 <UserPlus className="mr-2 h-4 w-4" />Convert to Customer

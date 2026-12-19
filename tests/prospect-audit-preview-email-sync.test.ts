@@ -48,11 +48,8 @@ test("review link is not duplicated by repeated draft rendering", () => {
   assert.equal(appendRecipientReviewLink("Hello", "javascript:alert(1)"), "Hello");
 });
 
-test("prospect workflow loads evidence from an existing report but does not auto-insert report URL into the draft", () => {
+test("prospect workflow uses on-demand previews without requesting a report", () => {
   const ui = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
-  assert.match(ui, /getConfirmedReviewObservation\(payload\.report\)/);
-  assert.match(ui, /website-review/);
-  assert.match(ui, /reviewCache\.current/);
   assert.match(ui, /buildEmailTemplateDraft/);
 });
 
@@ -87,7 +84,9 @@ test("sequence enrollment composes stage-aware verified preview or honest portfo
 
 test("prospect composer keeps the introduction simple and schedules policy-specific labelled follow-ups", () => {
   const ui = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
-  assert.match(ui, /getConfirmedReviewInsight/);
+  assert.doesNotMatch(ui, /website-review|reviewCache|import-audits/);
+  assert.match(ui, /ensureProspectPreview/);
+  assert.match(ui, /reviewUrl: null/);
   assert.match(ui, /website preview/);
   assert.doesNotMatch(ui, /Recommended fix \(included in the email\)/);
   assert.doesNotMatch(ui, /outreachRecommendation/);

@@ -29,10 +29,11 @@ test("homepage first paint shows the actual hero example rather than an empty lo
   await page.route("**/assets/*.js", route=>route.abort());
   await page.goto("/",{waitUntil:"domcontentloaded"});
   const first=page.locator("#bt-public-start[data-bt-home]");
-  await expect(first.getByRole("heading",{name:"Make it easier for customers to enquire."})).toBeVisible();
+  await expect(first.getByRole("heading",{name:"Build and manage your business website."})).toBeVisible();
   await expect(first.getByText("Make the next quote feel easy.",{exact:true})).toBeVisible();
   await expect(first.locator('img[src="/template-assets/flagship-renovation.jpg"]')).toBeVisible();
-  await expect(first.getByText("No card required",{exact:false})).toBeVisible();
+  await expect(first.getByRole("link",{name:"Start Building"})).toHaveAttribute("href","/signup");
+  await expect(first.locator(".bt-start-actions a[href=\"/services\"]")).toBeVisible();
   await expect(first.locator(".bt-start-art")).toHaveCount(0);
   await expect(page.getByRole("status",{name:"Preparing page"})).toHaveCount(0);
 });
