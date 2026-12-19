@@ -69,10 +69,14 @@ test("prospect conversion creates the connected customer handoff", () => {
 test("preview-to-outreach workflow is visible in the prospect table", () => {
   assert.match(prospects, /Prepare & Email/);
   assert.match(prospects, /preview_generated_at/);
-  // One authenticated, prospect-specific review is persisted before composing an email.
-  assert.match(prospects, /\/api\/admin\/prospects\/\$\{encodeURIComponent\(prospect\.id\)\}\/website-review/);
-  assert.match(prospects, /getConfirmedReviewObservation\(payload\.report\)/);
-  assert.match(prospects, /openOutreachComposer\(\{ \.\.\.prospect, design_preview_url: previewUrl \}/);
+  const start = prospects.indexOf("const preparePreviewAndEmail =");
+  const end = prospects.indexOf("const convertProspect =", start);
+  const introAction = prospects.slice(start, end);
+  assert.match(introAction, /await openOutreachComposer\(prospect\)/);
+  assert.doesNotMatch(introAction, /ensureProspectPreview|prepareDesignConcept/);
+  assert.match(prospects, /ensureProspectPreview\(prospect\)/);
+  assert.match(prospects, /Open website preview/);
+  assert.match(prospects, /I checked it — prepare follow-up/);
 });
 
 test("approval requests and customer responses update lifecycle", () => {
