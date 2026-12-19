@@ -1195,23 +1195,9 @@ export function ProspectExplorer() {
 
   const preparePreviewAndEmail = async (prospect: any) => {
     if (prospect._suppressed || prospect._contactSafetyUnknown) return toast.error("Recipient is suppressed or suppression status is unavailable. Outreach is blocked.");
-    if (["contacted", "queued"].includes(String(prospect.outreach_status || ""))) {
-      await openOutreachComposer(prospect);
-      return;
-    }
-    let previewUrl = "";
-    try {
-      const parsed = new URL(String(prospect.design_preview_url || ""), window.location.origin);
-      if (parsed.origin === window.location.origin && !parsed.hash
-        && (/^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(parsed.pathname)
-          || /^\/p\/s_[A-Za-z0-9_-]{20}$/.test(parsed.pathname))) previewUrl = parsed.href;
-    } catch { /* Missing, generic or foreign previews cannot be used in the first email. */ }
-    if (!previewUrl) {
-      prepareDesignConcept(prospect);
-      toast.info("The personalized preview builder is open. Finish and save the preview, then refresh this prospect and prepare the email.");
-      return;
-    }
-    await openOutreachComposer({ ...prospect, design_preview_url: previewUrl });
+    // The first touch is a curiosity email. Generate a design only when the
+    // preview follow-up is due and the operator explicitly opens that stage.
+    await openOutreachComposer(prospect);
   };
 
   const convertProspect = async () => {

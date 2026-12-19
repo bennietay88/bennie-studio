@@ -10,7 +10,7 @@ test("retired review-first snapshots normalize to the two-step preview flow",()=
  const p={outreach_status:"contacted"};
  assert.equal(chooseProspectFollowUp(p,[sent],new Date("2026-12-03")).stage,1);
  assert.equal(chooseProspectFollowUp(p,[sent],new Date("2026-12-03")).policy,"preview_led_v1");
- assert.equal(requiredFollowUpAssetKind(REVIEW_FIRST_POLICY,1),undefined);
+ assert.equal(requiredFollowUpAssetKind(REVIEW_FIRST_POLICY,1),"design");
 });
 test("unopened preview links expire after three days and opened links cap at seven days",()=>{
  const start=Date.parse("2026-12-01T00:00:00Z");

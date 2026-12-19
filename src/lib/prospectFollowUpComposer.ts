@@ -84,7 +84,7 @@ export function chooseProspectFollowUpTemplate(
 
 /** The first two stages cannot substitute a portfolio or an unrelated asset. */
 export function requiredFollowUpAssetKind(policy:unknown,stage:1|2|3):"audit"|"design"|undefined {
-  // Preview generation is on demand. If there is no current saved preview,
-  // the stage uses the generic portfolio fallback instead of blocking.
-  return undefined;
+  // Stage one is the preview follow-up. Individual preparation may generate
+  // one on demand; bulk preparation uses the portfolio fallback if absent.
+  return stage === 1 ? "design" : undefined;
 }

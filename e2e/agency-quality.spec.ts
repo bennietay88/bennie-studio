@@ -198,7 +198,7 @@ test("compact desktop keeps primary navigation accessible", async ({ page }) => 
 
   const dialog = page.getByRole("dialog", { name: "Navigation menu" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Services", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Managed Websites", exact: true })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Portfolio", exact: true })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Pricing", exact: true })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Custom Websites", exact: true })).toBeVisible();

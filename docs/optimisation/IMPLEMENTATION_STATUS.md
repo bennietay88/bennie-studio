@@ -1,3 +1,8 @@
+## Curiosity-first preview follow-up (2026-12-19)
+
+- First-contact email no longer triggers or requires a website preview. The next due email is the preview stage: individual preparation generates a preview on demand and requires the operator to open it before drafting. If preview generation fails, the operator can switch to the portfolio-only fallback. Bulk follow-ups use a saved preview where available, otherwise the same portfolio fallback.
+- Updated stale browser assertions to match the live navigation label and first-contact workflow. Verification: typecheck, production build and release suite passed locally; browser E2E on this commit checks the updated journey. No email sent.
+
 ## First outreach: preview plus one useful improvement (2026-12-17)
 
 - The first email now leads with the prospect’s saved preview link and one specific site finding or a clearly framed improvement idea when available. If either piece is missing, the draft uses the other available piece; it blocks only when neither is available.
