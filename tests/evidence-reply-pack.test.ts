@@ -18,10 +18,10 @@ test("neutral introduction and closing do not invent proof or a completed previe
  assert.doesNotMatch(renderProspectEmailTemplate("intro",context).body_text,/\{\{|I reviewed|I found|I've prepared/);
  assert.doesNotMatch(renderProspectEmailTemplate("preview_existing_close",context).body_text,/\{\{|link:|concept is here/);
 });
-test("new cadence uses 0/4/10; historical review-first offsets remain pinned",()=>{
+test("new cadence uses two preview-led follow-ups; retired review-first offsets are normalized",()=>{
  assert.deepEqual(outreachOffsets(PREVIEW_LED_POLICY),[2,5]);
  assert.deepEqual(outreachGaps(PREVIEW_LED_POLICY),[2,3]);
- assert.deepEqual(outreachOffsets(REVIEW_FIRST_POLICY,[2,5,7]),[2,5,7]);
+ assert.deepEqual(outreachOffsets(REVIEW_FIRST_POLICY,[2,5,7]),[2,5]);
 });
 test("activation preserves a backup in optimistic update, and real preview is read-only",()=>{
  const routes=readFileSync("server/salesAutomationRoutes.ts","utf8");
