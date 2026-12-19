@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {createCustomProjectAgreement,parseCustomProjectAgreement,customProjectAgreementForProposal,customProjectStageAmount} from "../src/lib/customProjectAgreement";
+test("custom site quote currency supports USD and Malaysia MYR while preserving the signed amount",()=>{
+ const usd=createCustomProjectAgreement("landing","deposit","USD")!;
+ const myr=createCustomProjectAgreement("landing","deposit","MYR")!;
+ assert.equal(usd.currency,"USD");assert.equal(usd.totalPayable,19900);
+ assert.equal(myr.currency,"MYR");assert.equal(myr.totalPayable,80000);
+ assert.equal(parseCustomProjectAgreement(usd)?.currency,"USD");
+});
 import {quoteSignature,approvedPilot,proposalCanShare,proposalCharge,proposalPaymentMatches} from "../server/commercialProposal";
 const secret="fixture-only-secret";
 const rowFor=(plan:"deposit"|"full"="deposit")=>{

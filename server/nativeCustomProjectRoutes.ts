@@ -8,7 +8,7 @@ import {resolveIntegrationSecret} from "./runtimeIntegrationSecrets.js";
 
 export const NATIVE_PROJECT_TYPE="native_custom_project";
 type Mode="test"|"live";
-type Receipt={sessionId:string;intentId:string;chargeId:string;settlementId:string;amountMinor:number;currency:"MYR";recordedAt:string;settlementCurrency:string;gross:number;fee:number;net:number};
+type Receipt={sessionId:string;intentId:string;chargeId:string;settlementId:string;amountMinor:number;currency:"MYR"|"USD";recordedAt:string;settlementCurrency:string;gross:number;fee:number;net:number};
 type Attempt={reservation:string;expiresAt:number;sessionId?:string;receipt?:Receipt};
 type State={version:1;mode:Mode;quote:string;recipient:string;stage:"awaiting_payment"|"paid_initial"|"in_delivery"|"review"|"approved"|"handed_over"|"closed";initial?:Attempt;balance?:Attempt;review?:{evidence:string;at:string;wordpress?:WordPressArtifact};approval?:{at:string;reviewAt:string};handover?:{evidence:string;at:string};hold?:string};
 type Context={db:any;secret:string;finance:(payload:Record<string,any>)=>Promise<any>;stripeClient?:(mode:Mode)=>Promise<Stripe>;env?:NodeJS.ProcessEnv};
@@ -84,7 +84,7 @@ function expectedAmount(row:any,stage:CustomPaymentStage,secret:string){
 }
 export function nativeSessionMatches(row:any,state:State,stage:CustomPaymentStage,session:any,secret:string){
  const attempt=state[stage],amount=expectedAmount(row,stage,secret);
- return Boolean(attempt&&amount>0&&session.id===attempt.sessionId&&session.livemode===(state.mode==="live")&&session.mode==="payment"&&session.currency==="myr"&&session.amount_total===amount&&session.metadata?.type===NATIVE_PROJECT_TYPE&&session.metadata?.proposalId===row.id&&session.metadata?.paymentStage===stage&&session.metadata?.reservation===attempt.reservation&&session.metadata?.agreement===state.quote&&email(session.customer_details?.email||session.customer_email)===state.recipient);
+ return Boolean(attempt&&amount>0&&session.id===attempt.sessionId&&session.livemode===(state.mode==="live")&&session.mode==="payment"&&session.currency===nativeProjectAgreement(row,secret)?.currency.toLowerCase()&&session.amount_total===amount&&session.metadata?.type===NATIVE_PROJECT_TYPE&&session.metadata?.proposalId===row.id&&session.metadata?.paymentStage===stage&&session.metadata?.reservation===attempt.reservation&&session.metadata?.agreement===state.quote&&email(session.customer_details?.email||session.customer_email)===state.recipient);
 }
 async function verifiedReceipt(ctx:Context,row:any,state:State,stage:CustomPaymentStage,stripe:Stripe):Promise<Receipt>{
  const attempt=state[stage];
@@ -92,8 +92,8 @@ async function verifiedReceipt(ctx:Context,row:any,state:State,stage:CustomPayme
  const session:any=await stripe.checkout.sessions.retrieve(attempt.sessionId,{expand:["payment_intent.latest_charge.balance_transaction"]});
  if(!nativeSessionMatches(row,state,stage,session,ctx.secret)||!collectedCheckout(session))return fail("NATIVE_PROJECT_PAYMENT_MISMATCH");
  const intent=session.payment_intent,charge=intent?.latest_charge,settlement=charge?.balance_transaction;
- if(!intent?.id||intent.status!=="succeeded"||intent.livemode!==session.livemode||intent.amount_received!==session.amount_total||intent.currency!=="myr"||!charge?.id||!charge.paid||charge.disputed||charge.amount_refunded!==0||charge.amount!==session.amount_total||charge.currency!=="myr"||!settlement?.id||id(settlement.source)!==charge.id||![settlement.amount,settlement.fee,settlement.net].every(Number.isSafeInteger)||settlement.amount-settlement.fee!==settlement.net)return fail("NATIVE_PROJECT_SETTLEMENT_UNVERIFIED");
- return {sessionId:session.id,intentId:intent.id,chargeId:charge.id,settlementId:settlement.id,amountMinor:session.amount_total,currency:"MYR",recordedAt:new Date().toISOString(),settlementCurrency:String(settlement.currency).toUpperCase(),gross:settlement.amount,fee:settlement.fee,net:settlement.net};
+ if(!intent?.id||intent.status!=="succeeded"||intent.livemode!==session.livemode||intent.amount_received!==session.amount_total||intent.currency!==session.currency||!charge?.id||!charge.paid||charge.disputed||charge.amount_refunded!==0||charge.amount!==session.amount_total||charge.currency!==session.currency||!settlement?.id||id(settlement.source)!==charge.id||![settlement.amount,settlement.fee,settlement.net].every(Number.isSafeInteger)||settlement.amount-settlement.fee!==settlement.net)return fail("NATIVE_PROJECT_SETTLEMENT_UNVERIFIED");
+ return {sessionId:session.id,intentId:intent.id,chargeId:charge.id,settlementId:settlement.id,amountMinor:session.amount_total,currency:session.currency.toUpperCase() as "MYR"|"USD",recordedAt:new Date().toISOString(),settlementCurrency:String(settlement.currency).toUpperCase(),gross:settlement.amount,fee:settlement.fee,net:settlement.net};
 }
 async function verifyRecorded(ctx:Context,row:any,state:State,stage:CustomPaymentStage,stripe:Stripe){
  const stored=state[stage]?.receipt;
@@ -135,7 +135,7 @@ export async function createNativeProjectCheckout(ctx:Context,row:any,stage:Cust
  if(!amount)return fail("NATIVE_PROJECT_STAGE_UNAVAILABLE");
  const metadata={type:NATIVE_PROJECT_TYPE,proposalId:row.id,paymentStage:stage,reservation:attempt.reservation,agreement:state.quote};
  const back=appUrl+"/proposal/"+row.proposal_token;
- const session=await stripe.checkout.sessions.create({mode:"payment",customer_email:state.recipient,payment_method_types:["card"],line_items:[{price_data:{currency:"myr",product_data:{name:row.package_name+(stage==="balance"?" — final balance":" — initial payment")},unit_amount:amount},quantity:1}],expires_at:attempt.expiresAt,success_url:back+"?payment=returned",cancel_url:back,metadata,payment_intent_data:{metadata}},{idempotencyKey:"native-project-"+attempt.reservation});
+ const session=await stripe.checkout.sessions.create({mode:"payment",customer_email:state.recipient,payment_method_types:["card"],line_items:[{price_data:{currency:customProjectAgreementForProposal(row)!.currency.toLowerCase(),product_data:{name:row.package_name+(stage==="balance"?" — final balance":" — initial payment")},unit_amount:amount},quantity:1}],expires_at:attempt.expiresAt,success_url:back+"?payment=returned",cancel_url:back,metadata,payment_intent_data:{metadata}},{idempotencyKey:"native-project-"+attempt.reservation});
  const next={...state,[stage]:{...attempt,sessionId:session.id}};
  if(!session.url||!nativeSessionMatches(row,next,stage,session,ctx.secret))return fail("NATIVE_PROJECT_SESSION_MISMATCH");
  await save(ctx,row,next);
@@ -159,7 +159,7 @@ export async function recordNativeProjectPayment(ctx:Context,event:any,merchantS
  const stripe=await stripeFor(ctx,state.mode);
  if(event.type==="charge.refunded"){
   const charge=await stripe.charges.retrieve(obj.id);
-  if(state[stage]?.receipt?.chargeId!==charge.id||charge.currency!=="myr"||charge.livemode!==event.livemode||!charge.amount_refunded)return fail("NATIVE_PROJECT_REFUND_MISMATCH");
+  if(state[stage]?.receipt?.chargeId!==charge.id||charge.currency!==state[stage]?.receipt?.currency.toLowerCase()||charge.livemode!==event.livemode||!charge.amount_refunded)return fail("NATIVE_PROJECT_REFUND_MISMATCH");
   const refunds=await stripe.refunds.list({charge:charge.id,limit:100});
   if(refunds.has_more)return fail("NATIVE_PROJECT_REFUND_REVIEW");
   if(state.mode==="live")for(const refund of refunds.data.filter(x=>x.status==="succeeded")){
@@ -175,7 +175,7 @@ export async function recordNativeProjectPayment(ctx:Context,event:any,merchantS
  if(stage==="balance")await verifyRecorded(ctx,row,state,"initial",stripe);
  const receipt=await verifiedReceipt(ctx,row,state,stage,stripe);
  if(state.mode==="live"){
-  await ctx.finance({business_id:null,source_type:"STRIPE_PAYMENT",source_id:receipt.sessionId,source_event_id:event.id,stripe_payment_intent_id:receipt.intentId,stripe_charge_id:receipt.chargeId,stripe_balance_transaction_id:receipt.settlementId,stripe_fee_amount:receipt.fee/100,stripe_fee_currency:receipt.settlementCurrency,settlement_currency:receipt.settlementCurrency,net_amount:receipt.net/100,transaction_type:"income",transaction_date:new Date(event.created*1000).toISOString(),description:"Custom project "+stage+" payment",counterparty:state.recipient,currency:"MYR",amount:receipt.amountMinor/100,payment_method:"stripe_checkout",payment_processor:"stripe",status:"posted",category:"Website services",metadata:{proposalId:row.id,paymentStage:stage,settlementGrossMinor:receipt.gross,settlementNetMinor:receipt.net}});
+  await ctx.finance({business_id:null,source_type:"STRIPE_PAYMENT",source_id:receipt.sessionId,source_event_id:event.id,stripe_payment_intent_id:receipt.intentId,stripe_charge_id:receipt.chargeId,stripe_balance_transaction_id:receipt.settlementId,stripe_fee_amount:receipt.fee/100,stripe_fee_currency:receipt.settlementCurrency,settlement_currency:receipt.settlementCurrency,net_amount:receipt.net/100,transaction_type:"income",transaction_date:new Date(event.created*1000).toISOString(),description:"Custom project "+stage+" payment",counterparty:state.recipient,currency:receipt.currency,amount:receipt.amountMinor/100,payment_method:"stripe_checkout",payment_processor:"stripe",status:"posted",category:"Website services",metadata:{proposalId:row.id,paymentStage:stage,settlementGrossMinor:receipt.gross,settlementNetMinor:receipt.net}});
  }
  const next:State={...state,[stage]:{...state[stage]!,receipt},stage:stage==="initial"?"paid_initial":state.stage};
  await save(ctx,row,next);
