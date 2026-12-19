@@ -48,6 +48,7 @@ test("review assets must be genuinely prospect-specific and on the approved host
   assert.equal(safeProspectFollowUpAsset({ ...CONTACT, design_preview_url: "https://app.bennietay.com/preview/template/cleaner" }), null);
   const preview = prepareManualBulkFollowUp({ ...CONTACT, design_preview_url: bespoke },
     [INTRO], {}, new Date("2026-11-04T09:00:00Z"));
+  assert.equal(preview.designUrl, bespoke);
   assert.equal(preview.templateId, "preview_no_site_design");
   assert.match(String(preview.bodyText), /example_preview_123456/);
 });
@@ -94,6 +95,7 @@ test("preview-led bulk follow-ups select Set B design and safe closing", () => {
   assert.match(day4.bodyText || "",/example_preview_123456/);
   const second={...OUTBOUND,sent_at:"2026-11-05T09:00:00Z"};
   const closing=prepareManualBulkFollowUp({...CONTACT,audit_report_url:"https://app.bennietay.com/review/1234567890123456789012"},[first,second],{},new Date("2026-11-11T09:00:00Z"));
+  assert.equal(closing.designUrl, undefined);
   assert.equal(closing.templateId,"preview_no_site_close");
   assert.equal(closing.subject,"Closing the loop");
   assert.doesNotMatch(closing.bodyText || "",/sketch|\/review\//);

@@ -69,10 +69,6 @@ export function chooseProspectFollowUpTemplate(
     if(stage===2&&websiteStatus!=="unknown")return websiteStatus?"preview_existing_close":"preview_no_site_close";
     if(stage===2)return "day8_neutral";
   }
-  if (policy === PREVIEW_LED_POLICY && websiteStatus !== "unknown") {
-    if (stage === 1 && asset === "design") return websiteStatus ? "preview_existing_design" : "preview_no_site_design";
-    if (stage === 2) return websiteStatus ? "preview_existing_close" : "preview_no_site_close";
-  }
   if (stage === 1) {
     if (asset === "design") return "day3_design";
     if (asset === "audit") return "day3_audit";
@@ -82,7 +78,7 @@ export function chooseProspectFollowUpTemplate(
   return websiteStatus === "unknown" ? "day15_neutral" : websiteStatus ? "day15_existing" : "day15_no_site";
 }
 
-/** The first two stages cannot substitute a portfolio or an unrelated asset. */
+/** Only the first follow-up can use a website preview. */
 export function requiredFollowUpAssetKind(policy:unknown,stage:1|2|3):"audit"|"design"|undefined {
   // Stage one is the preview follow-up. Individual preparation may generate
   // one on demand; bulk preparation uses the portfolio fallback if absent.

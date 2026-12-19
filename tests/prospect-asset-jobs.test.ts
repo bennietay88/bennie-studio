@@ -3,17 +3,17 @@ import { resolve, dirname } from "node:path";
 import ts from "typescript";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prospectAssetWindow, selectProspectAssetCandidates } from "../server/prospectAssetJobs.ts";
-test("prepare reviews early and design only close to the planned send",()=>{
- const now=Date.parse("2026-12-07T01:00:00Z");
- assert.equal(prospectAssetWindow(1,"2026-12-09T01:00:00Z",now),true);
- assert.equal(prospectAssetWindow(2,"2026-12-12T01:00:00Z",now),false);
- assert.equal(prospectAssetWindow(2,"2026-12-08T01:00:00Z",now),true);
- assert.equal(prospectAssetWindow(3,"2026-12-08T01:00:00Z",now),false);
- const base={prospect_id:"p",scheduled_at:"2026-12-08T01:00:00Z",provider_payload:{outreachPolicy:"review_first_v2",directStage:1}};
- assert.equal(selectProspectAssetCandidates([{...base,status:"draft"},{...base,status:"suppressed"},{...base,status:"cancelled"}],now).length,1);
+import { buildCreditFreeProspectConcept, generateProspectDesign } from "../server/prospectAssetJobs.ts";
+test("retired scheduled jobs cannot generate a design without an operator instruction",async()=>{
+ const result=await generateProspectDesign({} as any,{payload:{prospectId:"p",salesMessageId:"m"}} as any,"https://app.bennietay.com",async()=>{throw Error("unexpected fetch")});
+ assert.equal(result.skipped,"preview_instruction_required");
 });
-
+test("a generic concept uses company and industry without a source website",()=>{
+ const site=buildCreditFreeProspectConcept({name:"North Lane Plumbing",industry:"Plumbing"},{services:["Plumbing"]});
+ assert.match(JSON.stringify(site.pages),/North Lane Plumbing/);
+ assert.match(JSON.stringify(site.pages),/Plumbing/);
+ assert.equal(site.theme.sourceDriven,false);
+});
 test("server-side preview blueprint runtime dependencies use explicit Node ESM specifiers",()=>{
  const visited=new Set<string>();
  function inspect(path:string){

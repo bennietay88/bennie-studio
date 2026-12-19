@@ -53,7 +53,11 @@ test("short-screen navigation keeps the bottom action reachable and route change
   await action.click();
   await expect(page).toHaveURL(/\/signup(?:\?|$)/);
   await expect(dialog).toHaveCount(0);
-  // Cookie consent remains available on the destination and is never silently granted.
+  await expect(page.locator('input[type="email"]').first()).toBeVisible();
+  expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+  // Signup is private. Returning to the public page must still offer a choice.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("button", { name: "Necessary only", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
 });

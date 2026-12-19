@@ -292,3 +292,9 @@ Removed review actions, import polling and report links from Prospect Explorer. 
 Reviewed compatibility paths in billing, historical project statuses, entitlement mapping, prior email presets, issued links and integration retries. Preserve them for existing records and callers. No customer data migration. Public customer audits are separate from prospect follow-ups.
 
 The local verification tree passed npm run test:release (1,419). GitHub CI checks the committed tree and Chromium projects. Local Chromium launcher lacked the binary. No real charges or emails. This is not certification of every live account or configuration.
+
+### Explicit preview verification
+
+Retired the scheduled prospect asset scanner. The generator now checks operator instructions, active prospect state and ownership, supports companies without a source URL, and returns the URL on reuse. The local boundary admits preview preparation and owner-scoped status reads. Bulk sends require opening and confirming each design, with a portfolio option. Corrected status polling and false proof detection for ordinary plural text. Updated browser coverage for the signup CTA and return to the public consent prompt.
+
+npm run test:release passed 1,420 cases in the verification workspace. The same blueprint function produced 32 concepts across 16 industry inputs with and without a supplied source profile. Live browser and provider outcomes are separate.

@@ -1093,16 +1093,13 @@ export function ProspectExplorer() {
               return {kind: "design" as const, url: parsed.href};
             } catch { return null; }
           })() : null;
-          if(required&&!asset){
-            const previewUrl=await ensureProspectPreview(prospect);
-            setPreviewForReview({prospect:{...prospect,design_preview_url:previewUrl},url:previewUrl,opened:false});
-            toast.success("Preview is ready. Open it and check the pages before preparing the email.");
-            return;
-          }
-          if(required==="design"&&asset){
-            const parsed=new URL(String(asset.url),window.location.origin);
-            const check=await fetch("/api/public/prospect-preview/"+encodeURIComponent(parsed.pathname.split("/").pop()||""),{cache:"no-store"});
-            if(!check.ok){const previewUrl=await ensureProspectPreview(prospect);setPreviewForReview({prospect:{...prospect,design_preview_url:previewUrl},url:previewUrl,opened:false});toast.success("A fresh preview is ready to inspect.");return;}
+          if (required === "design") {
+            // The authenticated route reuses a verified saved link or prepares a new one.
+            const verifiedUrl = await ensureProspectPreview(prospect);
+            if (!asset || asset.url !== verifiedUrl) {
+              setPreviewForReview({prospect:{...prospect,design_preview_url:verifiedUrl},url:verifiedUrl,opened:false});
+              return;
+            }
             if(reviewedPreviewUrlRef.current!==asset.url){setPreviewForReview({prospect:{...prospect,design_preview_url:asset.url},url:asset.url,opened:false});return;}
           }
           const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding||"").trim() : "";

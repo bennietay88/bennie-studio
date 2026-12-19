@@ -2,7 +2,7 @@ import type { Website } from "../types.js";
 
 export type DesignQaCheck = { key: string; label: string; pass: boolean; severity: "high" | "medium" | "low"; note: string };
 
-const PLACEHOLDER_PROOF = /verified client|happy customer|repeat customer|local customer/i;
+const PLACEHOLDER_PROOF = /verified client|happy customer|repeat customer|local customer\b/i;
 const GENERIC_PRICING = /essential[\s\S]*recommended[\s\S]*complete/i;
 const CARD_GRID_FINGERPRINT = /cards|card grid|three cards|3 cards/i;
 

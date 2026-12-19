@@ -129,6 +129,20 @@ async function main(){
  registerLocalSeoHealth({app,authenticate});
  registerLocalCustomerMail({app,db,authenticate,rateLimit,provider:sender});
  registerAdminLeadMutationRoutes({...common,canManageLeadInbox:profile=>profile?.role==="super_admin"&&profile?.status==="active",handleAccessError:res=>res.status(403).json({error:"Active owner account required."})});
+ // The local operator may poll only their own explicitly requested design jobs.
+ app.get("/api/jobs/:jobId",authenticate,async(req:any,res:any)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  if(!UUID_SCHEMA.safeParse(req.params.jobId).success)return res.status(400).json({error:"Invalid preview job."});
+  try{
+   const {data:job,error}=await db.from("async_jobs").select("id,status,result")
+    .eq("id",req.params.jobId).eq("user_id",req.user.id).eq("job_type","website_audit").is("business_id",null)
+    .contains("payload",{requestedBy:req.user.id,explicitPreviewInstruction:true,outreachAssetKind:"design"}).maybeSingle();
+   if(error)throw error;
+   if(!job)return res.status(404).json({error:"Preview job unavailable."});
+   const result=job.status==="completed"?{previewUrl:job.result?.previewUrl,skipped:job.result?.skipped}:null;
+   return res.json({id:job.id,status:job.status,result});
+  }catch{return res.status(503).json({error:"Could not check preview progress."});}
+ });
  registerSalesExecutionRoutes(common);
  registerSalesAdministrationRoutes(common);
  registerOutreachCompletionRoutes({app,db,authenticate,getProfileForUser,getStripe:blocked,rateLimit});

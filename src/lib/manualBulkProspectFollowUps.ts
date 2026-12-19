@@ -17,6 +17,7 @@ export type ManualBulkFollowUpPreview = {
   templateId?: ProspectEmailTemplateKey;
   subject?: string;
   bodyText?: string;
+  designUrl?: string;
   reason?: string;
 };
 
@@ -55,7 +56,7 @@ export function safeProspectFollowUpAsset(prospect: Prospect, preferred?: "audit
     if (!value || (preferred && preferred!==kind)) continue;
     try {
       const url = new URL(value, APP_ORIGIN);
-      if (url.origin !== APP_ORIGIN || url.hash) continue;
+      if (url.origin !== APP_ORIGIN || url.hash || url.username || url.password || (kind === "design" && url.search)) continue;
       if (kind === "design" && (/^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(url.pathname)
         || /^\/p\/s_[A-Za-z0-9_-]{20}$/.test(url.pathname))) {
         return { kind, url: url.href };
@@ -96,9 +97,8 @@ export function prepareManualBulkFollowUp(
   const websiteStatus = !verifiedWebsite ? "unknown" as const
     : status === "no_website" ? false : ["weak", "average", "strong"].includes(status) ? true : "unknown" as const;
   const required=requiredFollowUpAssetKind(next.policy,next.stage);
-  const asset = safeProspectFollowUpAsset(prospect,required);
-  // Bulk mode cannot stop for a per-prospect preview inspection. When a
-  // current saved preview is missing, prepare the generic portfolio fallback.
+  const asset = required ? safeProspectFollowUpAsset(prospect,required) : null;
+  // The dialog holds designs for inspection and offers a portfolio draft without a link to a prospect site.
   const observation = hasWebsiteProof(prospect,now) ? String(prospect.website_finding||"").trim() : "";
   const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind, next.policy) as ProspectEmailTemplateKey;
   const contact = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
@@ -114,5 +114,5 @@ export function prepareManualBulkFollowUp(
     || /\{\{[^}]+\}\}|\[[^\]\n]{3,}\]/.test(rendered.subject + "\n" + rendered.body_text)) {
     return skip("Email template contains missing information. Fix the saved template before sending.");
   }
-  return { ...base, kind: "ready", stage: next.stage, templateId, subject: rendered.subject, bodyText: rendered.body_text };
+  return { ...base, kind: "ready", stage: next.stage, designUrl: asset?.kind === "design" ? asset.url : undefined, templateId, subject: rendered.subject, bodyText: rendered.body_text };
 }

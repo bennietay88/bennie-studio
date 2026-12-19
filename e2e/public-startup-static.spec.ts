@@ -9,8 +9,9 @@ for (const path of ["/","/services","/pricing","/case-studies","/book-demo","/re
     await expect(startupHeading).toBeVisible();
     await expect(startupHeading).toHaveText(/\S/);
     await expect(page.locator("#bt-public-start h1")).toHaveCount(0);
-    await expect(page.locator("#bt-public-start .bt-start-actions a[href='/generate-preview']")).toBeVisible();
-    await expect(page.locator("#bt-public-start .bt-start-nav a[href='/generate-preview']")).toBeVisible();
+    const destination = path === "/" ? "/signup" : "/generate-preview";
+    await expect(page.locator("#bt-public-start .bt-start-actions a[href='" + destination + "']")).toBeVisible();
+    await expect(page.locator("#bt-public-start .bt-start-nav a[href='" + destination + "']")).toBeVisible();
   });
 }
 test("dashboard never receives the public first-paint shell or its hero image",async({page})=>{

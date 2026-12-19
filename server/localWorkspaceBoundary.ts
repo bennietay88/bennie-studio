@@ -36,6 +36,8 @@ const rules:[string,RegExp][]=[
  ["POST",/^\/api\/local-outreach\/automation$/],
  ["POST",/^\/api\/local-outreach\/run$/],
  ["GET",/^\/api\/admin\/sales-inbox$/],
+ ["GET",new RegExp("^/api/jobs/"+id+"$")],
+ ["POST",new RegExp("^/api/admin/prospects/"+id+"/preview/generate$")],
  ["GET",new RegExp("^/api/admin/prospects/"+id+"/engagement$")],
  ["POST",new RegExp("^/api/admin/prospects/"+id+"/(outreach|follow-up|follow-up-plan|reactivate|recalculate-score)$")],
  ["POST",/^\/api\/admin\/prospects\/(import|bulk|bulk-outreach-remarks)$/],

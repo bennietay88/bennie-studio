@@ -12,8 +12,8 @@ test("local workspace rejects non-loopback and DNS rebinding or cross-site reque
 });
 test("local route allowlist includes outreach and imports but excludes hosted billing, crons, webhook and arbitrary endpoints",()=>{
  const id="12345678-1234-4234-8234-123456789abc";
- for(const [method,url] of [["POST","/api/admin/prospects/import"],["POST","/api/admin/prospects/"+id+"/outreach"],["PATCH","/api/admin/sales-automation/templates"],["GET","/api/admin/sales-inbox"],["POST","/api/local-outreach/run"]])assert.equal(localWorkspaceApiAllowed(method,url),true,url);
- for(const [method,url] of [["GET","/api/cron/sales-automation"],["POST","/api/webhook"],["POST","/api/admin/prospects/"+id+"/convert"],["POST","/api/admin/sales-automation/run"],["GET","/api/admin/environment-manager"],["GET","/api/local-outreach/run"],["POST","/api/admin/prospects/"+id+"/website-review"]])assert.equal(localWorkspaceApiAllowed(method,url),false,url);
+ for(const [method,url] of [["POST","/api/admin/prospects/"+id+"/preview/generate"],["GET","/api/jobs/"+id],["POST","/api/admin/prospects/import"],["POST","/api/admin/prospects/"+id+"/outreach"],["PATCH","/api/admin/sales-automation/templates"],["GET","/api/admin/sales-inbox"],["POST","/api/local-outreach/run"]])assert.equal(localWorkspaceApiAllowed(method,url),true,url);
+ for(const [method,url] of [["POST","/api/jobs/"+id],["GET","/api/jobs/other"],["GET","/api/cron/sales-automation"],["POST","/api/webhook"],["POST","/api/admin/prospects/"+id+"/convert"],["POST","/api/admin/sales-automation/run"],["GET","/api/admin/environment-manager"],["GET","/api/local-outreach/run"],["POST","/api/admin/prospects/"+id+"/website-review"]])assert.equal(localWorkspaceApiAllowed(method,url),false,url);
 });
 test("browser key guard accepts only publishable or anon JWT claims",()=>{
  const fakeJwt=(role:string)=>["fixture",Buffer.from(JSON.stringify({role})).toString("base64url"),"fixture"].join(".");
