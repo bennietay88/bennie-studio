@@ -6,16 +6,16 @@ export const PREVIEW_LED_POLICY = "preview_led_v1";
 export const PREVIEW_LED_OFFSETS = [2, 5] as const;
 export const PREVIEW_LED_GAPS = [2, 3] as const;
 export const LEGACY_GAPS = [3, 2, 3] as const;
+/** Retained only to read historical records; new outreach never activates it. */
 export const REVIEW_FIRST_POLICY = "review_first_v2";
 export const REVIEW_FIRST_OFFSETS = [2,5,7] as const;
 export function validReviewFirstOffsets(value:unknown): value is [number,number,number] {
   return Array.isArray(value)&&value.length===3&&value.every((n)=>Number.isInteger(n)&&n>=1&&n<=30)&&value[0]<value[1]&&value[1]<value[2];
 }
 export function outreachOffsets(policy:unknown, offsets?:unknown):readonly number[] {
-  // An explicit persisted schedule override applies without changing the historical template family.
-  if(validReviewFirstOffsets(offsets))return offsets;
-  if(policy===REVIEW_FIRST_POLICY)return REVIEW_FIRST_OFFSETS;
-  return policy===PREVIEW_LED_POLICY?PREVIEW_LED_OFFSETS:[3,5,8];
+  // New and historical records use the supported three-email flow: curiosity,
+  // preview, close. Legacy review-first settings are ignored without a schema migration.
+  return PREVIEW_LED_OFFSETS;
 }
 export const outreachGaps = (policy:unknown,offsets?:unknown):readonly number[] => {
   const days=outreachOffsets(policy,offsets);

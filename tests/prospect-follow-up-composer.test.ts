@@ -17,15 +17,13 @@ test("real Nashville prospect history selects a no-site Day 3 follow-up", () => 
   assert.equal(chooseProspectFollowUpTemplate(2, "unknown"), "day8_neutral");
 });
 
-test("3/2/3 intervals and sequence cap use only confirmed sends", () => {
+test("preview cadence has two follow-ups and sequence cap uses only confirmed sends", () => {
   assert.equal(chooseProspectFollowUp(prospect, [], new Date("2026-11-08")).kind, "intro");
   assert.equal(chooseProspectFollowUp(prospect, [first], new Date("2026-11-06")).kind, "wait");
   const day3 = { ...first, sent_at: "2026-11-08T00:27:00Z" };
   assert.equal(chooseProspectFollowUp(prospect, [first, day3], new Date("2026-11-10T00:28:00Z")).stage, 2);
-  const day8 = { ...first, sent_at: "2026-11-10T00:28:00Z" };
-  assert.equal(chooseProspectFollowUp(prospect, [first, day3, day8], new Date("2026-11-13T00:29:00Z")).stage, 3);
-  const day15 = { ...first, sent_at: "2026-11-13T00:29:00Z" };
-  assert.equal(chooseProspectFollowUp(prospect, [first, day3, day8, day15], new Date("2026-11-30")).kind, "stop");
+  const close = { ...first, sent_at: "2026-11-10T00:28:00Z" };
+  assert.equal(chooseProspectFollowUp(prospect, [first, day3, close], new Date("2026-11-13T00:29:00Z")).kind, "stop");
 });
 
 test("replies, closed records and queued stage sends cannot cause duplicate outreach", () => {
@@ -38,17 +36,15 @@ test("replies, closed records and queued stage sends cannot cause duplicate outr
 });
 
 
-test("explicit migrated cadence applies to legacy and preview campaigns without rewriting history", () => {
+test("old and missing policy snapshots normalize to the supported preview flow", () => {
   for (const policy of [undefined, "preview_led_v1", "review_first_v2"]) {
     const intro = {...first, sent_at: "2026-12-01T00:00:00Z", provider_payload: {outreachPolicy: policy, outreachOffsets: [2,5,7]}};
-    const f1 = {...first, sent_at: "2026-12-04T00:00:00Z"};
-    const f2 = {...first, sent_at: "2026-12-09T00:00:00Z"};
+    const preview = {...first, sent_at: "2026-12-03T00:00:00Z"};
     assert.equal(chooseProspectFollowUp(prospect,[intro],new Date("2026-12-02")).kind,"wait");
-    assert.equal(chooseProspectFollowUp(prospect,[intro],new Date("2026-12-03")).dueAt,"2026-12-03T00:00:00.000Z");
-    assert.equal(chooseProspectFollowUp(prospect,[intro,f1],new Date("2026-12-07")).dueAt,"2026-12-07T00:00:00.000Z");
-    const final=chooseProspectFollowUp(prospect,[intro,f1,f2],new Date("2026-12-11"));
-    assert.equal(final.stage,3); assert.equal(final.dueAt,"2026-12-11T00:00:00.000Z");
-    assert.equal(final.policy,policy);
-    assert.equal(chooseProspectFollowUp(prospect,[intro,{direction:"inbound"}],new Date("2026-12-11")).kind,"stop");
+    assert.equal(chooseProspectFollowUp(prospect,[intro],new Date("2026-12-03")).stage,1);
+    assert.equal(chooseProspectFollowUp(prospect,[intro,preview],new Date("2026-12-05")).stage,2);
+    const close = {...first, sent_at: "2026-12-06T00:00:00Z"};
+    const final=chooseProspectFollowUp(prospect,[intro,preview,close],new Date("2026-12-11"));
+    assert.equal(final.kind,"stop");
   }
 });

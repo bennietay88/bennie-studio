@@ -10,7 +10,7 @@ const CONTACT = { id: "p1", name: "Carpentry Service", contact_email: "info@exam
   website_evidence_source_url: "https://directory.example/company", website_verified_at: "2026-10-30T09:00:00Z",
   website_verification_method: "Manual research", website_finding: "No independent website found", website_verified_by: "admin", website_evidence_confidence: "high" };
 
-test("manual bulk review only offers confirmed, due follow-up stages", () => {
+test("manual bulk follow-up preview offers only confirmed, due stages", () => {
   assert.equal(MAX_MANUAL_BULK_FOLLOW_UP, 25);
   const due = prepareManualBulkFollowUp(CONTACT, [INTRO], {}, new Date("2026-11-04T09:00:00Z"));
   assert.equal(due.kind, "ready");
@@ -19,7 +19,7 @@ test("manual bulk review only offers confirmed, due follow-up stages", () => {
   assert.equal(due.subject, "A simpler website starting point");
   assert.match(String(due.bodyText), /Carpentry Service team/);
   assert.match(String(due.bodyText), /app.bennietay.com/);
-  const waiting = prepareManualBulkFollowUp(CONTACT, [INTRO], {}, new Date("2026-11-03T09:00:00Z"));
+  const waiting = prepareManualBulkFollowUp(CONTACT, [INTRO], {}, new Date("2026-11-02T09:00:00Z"));
   assert.equal(waiting.kind, "skip");
   assert.match(String(waiting.reason), /Not due until/);
   assert.match(String(prepareManualBulkFollowUp(CONTACT, [], {}, new Date("2026-11-04T09:00:00Z")).reason), /confirmed opening/);
@@ -28,9 +28,9 @@ test("manual bulk review only offers confirmed, due follow-up stages", () => {
 test("manual bulk respects replies, previous steps and exhausted or converted contacts", () => {
   const now = new Date("2026-11-18T09:00:00Z");
   const day3 = { ...OUTBOUND, sent_at: "2026-11-04T09:00:00Z" };
-  const day8 = { ...OUTBOUND, sent_at: "2026-11-09T09:00:00Z" };
+  const day8 = { ...OUTBOUND, sent_at: "2026-11-07T09:00:00Z" };
   assert.equal(prepareManualBulkFollowUp(CONTACT, [INTRO, day3], {}, now).stage, 2);
-  assert.equal(prepareManualBulkFollowUp(CONTACT, [INTRO, day3, day8], {}, now).stage, 3);
+  assert.equal(prepareManualBulkFollowUp(CONTACT, [INTRO, day3, day8], {}, now).kind, "skip");
   assert.equal(prepareManualBulkFollowUp(CONTACT,
     [INTRO, day3, { direction: "inbound", status: "replied" }], {}, now).kind, "skip");
   assert.equal(prepareManualBulkFollowUp(CONTACT, [INTRO, day3, day8, { ...OUTBOUND, sent_at: "2026-11-16T09:00:00Z" }], {}, now).kind, "skip");
@@ -48,7 +48,7 @@ test("review assets must be genuinely prospect-specific and on the approved host
   assert.equal(safeProspectFollowUpAsset({ ...CONTACT, design_preview_url: "https://app.bennietay.com/preview/template/cleaner" }), null);
   const preview = prepareManualBulkFollowUp({ ...CONTACT, design_preview_url: bespoke },
     [INTRO], {}, new Date("2026-11-04T09:00:00Z"));
-  assert.equal(preview.templateId, "day3_design");
+  assert.equal(preview.templateId, "preview_no_site_design");
   assert.match(String(preview.bodyText), /example_preview_123456/);
 });
 

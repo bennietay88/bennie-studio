@@ -15,6 +15,13 @@ const browserEnv=Object.fromEntries(["PATH","HOME","USER","TMPDIR","TEMP","TMP",
 Object.assign(browserEnv,{VITE_SUPABASE_URL:url,VITE_SUPABASE_ANON_KEY:anon,LOCAL_WORKER_PROJECT_REF:ref});
 const build=spawnSync(process.execPath,[vite,"build","--config","vite.local-outreach.config.ts"],{env:browserEnv,stdio:"inherit"});
 if(build.status!==0){console.error("Local frontend build failed.");process.exit(1);}
+console.log("[3/3] Interface built. Starting the loopback server...");
 const child=spawn(process.execPath,["--import","tsx","scripts/local-outreach-server.ts"],{env,stdio:"inherit"});
-child.on("exit",code=>{process.exitCode=code??1;});
-for(const signal of ["SIGINT","SIGTERM"])process.on(signal,()=>child.kill(signal));
+let stopping=false;
+child.once("error",()=>{process.exitCode=1;});
+child.once("exit",(code,signal)=>{process.exitCode=code??(signal?1:0);});
+for(const signal of ["SIGINT","SIGTERM",...(process.platform==="win32"?[]:["SIGHUP"])])process.on(signal,()=>{
+ if(stopping)return;stopping=true;
+ if(child.exitCode!==null||child.signalCode!==null)return;
+ try{child.kill(signal);}catch{process.exitCode=1;}
+});

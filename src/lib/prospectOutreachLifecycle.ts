@@ -5,11 +5,12 @@ export const PROSPECT_STAGE_SELECT = "*,"
   + PROSPECT_STAGE_EVIDENCE.map(alias => alias + ":sales_messages!sales_messages_prospect_id_fkey(id)").join(",");
 type Evidence = Partial<Record<(typeof PROSPECT_STAGE_EVIDENCE)[number], { id: string }[] | null>>;
 export function prospectStageLabel(prospect: Evidence & {outreach_exhausted_at?: string | null; outreach_status?: string | null}): string {
-  if (prospect.stage3?.length) return "Day 7 completed";
-  if (prospect.stage2?.length) return "Day 5 completed";
-  if (prospect.stage1?.length) return "Day 2 completed";
+  if (prospect.outreach_exhausted_at) return "Archived";
+  if (prospect.stage3?.length) return "Close sent";
+  if (prospect.stage2?.length) return "Preview sent";
+  if (prospect.stage1?.length) return "Introduction sent";
   if (prospect.cold?.length) return "Introduction sent";
-  if (prospect.outreach_exhausted_at || prospect.cold === undefined) return "History unavailable";
+  if (prospect.cold === undefined) return "History unavailable";
   return ["not_started", "queued"].includes(String(prospect.outreach_status || "not_started")) ? "New" : "History unavailable";
 }
 /** Filter before pagination; drafts and failed deliveries cannot complete a stage. */

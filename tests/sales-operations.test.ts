@@ -173,8 +173,8 @@ test("manual prospect follow-ups stay as drafts and require explicit sends at ea
   }, NOW);
   assert.equal(intro.message.status, "sent");
   const followups = db.tables.sales_messages.filter((row) => row.provider_payload?.directProspectFollowUp);
-  assert.deepEqual(followups.map((row) => row.status), ["draft", "draft", "draft"]);
-  assert.deepEqual(followups.map((row) => row.provider_payload.autoSendEligible), [false, false, false]);
+  assert.deepEqual(followups.map((row) => row.status), ["draft", "draft"]);
+  assert.deepEqual(followups.map((row) => row.provider_payload.autoSendEligible), [false, false]);
   let automaticSends = 0;
   const automatic = async () => { automaticSends++; return { id: "unexpected" }; };
   assert.equal((await runSalesDelivery({ db: db as any, send: automatic, now: new Date("2026-09-03T10:00:00Z") })).sent, 0);
@@ -195,16 +195,15 @@ test("manual prospect follow-ups stay as drafts and require explicit sends at ea
       requestId: "manually-sent-stage-" + stage, actorId: "admin", recipientPermissionConfirmed: true,
       deliver: async () => ({ id: "manual-provider-" + stage }),
     }, time);
-  await assert.rejects(manualStage(1, "day3_design", "2026-09-02T10:00:00Z"), /OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
-  const day3 = await manualStage(1, "day3_design", "2026-09-03T10:00:00Z");
+  await assert.rejects(manualStage(1, "day3_design", "2026-09-01T10:00:00Z"), /OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
+  const day3 = await manualStage(1, "day3_design", "2026-09-02T10:00:00Z");
   assert.equal(day3.message.status, "sent");
   await assert.rejects(manualStage(2, "day8_existing", "2026-09-04T10:00:00Z"), /OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
   assert.equal((await manualStage(2, "day8_existing", "2026-09-05T10:00:00Z")).message.status, "sent");
-  assert.equal((await manualStage(3, "day15_existing", "2026-09-08T10:00:00Z")).message.status, "sent");
   assert.equal(db.tables.prospects[0].outreach_status, "contacted");
-  assert.equal(db.tables.prospects[0].next_follow_up_at, "2026-09-11T10:00:00.000Z");
-  assert.equal(await archiveNoReplyProspect(db as any, "p1", "2026-09-11T10:00:00Z"), true);
-  assert.equal(db.tables.prospects[0].outreach_exhausted_at, "2026-09-11T10:00:00Z");
+  assert.equal(db.tables.prospects[0].next_follow_up_at, "2026-09-08T10:00:00.000Z");
+  assert.equal(await archiveNoReplyProspect(db as any, "p1", "2026-09-08T10:00:00Z"), true);
+  assert.equal(db.tables.prospects[0].outreach_exhausted_at, "2026-09-08T10:00:00Z");
   assert.equal(db.tables.prospects[0].next_follow_up_at, null);
   assert.equal(automaticSends, 0);
 });
@@ -229,7 +228,7 @@ test("no-website prospect receives no automated follow-ups and can be manually c
   }, NOW);
   assert.equal(started.message.status, "sent");
   const drafts = db.tables.sales_messages.filter((message) => message.provider_payload?.directProspectFollowUp);
-  assert.deepEqual(drafts.map((message) => message.status), ["draft", "draft", "draft"]);
+  assert.deepEqual(drafts.map((message) => message.status), ["draft", "draft"]);
   assert.match(drafts[0].body_text, /https:\/\/app.bennietay.com\/portfolio/);
   assert.doesNotMatch(drafts[0].body_text, /prepared a short review|put together a homepage concept/i);
   let sent = 0;
@@ -239,7 +238,7 @@ test("no-website prospect receives no automated follow-ups and can be manually c
     bodyText: drafts[0].body_text,
     requestId: "no-site-manual-stage1", actorId: "admin", recipientPermissionConfirmed: true,
     deliver: async () => ({ id: "manually-accepted-" + ++sent }),
-  }, "2026-09-03T10:00:00Z");
+  }, "2026-09-02T10:00:00Z");
   assert.equal(day3.message.status, "sent");
   assert.equal(sent, 1);
   assert.equal(drafts[0].status, "cancelled");
@@ -296,7 +295,7 @@ test("recipient reply cancels all direct prospect follow-ups before they send", 
   await recordSalesReply(db as any, replyEvent, async () => "Thanks for sharing", NOW);
   assert.equal(db.tables.prospects[0].outreach_status, "replied");
   assert.deepEqual(db.tables.sales_messages.filter((row) => row.provider_payload?.directProspectFollowUp)
-    .map((row) => row.status), ["cancelled", "cancelled", "cancelled"]);
+    .map((row) => row.status), ["cancelled", "cancelled"]);
 });
 test("admin direct email respects suppression and unsubscribed status", async () => {
   const base = { id: "p1", name: "Example Clinic", status: "qualified", outreach_status: "not_started",
@@ -748,8 +747,8 @@ test("preview-led manual policy preserves historical eligibility and schedules t
   assert.equal(terminal.message.provider_payload.manualProspectEmail,true);
   assert.equal(db.tables.prospects[0].marketing_consent,false);
   assert.equal(db.tables.prospects[0].consent_timestamp,null);
-  assert.equal(db.tables.prospects[0].next_follow_up_at,null);
-  await assert.rejects(stage("day15_neutral","2026-09-14T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
+  assert.equal(db.tables.prospects[0].next_follow_up_at,"2026-09-08T10:00:00.000Z");
+  await assert.rejects(stage("day15_neutral","2026-09-09T10:00:00Z"),/OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
   assert.equal(calls,3);
 });
 test("personal replies preserve verified notes and cannot start a new cold campaign",async()=>{

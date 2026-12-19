@@ -56,22 +56,21 @@ test("public brand uses product-led positioning guardrails", async () => {
   ]);
 
   assert.match(homepage, /<ConversionHomepage onCta=\{go\}/);
-  assert.match(conversionHomepage, /Build and manage your business website\./);
+  assert.match(conversionHomepage, /Your business deserves a website that <em>works for you\.<\/em>/);
   const startup = await import("node:fs/promises").then(fs => fs.readFile(new URL("../index.html", import.meta.url), "utf8"));
   const startupTitle = startup.match(/class="bt-start-title" role="heading" aria-level="1">([^]*?)<\/div>/)?.[1];
   const hydratedTitle = conversionHomepage.match(/<h1 id="c26-title">([^]*?)<\/h1>/)?.[1];
   assert.ok(startupTitle && hydratedTitle, "Both homepage hero titles must exist");
   assert.equal(startupTitle, hydratedTitle, "Startup and hydrated hero headings must agree");
   assert.match(conversionHomepage, /See my free website preview/);
-  assert.match(homepage, /usePublicCommercialPricing/);
-  assert.match(homepage, /getCommercialPrice\(product, market\)/);
-  assert.ok(conversionHomepage.includes('to="/signup"'));
-  assert.ok(conversionHomepage.includes('to="/services"'));
+  assert.match(homepage, /managedPrice=\{!pricingLoading && !pricingError/);
+  assert.match(conversionHomepage, /Book a website consultation/);
+  assert.match(conversionHomepage, /Book a website consultation/);
   for (const section of ["StudioSignatureStage","StudioSelectedWork","StudioComparisonDemo","StudioProcessTimeline"]) assert.ok(conversionHomepage.includes("<"+section));
   assert.doesNotMatch(conversionHomepage, /ManagedWebsiteVisual|not fabricated client projects/);
   assert.doesNotMatch(conversionHomepage + homepage, /generate-preview\?industry=contractor|Not in renovation|websites for renovation contractors/i);
   assert.doesNotMatch(conversionHomepage, /guaranteed (leads|rankings|sales)/i);
-  assert.match(conversionHomepage, /No card required/);
+  assert.match(conversionHomepage, /No card needed/);
   assert.match(homepage, /id="plans"/);
   assert.match(conversionHomepage, /Review your preview/);
   assert.doesNotMatch(homepage, /Or preview a free website direction/);

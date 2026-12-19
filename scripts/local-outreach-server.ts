@@ -1,4 +1,16 @@
+import {startLocalSnapshots} from '../server/localContinuity.mjs';
+import {acquireWorkspaceLock} from '../server/localWorkspaceLock.mjs';
+import {registerLocalResources} from "../server/localResourcesV7.mjs";
+import {loadRevenue} from "../server/localRevenueOS.js";
+import {activeGoal} from "../src/lib/localGrowth.mjs";
+import {localDay} from "../src/lib/localResourcesV7.mjs";
+import {homedir} from "node:os";
+import {registerLocalRevenueOS} from "../server/localRevenueOS.js";
 import {registerLocalCustomerMail} from "../server/localCustomerMail.js";
+import {registerLocalSalesSprint,registerLocalSprintTasks} from "../server/localSalesSprint.js";
+import {registerLocalSeoHealth} from "../server/localSeoHealth.js";
+import {registerLocalDemandWorkbench} from "../server/localDemandWorkbench.js";
+import {registerLocalSalesOperating} from "../server/localSalesOperating.js";
 import {registerLocalCustomerWorkspace} from "../server/localCustomerWorkspace.js";
 import {registerAdminLeadMutationRoutes} from "../server/adminLeadOperationsRoutes.js";
 import {createLocalDocumentTools,LocalScreenshotInput,LocalPdfInput} from "../server/localDocumentTools.js";
@@ -47,6 +59,8 @@ async function main(){
  const host="127.0.0.1:"+port,origin="http://"+host;
  const dist=path.resolve("dist-local-outreach"),html=path.join(dist,"local-outreach.html");
  if(!existsSync(html))throw Error("BUILD_LOCAL_FRONTEND_FIRST");
+ const processLock=acquireWorkspaceLock(path.join(homedir(),'.config','bennie-studio'),process.pid,{recoverStale:true});process.once('exit',()=>processLock.release());
+ if(processLock.recovered)console.log('Previous dead-process lock safely preserved and recovered.');
  const publicAppUrl=()=>"https://app.bennietay.com";
  const sender=createLocalResendSender(db,publicAppUrl());
  const automation=createLocalCampaignAutomation(db,sender);
@@ -82,7 +96,16 @@ async function main(){
   if(req.path.startsWith("/api/")&&!localWorkspaceApiAllowed(req.method,req.path))return res.status(404).json({error:"This operation remains in Bennie Studio's hosted workspace."});
   next();
  });
- app.use(express.json({limit:"600kb"}));
+ // Read-only loopback instance check, used by the launcher to reuse this exact server.
+ app.get("/api/local-workspace/instance",(_req,res)=>res.json({workspace:"bennie-revenue-os-v10",...processLock.identity}));
+ const normalJson=express.json({limit:"600kb"});
+ const backupJson=express.json({limit:"96mb"});
+ // Whole-store restoration can exceed 600 KB after a year. Authenticate first;
+ // ordinary routes retain their previous request limit and loopback boundary.
+ app.use((req,res,next)=>{
+  if(req.method==='POST'&&['/api/local-workspace/revenue-os','/api/local-workspace/operating'].includes(req.path)&&req.headers['x-revenue-backup']==='restore')return authenticate(req,res,()=>backupJson(req,res,(err?:unknown)=>{if(err)return next(err);if(req.body?.kind!=='restore')return res.status(400).json({error:'Large request is reserved for backup restore.'});next();}));
+  return normalJson(req,res,next);
+ });
  const common={app,authenticate,supabaseAdmin:db,getProfileForUser,validateBody,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,getClientIp:()=>"127.0.0.1",publicAppUrl,processDueSalesMessages:blocked,sendDirectSalesEmail:sender.sendExplicitDirect,localDirectExecution:true,sendFunnelEmail:blocked,UNIFIED_FUNNEL_TIERS_ENABLED:false};
  // Existing direct-send route queues in local mode; cloud mode cannot dispatch
  // through this local server. Check mode before queue/approval actions.
@@ -97,6 +120,13 @@ async function main(){
  registerSalesInboxRoutes({app,authenticate,supabaseAdmin:db,getProfileForUser,canManageSalesOperations,uuidSchema:UUID_SCHEMA});
  registerSalesTaskRoutes({...common,uuidSchema:UUID_SCHEMA});
  registerLocalCustomerWorkspace({app,db,authenticate,rateLimit});
+ registerLocalSalesSprint({app,db,authenticate,rateLimit});
+ registerLocalSprintTasks({app,db,authenticate,rateLimit});
+ registerLocalSalesOperating({app,db,authenticate,rateLimit});
+ registerLocalDemandWorkbench({app,authenticate,rateLimit});
+ registerLocalRevenueOS({app,authenticate,rateLimit,generateDraft:async(model,brief,role)=>(await advanced.draft({model,brief,kind:role==='Marketing'?'social':'proposal'})).draft});
+ registerLocalResources({app,authenticate,rateLimit,targetFor:(owner:string)=>activeGoal(loadRevenue(path.join(homedir(),".config","bennie-studio"),owner).rows,localDay().slice(0,7))});
+ registerLocalSeoHealth({app,authenticate});
  registerLocalCustomerMail({app,db,authenticate,rateLimit,provider:sender});
  registerAdminLeadMutationRoutes({...common,canManageLeadInbox:profile=>profile?.role==="super_admin"&&profile?.status==="active",handleAccessError:res=>res.status(403).json({error:"Active owner account required."})});
  registerSalesExecutionRoutes(common);
@@ -149,7 +179,11 @@ async function main(){
  app.use(express.static(dist,{index:false,dotfiles:"deny"}));
  app.get("*",(_req,res)=>res.sendFile(html));
  app.use((_err:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{res.status(500).json({error:"Local request failed."});});
- const listener=app.listen(port,"127.0.0.1",()=>{automation.start();operations.start();console.log("Bennie Outreach Workspace: "+origin);});
- for(const signal of ["SIGINT","SIGTERM"])process.once(signal,()=>{automation.close();operations.close();listener.close();});
+ let continuity:ReturnType<typeof startLocalSnapshots>|undefined;
+ const listener=app.listen(port,"127.0.0.1",()=>{continuity=startLocalSnapshots(path.join(homedir(),'.config','bennie-studio'));automation.start();operations.start();console.log("Bennie Outreach Workspace: "+origin);});
+ listener.once('error',(err:NodeJS.ErrnoException)=>{console.error(err.code==='EADDRINUSE'?'LOCAL_PORT_IN_USE: stop the other local server, or configure a different private LOCAL_OUTREACH_PORT.':'LOCAL_WORKSPACE_LISTEN_FAILED');continuity?.stop();automation.close();operations.close();process.exitCode=1;});
+ let shuttingDown=false;
+ const stop=()=>{if(shuttingDown)return;shuttingDown=true;continuity?.stop();automation.close();operations.close();listener.close();};
+ for(const signal of ["SIGINT","SIGTERM",...(process.platform==="win32"?[]:["SIGHUP"])])process.on(signal,stop);
 }
 main().catch(e=>{console.error(e instanceof Error&&/^[A-Z0-9_]+$/.test(e.message)?e.message:"LOCAL_WORKSPACE_START_FAILED");process.exitCode=1;});
