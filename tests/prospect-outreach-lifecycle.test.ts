@@ -15,5 +15,5 @@ test("outreach label derives from confirmed stage evidence rather than elapsed d
   assert.equal(prospectStageLabel({...base, converted_business_id:"business-1"}), "Closed");
   assert.equal(prospectStageLabel({...base, outreach_exhausted_at:"2026-12-01T00:00:00Z",outreach_status:"lost"}), "Archived");
   assert.equal(prospectStageLabel({...base, outreach_status:"contacted"}), "History unavailable");
-  assert.equal(noReplyArchiveDeadline("2026-11-08T10:00:00Z"), "2026-11-11T10:00:00.000Z");
+  assert.equal(noReplyArchiveDeadline("2026-11-08T10:00:00Z"), "2026-11-10T10:00:00.000Z");
 });

@@ -93,7 +93,8 @@ export async function reactivateArchivedProspect(db: Db, prospectId: string, now
   return updated;
 }
 
-export const NO_REPLY_GRACE_MS = 3 * 86_400_000;
+export const NO_REPLY_GRACE_MS = 2 * 86_400_000;
+const LEGACY_NO_REPLY_GRACE_MS = 3 * 86_400_000;
 export function noReplyArchiveDeadline(finalSentAt: string): string {
   return new Date(Date.parse(finalSentAt) + NO_REPLY_GRACE_MS).toISOString();
 }
@@ -109,7 +110,7 @@ export async function archiveDueNoReplyProspects(db: Db, now: string): Promise<n
   const candidates = checked(await db.from("prospects")
     .select("id,next_follow_up_at,final:sales_messages!sales_messages_prospect_id_fkey!inner(sent_at),inbound:sales_messages!sales_messages_prospect_id_fkey(id)")
     .is("outreach_exhausted_at", null).eq("outreach_status", "contacted")
-    .lte("next_follow_up_at", now).eq("final.direction", "outbound").eq("final.channel", "email")
+    .eq("final.direction", "outbound").eq("final.channel", "email")
     .is("final.reply_to_message_id", null).in("final.status", ["sent", "delivered", "opened", "clicked"])
     .in("final.provider_payload->>followUpStage", ["FOLLOW_UP_3_OF_3","FOLLOW_UP_2_OF_2"])
     .not("final.sent_at", "is", null).lte("final.sent_at", new Date(Date.parse(now) - NO_REPLY_GRACE_MS).toISOString())
@@ -119,7 +120,10 @@ export async function archiveDueNoReplyProspects(db: Db, now: string): Promise<n
   let archived = 0;
   for (const prospect of candidates) {
     const sent = prospect.final?.[0]?.sent_at;
-    if (!sent || Date.parse(prospect.next_follow_up_at) !== Date.parse(noReplyArchiveDeadline(sent))) continue;
+    const storedDeadline=Date.parse(prospect.next_follow_up_at);
+    const currentDeadline=Date.parse(noReplyArchiveDeadline(sent));
+    const legacyDeadline=Date.parse(sent)+LEGACY_NO_REPLY_GRACE_MS;
+    if (!sent || ![currentDeadline,legacyDeadline].includes(storedDeadline)) continue;
     if (await archiveNoReplyProspect(db, prospect.id, now)) archived++;
   }
   return archived;
