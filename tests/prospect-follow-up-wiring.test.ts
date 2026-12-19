@@ -10,7 +10,9 @@ test("first contact opens curiosity draft without generating a website preview",
   const start = front.indexOf("const preparePreviewAndEmail =");
   const end = front.indexOf("const convertProspect =", start);
   const route = front.slice(start, end);
-  assert.match(route, /await openOutreachComposer\(prospect\)/);\n  assert.match(route, /first touch is a curiosity email/i);\n  assert.doesNotMatch(route, /prepareDesignConcept|ensureProspectPreview|design_preview_url/);
+  assert.match(route, /await openOutreachComposer\(prospect\)/);
+  assert.match(route, /first touch is a curiosity email/i);
+  assert.doesNotMatch(route, /prepareDesignConcept|ensureProspectPreview|design_preview_url/);
   assert.match(front, /chooseProspectFollowUp\(prospect, history.messages \|\| \[\]\)/);
   assert.match(front, /requiredFollowUpAssetKind\(next\.policy,next\.stage\)/);
   assert.match(front, /ensureProspectPreview\(prospect\)/);
