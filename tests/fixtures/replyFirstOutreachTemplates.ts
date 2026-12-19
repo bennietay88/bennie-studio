@@ -1,5 +1,5 @@
-import { REVIEW_FIRST_STAGE_TEMPLATES } from "./reviewFirstStageTemplates.js";
-import type { ProspectEmailTemplate, ProspectEmailTemplateKey } from "./prospectOutreachTemplates.js";
+import { REVIEW_FIRST_STAGE_TEMPLATES } from "../../src/lib/reviewFirstStageTemplates.js";
+import type { ProspectEmailTemplate, ProspectEmailTemplateKey } from "../../src/lib/prospectOutreachTemplates.js";
 
 /** Optional copy-only pack. Applying it saves overrides through the existing API; never changes the sending policy. */
 export const REPLY_FIRST_TEMPLATES: Record<ProspectEmailTemplateKey, ProspectEmailTemplate> = {

@@ -74,9 +74,15 @@ test("preview-to-outreach workflow is visible in the prospect table", () => {
   const introAction = prospects.slice(start, end);
   assert.match(introAction, /await openOutreachComposer\(prospect\)/);
   assert.doesNotMatch(introAction, /ensureProspectPreview|prepareDesignConcept/);
-  assert.match(prospects, /ensureProspectPreview\(prospect\)/);
+  assert.match(prospects, /ensureProspectPreview\(request\.prospect\)/);
+  const composerStart=prospects.indexOf("const openOutreachComposer =");
+  const composerEnd=prospects.indexOf("const preparePortfolioFallback",composerStart);
+  assert.doesNotMatch(prospects.slice(composerStart,composerEnd),/ensureProspectPreview\(/);
   assert.match(prospects, /Open website preview/);
   assert.match(prospects, /I checked it — prepare follow-up/);
+  assert.match(prospects, /Generate and inspect preview/);
+  assert.match(prospects, /setPreviewGenerationRequest\(previewFallbackCandidate\)/);
+  assert.match(prospects, /\["closed","Closed"\]/);
 });
 
 test("approval requests and customer responses update lifecycle", () => {

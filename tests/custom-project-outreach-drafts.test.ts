@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {CUSTOM_PROJECT_OUTREACH_DRAFTS} from "../src/lib/customProjectOutreachDrafts";
+import {CUSTOM_PROJECT_OUTREACH_DRAFTS} from "./fixtures/customProjectOutreachDrafts";
 import {validateProspectEmailTemplate,renderProspectEmailTemplate,type ProspectEmailTemplateKey} from "../src/lib/prospectOutreachTemplates";
 test("custom project draft options preserve required evidence placeholders and avoid a recurring-first offer",()=>{
  for(const [k,v] of Object.entries(CUSTOM_PROJECT_OUTREACH_DRAFTS)){

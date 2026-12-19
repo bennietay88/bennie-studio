@@ -14,6 +14,7 @@ export type ManualBulkFollowUpPreview = {
   email: string;
   kind: "ready" | "skip";
   stage?: 1 | 2 | 3;
+  websiteStatus?: boolean | "unknown";
   templateId?: ProspectEmailTemplateKey;
   subject?: string;
   bodyText?: string;
@@ -114,5 +115,5 @@ export function prepareManualBulkFollowUp(
     || /\{\{[^}]+\}\}|\[[^\]\n]{3,}\]/.test(rendered.subject + "\n" + rendered.body_text)) {
     return skip("Email template contains missing information. Fix the saved template before sending.");
   }
-  return { ...base, kind: "ready", stage: next.stage, designUrl: asset?.kind === "design" ? asset.url : undefined, templateId, subject: rendered.subject, bodyText: rendered.body_text };
+  return { ...base, kind: "ready", stage: next.stage, websiteStatus, designUrl: asset?.kind === "design" ? asset.url : undefined, templateId, subject: rendered.subject, bodyText: rendered.body_text };
 }

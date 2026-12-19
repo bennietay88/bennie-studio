@@ -55,7 +55,7 @@ import { Textarea } from "../ui/textarea";
 import { buildEmailTemplateDraft, hasUnresolvedEmailPlaceholders } from "./EmailTemplateHub";
 import { getOutreachObservation } from "../../lib/salesAutomation";
 import { hasWebsiteProof } from "../../lib/outreachSegmentation";
-import { safeContactGreeting } from "../../lib/previewLedOutreach";
+import { PREVIEW_LED_POLICY, safeContactGreeting } from "../../lib/previewLedOutreach";
 import { renderProspectEmailTemplate, PORTFOLIO_URL, renderProspectIntroduction } from "../../lib/prospectOutreachTemplates";
 import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../../lib/prospectOutreachTemplates";
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, isStagedFollowUpTemplate, requiredFollowUpAssetKind } from "../../lib/prospectFollowUpComposer";
@@ -93,6 +93,7 @@ export function ProspectExplorer() {
   const [preparingPreviewId,setPreparingPreviewId]=useState<string|null>(null);
   const [previewForReview,setPreviewForReview]=useState<{prospect:any;url:string;opened:boolean}|null>(null);
   const [previewFallback,setPreviewFallback]=useState<{prospect:any;stage:1|2|3;websiteStatus:boolean|"unknown";overrides:ProspectEmailOverrides}|null>(null);
+  const [previewGenerationRequest,setPreviewGenerationRequest]=useState<{prospect:any;stage:1|2|3;websiteStatus:boolean|"unknown";overrides:ProspectEmailOverrides}|null>(null);
   const reviewedPreviewUrlRef=useRef("");
   const [loading, setLoading] = useState(true);
   const prospectFetchRequest = useRef(0);
@@ -248,7 +249,7 @@ export function ProspectExplorer() {
         ].join(","));
       }
       if (!focusedProspectId&&quickFilter === "archived") query = query.not("outreach_exhausted_at", "is", null);
-      else if (!focusedProspectId&&quickFilter !== "day7_completed") query = query.is("outreach_exhausted_at", null);
+      else if (!focusedProspectId&&!['day7_completed','closed'].includes(quickFilter)) query = query.is("outreach_exhausted_at", null);
       if (industryFilter !== "all") query = query.ilike("industry", `%${industryFilter.trim()}%`);
       if (statusFilter !== "all") query = query.eq("outreach_status", statusFilter);
       switch (quickFilter) {
@@ -263,6 +264,7 @@ export function ProspectExplorer() {
         case "replied": query = query.eq("outreach_status", "replied"); break;
         case "call_booked": query = query.eq("outreach_status", "call_booked"); break;
         case "ready": query = query.in("outreach_status", ["replied", "call_booked"]).is("converted_business_id", null); break;
+        case "closed": query = query.or("outreach_status.in.(won,lost),converted_business_id.not.is.null"); break;
       }
 
       const sortColumns: Record<string, { column: string; ascending: boolean }> = {
@@ -1094,10 +1096,10 @@ export function ProspectExplorer() {
             } catch { return null; }
           })() : null;
           if (required === "design") {
-            // The authenticated route reuses a verified saved link or prepares a new one.
-            const verifiedUrl = await ensureProspectPreview(prospect);
-            if (!asset || asset.url !== verifiedUrl) {
-              setPreviewForReview({prospect:{...prospect,design_preview_url:verifiedUrl},url:verifiedUrl,opened:false});
+            // Existing links can be inspected and reused. Generating a missing
+            // preview requires a separate, explicit operator action.
+            if (!asset) {
+              if(previewFallbackCandidate)setPreviewGenerationRequest(previewFallbackCandidate);
               return;
             }
             if(reviewedPreviewUrlRef.current!==asset.url){setPreviewForReview({prospect:{...prospect,design_preview_url:asset.url},url:asset.url,opened:false});return;}
@@ -1174,12 +1176,25 @@ export function ProspectExplorer() {
 
   const preparePortfolioFallback=()=>{
     if(!previewFallback)return;
-    const {prospect,stage,overrides}=previewFallback;
-    const templateId:ProspectEmailTemplateKey=stage!==1?"day8_neutral":"day3_portfolio_existing";
+    const {prospect,stage,websiteStatus,overrides}=previewFallback;
+    const templateId=chooseProspectFollowUpTemplate(stage,websiteStatus,null,PREVIEW_LED_POLICY) as ProspectEmailTemplateKey;
     const name=String(prospect.name||"your business");
     const draft=renderProspectEmailTemplate(templateId,{first_name:safeContactGreeting(prospect.contact_first_name||prospect.contact_name,name),business_name:name,industry:prospect.industry,portfolio_url:PORTFOLIO_URL,asset_url:""},overrides);
     setOutreachProspect(prospect);setOutreachReplyToMessageId(null);setOutreachTemplateId(templateId);setOutreachObservation("");setOutreachSubject(draft.subject);setOutreachBody(draft.body_text);setOutreachDraftTouched(true);setOutreachRequestId(crypto.randomUUID());setPreviewFallback(null);
     toast.info("Portfolio-only follow-up prepared. No prospect preview link is included.");
+  };
+
+  const generatePreviewForReview=async()=>{
+    const request=previewGenerationRequest;
+    if(!request||preparingPreviewId)return;
+    setPreviewGenerationRequest(null);
+    try{
+      const url=await ensureProspectPreview(request.prospect);
+      setPreviewForReview({prospect:{...request.prospect,design_preview_url:url},url,opened:false});
+    }catch(error:any){
+      setPreviewFallback(request);
+      toast.error(error?.message||"Preview could not be prepared.");
+    }
   };
 
   const closeOutreachComposer = () => {
@@ -1487,7 +1502,7 @@ export function ProspectExplorer() {
 
       <Card className="rounded-[2rem] border-slate-100 shadow-sm overflow-hidden">
         <div className="flex flex-wrap gap-2 border-b border-slate-100 bg-white p-4">
-          {[["all","Active prospects"],["new_prospects","New"],["introduction_sent","Curiosity sent"],["day2_completed","Preview sent"],["day5_completed","Close sent"],["follow_up_due","Follow-up due"],["high","High opportunity"],["contacted","Contacted"],["not_contacted","Not contacted"],["preview","Preview generated"],["replied","Replied"],["call_booked","Call booked"],["ready","Ready to convert"],["archived","Archived · no reply"]].map(([id,label]) => <Button key={id} size="sm" variant={quickFilter === id ? "default" : "outline"} onClick={() => {setFocusedProspectId(null);setQuickFilter(id);}} className="rounded-xl text-xs">{label}</Button>)}
+          {[["all","Active prospects"],["new_prospects","New"],["introduction_sent","Curiosity sent"],["day2_completed","Preview sent"],["day5_completed","Close sent"],["follow_up_due","Follow-up due"],["high","High opportunity"],["contacted","Contacted"],["not_contacted","Not contacted"],["preview","Preview generated"],["replied","Replied"],["call_booked","Call booked"],["ready","Ready to convert"],["closed","Closed"],["archived","Archived · no reply"]].map(([id,label]) => <Button key={id} size="sm" variant={quickFilter === id ? "default" : "outline"} onClick={() => {setFocusedProspectId(null);setQuickFilter(id);}} className="rounded-xl text-xs">{label}</Button>)}
         </div>
         <div className="grid gap-3 border-b border-slate-100 bg-slate-50 p-4 lg:grid-cols-3 2xl:grid-cols-[minmax(200px,1fr)_150px_150px_190px_190px_auto]">
           <div className="relative">
@@ -2152,6 +2167,19 @@ export function ProspectExplorer() {
           <DialogFooter>
             <Button variant="outline" onClick={()=>setPreviewForReview(null)}>Cancel</Button>
             <Button disabled={!previewForReview?.opened||Boolean(preparingPreviewId)} onClick={()=>{const reviewed=previewForReview;if(reviewed)reviewedPreviewUrlRef.current=reviewed.url;setPreviewForReview(null);if(reviewed)void openOutreachComposer(reviewed.prospect);}} className="bg-indigo-600 text-white hover:bg-indigo-700">I checked it — prepare follow-up</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(previewGenerationRequest)} onOpenChange={(open)=>{if(!open)setPreviewGenerationRequest(null);}}>
+        <DialogContent className="max-w-lg rounded-3xl">
+          <DialogHeader>
+            <DialogTitle>Generate a website preview?</DialogTitle>
+            <DialogDescription>No prospect-specific preview exists yet. Preview generation uses the prospect’s website and creates a share link. You can instead prepare a follow-up using the portfolio link.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-wrap">
+            <Button variant="outline" onClick={()=>{const item=previewGenerationRequest;setPreviewGenerationRequest(null);if(item)setPreviewFallback(item);}}>Use portfolio instead</Button>
+            <Button disabled={Boolean(preparingPreviewId)} onClick={()=>void generatePreviewForReview()} className="bg-indigo-600 text-white hover:bg-indigo-700">Generate and inspect preview</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

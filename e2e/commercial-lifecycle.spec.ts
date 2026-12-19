@@ -1,4 +1,4 @@
-import { REPLY_FIRST_TEMPLATES } from "../src/lib/replyFirstOutreachTemplates";
+import { REPLY_FIRST_TEMPLATES } from "../tests/fixtures/replyFirstOutreachTemplates";
 import { expect, Page, Route, test } from "@playwright/test";
 import { salesEmailPermissionBlockReason } from "../src/lib/salesAutomation";
 

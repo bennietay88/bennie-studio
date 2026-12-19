@@ -15,7 +15,7 @@ test("first contact opens curiosity draft without generating a website preview",
   assert.doesNotMatch(route, /prepareDesignConcept|ensureProspectPreview|design_preview_url/);
   assert.match(front, /chooseProspectFollowUp\(prospect, history.messages \|\| \[\]\)/);
   assert.match(front, /requiredFollowUpAssetKind\(next\.policy,next\.stage\)/);
-  assert.match(front, /ensureProspectPreview\(prospect\)/);
+  assert.match(front, /ensureProspectPreview\(request\.prospect\)/);
   assert.match(front, /reviewedPreviewUrlRef\.current!==asset\.url/);
   assert.match(front, /specific_observation: observation/);
   assert.match(front, /Review Day /);

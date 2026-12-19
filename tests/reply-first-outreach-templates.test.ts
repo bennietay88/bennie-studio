@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { REPLY_FIRST_TEMPLATES } from "../src/lib/replyFirstOutreachTemplates.ts";
+import { REPLY_FIRST_TEMPLATES } from "./fixtures/replyFirstOutreachTemplates.ts";
 import { PROSPECT_EMAIL_TEMPLATE_DEFINITIONS, renderProspectEmailTemplate, validateProspectEmailTemplate } from "../src/lib/prospectOutreachTemplates.ts";
 
 test("reply-first pack covers all runtime templates with valid required variables",()=>{

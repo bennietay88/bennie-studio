@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import { Link, useParams } from "react-router-dom";
+import { supabase } from "../lib/supabase";
 import type { Website } from "../types";
 import { WebsiteRenderer } from "./WebsiteRenderer";
 import { PLAN_DELIVERY_STANDARDS, type PublicPlanSlug } from "../constants/deliveryStandards";
@@ -77,10 +78,12 @@ export default function ProspectPreviewPage() {
     const token=previewId;
     if(!payload||!/^s_[A-Za-z0-9_-]{20}$/.test(token))return;
     let cancelled=false,sent=false;
-    const reportView=()=>{
+    const reportView=async()=>{
       if(cancelled||sent||document.visibilityState!=="visible")return;
       sent=true;
-      fetch(`/api/public/prospect-preview/${encodeURIComponent(token)}/viewed`,{method:"POST",cache:"no-store"})
+      let accessToken="";
+      try{const {data:{session}}=await supabase.auth.getSession();accessToken=session?.access_token||"";}catch{/* Tracking failure must not block a preview. */}
+      fetch(`/api/public/prospect-preview/${encodeURIComponent(token)}/viewed`,{method:"POST",headers:accessToken?{Authorization:`Bearer ${accessToken}`}:{},cache:"no-store"})
         .then(async response=>{const data=await response.json().catch(()=>null);if(response.status===410&&data?.code==="PREVIEW_EXPIRED"){setPayload(null);setExpired(true);setError(data.error||"This three-day preview link has expired.");return;}if(response.ok&&data?.expiresAt)setPayload(current=>current?({...current,preview:{...current.preview,expiresAt:data.expiresAt}}):current);})
         .catch(()=>{/* A brief tracking outage must not block the preview itself. */});
     };

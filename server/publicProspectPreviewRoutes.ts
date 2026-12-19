@@ -108,6 +108,19 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
         if(error)throw error;
         const raw=lead?.raw_fields&&typeof lead.raw_fields==="object"?lead.raw_fields:{};
         if(!lead||raw.previewShareToken!==token||!salesPreviewActive(raw))return res.status(410).json({error:"This three-day website preview link has expired.",code:"PREVIEW_EXPIRED"});
+        // Staff open these links while reviewing their work. Authenticate the
+        // optional bearer token server-side so that an internal inspection does
+        // not count as the prospect opening the link or extend its lifetime.
+        const authorization=String(req.headers?.authorization||"");
+        const bearer=/^Bearer ([^\s,]+)$/i.exec(authorization)?.[1];
+        if(bearer&&bearer.length<=8192){
+          const {data:{user},error:authError}=await supabaseAdmin.auth.getUser(bearer);
+          if(!authError&&user?.id){
+            const {data:profile,error:profileError}=await supabaseAdmin.from("profiles").select("role,status").eq("id",user.id).maybeSingle();
+            if(profileError)throw profileError;
+            if(profile?.status==="active"&&["super_admin","platform_staff"].includes(profile.role))return res.json({success:true,staffInspection:true,expiresAt:new Date(salesPreviewExpiresAt(raw)).toISOString()});
+          }
+        }
         const issued=Date.parse(String(raw.previewShareIssuedAt||raw.previewPublishedAt||""));
         const viewedAt=Number.isFinite(Date.parse(String(raw.previewShareViewedAt||"")))?raw.previewShareViewedAt:new Date().toISOString();
         const priorExpiry=Date.parse(String(raw.previewShareExpiresAt||""));

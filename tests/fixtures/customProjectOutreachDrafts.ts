@@ -1,4 +1,4 @@
-import type {ProspectEmailTemplate,ProspectEmailTemplateKey} from "./prospectOutreachTemplates.js";
+import type {ProspectEmailTemplate,ProspectEmailTemplateKey} from "../../src/lib/prospectOutreachTemplates.js";
 /** Optional draft-only copy. No changes to stored overrides or sending policy. */
 export const CUSTOM_PROJECT_OUTREACH_DRAFTS:Partial<Record<ProspectEmailTemplateKey,ProspectEmailTemplate>>={
  intro:{subject:"A website preview for {{business_name}}",body:"Hi {{first_name}},\n\nI’ve built a website preview for {{business_name}}. You can take a look here: {{asset_url}}\n\n{{recommended_improvement}}\n\nThe preview is free to view. If you’re interested, just reply and let me know.\n\nBennie\nBennie Studio"},

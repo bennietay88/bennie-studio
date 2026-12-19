@@ -6,8 +6,10 @@ import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
 import { MAX_MANUAL_BULK_FOLLOW_UP, prepareManualBulkFollowUp, safeProspectFollowUpAsset } from "../../lib/manualBulkProspectFollowUps";
 import type { ManualBulkFollowUpPreview } from "../../lib/manualBulkProspectFollowUps";
-import type { ProspectEmailOverrides } from "../../lib/prospectOutreachTemplates";
+import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../../lib/prospectOutreachTemplates";
 import { PORTFOLIO_URL, renderProspectEmailTemplate } from "../../lib/prospectOutreachTemplates";
+import { chooseProspectFollowUpTemplate } from "../../lib/prospectFollowUpComposer";
+import { PREVIEW_LED_POLICY } from "../../lib/previewLedOutreach";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 
@@ -149,7 +151,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
     finally{setGeneratingPreviewId(null);}
   };
   const usePortfolioFallback=(row:PreviewRow)=>{
-    const templateId="day3_portfolio_existing" as const;
+    const templateId=chooseProspectFollowUpTemplate(row.stage||1,row.websiteStatus||"unknown",null,PREVIEW_LED_POLICY) as ProspectEmailTemplateKey;
     const draft=renderProspectEmailTemplate(templateId,{first_name:"there",business_name:row.name,portfolio_url:PORTFOLIO_URL},templateOverrides);
     setRows(current=>current.map(item=>item.prospectId===row.prospectId?({...item,kind:"ready",stage:row.stage||1,templateId,subject:draft.subject,bodyText:draft.body_text,delivery:"ready",reason:undefined,error:undefined,previewReviewUrl:undefined,designUrl:undefined,canPreparePreview:false}):item));
   };

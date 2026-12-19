@@ -6,5 +6,6 @@ test("prospect imports never resume or poll obsolete website audit batches", () 
   const source = readFileSync(new URL("../src/components/SuperAdmin/ProspectExplorer.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(source, /import-audits|bt_last_prospect_audit|importAuditBatchId|automatic website audits/);
   assert.match(source, /setLastImportSummary/);
-  assert.match(source, /ensureProspectPreview\(prospect\)/);
+  assert.match(source, /Generate and inspect preview/);
+  assert.match(source, /ensureProspectPreview\(request\.prospect\)/);
 });

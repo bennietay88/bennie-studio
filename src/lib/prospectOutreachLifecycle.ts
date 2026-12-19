@@ -4,8 +4,10 @@ export const PROSPECT_STAGE_EVIDENCE = ["cold", "stage1", "stage2", "stage3"] as
 export const PROSPECT_STAGE_SELECT = "*,"
   + PROSPECT_STAGE_EVIDENCE.map(alias => alias + ":sales_messages!sales_messages_prospect_id_fkey(id)").join(",");
 type Evidence = Partial<Record<(typeof PROSPECT_STAGE_EVIDENCE)[number], { id: string }[] | null>>;
-export function prospectStageLabel(prospect: Evidence & {outreach_exhausted_at?: string | null; outreach_status?: string | null}): string {
+export function prospectStageLabel(prospect: Evidence & {outreach_exhausted_at?: string | null; outreach_status?: string | null; converted_business_id?: string | null}): string {
   if (prospect.outreach_exhausted_at) return "Archived";
+  if (prospect.converted_business_id || ["won","lost"].includes(String(prospect.outreach_status||"").toLowerCase())) return "Closed";
+  if (String(prospect.outreach_status||"").toLowerCase()==="replied") return "Replied";
   if (prospect.stage3?.length) return "Close sent";
   if (prospect.stage2?.length) return "Preview sent";
   if (prospect.stage1?.length) return "Introduction sent";
