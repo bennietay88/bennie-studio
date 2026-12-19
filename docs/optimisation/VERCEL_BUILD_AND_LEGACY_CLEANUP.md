@@ -5,7 +5,7 @@
 - Vercel now runs the normal production asset and server build (`npm run build`) instead of duplicating typecheck, the complete release test suite, and dependency audit in the deployment build.
 - TypeScript, release tests, dependency audit, and browser checks remain in GitHub Actions (`.github/workflows/ci.yml`). The Vercel deploy does not replace those checks.
 - Vercel excludes tests, browser specs, docs, and workflow files from its build upload. They remain in GitHub and CI.
-- Updated two stale regression assertions: preview-led direct follow-ups use the current 48/72-hour schedule, and the homepage check now guards the actual public commercial pricing hook and mapping rather than a removed prop signature.
+- Updated stale regression checks to match the current preview-led 48/72-hour cadence and the homepage's actual signup/managed-service CTAs and commercial pricing hook. The full CI run also found the shared local workspace-lock module missing from the online tree; restoring the tested module repairs the offline startup checks without changing server behavior.
 - Production homepage, email sequence behavior, server routes, and stored records were not removed or modified as part of this cleanup.
 
 ## Evidence and limits
@@ -18,4 +18,4 @@
 
 - Vercel build configuration uses the existing `build` script, which runs Vite production output, the bundle budget audit, and the server bundle build.
 - GitHub Actions continues to run `npm run lint`, `npm run build`, release tests, the dependency audit, and scoped browser checks on source changes.
-- Awaiting the next GitHub CI result and Vercel production deployment result for this commit; this note does not claim either has passed.
+- The first optimized Vercel deployment reached Ready in about two minutes and is assigned to app.bennietay.com. GitHub CI exposed stale CTA/cadence assertions and a missing offline lock module; those follow-up fixes are being verified in CI and a new Vercel deployment.
