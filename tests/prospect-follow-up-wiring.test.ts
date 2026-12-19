@@ -6,11 +6,11 @@ const salesRoutes = readFileSync(new URL("../server/salesAutomationRoutes.ts", i
 const salesInbox = readFileSync(new URL("../server/salesInboxRoutes.ts", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/salesOperations.ts", import.meta.url), "utf8");
 
-test("contacted prospects open follow-up draft, never a generic first email or new audit", () => {
+test("first contact opens curiosity draft without generating a website preview", () => {
   const start = front.indexOf("const preparePreviewAndEmail =");
   const end = front.indexOf("const convertProspect =", start);
   const route = front.slice(start, end);
-  assert.match(route, /await openOutreachComposer\(prospect\)/);
+  assert.match(route, /await openOutreachComposer\(prospect\)/);\n  assert.match(route, /first touch is a curiosity email/i);\n  assert.doesNotMatch(route, /prepareDesignConcept|ensureProspectPreview|design_preview_url/);
   assert.match(front, /chooseProspectFollowUp\(prospect, history.messages \|\| \[\]\)/);
   assert.match(front, /requiredFollowUpAssetKind\(next\.policy,next\.stage\)/);
   assert.match(front, /ensureProspectPreview\(prospect\)/);
