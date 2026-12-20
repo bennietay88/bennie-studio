@@ -304,3 +304,11 @@ The local verification tree passed npm run test:release (1,419). GitHub CI check
 Retired the scheduled prospect asset scanner. The generator now checks operator instructions, active prospect state and ownership, supports companies without a source URL, and returns the URL on reuse. The local boundary admits preview preparation and owner-scoped status reads. Bulk sends require opening and confirming each design, with a portfolio option. Corrected status polling and false proof detection for ordinary plural text. Updated browser coverage for the signup CTA and return to the public consent prompt.
 
 npm run test:release passed 1,420 cases in the verification workspace. The same blueprint function produced 32 concepts across 16 industry inputs with and without a supplied source profile. Live browser and provider outcomes are separate.
+
+## Batch preview preparation and prospect typography
+
+In Prospects, select up to 25 records and open Send selected follow-ups. Create all previews explicitly starts sequential generation for eligible first follow-ups missing a design. Existing links and ineligible rows are skipped. Stop batch cancels local waiting and further requests. A job already accepted by the worker may finish. Review each generated preview before refreshing drafts. Sending remains separate.
+
+Preview pages use bundled Geist Variable and high-contrast closing sections. The hosted renderer requires a separate release for public links. Existing customer website themes and saved data were left intact.
+
+Release checks on GitHub base 9e7fe81 passed npm run lint (TypeScript), npm run build, 157 prospect, bulk and preview tests and node --import tsx scripts/check-batch-preview.mjs. Chrome used isolated records for explicit start, exclusions, failure continuation, retry and stop. A generated concept loaded Geist and both closing headings were white with no overflow at 390 and 1366 pixels. Customer links, email delivery and live jobs were excluded. Verify production alias and styles after deployment.

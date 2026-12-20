@@ -1787,7 +1787,8 @@ export function WebsiteRenderer({
       .join("&");
     return `https://fonts.googleapis.com/css2?${families}&display=swap`;
   };
-  const googleFontUrl = getGoogleFontUrl(theme.fontFamily, theme.displayFont || designProfile.displayFont);
+  const previewTypography = isPreviewPresentation || isTemplatePreview || draftPreview || website.id === "preview";
+  const googleFontUrl = previewTypography ? null : getGoogleFontUrl(theme.fontFamily, theme.displayFont || designProfile.displayFont);
 
   return (
     <HelmetProvider>
@@ -1797,6 +1798,7 @@ export function WebsiteRenderer({
         onClickCapture={canvas ? event => { const target = event.target as Element; if (!target.closest("[data-builder-control]")) { event.preventDefault(); event.stopPropagation(); } } : undefined}
         onSubmitCapture={canvas ? event => { event.preventDefault(); event.stopPropagation(); } : undefined}
         style={{ fontFamily: theme.fontFamily || "Inter, sans-serif", containerType: "inline-size", containerName: "customer-site" }}
+        data-preview-site={previewTypography ? "true" : undefined}
         data-design-profile={designProfile.id}
         data-generation-mode={generationMode}
         data-design-pack-id={theme.designPackId}
@@ -4086,7 +4088,7 @@ export function WebsiteRenderer({
                     return (
                       <motion.section
                         id={sectionId}
-                        key={section.id || `contact-${idx}`}
+                        data-preview-end="contact" key={section.id || `contact-${idx}`}
                         initial="initial"
                         whileInView="whileInView"
                         viewport={{ once: true, margin: "-80px" }}
@@ -4175,7 +4177,7 @@ export function WebsiteRenderer({
                   return (
                     <motion.section
                       id={sectionId}
-                      key={section.id || `contact-${idx}`}
+                      data-preview-end="contact" key={section.id || `contact-${idx}`}
                       initial="initial"
                       whileInView="whileInView"
                       viewport={{ once: true, margin: "-100px" }}
@@ -4703,7 +4705,7 @@ export function WebsiteRenderer({
                 case "cta":
                   if (["brand_band", "consultation", "editorial", "full_bleed"].includes(section.settings?.variant || "")) {
                     return (
-                      <motion.section key={section.id || `cta-${idx}`} initial="initial" whileInView="whileInView" viewport={{ once: true }} variants={staggerContainer} style={{ backgroundColor: accessibleTheme.primarySurface, color: accessibleTheme.primaryForeground }}>
+                      <motion.section data-preview-end="action" key={section.id || `cta-${idx}`} initial="initial" whileInView="whileInView" viewport={{ once: true }} variants={staggerContainer} style={{ backgroundColor: accessibleTheme.primarySurface, color: accessibleTheme.primaryForeground }}>
                         <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 sm:py-20 lg:grid-cols-12 lg:items-center">
                           <motion.div variants={fadeInUp} className="lg:col-span-8">
                             <p className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: accessibleTheme.primaryForeground }}>Next step</p>
@@ -4727,6 +4729,7 @@ export function WebsiteRenderer({
                   return (
                     <motion.section
                       id={sectionId}
+                      data-preview-end="action"
                       key={section.id || `cta-${idx}`}
                       initial="initial"
                       whileInView="whileInView"

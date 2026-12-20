@@ -40,6 +40,7 @@ export function buildCreditFreeProspectConcept(p:any,profile:Partial<PublicPrevi
     preferredHeroVariant:"source_brand_hero",compactSubpageHeroes:true,faqs:[],testimonials:[],teamMembers:[],
   };
   const theme:Website["theme"]={...getBlueprintTheme(niche,"brand_led",{assetReadiness:"pending"}),sourceDriven:Boolean(profile.sourceUrl),previewPurpose:"sales_preview",
+    fontFamily:"Geist Variable",bodyFont:"Geist Variable",displayFont:"Geist Variable",
     ...(/^#[0-9a-f]{6}$/i.test(profile.brandColor||"")?{primaryColor:profile.brandColor}:{}),
     sourceIdentity:{serviceCount:services.length,peopleCount:0,historyCount:0,pressCount:0,testimonialCount:0,faqCount:0,realImageCount:0,hasLogo:false,identityScore:0,typographyStyle:"modern"}};
   const pages=buildPagesFromBlueprint(input).map(page=>({...page,sections:page.sections.filter(s=>!["testimonials","team","pricing","appointment","payment","proof"].includes(s.type))}));

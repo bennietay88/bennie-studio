@@ -155,7 +155,7 @@ export default function ProspectPreviewPage() {
     : null;
 
   return (
-    <main className="brand-public min-h-screen bg-[#f8f8f5] pb-20 text-[#141821] sm:pb-0">
+    <main className="brand-public prospect-presentation min-h-screen bg-[#f8f8f5] pb-20 text-[#141821] sm:pb-0">
       <Helmet>
         <title>{preview.businessName} Website Preview | Bennie Studio</title>
         <meta name="robots" content="noindex,nofollow" />
@@ -287,13 +287,13 @@ export default function ProspectPreviewPage() {
         </div>
       </section>
 
-      <section className="border-t border-[#dfe2ea] bg-[#111827] text-white">
+      <section data-preview-end="summary" className="border-t border-[#dfe2ea] bg-[#111827] text-white">
         <div className="mx-auto max-w-[90rem] px-6 py-14 sm:px-10 sm:py-16 lg:px-16">
           <div className="grid gap-10 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#b9b1ff]">Why this direction</p>
               <h2 className="mt-4 max-w-3xl text-3xl font-semibold tracking-[-0.03em] sm:text-5xl">
-                The redesign should make the business easier to understand and easier to contact.
+                A clearer path from first visit to enquiry.
               </h2>
               <p className="mt-5 max-w-3xl text-base leading-7 text-slate-200">{preview.opportunitySummary}</p>
 

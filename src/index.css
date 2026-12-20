@@ -531,3 +531,50 @@
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* Preview typography overrides inline template fonts, including older saved designs. */
+:is(.brand-public.prospect-presentation, .bt-website-renderer[data-preview-site]) ,
+:is(.brand-public.prospect-presentation, .bt-website-renderer[data-preview-site]) :where(*):not(svg, svg *) {
+  font-family: "Geist Variable", system-ui, sans-serif !important;
+}
+:is(.brand-public.prospect-presentation, .bt-website-renderer[data-preview-site]) :is(h1,h2,h3,h4) {
+  font-weight: 640 !important;
+  letter-spacing: -.032em !important;
+  overflow-wrap: anywhere !important;
+  text-transform: none;
+  text-wrap: balance;
+}
+.bt-website-renderer[data-preview-site] main section[data-preview-end] h2,
+.brand-public.prospect-presentation [data-preview-end="summary"] h2 {
+  font-size: clamp(1.85rem, 4.2cqi, 3.25rem) !important;
+  line-height: 1.13 !important;
+  max-width: min(100%, 24ch) !important;
+  text-shadow: none !important;
+}
+.bt-website-renderer[data-preview-site] section[data-preview-end="action"],
+.brand-public.prospect-presentation section[data-preview-end="summary"] {
+  background: #111c30 !important;
+  color: white !important;
+}
+:is(.bt-website-renderer[data-preview-site], .brand-public.prospect-presentation) section:is([data-preview-end="action"],[data-preview-end="summary"]) h2 {
+  color: #fff !important;
+}
+:is(.bt-website-renderer[data-preview-site], .brand-public.prospect-presentation) section:is([data-preview-end="action"],[data-preview-end="summary"]) :is(p,span.text-primary) {
+  color: #dae5f5 !important;
+}
+.bt-website-renderer[data-preview-site] section[data-preview-end="action"] button {
+  background: white !important;
+  color: #111c30 !important;
+  border-radius: .7rem;
+  letter-spacing: .01em;
+  text-transform: none;
+  font-weight: 620;
+  max-width: 100%;
+  white-space: normal;
+}
+.bt-website-renderer[data-preview-site] section[data-preview-end="contact"] {
+  background: #f6f8fb !important;
+}
+.bt-website-renderer[data-preview-site] section[data-preview-end="contact"] h2 {
+  color: #111c30 !important;
+}

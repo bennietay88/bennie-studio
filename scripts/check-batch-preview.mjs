@@ -1,0 +1,71 @@
+import {build} from "vite";
+import react from "@vitejs/plugin-react";
+import tailwind from "@tailwindcss/vite";
+import {chromium} from "@playwright/test";
+import {buildCreditFreeProspectConcept} from "../server/prospectAssetJobs.ts";
+import {mkdtempSync,rmSync,writeFileSync} from "node:fs";
+import express from "express";
+import assert from "node:assert/strict";
+import {resolve} from "node:path";
+const dir=mkdtempSync(resolve(".batch-check-"));
+const app=express();
+let browser,server;
+try{
+writeFileSync(dir+'/index.html','<div id="root"></div><script type="module" src="./entry.tsx"></script>');
+writeFileSync(dir+'/entry.tsx',`
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {BrowserRouter,Routes,Route} from 'react-router-dom';
+import {HelmetProvider} from 'react-helmet-async';
+import '../src/index.css';
+import '../src/styles/publicBrand.css';
+import Page from '../src/components/ProspectPreviewPage';
+import {ManualBulkProspectFollowUps} from '../src/components/SuperAdmin/ManualBulkProspectFollowUps';
+createRoot(document.querySelector('#root')).render(<HelmetProvider><BrowserRouter><Routes><Route path="/" element={<ManualBulkProspectFollowUps open selectedIds={['a','b','c','d']} onOpenChange={()=>{}} onCompleted={()=>{}}/>}/><Route path="/p/:previewId" element={<Page/>}/></Routes></BrowserRouter></HelmetProvider>);
+`);
+await build({root:process.cwd(),resolve:{alias:{'@':resolve('src')}},configFile:false,logLevel:'error',plugins:[react(),tailwind(),{name:'fixture',enforce:'pre',resolveId(id){if(id.endsWith("/contexts/AuthContext"))return "\0auth";if(id.endsWith('/lib/supabase'))return '\0session'},load(id){if(id==="\0auth")return "export const useAuth=()=>({user:null,loading:false})";if(id==='\0session')return 'export const supabase={from(){return {select(){return this},eq(){return this},order(){return this},limit(){return this},single(){return {data:null}},maybeSingle(){return {data:null}},data:[]}},auth:{getSession:async()=>({data:{session:{access_token:"fixture"}}})}}'}}],build:{rollupOptions:{input:dir+'/index.html'},outDir:dir+'/dist'}});
+const site=buildCreditFreeProspectConcept({name:"North Lane Plumbing",industry:"Plumbing"},{services:["Plumbing"]});
+const calls=[];
+app.get('/',(req,res)=>res.sendFile(dir+'/dist/'+dir.split('/').pop()+'/index.html'));
+app.use(express.static(dir+'/dist'));
+app.get('/p/:id',(req,res)=>res.sendFile(dir+'/dist/'+dir.split('/').pop()+'/index.html'));
+app.get('/api/public/prospect-preview/:id',(req,res)=>res.json({preview:{previewId:'demo',businessName:'North Lane Plumbing',headline:'Get in touch',opportunitySummary:'Make booking easier.',primaryConversionPath:'Contact',proposedStructure:['Home'],proofSignals:[],website:site}}));
+app.get('/api/admin/sales-automation/templates',(req,res)=>res.json({overrides:{}}));
+const link='https://app.bennietay.com/p/s_12345678901234567890';
+app.get('/api/admin/prospects/:id/engagement',(req,res)=>{const id=req.params.id;res.json({prospect:{id,name:'Example '+id,contact_email:id+'@example.com',website_status:'no_website',design_preview_url:id==='c'?link:null,outreach_status:id==='d'?'replied':'contacted'},messages:[{direction:'outbound',channel:'email',status:'sent',sent_at:'2025-01-01T00:00:00Z'}]})});
+app.post('/api/admin/prospects/:id/preview/generate',(req,res)=>{calls.push(req.params.id);if(calls.length===1)return res.status(503).json({error:'Fixture unavailable'});res.json({previewUrl:link})});
+server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+const origin='http://127.0.0.1:'+server.address().port;
+browser=await chromium.launch({channel:'chrome'});
+const page=await browser.newPage();
+page.setDefaultTimeout(9000);
+const errors=[];
+page.on('pageerror',e=>errors.push(e.message.slice(0,120)));
+await page.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+await page.goto(origin+'/');
+await page.getByText('Create all previews (2)').waitFor();
+assert.deepEqual(calls,[]);
+await page.getByText('Create all previews (2)').click();
+await page.getByText(/1 ready for review · 1 needs? attention/).waitFor();
+assert.deepEqual(calls,['a','b']);
+await page.getByText('Create all previews (1)').click();
+await page.getByText(/1 ready for review · 0 need attention/).waitFor();
+assert.deepEqual(calls,['a','b','a']);
+await page.reload();
+await page.getByText('Create all previews (2)').click();
+await page.getByText('Stop batch').click();
+await page.getByText(/Stopped\./).waitFor();
+assert.ok(calls.length<=4);
+await page.goto(origin+'/p/demo');
+await page.locator('[data-preview-end="summary"] h2').waitFor();
+for(const width of [390,1366]){
+ await page.setViewportSize({width,height:820});
+ await page.evaluate(()=>document.fonts.ready);
+ assert.ok(await page.evaluate(()=>Array.from(document.fonts).some(f=>f.family.includes('Geist')&&f.status==='loaded')));
+ const metrics=await page.locator('[data-preview-end] h2').evaluateAll(nodes=>nodes.map(n=>({part:n.closest('section').dataset.previewEnd,font:getComputedStyle(n).fontFamily,color:getComputedStyle(n).color,width:n.clientWidth,overflow:n.scrollWidth-n.clientWidth})));
+ console.log(width,metrics);
+ assert.ok(metrics.length>1);
+ for(const m of metrics){assert.match(m.font,/Geist Variable/);assert.equal(m.overflow,0);if(m.part!=='contact')assert.equal(m.color,'rgb(255, 255, 255)')}
+}
+assert.deepEqual(errors,[]);
+}finally{await browser?.close();server?.close();rmSync(dir,{recursive:true,force:true})}
