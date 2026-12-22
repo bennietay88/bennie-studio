@@ -168,6 +168,9 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
         LOCAL_OUTREACH_ALREADY_FINISHED: {status:409,message:"This request already finished. Review the queue and provider records before retrying."},
         LOCAL_QUEUE_UNAVAILABLE: {status:503,message:"Local queue unavailable. No email was submitted by this request."},
         SALES_EXECUTION_MODE_UNAVAILABLE: {status:503,message:"Execution mode unavailable. No email was submitted by this request."},
+        OUTREACH_PREVIEW_OR_IMPROVEMENT_REQUIRED: { status: 409, message: "Draft blocked before sending. Refresh the draft and verify the preview or website observation. No email attempted." },
+        OUTREACH_PREVIEW_IMPROVEMENT_MISMATCH: { status: 409, message: "Draft blocked before sending. Refresh the draft and verify the preview or website observation. No email attempted." },
+        OUTREACH_SEGMENT_FINDING_MISMATCH: { status: 409, message: "Draft blocked before sending. Refresh the draft and verify the preview or website observation. No email attempted." },
         CONTACT_NOT_FOUND: { status: 404, message: "Prospect not found" },
         CONTACT_CLOSED: {
           status: 409,

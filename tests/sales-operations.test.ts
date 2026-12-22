@@ -797,3 +797,15 @@ test("evidence-first template activation preserves previously supported manual o
  let calls=0;const result=await run(db,async()=>{calls++;return {id:"unexpected"};});
  assert.equal(calls,0);assert.equal(result.deliveryBlocked,1);assert.equal(db.tables.sales_messages[0].status,"draft");assert.match(db.tables.sales_messages[0].error,/Historical prospect draft/);
 });
+
+test("manual bulk introduction accepts a neutral first message without a preview exactly once", async () => {
+  const db = new MemoryDb({ prospects: [{ id: "p1", name: "Example Clinic", status: "qualified", outreach_status: "not_started", contact_email: "clinic@example.com", marketing_consent: false, website_status: "unknown", design_preview_url: "https://previews.example.com/clinic", notes: "" }] });
+  let sends = 0;
+  const input = { prospectId: "p1", channel: "email" as const, templateId: "bulk-introduction", subject: "A website preview", bodyText: "Hi Example Clinic team, would a website project be relevant this year?", observation: "", requestId: "neutral-bulk-intro", actorId: "admin", deliver: async () => { sends++; return { id: "neutral-provider-id" }; } };
+  await assert.rejects(sendDirectProspectOutreach(db as any, { ...input, observation: "Unverified website finding", bodyText: input.bodyText + " Unverified website finding" }, NOW), /OUTREACH_PREVIEW_IMPROVEMENT_MISMATCH/);
+  assert.equal(sends, 0);
+  await sendDirectProspectOutreach(db as any, input, NOW);
+  assert.equal(sends, 1);
+  await sendDirectProspectOutreach(db as any, input, NOW);
+  assert.equal(sends, 1);
+});

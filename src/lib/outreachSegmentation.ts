@@ -78,6 +78,7 @@ export function previewIntroContentError(
   const clearlyFramedRecommendation = text.startsWith(exploredPrefix) || text.startsWith(ideaPrefix);
   if (text && !focusedFinding && !directFinding && !clearlyFramedRecommendation) return "OUTREACH_PREVIEW_IMPROVEMENT_MISMATCH";
   if ((text.startsWith(focusedPrefix) || text.startsWith(sitePrefix)) && !focusedFinding) return "OUTREACH_SEGMENT_FINDING_MISMATCH";
-  if (!hasPreview && !text) return "OUTREACH_PREVIEW_OR_IMPROVEMENT_REQUIRED";
+  // The reply-first bulk draft intentionally holds the preview for follow-up.
+  if (!hasPreview && !text && templateId !== "bulk-introduction") return "OUTREACH_PREVIEW_OR_IMPROVEMENT_REQUIRED";
   return null;
 }

@@ -145,7 +145,7 @@ test("saved preview remains usable when website status or audit evidence is miss
     }
   }
   const verified = prepareManualBulkIntro(CONTACT, []);
-  assert.equal(verified.observation, "");
+  assert.equal(verified.observation, "One change I noticed on your site: " + CONTACT.website_finding);
   assert.ok(verified.bodyText);
   assert.doesNotMatch(verified.bodyText || "", /One improvement I focused/);
   const generic = prepareManualBulkIntro({...CONTACT,website_verified_at:null}, [], {intro:{subject:"Hello",body:"Hi there, a generic message: {{asset_url}}"}});
@@ -170,4 +170,17 @@ test("bulk and server introduction render identical Set A, Set B and neutral dra
     assert.equal(bulk.subject,single.subject);
     assert.equal(bulk.bodyText,single.body_text);
   }
+});
+
+import { previewIntroContentError } from "../src/lib/outreachSegmentation.ts";
+test("bulk drafts pass first-contact validation without a preview and retain verified observations",()=>{
+ for(const verified of [true,false]){
+  const p={...CONTACT,website_verified_at:verified?CONTACT.website_verified_at:null,design_preview_url:null};
+  const row=prepareManualBulkIntro(p,[],{},{draftOnly:true});
+  assert.equal(row.kind,"ready");
+  assert.equal(Boolean(row.observation),verified);
+  assert.equal(previewIntroContentError("bulk-introduction",p,row.observation,row.bodyText!),null);
+  assert.equal(previewIntroContentError("bulk-introduction",p,"Unsupported observation",row.bodyText!),"OUTREACH_PREVIEW_IMPROVEMENT_MISMATCH");
+  assert.equal(previewIntroContentError("preview_existing_intro",p,"",row.bodyText!),"OUTREACH_PREVIEW_OR_IMPROVEMENT_REQUIRED");
+ }
 });

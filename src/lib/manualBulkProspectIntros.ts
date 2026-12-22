@@ -96,5 +96,5 @@ export function prepareManualBulkIntro(
     return skip("The curiosity email could not be prepared. Refresh the prospect record and try again.");
   }
   return { ...base, kind: "ready", subject: rendered.subject, bodyText: rendered.body_text,
-    templateId: rendered.templateId, observation: "" };
+    templateId: rendered.templateId, observation: rendered.observation };
 }
