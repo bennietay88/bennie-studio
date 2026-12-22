@@ -88,7 +88,7 @@ const toTitle = (value: string) =>
     .replace(/_/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-const LOCAL_OUTREACH_WORKSPACE = import.meta.env.VITE_LOCAL_OUTREACH_WORKSPACE === "true";
+const LOCAL_OUTREACH_WORKSPACE = String(import.meta.env.VITE_LOCAL_OUTREACH_WORKSPACE) === "true";
 export function ProspectExplorer() {
   const [prospects, setProspects] = useState<any[]>([]);
   const [preparingPreviewId,setPreparingPreviewId]=useState<string|null>(null);

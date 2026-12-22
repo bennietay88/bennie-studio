@@ -1,7 +1,7 @@
 import { canManageSalesOperations } from "./salesOperations.js";
 
 export async function cleanupUnused(db:any, now=Date.now()){
-  const {data,error}=await db.rpc("studio_previews");
+  const {data,error}=await db.rpc("studio_previews",{}, {get:true});
   if(error) throw error;
   const due=data.filter((s:any)=>!s.converted&&!s.everViewed&&Date.parse(s.expires)<=now-14*86400000);
   let failed=0;
@@ -19,7 +19,7 @@ export function registerPreviewManager(app:any,authenticate:any,profile:any,db:a
       if(!canManageSalesOperations(await profile(req.user.id))) return res.sendStatus(403);
       const {act,target,revision,confirmed}=req.body||{};
       if(act==="list"){
-        const {data,error}=await db.rpc("studio_previews");
+        const {data,error}=await db.rpc("studio_previews",{}, {get:true});
         if(error) throw error;
         return res.json(data);
       }
