@@ -630,6 +630,9 @@ test("prospect sales preview presents consistent plan-aware CTAs and responsive 
               subheadline: "Clear service, trusted proof and a simple quotation path.",
               primaryCta: "Request a Quote",
             },
+          }, {
+            id: "faq", type: "faq", settings: { variant: "source_faq" },
+            content: { title: "Common Questions", items: [{question: "Which areas do you serve?", answer: "Our local area."}] },
           }],
         }],
       },
@@ -654,10 +657,26 @@ test("prospect sales preview presents consistent plan-aware CTAs and responsive 
     const mobileControl = deviceGroup.getByRole("button", { name: "Mobile", exact: true });
     const tabletControl = deviceGroup.getByRole("button", { name: "Tablet", exact: true });
     const desktopControl = deviceGroup.getByRole("button", { name: "Desktop", exact: true });
-    await mobileControl.click();
-    await expect(mobileControl).toHaveAttribute("aria-pressed", "true");
-    await tabletControl.click();
-    await expect(tabletControl).toHaveAttribute("aria-pressed", "true");
+    const frame = page.frameLocator('iframe[title="Responsive website preview"]');
+    for (const [control, width] of [[mobileControl, 430], [tabletControl, 820]] as const) {
+      await control.click();
+      await expect(control).toHaveAttribute("aria-pressed", "true");
+      const menu = frame.getByRole("button", { name: "Open Menu" });
+      await expect(menu).toBeVisible();
+      await menu.click();
+      await frame.getByRole("button", { name: "Close Menu" }).click();
+      const heading = frame.getByRole("heading", { name: "Common Questions" });
+      await heading.scrollIntoViewIfNeeded();
+      await expect(heading).toBeVisible();
+      const layout = await heading.evaluate(el => ({
+        viewport: window.innerWidth,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        column: el.getBoundingClientRect().width / window.innerWidth,
+      }));
+      expect(layout.viewport).toBeLessThanOrEqual(width);
+      expect(layout.overflow).toBeLessThanOrEqual(1);
+      expect(layout.column).toBeGreaterThan(0.7);
+    }
     // WebKit can lose the sticky header's pointer hit target after the preview
     // iframe changes width. Keyboard activation exercises the same native
     // button behavior without depending on that browser hit-testing quirk.

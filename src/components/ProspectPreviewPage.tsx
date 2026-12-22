@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import React from "react";
 import {
   ArrowRight,
@@ -13,6 +14,30 @@ import { supabase } from "../lib/supabase";
 import type { Website } from "../types";
 import { WebsiteRenderer } from "./WebsiteRenderer";
 import { PLAN_DELIVERY_STANDARDS, type PublicPlanSlug } from "../constants/deliveryStandards";
+
+// Give the renderer its own CSS viewport without loading a second preview URL
+// or running the prospect view reporter again.
+function DeviceViewport({ children }: React.PropsWithChildren) {
+  const [mount, setMount] = React.useState<HTMLElement | null>(null);
+  const attach = React.useCallback((frame: HTMLIFrameElement | null) => {
+    const doc = frame?.contentDocument;
+    if (!doc || !doc.body || doc.body.dataset.previewMounted) return;
+    doc.body.dataset.previewMounted = "true";
+    doc.documentElement.lang = document.documentElement.lang || "en";
+    document.head.querySelectorAll('link[rel="stylesheet"], style').forEach(node => {
+      doc.head.appendChild(node.cloneNode(true));
+    });
+    setMount(doc.body);
+  }, []);
+  return (
+    <>
+      <iframe ref={attach} onLoad={event => attach(event.currentTarget)}
+        title="Responsive website preview"
+        className="block h-[80dvh] min-h-[420px] w-full border-0 bg-white" />
+      {mount && createPortal(children, mount)}
+    </>
+  );
+}
 
 type ProspectPreviewPayload = {
   preview: {
@@ -250,14 +275,20 @@ export default function ProspectPreviewPage() {
             ) : null}
           </div>
 
-          <div className={`${frameWidth} mx-auto overflow-hidden border border-[#cfd3da] bg-white shadow-[0_30px_90px_-50px_rgba(15,23,42,.45)] transition-[max-width] duration-300`}>
+          <div className={`${frameWidth} mx-auto overflow-hidden border border-[#cfd3da] bg-white shadow-[0_30px_90px_-50px_rgba(15,23,42,.45)] `}>
             <div className="flex h-9 items-center gap-2 border-b border-[#e4e7ec] bg-[#f7f8fa] px-3">
               <span className="h-2.5 w-2.5 rounded-full bg-[#d8dbe1]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#d8dbe1]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#d8dbe1]" />
               <span className="ml-2 truncate text-[10px] font-semibold text-[#7a8391]">{preview.businessName}</span>
             </div>
-            <WebsiteRenderer initialData={preview.website} enableRealtime={false} />
+            {device === "desktop" ? (
+              <WebsiteRenderer initialData={preview.website} enableRealtime={false} />
+            ) : (
+              <DeviceViewport>
+                <WebsiteRenderer initialData={preview.website} enableRealtime={false} />
+              </DeviceViewport>
+            )}
           </div>
         </div>
       </section>

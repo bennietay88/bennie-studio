@@ -440,7 +440,9 @@ export function WebsiteRenderer({
 
   const scrollPreviewToTop = (behavior: ScrollBehavior = "auto") => {
     requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, left: 0, behavior });
+      const viewport = rendererRootRef.current?.ownerDocument.defaultView ?? window;
+      viewport.scrollTo({ top: 0, left: 0, behavior });
+      if (viewport !== window) return;
       rendererRootRef.current?.scrollIntoView({ block: "start", behavior });
 
       let parent = rendererRootRef.current?.parentElement;
@@ -505,14 +507,14 @@ export function WebsiteRenderer({
   }, [activePageSlug, selectedPost?.id, website?.theme?.previewPurpose,isThumbnail,draftPreview,isEditingPreview,canLoadMarketing]);
 
   const scrollToSection = (id: string) => {
-    const el = document.getElementById(id);
+    const el = (rendererRootRef.current?.ownerDocument ?? document).getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: "smooth" });
     } else {
       // Find the first contact or lead_form section if generic "contact" id fails
       const contactSection = website?.pages.find(p => p.slug === activePageSlug)?.sections.find(s => s.type === "contact");
       if (contactSection) {
-        const contactEl = document.getElementById(contactSection.id || "contact");
+        const contactEl = (rendererRootRef.current?.ownerDocument ?? document).getElementById(contactSection.id || "contact");
         contactEl?.scrollIntoView({ behavior: "smooth" });
       }
     }
@@ -647,7 +649,7 @@ export function WebsiteRenderer({
         }
       }
 
-      const targetElement = document.getElementById(target);
+      const targetElement = (rendererRootRef.current?.ownerDocument ?? document).getElementById(target);
       if (targetElement) {
         targetElement.scrollIntoView({ behavior: "smooth" });
         return;
