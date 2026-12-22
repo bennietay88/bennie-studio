@@ -81,6 +81,7 @@ export default function ProspectPreviewPage() {
   const [renewalKind,setRenewalKind]=React.useState<"new_link"|"new_preview">("new_link");
   const [renewalState,setRenewalState]=React.useState<"idle"|"saving"|"done">("idle");
   const [renewalError,setRenewalError]=React.useState("");
+  const frameTop = React.useRef<HTMLDivElement>(null);
   const [device, setDevice] = React.useState<"desktop" | "tablet" | "mobile">("desktop");
 
   React.useEffect(() => {
@@ -210,7 +211,11 @@ export default function ProspectPreviewPage() {
                   key={value}
                   type="button"
                   aria-pressed={device === value}
-                  onClick={() => setDevice(value)}
+                  onClick={() => {
+                    setDevice(value);
+                    const top = frameTop.current;
+                    if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({block:"start"});
+                  }}
                   className={device === value
                     ? "inline-flex h-9 items-center gap-2 rounded-md bg-white px-3 text-xs font-bold text-[#141821] shadow-sm"
                     : "inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-semibold text-[#687180] hover:text-[#141821]"}
@@ -275,20 +280,18 @@ export default function ProspectPreviewPage() {
             ) : null}
           </div>
 
-          <div className={`${frameWidth} mx-auto overflow-hidden border border-[#cfd3da] bg-white shadow-[0_30px_90px_-50px_rgba(15,23,42,.45)] `}>
+          <div ref={frameTop} className={`${frameWidth} scroll-mt-28 mx-auto overflow-hidden border border-[#cfd3da] bg-white shadow-[0_30px_90px_-50px_rgba(15,23,42,.45)] `}>
             <div className="flex h-9 items-center gap-2 border-b border-[#e4e7ec] bg-[#f7f8fa] px-3">
               <span className="h-2.5 w-2.5 rounded-full bg-[#d8dbe1]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#d8dbe1]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#d8dbe1]" />
               <span className="ml-2 truncate text-[10px] font-semibold text-[#7a8391]">{preview.businessName}</span>
             </div>
-            {device === "desktop" ? (
-              <WebsiteRenderer initialData={preview.website} enableRealtime={false} />
-            ) : (
-              <DeviceViewport>
-                <WebsiteRenderer initialData={preview.website} enableRealtime={false} />
-              </DeviceViewport>
-            )}
+            {/* Resize one browsing context. Moving a mounted site between documents
+                tears down its navigation, effects and form state on every click. */}
+            <DeviceViewport>
+              <WebsiteRenderer initialData={preview.website} enableRealtime={false} embeddedPreview />
+            </DeviceViewport>
           </div>
         </div>
       </section>

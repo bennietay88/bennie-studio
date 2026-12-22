@@ -366,6 +366,7 @@ export function WebsiteRenderer({
   websiteIdOverride,
   isTemplatePreview = false,
   isAccountPreview = false,
+  embeddedPreview = false,
   enableRealtime = true,
   isEditingPreview = false,
   visualCanvas,
@@ -376,6 +377,7 @@ export function WebsiteRenderer({
   websiteIdOverride?: string;
   isTemplatePreview?: boolean;
   isAccountPreview?: boolean;
+  embeddedPreview?: boolean;
   enableRealtime?: boolean;
   isEditingPreview?: boolean;
   visualCanvas?: VisualCanvasOptions;
@@ -673,9 +675,10 @@ export function WebsiteRenderer({
   };
 
   useEffect(() => {
-    const handleScroll = () => setShowScrollTop(window.scrollY > 500);
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
+    const viewport = rendererRootRef.current?.ownerDocument.defaultView ?? window;
+    const handleScroll = () => setShowScrollTop(viewport.scrollY > 500);
+    viewport.addEventListener("scroll", handleScroll);
+    return () => viewport.removeEventListener("scroll", handleScroll);
   }, []);
 
   // Appointment states
@@ -1823,7 +1826,7 @@ export function WebsiteRenderer({
         )}
       >
         <ClientSiteMotion rootRef={rendererRootRef} profile={isThumbnail || canvas ? "none" : selectedMotionProfile} pageKey={activePageSlug || "home"} embedded={Boolean(isEditingPreview || draftPreview || website.theme?.previewPurpose || isTemplatePreview)} />
-        <Helmet>
+        {!embeddedPreview && <Helmet>
           <title>{displayTitle}</title>
           <meta name="description" content={displayDescription} />
           <meta name="keywords" content={displayKeywords.join(", ")} />
@@ -1975,7 +1978,7 @@ export function WebsiteRenderer({
                   url: window.location.href,
                 })}
           </script>
-        </Helmet>
+        </Helmet>}
         {/* Dynamic Styles */}
         <style>{`
         :root {

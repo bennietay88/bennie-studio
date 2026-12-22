@@ -658,9 +658,11 @@ test("prospect sales preview presents consistent plan-aware CTAs and responsive 
     const tabletControl = deviceGroup.getByRole("button", { name: "Tablet", exact: true });
     const desktopControl = deviceGroup.getByRole("button", { name: "Desktop", exact: true });
     const frame = page.frameLocator('iframe[title="Responsive website preview"]');
-    for (const [control, width] of [[mobileControl, 430], [tabletControl, 820]] as const) {
+    const original = await frame.locator("body").elementHandle();
+    for (const [control, width] of [[tabletControl, 820], [mobileControl, 430]] as const) {
       await control.click();
       await expect(control).toHaveAttribute("aria-pressed", "true");
+      expect(await original?.evaluate(el => el.isConnected)).toBe(true);
       const menu = frame.getByRole("button", { name: "Open Menu" });
       await expect(menu).toBeVisible();
       await menu.click();
@@ -683,6 +685,7 @@ test("prospect sales preview presents consistent plan-aware CTAs and responsive 
     await desktopControl.focus();
     await desktopControl.press("Space");
     await expect(desktopControl).toHaveAttribute("aria-pressed", "true");
+    expect(await original?.evaluate(el => el.isConnected)).toBe(true);
   }
 
   expect(consoleErrors).toEqual([]);
