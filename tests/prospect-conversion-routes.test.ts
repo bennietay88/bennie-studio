@@ -20,6 +20,7 @@ function setup(options: { role?: string; validId?: boolean } = {}) {
     int: () => chain,
     finite: () => chain,
     email: () => chain,
+    uuid: () => chain, regex: () => chain,
   };
   const z = {
     object: () => chain,

@@ -24,7 +24,9 @@ import { studioGrowthSnapshot,refreshStudioProspectScores } from "./studioGrowth
 import { processDueFunnelWorkflowRuns } from "./funnelAutomation.js";
 import { processFunnelTriggerQueue } from "./funnelTriggerQueue.js";
 type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean;localDirectExecution?:boolean};
+import { registerPreviewManager, cleanupUnused } from "./previewManager.js";
 export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,rateLimit,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED,localDirectExecution=false}:Deps){
+  registerPreviewManager(app,authenticate,getProfileForUser,supabaseAdmin);
   app.post("/api/admin/prospects/:prospectId/preview/generate",authenticate,rateLimit({windowMs:60000,max:20,keyPrefix:"prospect-preview-generate",key:(req:any)=>req.user?.id||"unknown"}),async(req:any,res:any)=>{
     res.setHeader("Cache-Control","private, no-store");
     const prospectId=String(req.params.prospectId||"");
@@ -291,6 +293,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
     const cronSecret = process.env.CRON_SECRET;
     if (!cronSecret || req.headers.authorization !== `Bearer ${cronSecret}`) return res.status(401).json({ error: "Unauthorized" });
     try {
+      await cleanupUnused(supabaseAdmin).catch(()=>console.warn("Unable to clean expired previews"));
       const sales = await processDueSalesMessages();
       await archiveDueNoReplyProspects(supabaseAdmin, new Date().toISOString());
       const funnelRuns = await processDueFunnelWorkflowRuns({ db: supabaseAdmin, sendEmail: sendFunnelEmail, limit: 50 });

@@ -37,6 +37,8 @@ export function registerProspectConversionRoutes({
     }
     const body = validateBody(
       z.object({
+        previewLeadId: z.string().uuid().optional(),
+        previewRevision: z.string().regex(/^[a-f0-9]{32}$/).optional(),
         productSlug: z.enum(["personal-profile", "managed-website", "website-growth", "growth-partner", "custom-website"]).default("managed-website"),
         market: z.enum(["MY", "SG", "GB", "INTL"]).default("INTL"),
         termMonths: z.number().int().min(1).max(120).optional(),
@@ -123,8 +125,11 @@ export function registerProspectConversionRoutes({
         .maybeSingle();
       if (existingBusinessError) throw existingBusinessError;
 
+      if (body.previewLeadId && (!body.previewRevision || (existingBusiness && existingBusiness.onboarding_steps?.sourcePreview !== body.previewLeadId))) {
+        return res.status(409).json({error:"Review the design again. An existing business cannot be replaced."});
+      }
       if (!existingBusiness) {
-        const { error: businessError } = await supabaseAdmin.from("businesses").insert({
+        const customer = {
           id: businessId,
           name: customerName,
           owner_id: ownerId,
@@ -142,12 +147,17 @@ export function registerProspectConversionRoutes({
           commercial_currency: currencyByMarket[body.market],
           commercial_term_months: effectiveTermMonths,
           onboarding_steps: {
+            sourcePreview: body.previewLeadId,
             commercialAgreement,
             customerContact,
             sourceProspect: { id: prospectId, previewUrl: prospect.preview_url || null, website: prospect.domain || null },
           },
           admin_notes: `Converted from prospect ${prospectId}. Agreed ${currencyByMarket[body.market]} ${body.setupFee} setup + ${body.recurringFee} recurring; ${effectiveTermMonths}-month initial commitment. Customer account/payment may still need to be attached.`,
-        });
+        };
+        const {error:businessError}=body.previewLeadId
+          ? await supabaseAdmin.rpc("studio_preview_action",{act:"convert",target:body.previewLeadId,revision:body.previewRevision,payload:customer})
+          : await supabaseAdmin.from("businesses").insert(customer);
+        if (businessError && body.previewLeadId) return res.status(409).json({error:"Design or customer changed. Refresh and review before continuing."});
         if (businessError) throw businessError;
       } else if (ownerId && !existingBusiness.owner_id) {
         const { error: ownerError } = await supabaseAdmin
@@ -190,6 +200,8 @@ export function registerProspectConversionRoutes({
         }
       }
       const onboardingSteps = {
+        ...existingBusiness?.onboarding_steps,
+        ...(body.previewLeadId ? {sourcePreview: body.previewLeadId} : {}),
         commercialAgreement, customerContact,
         sourceProspect: { id: prospectId, previewUrl: prospect.preview_url || null, website: prospect.domain || null },
         customerAccess,

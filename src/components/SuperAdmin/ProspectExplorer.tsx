@@ -65,6 +65,7 @@ import { MAX_MANUAL_BULK_FOLLOW_UP } from "../../lib/manualBulkProspectFollowUps
 import { ManualBulkProspectFollowUps } from "./ManualBulkProspectFollowUps";
 import { MAX_MANUAL_BULK_INTRO } from "../../lib/manualBulkProspectIntros";
 import { ManualBulkProspectIntros } from "./ManualBulkProspectIntros";
+import { PreviewManager } from "./PreviewManager";
 import { RecipientConsentImport } from "./RecipientConsentImport";
 
 const WEBSITE_STATUSES = ["unknown", "no_website", "weak", "average", "strong"];
@@ -947,6 +948,9 @@ export function ProspectExplorer() {
 
   const openConversion = (prospect: any) => {
     if(LOCAL_OUTREACH_WORKSPACE){toast.info("Customer conversion remains in the hosted workspace.");return;}
+    if(prospect.design_preview_url&&!prospect.previewLeadId){
+      window.location.assign("/admin/prospect_explorer?convertPreview="+encodeURIComponent(prospect.id));return;
+    }
     setConversionProspect(prospect);
     setConversionContactName("");
     setConversionEmail(prospect.contact_email || "");
@@ -1009,6 +1013,7 @@ export function ProspectExplorer() {
             setupFee: Math.max(0, Number(conversionSetupFee) || 0),
             recurringFee: Math.max(0, Number(conversionRecurringFee) || 0),
             customerName: conversionProspect.name,
+            previewLeadId: conversionProspect.previewLeadId, previewRevision: conversionProspect.previewRevision,
             contactName: conversionContactName.trim() || null,
             contactEmail: conversionEmail.trim() || null,
             contactPhone: conversionPhone.trim() || null,
@@ -1372,6 +1377,7 @@ export function ProspectExplorer() {
         <div className="flex flex-wrap gap-3">
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={seedMalaysiaDentalSearch}>Malaysia Dental</Button>
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={() => setIsImportModalOpen(true)}><Upload className="mr-2 h-4 w-4" />Import CSV</Button>
+          <PreviewManager local={LOCAL_OUTREACH_WORKSPACE} convert={openConversion}/>
           <RecipientConsentImport />
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={exportCsv}><Download className="mr-2 h-4 w-4" />Export CSV</Button>
           <Button onClick={() => setIsAddModalOpen(true)} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold">
@@ -2416,6 +2422,7 @@ export function ProspectExplorer() {
         <DialogContent className="max-w-lg rounded-3xl">
           <DialogHeader>
             <DialogTitle>Convert {conversionProspect?.name} to Customer</DialogTitle>
+            {conversionProspect?.previewLeadId&&<p>The reviewed design will become the primary draft. Completing conversion can send an onboarding invitation.</p>}
             <DialogDescription>Create the pending customer workspace, onboarding queue, and delivery project without duplicating records on retry.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-3">

@@ -1792,7 +1792,7 @@ export function WebsiteRenderer({
       .join("&");
     return `https://fonts.googleapis.com/css2?${families}&display=swap`;
   };
-  const previewTypography = isPreviewPresentation || isTemplatePreview || draftPreview || website.id === "preview";
+  const previewTypography = Boolean((theme as any).fromSalesPreview) || isPreviewPresentation || isTemplatePreview || draftPreview || website.id === "preview";
   const googleFontUrl = previewTypography ? null : getGoogleFontUrl(theme.fontFamily, theme.displayFont || designProfile.displayFont);
 
   return (
@@ -5844,7 +5844,7 @@ export function WebsiteRenderer({
           </AnimatePresence>
         </main>
 
-        {(isPreviewPresentation || isSourceDrivenPresentation) ? (
+        {((theme as any).fromSalesPreview || isPreviewPresentation || isSourceDrivenPresentation) ? (
           <footer className="border-t border-slate-200 bg-white">
             <div className="mx-auto max-w-7xl px-6">
               <div className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-12 lg:items-start">

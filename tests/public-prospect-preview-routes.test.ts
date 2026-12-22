@@ -96,7 +96,7 @@ test("renewal requests create a deduplicated review task without renewing a toke
   let revoked=false;
   const db={from(table:string){
     tables.push(table);
-    const q:any={select(){return q;},eq(){return q;},contains(){return q;},
+    const q:any={select(){return q;},eq(){return q;},contains(){return q;},is(){return q;},
       async maybeSingle(){return {error:null,data:table==="leads"?{id:"lead",business_id:"business",raw_fields:{previewShareToken:token,prospectId,...(revoked?{previewShareRevokedAt:"2026-01-01"}:{})}}:{id:prospectId,deleted_at:null,converted_business_id:null}};},
       async upsert(task:any,options:any){tasks.push({task,options});return {error:null};}
     };return q;
@@ -119,7 +119,7 @@ test("renewal requests create a deduplicated review task without renewing a toke
 test("active staff inspections do not mark the prospect preview as viewed", async()=>{
  const token="s_"+"e".repeat(20),issued=new Date().toISOString();let viewedWrites=0;let viewed:any;
  const raw={previewShareToken:token,previewShareIssuedAt:issued,previewShareExpiresAt:new Date(Date.now()+3*86400000).toISOString()};
- const db:any={auth:{getUser:async()=>({data:{user:{id:"staff-1"}},error:null})},from(table:string){const q:any={select(){return q;},eq(){return q;},contains(){return q;},maybeSingle:async()=>({data:table==="leads"?{id:"lead-1",raw_fields:raw,source:"sales_preview"}:{role:"platform_staff",status:"active"},error:null}),update(){viewedWrites++;return q;}};return q;}};
+ const db:any={auth:{getUser:async()=>({data:{user:{id:"staff-1"}},error:null})},from(table:string){const q:any={select(){return q;},eq(){return q;},contains(){return q;},is(){return q;},maybeSingle:async()=>({data:table==="leads"?{id:"lead-1",raw_fields:raw,source:"sales_preview"}:{role:"platform_staff",status:"active"},error:null}),update(){viewedWrites++;return q;}};return q;}};
  registerPublicProspectPreviewRoutes({app:{get(){},post(path:string,_limit:any,handler:any){if(path.endsWith("/viewed"))viewed=handler;}},rateLimit:()=>()=>{},supabaseAdmin:db,publicAppUrl:()=>"https://app.example"});
  const res=response();await viewed({params:{previewId:token},headers:{authorization:"Bearer valid-staff-token"}},res);
  assert.equal(res.statusCode,200);assert.equal((res as any).body.staffInspection,true);assert.equal(viewedWrites,0);
@@ -128,7 +128,7 @@ test("active staff inspections do not mark the prospect preview as viewed", asyn
 test("non-staff prospect opens are recorded and receive the bounded viewed expiry", async()=>{
  const token="s_"+"f".repeat(20),issued=new Date(Date.now()-1000).toISOString();let update:any;let viewed:any;
  const raw={previewShareToken:token,previewShareIssuedAt:issued,previewShareExpiresAt:new Date(Date.now()+3*86400000).toISOString()};
- const db:any={auth:{getUser:async()=>({data:{user:{id:"customer-1"}},error:null})},from(table:string){const q:any={select(){return q;},eq(){return q;},contains(){return q;},maybeSingle:async()=>({data:table==="leads"?{id:"lead-1",raw_fields:raw,source:"sales_preview"}:{role:"client",status:"active"},error:null}),update(value:any){update=value;return q;}};return q;}};
+ const db:any={auth:{getUser:async()=>({data:{user:{id:"customer-1"}},error:null})},from(table:string){const q:any={select(){return q;},eq(){return q;},contains(){return q;},is(){return q;},maybeSingle:async()=>({data:table==="leads"?{id:"lead-1",raw_fields:raw,source:"sales_preview"}:{role:"client",status:"active"},error:null}),update(value:any){update=value;return q;}};return q;}};
  registerPublicProspectPreviewRoutes({app:{get(){},post(path:string,_limit:any,handler:any){if(path.endsWith("/viewed"))viewed=handler;}},rateLimit:()=>()=>{},supabaseAdmin:db,publicAppUrl:()=>"https://app.example"});
  const res=response();await viewed({params:{previewId:token},headers:{authorization:"Bearer valid-customer-token"}},res);
  assert.equal(res.statusCode,200);assert.equal((res as any).body.staffInspection,undefined);assert.ok(update.raw_fields.previewShareViewedAt);assert.ok(Date.parse(update.raw_fields.previewShareExpiresAt)>Date.now());

@@ -126,7 +126,7 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
         const priorExpiry=Date.parse(String(raw.previewShareExpiresAt||""));
         const expiresAt=new Date(raw.previewShareViewedAt&&Number.isFinite(priorExpiry)?Math.min(issued+7*86_400_000,priorExpiry):issued+7*86_400_000).toISOString();
         const next={...raw,previewShareViewedAt:viewedAt,previewShareExpiresAt:expiresAt};
-        const {error:updateError}=await supabaseAdmin.from("leads").update({raw_fields:next}).eq("id",lead.id).contains("raw_fields",{previewShareToken:token});
+        const {error:updateError}=await supabaseAdmin.from("leads").update({raw_fields:next}).eq("id",lead.id).contains("raw_fields",{previewShareToken:token}).is("raw_fields->>previewShareRevokedAt",null).is("raw_fields->>customerBusinessId",null);
         if(updateError)throw updateError;
         return res.json({success:true,expiresAt});
       }catch{return res.status(503).json({error:"Preview view could not be recorded."});}

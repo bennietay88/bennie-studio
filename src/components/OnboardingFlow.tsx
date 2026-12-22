@@ -627,10 +627,11 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       if (profileError) throw profileError;
 
       // 3. Create Default Website or Use Selected Template
-      const { data: existingSites, error: existingSitesError } = await supabase.from("websites").select("id,is_primary").eq("business_id", businessId).order("is_primary",{ascending:false}).limit(2);
+      const { data: existingSites, error: existingSitesError } = await supabase.from("websites").select("id,is_primary,generator_config").eq("business_id", businessId).order("is_primary",{ascending:false}).limit(2);
       if(existingSitesError) throw existingSitesError;
       const existingWebsite = choosePrimaryWebsite(existingSites || []);
       const websiteId = existingWebsite?.id || generateId();
+      if (!(existingWebsite as any)?.generator_config?.sourcePreview) {
       const generationStart = performance.now();
       let websiteData: any;
 
@@ -911,6 +912,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         .upsert([dbWebsiteData], { onConflict: "id" });
 
       if (websiteError) throw websiteError;
+      }
 
       const { data: { session } } = await supabase.auth.getSession();
       const handoffResponse = await fetch("/api/onboarding/complete", {

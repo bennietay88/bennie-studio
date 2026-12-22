@@ -32,11 +32,13 @@ export function buildCreditFreeProspectConcept(p:any,profile:Partial<PublicPrevi
   const services=[...new Set((profile.services||[]).map(s=>trim(s,120)).filter(Boolean))].slice(0,5);
   // Public source content is used for private illustrative previews, not claimed proof.
   // Do not import third-party photos, logos, personal contact details or testimonials automatically.
+  const title=trim(profile.heroHeadline,300);
+  const headline=!title||title.length>56||title.split(/\s+/).length>9||/^(home|portfolio|welcome|(?:website )?coming soon)[.!… ]*$/i.test(title)?name:title;
   const input:BlueprintBusinessInput={businessName:name,nicheId:niche,nicheName:industry,plan:"business",maxPages:5,
     mainService:services[0]||industry,services,serviceDetails:(profile.serviceDetails||[]).filter(s=>services.includes(trim(s.title,120))).map(s=>({title:trim(s.title,120),description:trim(s.description,500)})),
     description:trim(profile.description,600),aboutText:trim(profile.aboutText,1200),location:trim(profile.location||p.location),
     sourceDriven:Boolean(profile.sourceUrl),generationMode:"brand_led",assetReadiness:"pending",ctaPreference:"Contact us",
-    heroHeadline:trim(profile.heroHeadline,72)||name,heroSubheadline:trim(profile.heroSubheadline||profile.description,400),
+    heroHeadline:headline,heroSubheadline:trim(profile.heroSubheadline||profile.description,400),
     preferredHeroVariant:"source_brand_hero",compactSubpageHeroes:true,faqs:[],testimonials:[],teamMembers:[],
   };
   const theme:Website["theme"]={...getBlueprintTheme(niche,"brand_led",{assetReadiness:"pending"}),sourceDriven:Boolean(profile.sourceUrl),previewPurpose:"sales_preview",
@@ -96,7 +98,7 @@ export async function generateProspectDesign(db:SupabaseClient,job:AsyncJobRecor
   const expiresAt=new Date(Date.parse(issued)+(raw.previewShareViewedAt?SALES_PREVIEW_TTL_MS:SALES_PREVIEW_UNVIEWED_TTL_MS)).toISOString();
   const shareUrl=appUrl+"/p/"+token;
   const fields={prospectId,businessName:name,industry,previewProfile:{businessName:name,sourceUrl:profile.sourceUrl},internalSalesPreview:true,previewGenerationMethod:"deterministic",previewAiCostUsd:0,previewShareToken:token,previewShareIssuedAt:issued,previewShareExpiresAt:expiresAt,previewPublishedAt:issued,previewBusinessId:businessId,previewWebsiteId:websiteId,shareablePreviewUrl:shareUrl,
-    salesPreviewSummary:{headline:trim(profile.heroHeadline||name,220),opportunitySummary:generic?"An illustrative concept based on the company name and industry.":"A private illustrative redesign based on publicly accessible business information. Content and imagery require approval before launch.",proposedStructure:website.pages.map(page=>trim(page.title,120)).slice(0,5),proofSignals:[],primaryConversionPath:"Make it easier to understand services and enquire",recommendedProduct:{slug:"managed-website",label:"Managed Website",reason:"Review the scope and ongoing service before committing.",salesMotion:"self_serve"}}};
+    salesPreviewSummary:{headline:trim((website.pages[0]?.sections[0]?.content as any)?.headline||name,220),opportunitySummary:generic?"An illustrative concept based on the company name and industry.":"A private illustrative redesign based on publicly accessible business information. Content and imagery require approval before launch.",proposedStructure:website.pages.map(page=>trim(page.title,120)).slice(0,5),proofSignals:[],primaryConversionPath:"Make it easier to understand services and enquire",recommendedProduct:{slug:"managed-website",label:"Managed Website",reason:"Review the scope and ongoing service before committing.",salesMotion:"self_serve"}}};
   checked(await db.from("leads").upsert({id:leadId,business_id:businessId,name,email:"sales-preview+"+id+"@bennietay.com",message:"Internal automatic website concept",source:"sales_preview",source_page:"/generate-preview?sales=1",form_name:"Internal sales preview",status:"new",preview_id:previewId,raw_fields:fields},{onConflict:"id",ignoreDuplicates:true}));
   const {data:saved}=checked(await db.from("leads").select("business_id,raw_fields").eq("id",leadId).maybeSingle());
   if(!saved||saved.business_id!==businessId||saved.raw_fields?.prospectId!==prospectId||!salesPreviewActive(saved.raw_fields))throw new Error("PROSPECT_PREVIEW_PERSISTENCE_FAILED");
