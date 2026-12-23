@@ -589,3 +589,29 @@ test("monthly business check-in loads on first opening and preserves unsaved inp
   await disclosure.click();
   await expect(priority).toHaveValue("Unsaved check-in");
 });
+
+test("CRM duplicate review requires confirmation and refreshes after a merge",async({page},info)=>{
+  test.skip(info.project.name!=="chromium-desktop","Single admin workflow");
+  await installPersona(page,"super_admin");
+  let writes=0;
+  const row={keeper:prospectId,duplicate:approvalId,keeper_name:"Example Dental",duplicate_name:"Example Dental",
+    reason:"email",keeper_email:"test@example.test",duplicate_email:"test@example.test",eligible:true,revision:"a".repeat(64)};
+  await page.route("**/api/admin/prospect-duplicates",route=>{
+    const input=route.request().postDataJSON();
+    if(input.action==="review")return json(route,{rows:writes?[]:[row],more:false});
+    expect(input).toEqual({action:"merge",keep:row.keeper,duplicate:row.duplicate,revision:row.revision,confirmed:true});
+    writes++;
+    return json(route,{merged:true});
+  });
+  await signIn(page,"super_admin");
+  await page.goto("/admin/prospect_explorer");
+  await page.getByRole("button",{name:"Review duplicates"}).click();
+  const merge=page.getByRole("button",{name:"Review and merge"});
+  page.once("dialog",dialog=>dialog.dismiss());
+  await merge.click();
+  expect(writes).toBe(0);
+  page.once("dialog",dialog=>dialog.accept());
+  await merge.click();
+  await expect(page.getByText(/Merged\. No duplicate candidates/)).toBeVisible();
+  expect(writes).toBe(1);
+});

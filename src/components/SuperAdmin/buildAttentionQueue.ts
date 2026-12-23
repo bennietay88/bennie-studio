@@ -172,6 +172,22 @@ export function buildAttentionQueue({businesses,tickets,projects,approvals,billi
         status:ticket.status,owner:"Support",dueDate:formatDueDate(ticket.created_at,"Open"),priority:"high",
         nextAction:"Review open ticket",href:"/admin/support"});
     });
+    for(const customer of businesses){
+      const record=customer.lifecycle;
+      if(!record?.priority)continue;
+      const {owner,action,href,urgent}=record.priority;
+      if(!urgent && !["Retention","Delivery"].includes(owner))continue;
+      const id=customer.id;
+      const related=items.find(item=>item.id===({Billing:"payment-",Onboarding:"onboarding-",Retention:"renewal-"} as Record<string,string>)[owner]+id||
+        (owner==="Delivery"&&item.id==="project-"+record.project_id)||
+        (owner==="Support"&&tickets.some(t=>t.business_id===id&&item.id==="support-"+t.id)));
+      if(related){
+        if(urgent)related.priority="high";
+        continue;
+      }
+      items.push({id:"health-"+id,customer:customer.name,business:customer.name,planOrService:customer.plan||"Customer health",
+        status:record.health.status,owner,dueDate:urgent?"Today":"Next review",nextAction:action,priority:urgent?"high":"medium",href});
+    }
     const priorityRank = { high: 0, medium: 1, normal: 2 };
     return items.sort((a, b) => {
       if (Boolean(a.overdue) !== Boolean(b.overdue)) return a.overdue ? -1 : 1;

@@ -1,3 +1,4 @@
+import {registerDuplicateReview} from "./prospectMerge.js";
 import { z } from "zod";
 import { canManageSalesOperations, isSalesSuppressed, normalizeSalesEmail } from "./salesOperations.js";
 import {
@@ -27,6 +28,7 @@ export function registerProspectLifecycleRoutes({
   supabaseAdmin,
   createActorClient,
 }: Dependencies) {
+  registerDuplicateReview(app,authenticate,getProfileForUser,supabaseAdmin);
   // Scheduled reminders are distinct from marketing emails and never send mail.
   app.post("/api/admin/prospects/:prospectId/follow-up-plan", authenticate, async (req: any, res: any) => {
     const id = String(req.params.prospectId || "");

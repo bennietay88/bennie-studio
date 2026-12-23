@@ -102,7 +102,7 @@ async function executeRun({
       if (node.node_kind === "condition") {
         let branch = "no";
         if (node.action_type === "lead_score" && run.lead_id) {
-          const { data: lead } = await db.from("leads").select("automation_score").eq("id", run.lead_id).maybeSingle();
+          const { data: lead } = await db.from("leads").select("automation_score").eq("id", run.lead_id).eq("business_id",run.business_id).maybeSingle();
           const score = safeNumber(lead?.automation_score, 0);
           const threshold = safeNumber(node.config?.value, 60);
           const operator = String(node.config?.operator || "gte");
@@ -120,22 +120,28 @@ async function executeRun({
       }
 
       if (node.node_kind === "action") {
+        if(run.lead_id){
+          const {data:owned,error}=await db.from("leads").select("id,email").eq("id",run.lead_id).eq("business_id",run.business_id).maybeSingle();
+          if(error||!owned)throw Error("Lead does not belong to this workflow");
+          if(node.action_type==="send_email" && String(run.context?.email||"").trim().toLowerCase()!==String(owned.email||"").trim().toLowerCase())
+            throw Error("Workflow recipient changed");
+        }
         await requireWorkflowPermission(db,run.business_id,node.action_type);
         if (node.action_type === "update_lead_status" && run.lead_id) {
           const status = String(node.config?.status || "contacted");
-          await db.from("leads").update({ status, automation_next_action: node.config?.nextAction || null }).eq("id", run.lead_id);
+          await db.from("leads").update({ status, automation_next_action: node.config?.nextAction || null }).eq("id", run.lead_id).eq("business_id",run.business_id);
           await logRunEvent(db, run.business_id, run.id, node.id, "lead_status_updated", "completed", `Lead moved to ${status}`);
         } else if (node.action_type === "add_score" && run.lead_id) {
-          const { data: lead } = await db.from("leads").select("automation_score").eq("id", run.lead_id).maybeSingle();
+          const { data: lead } = await db.from("leads").select("automation_score").eq("id", run.lead_id).eq("business_id",run.business_id).maybeSingle();
           const score = Math.max(0, Math.min(100, safeNumber(lead?.automation_score, 0) + safeNumber(node.config?.amount, 10)));
           const temperature = score >= 60 ? "hot" : score >= 30 ? "warm" : "cold";
-          await db.from("leads").update({ automation_score: score, automation_temperature: temperature }).eq("id", run.lead_id);
+          await db.from("leads").update({ automation_score: score, automation_temperature: temperature }).eq("id", run.lead_id).eq("business_id",run.business_id);
           await logRunEvent(db, run.business_id, run.id, node.id, "lead_score_updated", "completed", `Lead score is now ${score}`, { score, temperature });
         } else if (node.action_type === "add_tag" && run.lead_id) {
-          const { data: lead } = await db.from("leads").select("raw_fields").eq("id", run.lead_id).maybeSingle();
+          const { data: lead } = await db.from("leads").select("raw_fields").eq("id", run.lead_id).eq("business_id",run.business_id).maybeSingle();
           const tag = String(node.config?.tag || "funnel");
           const tags = Array.from(new Set([...(Array.isArray(lead?.raw_fields?.tags) ? lead.raw_fields.tags : []), tag]));
-          await db.from("leads").update({ raw_fields: { ...(lead?.raw_fields || {}), tags } }).eq("id", run.lead_id);
+          await db.from("leads").update({ raw_fields: { ...(lead?.raw_fields || {}), tags } }).eq("id", run.lead_id).eq("business_id",run.business_id);
           await logRunEvent(db, run.business_id, run.id, node.id, "lead_tag_added", "completed", `Added tag ${tag}`, { tag });
         } else if (node.action_type === "send_email") {
           const email = String(run.context?.email || "");
@@ -261,6 +267,10 @@ export async function processDueFunnelWorkflowRuns({ db, sendEmail, limit = 50 }
 
   const results: any[] = [];
   for (const run of runs || []) {
+    const {data:owner,error:ownershipError}=await db.from("funnel_workflows").select("id")
+      .eq("id",run.workflow_id).eq("business_id",run.business_id).eq("funnel_id",run.funnel_id).eq("status","active").maybeSingle();
+    if(ownershipError)throw ownershipError;
+    if(!owner)continue;
     const { nodes, edges } = await loadWorkflowGraph(db, run.workflow_id);
     const starting = run.current_node_id ? nextNodeIds(edges, run.current_node_id, "next") : [];
     if (process.env.UNIFIED_FUNNEL_TIERS_ENABLED === "true") {

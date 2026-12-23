@@ -65,6 +65,7 @@ import { MAX_MANUAL_BULK_FOLLOW_UP } from "../../lib/manualBulkProspectFollowUps
 import { ManualBulkProspectFollowUps } from "./ManualBulkProspectFollowUps";
 import { MAX_MANUAL_BULK_INTRO } from "../../lib/manualBulkProspectIntros";
 import { ManualBulkProspectIntros } from "./ManualBulkProspectIntros";
+import { DuplicateReview } from "./DuplicateReview";
 import { PreviewManager } from "./PreviewManager";
 import { RecipientConsentImport } from "./RecipientConsentImport";
 
@@ -1377,6 +1378,7 @@ export function ProspectExplorer() {
         <div className="flex flex-wrap gap-3">
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={seedMalaysiaDentalSearch}>Malaysia Dental</Button>
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={() => setIsImportModalOpen(true)}><Upload className="mr-2 h-4 w-4" />Import CSV</Button>
+          <DuplicateReview refresh={fetchProspects}/>
           <PreviewManager local={LOCAL_OUTREACH_WORKSPACE} convert={openConversion}/>
           <RecipientConsentImport />
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={exportCsv}><Download className="mr-2 h-4 w-4" />Export CSV</Button>

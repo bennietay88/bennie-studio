@@ -13,3 +13,13 @@ Apply 20261224000000_customer_lifecycle.sql after the preview manager migration.
 ## Checks
 
 Run the TypeScript check, production build, node tests including customer-lifecycle.test.ts and browser suite. Execute tests/sql/customer-lifecycle.sql inside an explicit transaction and roll it back. It covers real project writes, intake replay, approval, launch state, local lease recovery and Stripe event claims. It does not charge a card, send an invitation, verify external delivery or exercise a live DNS transition.
+
+## CRM and engagement verification
+
+The production baseline was GitHub 6be2cad8404bb8e53a0975045b194aa7987e2922, Vercel dpl_DXqFPnrFyPmUyEr14yoWfxyJ9Zxa. The applied Supabase versions are 20261222234839 studio_preview_manager and 20261223115315 customer_lifecycle. They differ from filenames 20261223000000 and 20261224000000. Check the live ledger by name before migrating. Avoid reapplying the earlier functions.
+
+Run `sh scripts/lifecycle-smoke/run.sh` with PostgreSQL 17 installed. The private socket cluster loads a reduced synthetic schema, the actual migration functions, and both SQL tests. It checks preview conversion, the database portion of checkout event processing, duplicate event rejection, one canonical project, CRM merge authorization and stale review protection, two tenant boundaries, a crashed worker, active heartbeat and retry cap. It does not verify Stripe signature delivery, funds transfer, or every production RLS policy. Run `npm run production-build` under Node 26 with fixture Supabase settings to include the release suite and dependency audit.
+
+The additional migration 20261225000000_crm_review_and_engagement.sql requires no customer backfill. The review screen lists potential merge directions. Active super admins may explicitly retain one record and soft-delete a clean duplicate with matching identity. Existing contact details, consent, assigned owners, history and suppressions are not transferred. Notes and missing industry or location are merged. A separate protected record stores the actor and both IDs. There is no unattended merge.
+
+In Operations Control, verified customer engagement now uses the latest same-business customer approval response or customer-authored support message. Visitor enquiries, staff replies, unattributed responses and future timestamps no longer earn engagement points. Health prioritizes billing, overdue approvals, support, onboarding, launch, renewal and inactivity in that order. Existing tasks remain available. No health recommendation sends an email.
