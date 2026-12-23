@@ -1,3 +1,4 @@
+import {customerLifecycle} from "./customerLifecycle.js";
 import {readLocalCampaignPolicy} from "./localCampaignPolicy.js";
 import {hasWebsiteProof} from "../src/lib/outreachSegmentation.js";
 import {safeContactGreeting} from "../src/lib/previewLedOutreach.js";
@@ -316,7 +317,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       const { data: healthBusinesses, error: businessError } = businessIds.length
         ? await supabaseAdmin
             .from("businesses")
-            .select("id,custom_domain,custom_domain_status")
+            .select("id,custom_domain,custom_domain_status,automation_mode")
             .in("id", businessIds)
         : { data: [], error: null };
       if (businessError) throw businessError;
@@ -324,7 +325,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       const businessById = new Map((healthBusinesses || []).map((business: any) => [business.id, business]));
       const healthResults = await Promise.all((publishedSites || []).map(async (site: any) => {
         const business: any = businessById.get(site.business_id);
-        if (!business) return null;
+        if (!business || !["full","assisted"].includes(business.automation_mode)) return null;
         const connectedDomain =
           String(business.custom_domain_status || "").toLowerCase() === "connected"
             ? normalizeDomainInput(String(business.custom_domain || ""))
@@ -386,6 +387,9 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       }));
 
       const completedHealth = healthResults.filter(Boolean);
+      if(process.env.VERCEL_ENV==="production"){
+        await customerLifecycle(supabaseAdmin,true).catch(()=>console.warn("Customer health refresh failed"));
+      }
       // Independent of delivery/payment execution; no discovery spend or emails.
       let growth:unknown={status:"unavailable"};
       try {

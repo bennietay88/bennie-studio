@@ -1,3 +1,4 @@
+import {ensureDeliveryProject} from "./deliveryHandoff.js";
 import { resolveIntegrationSecret } from "./runtimeIntegrationSecrets.js";
 import express, { type Express } from "express";
 import type Stripe from "stripe";
@@ -575,13 +576,9 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
                 // manual database edit. The creation key makes webhook
                 // retries safe even when Stripe delivers the event twice.
                 const creationKey = `paid:${businessId}:${session.id}`;
-                const { data: existingDeliveryProject } = await supabaseAdmin
-                  .from("projects")
-                  .select("id")
-                  .eq("creation_key", creationKey)
-                  .maybeSingle();
-                if (!existingDeliveryProject) {
-                  const { error: projectError } = await supabaseAdmin.from("projects").insert({
+                await ensureDeliveryProject(supabaseAdmin,{
+                    promotion_id:session.metadata?.promotionId||null,
+                    session_id:session.id,
                     business_id: businessId,
                     type: "waas",
                     title: `${currentProduct?.slug || requestedProductSlug || "Managed Website"} delivery`,
@@ -592,28 +589,7 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
                     delivery_plan: currentProduct?.slug || requestedProductSlug || legacyPlanToPublicPlanSlug(planSlug),
                     pilot_intake: session.payment_status === "paid" && subscription.status === "active" && (currentProduct?.slug || requestedProductSlug || legacyPlanToPublicPlanSlug(planSlug)) === "managed-website",
                     admin_notes: "Created automatically after confirmed Stripe checkout. Complete onboarding before build.",
-                  });
-                  if (projectError && projectError.code !== "23505") throw projectError;
-                }
-                await supabaseAdmin.from("businesses").update({
-                  lifecycle_stage: "onboarding",
-                  lifecycle_stage_changed_at: new Date().toISOString(),
-                  onboarding_started_at: new Date().toISOString(),
-                }).eq("id", businessId).is("onboarding_started_at", null);
-                await supabaseAdmin.from("business_lifecycle_events").insert({
-                  business_id: businessId,
-                  to_stage: "onboarding",
-                  from_stage: "checkout",
-                  reason: "Stripe checkout confirmed",
-                  metadata: { stripeSessionId: session.id, productSlug: currentProduct?.slug || requestedProductSlug || null },
-                }).then(({ error: lifecycleError }) => {
-                  if (lifecycleError) console.warn("Lifecycle event skipped:", lifecycleError.message);
                 });
-
-                if (session.metadata?.promotionId) {
-                  const { data: promotionUsage } = await supabaseAdmin.from("commercial_promotions").select("usage_count").eq("id", session.metadata.promotionId).maybeSingle();
-                  if (promotionUsage) await supabaseAdmin.from("commercial_promotions").update({ usage_count: Number(promotionUsage.usage_count || 0) + 1, updated_at: new Date().toISOString() }).eq("id", session.metadata.promotionId);
-                }
 
                 // 2. Sync New User Subscriptions Table
                 const { data: businessInfo } = await supabaseAdmin
@@ -1057,7 +1033,7 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
       }).then(({ error }) => {
         if (error) console.warn("Stripe webhook completion log skipped:", error.message);
       });
-      const { error: completionError } = await supabaseAdmin.from("stripe_webhook_events").update({ status: "completed", completed_at: new Date().toISOString(), processing_started_at: null, error_message: null, failed_at: null }).eq("stripe_event_id", event.id).eq("status", "processing");
+      const { error: completionError } = await supabaseAdmin.from("stripe_webhook_events").update({ status: "completed", completed_at: new Date().toISOString(), processing_started_at: null, error_message: null, failed_at: null }).eq("stripe_event_id", event.id).eq("status", "processing").eq("attempt_count",claim.attempt_count);
       if (completionError) throw completionError;
 
       res.json({ received: true });
@@ -1065,7 +1041,7 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
         const message = String(processingError?.message || "WEBHOOK_PROCESSING_FAILED").slice(0, 500);
         await supabaseAdmin.from("stripe_webhook_events").update({
           status: "failed", failed_at: new Date().toISOString(), processing_started_at: null, error_message: message,
-        }).eq("stripe_event_id", event.id).eq("status", "processing");
+        }).eq("stripe_event_id", event.id).eq("status", "processing").eq("attempt_count",claim.attempt_count);
         console.error("Stripe webhook processing failed", { eventId: event.id, type: event.type, error: message });
         return res.status(500).json({ error: "Webhook processing failed; Stripe may retry this event." });
       }

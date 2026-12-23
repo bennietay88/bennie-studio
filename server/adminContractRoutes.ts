@@ -1,3 +1,4 @@
+import {customerLifecycle} from "./customerLifecycle.js";
 type Dependencies = {
   app: any;
   authenticate: any;
@@ -11,6 +12,12 @@ type Dependencies = {
 
 export function registerAdminContractRoutes(deps: Dependencies) {
   const { app, authenticate, superAdminOnly, supabaseAdmin, UUID_SCHEMA, z, validateBody, getMinimumTermMonths } = deps;
+
+  app.get("/api/admin/customer-lifecycle",authenticate,superAdminOnly,async (_req:any,res:any)=>{
+    res.set("Cache-Control","private, no-store");
+    try{return res.json(await customerLifecycle(supabaseAdmin));}
+    catch{return res.status(503).json({error:"Customer lifecycle unavailable"});}
+  });
 
   app.get("/api/admin/contracts/renewals", authenticate, superAdminOnly, async (req: any, res: any) => {
     const horizonDays = Math.min(Math.max(Number(req.query.horizonDays || 60), 1), 365);

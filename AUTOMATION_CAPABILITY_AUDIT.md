@@ -1,3 +1,5 @@
+> Historical audit. For current lifecycle coverage and exclusions see [the lifecycle release](docs/CUSTOMER_LIFECYCLE_RELEASE.md).
+
 # Bennie Studio automation capability audit
 
 Audit date: 2026-09-16  
@@ -56,8 +58,8 @@ Source of truth: current repository, migrations, API routes, and production smok
 1. Persist explainable prospect scoring and a single next-action queue.
 2. Add abandoned-checkout reminder and renewal reminders using existing jobs/notifications.
 3. Add payment-to-project creation and post-launch QA as idempotent events.
-4. Add per-business automation mode (default `ASSISTED`) and reuse existing approval gates.
-5. Add customer health rules and a compact operations queue.
+4. Funnel action execution rechecks the business mode. Assisted permits internal work only. Full permits email actions. Missing modes fail closed.
+5. Operations Control uses the customer lifecycle projection and needs-attention queue. See docs/CUSTOMER_LIFECYCLE_RELEASE.md.
 
 ## Important findings
 

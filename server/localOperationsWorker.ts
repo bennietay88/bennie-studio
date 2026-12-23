@@ -81,6 +81,7 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
   }finally{clearInterval(heartbeat);active--;lastRun=new Date().toISOString();}
   return true;
  }
+ let lastDesignRecovery=0;
  let cycling=false;
  async function cycle(){
   if(cycling||closed)return;
@@ -91,6 +92,11 @@ export function createLocalOperationsWorker(db:SupabaseClient,appUrl:string){
    lastPollAt=new Date().toISOString();
    if(!enabled){workerState="Paused by owner";return;}
    workerState="Checking local preview queue";
+   if(Date.now()-lastDesignRecovery>300000){
+    const recovery=await db.rpc("recover_local_design_jobs");
+    if(recovery.error)throw Error("LOCAL_DESIGN_RECOVERY_UNAVAILABLE");
+    lastDesignRecovery=Date.now();
+   }
    preparationError="";
    if(closed||!enabled){workerState="Paused by owner";return;}
    const currentMemory=getWorkerMemoryAdmission(concurrency);

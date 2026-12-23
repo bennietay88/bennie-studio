@@ -103,6 +103,9 @@ export async function generateProspectDesign(db:SupabaseClient,job:AsyncJobRecor
   const {data:saved}=checked(await db.from("leads").select("business_id,raw_fields").eq("id",leadId).maybeSingle());
   if(!saved||saved.business_id!==businessId||saved.raw_fields?.prospectId!==prospectId||!salesPreviewActive(saved.raw_fields))throw new Error("PROSPECT_PREVIEW_PERSISTENCE_FAILED");
   const persistedUrl=appUrl+"/p/"+saved.raw_fields.previewShareToken;
-  checked(await db.from("prospects").update({design_preview_url:persistedUrl,preview_generated_at:new Date().toISOString()}).eq("id",prospectId).is("deleted_at",null).is("archived_at",null).is("converted_business_id",null).is("outreach_exhausted_at",null));
+  if(job.execution_policy==="local_only"){
+    const {data:attached}=checked(await db.rpc("attach_local_preview",{job:job.id,worker:job.locked_by,attempt:job.attempts,prospect:prospectId,link:persistedUrl,previous_link:p.design_preview_url||null}));
+    if(!attached)throw Error("PREVIEW_LEASE_OR_PROSPECT_CHANGED");
+  }else checked(await db.from("prospects").update({design_preview_url:persistedUrl,preview_generated_at:new Date().toISOString()}).eq("id",prospectId).is("deleted_at",null).is("archived_at",null).is("converted_business_id",null).is("outreach_exhausted_at",null));
   return {success:true,previewUrl:persistedUrl,expiresAt:saved.raw_fields.previewShareExpiresAt,aiCreditsUsed:0,reusedSource};
 }

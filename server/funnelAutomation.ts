@@ -1,3 +1,4 @@
+import {requireWorkflowPermission} from "./automationBoundary.js";
 import { getUnifiedFunnelAccess } from "./unifiedFunnelTiers.js";
 
 type FunnelAutomationDependencies = {
@@ -119,6 +120,7 @@ async function executeRun({
       }
 
       if (node.node_kind === "action") {
+        await requireWorkflowPermission(db,run.business_id,node.action_type);
         if (node.action_type === "update_lead_status" && run.lead_id) {
           const status = String(node.config?.status || "contacted");
           await db.from("leads").update({ status, automation_next_action: node.config?.nextAction || null }).eq("id", run.lead_id);

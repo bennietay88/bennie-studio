@@ -1,3 +1,4 @@
+import {ensureDeliveryProject} from "./deliveryHandoff.js";
 import type { Express } from "express";
 import { COMMERCIAL_DEFAULT_COMMITMENT_MONTHS, getMinimumTermMonths } from "../src/lib/commercialPricing.js";
 
@@ -69,6 +70,9 @@ export function registerProspectConversionRoutes({
       if (prospectError) throw prospectError;
       if (!prospect) return res.status(404).json({ error: "Prospect not found" });
 
+      if(prospect.converted_business_id){
+        return res.json({success:true,alreadyConverted:true,prospect,business:{id:prospect.converted_business_id}});
+      }
       const now = new Date().toISOString();
       const businessId = prospect.converted_business_id || salesRecordId(`prospect-business:${prospectId}`);
       const projectId = salesRecordId(`prospect-project:${prospectId}`);
@@ -125,6 +129,9 @@ export function registerProspectConversionRoutes({
         .maybeSingle();
       if (existingBusinessError) throw existingBusinessError;
 
+      if(existingBusiness && existingBusiness.onboarding_steps?.sourceProspect?.id!==prospectId){
+        return res.status(409).json({error:"Customer association changed. Review before continuing."});
+      }
       if (body.previewLeadId && (!body.previewRevision || (existingBusiness && existingBusiness.onboarding_steps?.sourcePreview !== body.previewLeadId))) {
         return res.status(409).json({error:"Review the design again. An existing business cannot be replaced."});
       }
@@ -179,7 +186,8 @@ export function registerProspectConversionRoutes({
       let customerAccess: Record<string, any> = prospectEmail
         ? { status: ownerId ? "existing_user_attached" : "invite_pending", email: prospectEmail }
         : { status: "missing_customer_email" };
-      if (prospectEmail) {
+      if(existingBusiness) customerAccess=existingBusiness.onboarding_steps?.customerAccess || {status:"invite_delivery_pending"};
+      if (prospectEmail && !existingBusiness) {
         try {
           customerAccess = await deliverCustomerOnboardingInvite({
             businessId,
@@ -223,10 +231,10 @@ export function registerProspectConversionRoutes({
           ? "Prospect converted. Collect the complete customer brief before production."
           : "Prospect converted without an email address. Attach a customer account before onboarding.",
         updated_at: now,
-      }, { onConflict: "id" });
+      }, { onConflict: "id", ignoreDuplicates:true });
       if (onboardingError) throw onboardingError;
 
-      const { error: projectError } = await supabaseAdmin.from("projects").upsert({
+      const deliveryId=await ensureDeliveryProject(supabaseAdmin,{
         id: projectId,
         business_id: businessId,
         type: "waas",
@@ -237,8 +245,7 @@ export function registerProspectConversionRoutes({
         delivery_checklist: [],
         creation_key: `prospect-conversion:${prospectId}`,
         updated_at: now,
-      }, { onConflict: "id" });
-      if (projectError) throw projectError;
+      });
 
       const { data: convertedProspect, error: updateError } = await supabaseAdmin
         .from("prospects")
@@ -250,7 +257,7 @@ export function registerProspectConversionRoutes({
           next_follow_up_at: null,
           updated_at: now,
         })
-        .eq("id", prospectId)
+        .eq("id", prospectId).is("converted_business_id",null)
         .select("*")
         .single();
       if (updateError) throw updateError;
@@ -295,7 +302,7 @@ export function registerProspectConversionRoutes({
           onboardingPath: "/dashboard/onboarding",
           customerAccess,
         },
-        project: { id: projectId, status: "awaiting_onboarding" },
+        project: { id: deliveryId, status: "awaiting_onboarding" },
         onboarding: { id: onboardingId, progress: 5 },
         commercial: commercialAgreement,
         contact: customerContact,

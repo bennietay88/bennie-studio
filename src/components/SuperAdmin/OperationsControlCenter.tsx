@@ -1,3 +1,4 @@
+import {buildAttentionQueue} from "./buildAttentionQueue";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -13,7 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
-import { BUSINESS_ADMIN_OVERVIEW_FIELDS } from "../../lib/businessAdminOverviewFields";
+
 import { useAuth } from "../../contexts/AuthContext";
 import { STAFF_PERMISSIONS } from "../../constants/staffPermissions";
 import { Badge } from "../ui/badge";
@@ -43,6 +44,7 @@ export function OperationsControlCenter() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [websites, setWebsites] = useState<any[]>([]);
   const [updateRequests, setUpdateRequests] = useState<any[]>([]);
+  const [snapshots,setSnapshots]=useState<any[]>([]);
   const [renewals, setRenewals] = useState<any[]>([]);
   const [isApprovalOpen, setIsApprovalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -72,14 +74,14 @@ export function OperationsControlCenter() {
     setLoading(true);
     const emptyResult = Promise.resolve({ data: [], error: null });
     const sources = [
-      { name: "Businesses", request: supabase.from("businesses").select(BUSINESS_ADMIN_OVERVIEW_FIELDS).order("created_at", { ascending: false }) },
+      { name: "Businesses", request: supabase.from("businesses").select("id,name,plan,status,subscription_status,automation_mode,commercial_term_months,created_at,custom_domain,custom_domain_error,custom_domain_status,ssl_status,trial_ends_at,lifecycle_stage,onboarding_completed:onboarding_completed_at").order("created_at", { ascending: false }) },
       { name: "Projects", request: canView("delivery") || canView("approvals") ? supabase.from("projects").select("*, businesses(name)").order("updated_at", { ascending: false }) : emptyResult },
       { name: "Approvals", request: canView("approvals") ? supabase.from("customer_approvals").select("*, businesses(name)").order("requested_at", { ascending: false }) : emptyResult },
       { name: "Billing lifecycle", request: canView("billing") ? supabase.from("billing_lifecycle_events").select("*, businesses(name)").order("created_at", { ascending: false }) : emptyResult },
       { name: "Activity log", request: canView("activity_logs") ? supabase.from("admin_action_audit_logs").select("*").order("created_at", { ascending: false }).limit(100) : emptyResult },
       { name: "Staff permissions", request: isSuperAdmin ? supabase.from("profiles").select("id, email, full_name, role, status, staff_permissions").eq("role", "platform_staff") : emptyResult },
       { name: "Leads", request: canView("customer_health") ? supabase.from("leads").select("id, business_id, created_at") : emptyResult },
-      { name: "Support tickets", request: canView("customer_health") ? supabase.from("support_tickets").select("id, business_id, status, created_at") : emptyResult },
+      { name: "Support tickets", request: canView("support") || canView("customer_health") ? supabase.from("support_tickets").select("id, business_id, status, created_at") : emptyResult },
       { name: "Websites", request: canView("customer_health") ? supabase.from("websites").select("id, business_id, status, updated_at") : emptyResult },
       { name: "Update requests", request: canView("support") ? supabase.from("monthly_update_requests").select("*, businesses(name, plan)").order("created_at", { ascending: false }).limit(100) : emptyResult },
     ];
@@ -97,6 +99,9 @@ export function OperationsControlCenter() {
     if (isSuperAdmin) {
       try {
         const { data: { session } } = await supabase.auth.getSession();
+        const lifecycle=await fetch("/api/admin/customer-lifecycle",{headers:{Authorization:`Bearer ${session?.access_token}`}});
+        if(!lifecycle.ok)throw Error("Customer lifecycle unavailable");
+        setSnapshots(await lifecycle.json());
         const response = await fetch("/api/admin/contracts/renewals?horizonDays=60", {
           headers: { Authorization: `Bearer ${session?.access_token}` },
         });
@@ -105,9 +110,10 @@ export function OperationsControlCenter() {
         setRenewals(Array.isArray(body.renewals) ? body.renewals : []);
       } catch (error: any) {
         setRenewals([]);
-        failures.push(`Renewals: ${error?.message || "unavailable"}`);
+        failures.push(`Lifecycle or renewals: ${error?.message || "unavailable"}`);
       }
     } else {
+      setSnapshots([]);
       setRenewals([]);
     }
     if (failures.length) {
@@ -140,14 +146,20 @@ export function OperationsControlCenter() {
     return byBusiness;
   }, [renewals]);
 
+  const customers=useMemo(()=>{
+    if(!isSuperAdmin)return businesses;
+    const index=new Map(snapshots.map(row=>[row.id,row]));
+    return businesses.filter(b=>index.has(b.id)).map(b=>({...b,lifecycle:index.get(b.id),onboarding_completed:Boolean(index.get(b.id).onboarded_at)}));
+  },[businesses,snapshots,isSuperAdmin]);
+
   const healthRows = useMemo(
     () =>
-      businesses.map((business) => {
+      customers.map((business) => {
         const businessLeads = leads.filter((lead) => lead.business_id === business.id);
         const openTickets = tickets.filter((ticket) => ticket.business_id === business.id && !["resolved", "closed"].includes(ticket.status));
         const website = websites.find((item) => item.business_id === business.id);
         const risks: string[] = [];
-        if (renewalByBusiness.has(business.id)) risks.push("Verified renewal approaching · 60 days");
+        if (business.lifecycle?.renewal || renewalByBusiness.has(business.id)) risks.push("Verified renewal approaching · 60 days");
         if (isOnboardingStalled({ lifecycleStage: business.lifecycle_stage, onboardingComplete: Boolean(business.onboarding_completed), createdAt: business.created_at })) risks.push("Onboarding stalled · 7+ days");
         if (["unpaid", "past_due"].includes(business.subscription_status) || business.status === "unpaid") risks.push("Payment attention");
         if (["inactive", "suspended", "cancelled"].includes(business.status)) risks.push("Account inactive");
@@ -155,186 +167,15 @@ export function OperationsControlCenter() {
         if (openTickets.length) risks.push(`${openTickets.length} open support item(s)`);
         if (!businessLeads.length) risks.push("No recorded enquiries yet");
         if (business.trial_ends_at && new Date(business.trial_ends_at).getTime() - Date.now() < 3 * 86400000) risks.push("Trial ending soon");
-        const health = calculateCustomerHealth({ onboardingComplete: Boolean(business.onboarding_completed), websiteLive: ["live", "published"].includes(String(website?.status || "")), paymentHealthy: !["unpaid", "past_due"].includes(String(business.subscription_status || "")) && business.status !== "unpaid", recentEngagement: businessLeads.length > 0, openIssues: openTickets.length, overdueApproval: false });
+        if(business.lifecycle?.overdue) risks.push("Approval overdue");
+        const health = business.lifecycle?.health ?? calculateCustomerHealth({ onboardingComplete: Boolean(business.onboarding_completed), websiteLive: ["live", "published"].includes(String(website?.status || "")), paymentHealthy: !["unpaid", "past_due"].includes(String(business.subscription_status || "")) && business.status !== "unpaid", recentEngagement: businessLeads.length > 0, openIssues: openTickets.length, overdueApproval: false });
         return { business, risks, health, leads: businessLeads.length, tickets: openTickets.length };
       }).sort((a, b) => b.risks.length - a.risks.length),
-    [businesses, leads, tickets, websites, renewalByBusiness],
+    [customers, leads, tickets, websites, renewalByBusiness],
 	  );
 
-  const commandItems = useMemo(() => {
-    const items: Array<{
-      id: string;
-      customer: string;
-      business: string;
-      planOrService: string;
-      status: string;
-      owner: string;
-      dueDate: string;
-      nextAction: string;
-      priority: "high" | "medium" | "normal";
-      dueAt?: number;
-      overdue?: boolean;
-      href: string;
-    }> = [];
-    const now = Date.now();
-    const parseDueAt = (value: unknown) => {
-      if (typeof value !== "string" || !value) return undefined;
-      const time = new Date(value).getTime();
-      return Number.isFinite(time) ? time : undefined;
-    };
-    const formatDueDate = (value: unknown, fallback: string) => {
-      const dueAt = parseDueAt(value);
-      return dueAt ? new Date(dueAt).toLocaleDateString() : fallback;
-    };
-
-    businesses.forEach((business) => {
-      if (["unpaid", "past_due"].includes(String(business.subscription_status || "")) || business.status === "unpaid") {
-        items.push({
-          id: `payment-${business.id}`,
-          customer: business.owner_email || business.email || "Customer",
-          business: business.name,
-          planOrService: business.plan || "Managed website",
-          status: business.subscription_status || business.status,
-          owner: "Billing",
-          dueDate: "Now",
-          nextAction: "Recover payment or confirm grace period",
-          priority: "high",
-          href: "/admin/operations",
-        });
-      }
-      if (business.custom_domain && (business.custom_domain_status !== "connected" || business.ssl_status !== "issued" || business.custom_domain_error)) {
-        items.push({
-          id: `domain-${business.id}`,
-          customer: business.owner_email || business.email || "Customer",
-          business: business.name,
-          planOrService: business.plan || "Managed website",
-          status: business.custom_domain_error || business.custom_domain_status || "domain_pending",
-          owner: "Delivery",
-          dueDate: "Before publication",
-          nextAction: "Review DNS, verification, SSL, or suspension state",
-          priority: "medium",
-          href: "/admin/projects",
-        });
-      }
-      if (!business.onboarding_completed) {
-        items.push({
-          id: `onboarding-${business.id}`,
-          customer: business.owner_email || business.email || "Customer",
-          business: business.name,
-          planOrService: business.plan || "Managed website",
-          status: "incomplete_onboarding",
-          owner: "Customer",
-          dueDate: "Before draft",
-          nextAction: "Ask customer to complete onboarding",
-          priority: "medium",
-          href: "/admin/client-onboarding",
-        });
-      }
-      const renewal = renewalByBusiness.get(business.id);
-      if (renewal) {
-        const renewalAt = Date.parse(renewal.renewal.minimum_term_end_date);
-        items.push({
-          id: `renewal-${business.id}`,
-          customer: business.owner_email || business.email || business.name || "Customer",
-          business: business.name || business.id,
-          planOrService: renewal.renewal.commercial_product_slug || business.plan || "Managed website",
-          status: `renewal_in_${renewal.days}_days`,
-          owner: "Customer Health",
-          dueAt: Number.isFinite(renewalAt) ? renewalAt : undefined,
-          dueDate: Number.isFinite(renewalAt) ? new Date(renewalAt).toLocaleDateString() : "Verified contract date",
-          nextAction: "Review account health and verified renewal terms",
-          priority: renewal.days <= 30 ? "high" : "medium",
-          href: "/admin/operations",
-        });
-      }
-    });
-
-    projects
-      .filter((project) => !["live", "launched", "cancelled", "lost"].includes(String(project.status || "")))
-      .forEach((project) => {
-        items.push({
-          id: `project-${project.id}`,
-          customer: project.businesses?.name || "Customer",
-          business: project.businesses?.name || project.business_id || "Business",
-          planOrService: project.type || "Website project",
-          status: project.status || "open",
-          owner: ["customer_review", "changes_requested"].includes(project.status) ? "Customer" : "Delivery",
-          dueAt: parseDueAt(project.due_date || project.launch_target_at),
-          overdue: Boolean(parseDueAt(project.due_date || project.launch_target_at) && parseDueAt(project.due_date || project.launch_target_at)! < now),
-          dueDate: formatDueDate(project.due_date || project.launch_target_at, "Set due date"),
-          nextAction: ["customer_review", "changes_requested"].includes(project.status) ? "Collect customer feedback or approval" : "Move project to next delivery stage",
-          priority: project.priority === "high" || Boolean(parseDueAt(project.due_date || project.launch_target_at) && parseDueAt(project.due_date || project.launch_target_at)! < now) ? "high" : "normal",
-          href: "/admin/projects",
-        });
-      });
-
-    approvals
-      .filter((approval) => approval.status === "pending" || approval.status === "changes_requested")
-      .forEach((approval) => {
-        items.push({
-          id: `approval-${approval.id}`,
-          customer: approval.businesses?.name || "Customer",
-          business: approval.businesses?.name || approval.business_id || "Business",
-          planOrService: "Website approval",
-          status: approval.status,
-          owner: approval.status === "pending" ? "Customer" : "Delivery",
-          dueAt: parseDueAt(approval.requested_at),
-          overdue: Boolean(parseDueAt(approval.requested_at) && parseDueAt(approval.requested_at)! < now - 3 * 86400000),
-          dueDate: formatDueDate(approval.requested_at, "Awaiting response"),
-          nextAction: approval.status === "pending" ? "Follow up for approval decision" : "Review requested changes",
-          priority: approval.status === "changes_requested" || Boolean(parseDueAt(approval.requested_at) && parseDueAt(approval.requested_at)! < now - 3 * 86400000) ? "high" : "medium",
-          href: "/admin/operations",
-        });
-      });
-
-    updateRequests
-      .filter((request) => !["completed", "declined", "cancelled"].includes(String(request.status || "")))
-      .forEach((request) => {
-        items.push({
-          id: `update-${request.id}`,
-          customer: request.businesses?.name || "Customer",
-          business: request.businesses?.name || request.business_id || "Business",
-          planOrService: request.businesses?.plan || "Monthly update",
-          status: request.status || "submitted",
-          owner: request.status === "waiting_for_customer" ? "Customer" : "Support",
-          dueAt: parseDueAt(request.estimated_response_at),
-          overdue: Boolean(parseDueAt(request.estimated_response_at) && parseDueAt(request.estimated_response_at)! < now),
-          dueDate: formatDueDate(request.estimated_response_at, "2 business days"),
-          nextAction: request.status === "submitted" ? "Acknowledge and assign update request" : "Move request to next status",
-          priority: request.priority === "high" || request.priority === "launch_blocker" || Boolean(parseDueAt(request.estimated_response_at) && parseDueAt(request.estimated_response_at)! < now) ? "high" : "normal",
-          href: "/admin/update-requests",
-        });
-      });
-
-    billingEvents
-      .filter((event) => event.status === "open")
-      .forEach((event) => {
-        items.push({
-          id: `billing-${event.id}`,
-          customer: event.businesses?.name || "Customer",
-          business: event.businesses?.name || event.business_id || "Business",
-          planOrService: "Billing",
-          status: event.event_type,
-          owner: "Billing",
-          dueAt: parseDueAt(event.due_at),
-          overdue: Boolean(parseDueAt(event.due_at) && parseDueAt(event.due_at)! < now),
-          dueDate: formatDueDate(event.due_at, "Now"),
-          nextAction: "Resolve billing lifecycle event",
-          priority: "high",
-          href: "/admin/operations",
-        });
-      });
-
-    const priorityRank = { high: 0, medium: 1, normal: 2 };
-    return items.sort((a, b) => {
-      if (Boolean(a.overdue) !== Boolean(b.overdue)) return a.overdue ? -1 : 1;
-      if (priorityRank[a.priority] !== priorityRank[b.priority]) return priorityRank[a.priority] - priorityRank[b.priority];
-      if (a.dueAt && b.dueAt) return a.dueAt - b.dueAt;
-      if (a.dueAt) return -1;
-      if (b.dueAt) return 1;
-      return 0;
-    }).slice(0, 25);
-  }, [approvals, billingEvents, businesses, projects, renewalByBusiness, updateRequests]);
+  const commandItems = useMemo(()=>buildAttentionQueue({businesses:customers,tickets:canView("support")?tickets:[],projects,approvals,billingEvents,updateRequests,renewalByBusiness}),
+    [customers,tickets,projects,approvals,billingEvents,updateRequests,renewalByBusiness,isSuperAdmin,staffPermissions]);
 
   const togglePermission = async (member: any, permission: string) => {
     if (!isSuperAdmin) return toast.error("Only Super Admins can change staff permissions");
@@ -435,7 +276,7 @@ export function OperationsControlCenter() {
       <Card className="rounded-2xl border-slate-200">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-xl">
-            <ShieldCheck className="h-5 w-5 text-indigo-600" /> Command Queue
+            <ShieldCheck className="h-5 w-5 text-indigo-600" /> Needs attention · Command Queue
           </CardTitle>
           <p className="mt-1 text-sm font-semibold text-slate-500">Overdue work is surfaced first, followed by high-impact items and the nearest due date.</p>
         </CardHeader>
@@ -478,7 +319,10 @@ export function OperationsControlCenter() {
         <TabsContent value="health" className="space-y-3 pt-4">
           {healthRows.map(({ business, risks, health, leads: leadCount, tickets: ticketCount }) => (
             <Card key={business.id} className="rounded-2xl border-slate-200"><CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
-              <div className="min-w-0 flex-1"><p className="font-black text-slate-950">{business.name}</p><p className="text-xs font-semibold text-slate-500">{business.plan} · {business.status} · {leadCount} enquiries · {ticketCount} support items</p><p className="mt-1 text-[10px] font-black uppercase tracking-widest text-indigo-600">Health {health.score} · {health.status.replace("_", " ")}</p></div>
+              <div className="min-w-0 flex-1"><p className="font-black text-slate-950">{business.name}</p>{business.lifecycle && <div className="my-2 text-sm">
+                <p>Onboarding {business.onboarding_completed?"complete":"pending"} · Delivery {business.lifecycle.delivery||"unassigned"} · Approval {business.lifecycle.approval_status||"not requested"} · {business.lifecycle.live} live sites</p>
+                <p>{health.reasons.join(" · ")}</p>
+              </div>}<p className="text-xs font-semibold text-slate-500">{business.plan} · {business.status} · {leadCount} enquiries · {ticketCount} support items</p><p className="mt-1 text-[10px] font-black uppercase tracking-widest text-indigo-600">Health {health.score} · {health.status.replace("_", " ")}</p></div>
               {isSuperAdmin && <div className="flex flex-wrap items-center gap-2"><Label htmlFor={`term-${business.id}`} className="whitespace-nowrap text-xs font-bold text-slate-500">Initial term</Label><Select value={String(business.commercial_term_months || "catalogue")} onValueChange={(value) => void updateContractTerm(business.id, value)} disabled={savingTermId === business.id}><SelectTrigger id={`term-${business.id}`} className="h-9 w-32 rounded-xl text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="catalogue">12 months (default)</SelectItem><SelectItem value="3">3 months</SelectItem><SelectItem value="6">6 months</SelectItem><SelectItem value="9">9 months</SelectItem><SelectItem value="12">12 months (override)</SelectItem></SelectContent></Select><Label htmlFor={`mode-${business.id}`} className="whitespace-nowrap text-xs font-bold text-slate-500">Automation</Label><Select value={business.automation_mode || "assisted"} onValueChange={(value) => void updateAutomationMode(business.id, value as "off" | "assisted" | "full")} disabled={savingModeId === business.id}><SelectTrigger id={`mode-${business.id}`} className="h-9 w-28 rounded-xl text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="off">Off</SelectItem><SelectItem value="assisted">Assisted</SelectItem><SelectItem value="full">Full (safe tasks)</SelectItem></SelectContent></Select></div>}
               <div className="flex flex-wrap gap-2">{risks.length ? risks.map((risk) => <Badge key={risk} variant="outline" className="rounded-full">{risk}</Badge>) : <Badge className="bg-emerald-100 text-emerald-700">No attention signal</Badge>}</div>
             </CardContent></Card>

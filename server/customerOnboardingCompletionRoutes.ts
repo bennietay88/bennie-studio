@@ -158,6 +158,11 @@ export function registerCustomerOnboardingCompletionRoutes({
         const nextStep = projectStatus === "internal_review" ? "Draft ready for internal review" :
           projectStatus === "ready_for_build" ? "Draft requires production work" : "Production handoff recorded";
 
+        const {data:firstIntake,error:intakeError}=await supabaseAdmin.rpc("finish_studio_intake",{
+          customer:body.businessId,site:body.websiteId,step_label:nextStep
+        });
+        if(intakeError)throw intakeError;
+        if(firstIntake){
         await supabaseAdmin.from("tracking_events").insert({
           event_type: "sales_delivery_handoff",
           source_platform: "customer_dashboard",
@@ -170,16 +175,12 @@ export function registerCustomerOnboardingCompletionRoutes({
           if (error) console.warn("Sales-to-delivery handoff tracking skipped:", error.message);
         });
 
-        const { data: onboarding } = await supabaseAdmin.from("onboarding_sessions").select("id").eq("business_id", body.businessId).neq("status", "Completed").order("created_at", { ascending: false }).limit(1).maybeSingle();
-        const onboardingPayload = { current_step: nextStep, status: "Completed", progress: 100, notes: "Customer onboarding submitted and website draft generated.", updated_at: new Date().toISOString() };
-        if (onboarding) await supabaseAdmin.from("onboarding_sessions").update(onboardingPayload).eq("id", onboarding.id);
-        else await supabaseAdmin.from("onboarding_sessions").insert({ business_id: body.businessId, ...onboardingPayload });
-
         const { data: admins } = await supabaseAdmin.from("profiles").select("id").in("role", ["super_admin", "platform_staff"]);
         if (admins?.length) await supabaseAdmin.from("notifications").insert(admins.map((admin: any) => ({ user_id: admin.id, business_id: body.businessId, title: "Customer onboarding completed", message: `${business.name} submitted onboarding. ${nextStep}. First reviewed draft target: ${firstDraftTarget.toISOString().slice(0, 10)}.`, type: "onboarding", metadata: { websiteId: body.websiteId, firstDraftTarget: firstDraftTarget.toISOString(), targetLaunch: targetLaunch.toISOString(), deliveryStandardVersion: body.deliveryStandardVersion || DELIVERY_STANDARD_VERSION } })))
           .then(({ error }) => { if (error) console.warn("Onboarding admin notification skipped:", error.message); });
         await supabaseAdmin.from("tracking_events").insert({ event_type: "onboarding_completed", source_platform: "customer_dashboard", metadata: { businessId: body.businessId, websiteId: body.websiteId, planId: effectivePlanId } })
           .then(({ error }) => { if (error) console.warn("Onboarding tracking skipped:", error.message); });
+        }
         return res.json({
           success: true,
           projectStatus,
