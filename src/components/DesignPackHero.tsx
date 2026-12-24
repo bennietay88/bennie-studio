@@ -22,7 +22,7 @@ export function DesignPackHero({packId,section,businessName,descriptor,primaryCo
  return <section id="hero" data-pack-hero={layout} data-pack-image={image?"present":"none"} className={"bt-pack-hero bt-pack-"+layout+(image?" has-photo":" no-photo")} style={palette}>
    <div className="bt-pack-shell">
      <div className="bt-pack-copy">
-       <p className="bt-pack-kicker">{descriptor||businessName}</p>
+       {descriptor && <p className="bt-pack-kicker">{descriptor}</p>}
        <h1>{headline||businessName}</h1>
        {subheadline&&<p className="bt-pack-intro">{subheadline}</p>}
        <button type="button" data-pack-cta className="bt-pack-action" onClick={onAction} style={{backgroundColor:dark?"#ffffff":colors.primarySurface,color:dark?"#111827":colors.primaryForeground}}>{ctaText||"Get in touch"}<ArrowRight aria-hidden="true" size={18}/></button>

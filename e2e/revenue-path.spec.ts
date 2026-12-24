@@ -616,7 +616,7 @@ test("prospect sales preview presents consistent plan-aware CTAs and responsive 
         businessId: "00000000-0000-4000-8000-000000000778",
         status: "draft",
         updatedAt: Date.now(),
-        theme: { primaryColor: "#4f46e5", secondaryColor: "#0f172a", backgroundColor: "#ffffff", textColor: "#0f172a" },
+        theme: { previewPurpose:"sales_preview", primaryColor: "#4f46e5", secondaryColor: "#0f172a", backgroundColor: "#ffffff", textColor: "#0f172a" },
         seo: { title: "Example Plumbing", description: "Plumbing services", keywords: ["plumbing"] },
         pages: [{
           id: "page-home",
@@ -625,6 +625,7 @@ test("prospect sales preview presents consistent plan-aware CTAs and responsive 
           sections: [{
             id: "hero",
             type: "hero",
+            settings: {variant:"source_brand_hero"},
             content: {
               headline: "Reliable plumbing for local homes",
               subheadline: "Clear service, trusted proof and a simple quotation path.",
@@ -658,6 +659,8 @@ test("prospect sales preview presents consistent plan-aware CTAs and responsive 
     const tabletControl = deviceGroup.getByRole("button", { name: "Tablet", exact: true });
     const desktopControl = deviceGroup.getByRole("button", { name: "Desktop", exact: true });
     const frame = page.frameLocator('iframe[title="Responsive website preview"]');
+    await expect(frame.locator('[data-studio-cover="illustration"]')).toBeVisible();
+    await expect(frame.getByText("Professional Services",{exact:true})).toHaveCount(0);
     const original = await frame.locator("body").elementHandle();
     for (const [control, width] of [[tabletControl, 820], [mobileControl, 430]] as const) {
       await control.click();

@@ -1489,7 +1489,8 @@ export function WebsiteRenderer({
       website.seo.title.split("|")[0].trim() ||
       "Business Website",
   );
-  const displayBusinessDescriptor = String(
+  const previewTypography = Boolean((theme as any).fromSalesPreview) || isPreviewPresentation || isTemplatePreview || draftPreview || website.id === "preview";
+  const displayBusinessDescriptor = previewTypography ? "" : String(
     businessInfo?.industry || businessInfo?.business_nature || "Professional Services",
   );
   const derivedContacts = getContactDetailsFromWebsite(website);
@@ -1792,7 +1793,7 @@ export function WebsiteRenderer({
       .join("&");
     return `https://fonts.googleapis.com/css2?${families}&display=swap`;
   };
-  const previewTypography = Boolean((theme as any).fromSalesPreview) || isPreviewPresentation || isTemplatePreview || draftPreview || website.id === "preview";
+
   const googleFontUrl = previewTypography ? null : getGoogleFontUrl(theme.fontFamily, theme.displayFont || designProfile.displayFont);
 
   return (
@@ -3197,6 +3198,7 @@ export function WebsiteRenderer({
                       return (
                         <motion.section
                           id={sectionId}
+                          data-studio-cover={previewTypography ? (hasHeroImage ? "photo" : "illustration") : undefined}
                           key={section.id || `hero-${idx}`}
                           initial="initial"
                           animate="animate"
@@ -3214,12 +3216,12 @@ export function WebsiteRenderer({
                                 hasHeroImage ? "lg:col-span-6" : "max-w-5xl"
                               )}
                             >
-                              <div className="flex items-center gap-3">
+                              {!previewTypography && <div className="flex items-center gap-3">
                                 <span className="h-px w-10" style={{ backgroundColor: accessibleTheme.primaryInk }} />
                                 <p className="text-[10px] font-black uppercase tracking-[0.24em]" style={{ color: accessibleTheme.primaryInk }}>
                                   {displayBusinessDescriptor}
                                 </p>
-                              </div>
+                              </div>}
 
                               <h1
                                 className="mt-6 max-w-full break-normal hyphens-none text-[clamp(2rem,4.1cqw,4.2rem)] font-semibold leading-[0.98] tracking-[-0.045em] text-slate-950 [overflow-wrap:normal] [text-wrap:balance]"
@@ -3268,6 +3270,15 @@ export function WebsiteRenderer({
                               ) : null}
                             </motion.div>
 
+                            {previewTypography && !hasHeroImage && (
+                              <svg aria-hidden="true" viewBox="0 0 660 520" className="studio-landscape" preserveAspectRatio="xMidYMax slice">
+                                <circle cx="444" cy="174" r="103" fill="#ffcb87"/>
+                                <path fill="#75c8ba" d="M0 392 Q170 332 351 235 T660 129V520H0Z"/>
+                                <path fill="#278e89" d="M0 204 Q165 217 314 314 T660 390V520H0Z"/>
+                                <path fill="#105862" d="M0 493 Q204 456 374 348 T660 247V520H0Z"/>
+                                {Array.from({length:14},(_,i)=><path key={i} d="M0 493 Q204 456 374 348 T660 247" transform={`translate(0 ${12*i})`} stroke="#a1e6d4" opacity=".34" fill="none"/>)}
+                              </svg>
+                            )}
                             {hasHeroImage ? (
                               <motion.div
                                 variants={fadeInUp}

@@ -12,7 +12,6 @@ import { useStudioShowcaseCms, useStudioPortfolioCatalog, mergeCmsValue } from "
 
 export type DemoContent = {
   brand: string;
-  tagline: string;
   headline: string;
   intro: string;
   cta: string;
@@ -25,7 +24,6 @@ export type DemoContent = {
 export const DEMOS: Record<string, DemoContent> = {
   "dental-clinic": {
     brand: "Harbour Dental",
-    tagline: "Thoughtful care. Clear next steps.",
     headline: "A healthier smile starts with feeling at ease.",
     intro: "Explore your options, meet the care team and find a comfortable next step for your dental health.",
     cta: "Request an appointment",
@@ -44,7 +42,6 @@ export const DEMOS: Record<string, DemoContent> = {
   },
   "renovation-contractor": {
     brand: "Northline Renovation",
-    tagline: "Considered work for better living.",
     headline: "Make more of the place you call home.",
     intro: "From the first conversation to the final details, plan a renovation around the way you want to live.",
     cta: "Start a project enquiry",
@@ -63,7 +60,6 @@ export const DEMOS: Record<string, DemoContent> = {
   },
   "professional-advisory": {
     brand: "Fieldstone Advisory",
-    tagline: "Sound advice for important decisions.",
     headline: "Clarity for the decisions that shape your business.",
     intro: "Practical, considered guidance to help you understand your options and move forward with confidence.",
     cta: "Arrange an initial conversation",
@@ -82,7 +78,6 @@ export const DEMOS: Record<string, DemoContent> = {
   },
   "tuition-centre": {
     brand: "Brightpath Learning",
-    tagline: "Curiosity first. Progress at every pace.",
     headline: "Find the learning support that fits your child.",
     intro: "Explore programmes, teaching styles and class options before choosing a first conversation with our team.",
     cta: "Ask about a trial class",
@@ -101,7 +96,6 @@ export const DEMOS: Record<string, DemoContent> = {
   },
   "beauty-wellness": {
     brand: "Morrow Wellness",
-    tagline: "A little space to feel like yourself.",
     headline: "Make time for the care that helps you reset.",
     intro: "Discover thoughtful treatments, a calm space and an easy way to plan your next visit.",
     cta: "Enquire about an appointment",
@@ -120,7 +114,6 @@ export const DEMOS: Record<string, DemoContent> = {
   },
   "accounting-firm": {
     brand: "Clearline Accounting",
-    tagline: "Good records. Clearer decisions.",
     headline: "Make sense of the numbers behind your business.",
     intro: "Get organised with practical accounting support and a clearer view of the decisions ahead.",
     cta: "Book an introductory call",
@@ -515,21 +508,21 @@ function LegacyDemoArtwork({ slug, content, theme }: { slug: string; content: De
   const headingStyle = { color: theme?.headingOnDark || "#ffffff" };
   const mutedStyle = { color: theme?.bodyOnDark || "rgba(255,255,255,.72)" };
   if (slug === "dental-clinic") {
-    return <div className="rounded-[2rem] bg-[#d9eee9] p-5 sm:p-8"><div className="rounded-2xl bg-white p-6 shadow-xl shadow-emerald-950/10 sm:p-8"><div className="flex items-center justify-between border-b border-slate-100 pb-5"><span className="text-sm font-bold text-slate-800">{content.brand}</span><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">{content.tagline}</span></div><div className="grid gap-5 py-7 sm:grid-cols-[1fr_auto] sm:items-center"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-800">{content.sectionTitle}</p><h2 className="mt-3 text-2xl font-semibold tracking-tight text-slate-900">{content.headline}</h2><p className="mt-3 text-sm leading-6 text-slate-600">{content.intro}</p></div><div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-800"><ShieldCheck size={34}/></div></div><div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-[#f4f8f6] p-4"><CalendarDays className="text-emerald-800" size={18}/><p className="mt-3 text-sm font-semibold text-slate-800">{service(0).name}</p><p className="mt-1 text-xs text-slate-500">{service(0).copy}</p></div><div className="rounded-xl bg-[#f4f8f6] p-4"><MapPin className="text-emerald-800" size={18}/><p className="mt-3 text-sm font-semibold text-slate-800">{service(1).name}</p><p className="mt-1 text-xs text-slate-500">{service(1).copy}</p></div></div></div></div>;
+    return <div className="rounded-[2rem] bg-[#d9eee9] p-5 sm:p-8"><div className="rounded-2xl bg-white p-6 shadow-xl shadow-emerald-950/10 sm:p-8"><div className="flex items-center justify-between border-b border-slate-100 pb-5"><span className="text-sm font-bold text-slate-800">{content.brand}</span></div><div className="grid gap-5 py-7 sm:grid-cols-[1fr_auto] sm:items-center"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-800">{content.sectionTitle}</p><h2 className="mt-3 text-2xl font-semibold tracking-tight text-slate-900">{content.headline}</h2><p className="mt-3 text-sm leading-6 text-slate-600">{content.intro}</p></div><div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-800"><ShieldCheck size={34}/></div></div><div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-[#f4f8f6] p-4"><CalendarDays className="text-emerald-800" size={18}/><p className="mt-3 text-sm font-semibold text-slate-800">{service(0).name}</p><p className="mt-1 text-xs text-slate-500">{service(0).copy}</p></div><div className="rounded-xl bg-[#f4f8f6] p-4"><MapPin className="text-emerald-800" size={18}/><p className="mt-3 text-sm font-semibold text-slate-800">{service(1).name}</p><p className="mt-1 text-xs text-slate-500">{service(1).copy}</p></div></div></div></div>;
   }
   if (slug === "renovation-contractor") {
-    return <div className="rounded-[2rem] bg-[#e8dfd3] p-5 sm:p-8"><div className="grid grid-cols-2 gap-3"><div className="col-span-2 flex min-h-52 flex-col justify-end rounded-2xl bg-gradient-to-br from-[#4f4639] via-[#a18c70] to-[#d5c5ac] p-6 text-white"><span className="text-xs font-bold uppercase tracking-[.18em] text-white/70">{content.tagline}</span><h2 className="mt-3 max-w-sm text-3xl font-semibold tracking-tight" style={headingStyle}>{content.headline}</h2></div><div className="rounded-2xl bg-[#faf8f4] p-4"><span className="text-xs font-semibold uppercase tracking-wide text-[#76644d]">01 / Plan</span><p className="mt-3 font-semibold text-slate-900">{service(0).name}</p></div><div className="rounded-2xl bg-[#faf8f4] p-4"><span className="text-xs font-semibold uppercase tracking-wide text-[#76644d]">02 / Build</span><p className="mt-3 font-semibold text-slate-900">{service(1).name}</p></div></div></div>;
+    return <div className="rounded-[2rem] bg-[#e8dfd3] p-5 sm:p-8"><div className="grid grid-cols-2 gap-3"><div className="col-span-2 flex min-h-52 flex-col justify-end rounded-2xl bg-gradient-to-br from-[#4f4639] via-[#a18c70] to-[#d5c5ac] p-6 text-white"><h2 className="mt-3 max-w-sm text-3xl font-semibold tracking-tight" style={headingStyle}>{content.headline}</h2></div><div className="rounded-2xl bg-[#faf8f4] p-4"><span className="text-xs font-semibold uppercase tracking-wide text-[#76644d]">01 / Plan</span><p className="mt-3 font-semibold text-slate-900">{service(0).name}</p></div><div className="rounded-2xl bg-[#faf8f4] p-4"><span className="text-xs font-semibold uppercase tracking-wide text-[#76644d]">02 / Build</span><p className="mt-3 font-semibold text-slate-900">{service(1).name}</p></div></div></div>;
   }
   if (slug === "professional-advisory") {
-    return <div className="rounded-[2rem] bg-[#e8e9e5] p-5 sm:p-8"><div className="rounded-2xl bg-[#172a32] p-7 text-white sm:p-9"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#c8d6ca]">{content.tagline}</p><h2 className="mt-5 max-w-md font-serif text-4xl leading-tight" style={headingStyle}>{content.headline}</h2><div className="mt-8 border-t border-white/20 pt-5"><p className="max-w-sm text-sm leading-6" style={mutedStyle}>{content.intro}</p></div></div><div className="mt-3 grid grid-cols-3 gap-3">{content.steps.slice(0,3).map((item,i)=><div key={item.title} className="rounded-xl bg-white p-4"><span className="text-xs text-slate-400">0{i+1}</span><p className="mt-2 text-sm font-semibold text-slate-800">{item.title}</p></div>)}</div></div>;
+    return <div className="rounded-[2rem] bg-[#e8e9e5] p-5 sm:p-8"><div className="rounded-2xl bg-[#172a32] p-7 text-white sm:p-9"><h2 className="mt-5 max-w-md font-serif text-4xl leading-tight" style={headingStyle}>{content.headline}</h2><div className="mt-8 border-t border-white/20 pt-5"><p className="max-w-sm text-sm leading-6" style={mutedStyle}>{content.intro}</p></div></div><div className="mt-3 grid grid-cols-3 gap-3">{content.steps.slice(0,3).map((item,i)=><div key={item.title} className="rounded-xl bg-white p-4"><span className="text-xs text-slate-400">0{i+1}</span><p className="mt-2 text-sm font-semibold text-slate-800">{item.title}</p></div>)}</div></div>;
   }
   if (slug === "tuition-centre") {
-    return <div className="rounded-[2rem] bg-[#fff0d8] p-5 sm:p-8"><div className="rounded-2xl bg-white p-6 shadow-xl shadow-amber-950/10 sm:p-8"><div className="flex items-center justify-between"><span className="text-sm font-bold text-slate-900">{content.brand}</span><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">{content.tagline}</span></div><h2 className="mt-8 max-w-md text-3xl font-semibold tracking-tight text-slate-900">{content.headline}</h2><p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">{content.intro}</p><div className="mt-7 space-y-3">{content.services.slice(0,3).map((item,i)=><div key={item.name} className="flex items-center gap-4 rounded-xl bg-[#fff9ef] p-4"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-200 text-sm font-bold text-amber-950">0{i+1}</span><span className="text-sm font-semibold text-slate-800">{item.name}</span><ArrowRight className="ml-auto text-amber-800" size={16}/></div>)}</div></div></div>;
+    return <div className="rounded-[2rem] bg-[#fff0d8] p-5 sm:p-8"><div className="rounded-2xl bg-white p-6 shadow-xl shadow-amber-950/10 sm:p-8"><div className="flex items-center justify-between"><span className="text-sm font-bold text-slate-900">{content.brand}</span></div><h2 className="mt-8 max-w-md text-3xl font-semibold tracking-tight text-slate-900">{content.headline}</h2><p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">{content.intro}</p><div className="mt-7 space-y-3">{content.services.slice(0,3).map((item,i)=><div key={item.name} className="flex items-center gap-4 rounded-xl bg-[#fff9ef] p-4"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-200 text-sm font-bold text-amber-950">0{i+1}</span><span className="text-sm font-semibold text-slate-800">{item.name}</span><ArrowRight className="ml-auto text-amber-800" size={16}/></div>)}</div></div></div>;
   }
   if (slug === "beauty-wellness") {
-    return <div className="rounded-[2rem] bg-[#efe3e1] p-5 sm:p-8"><div className="grid min-h-[25rem] grid-cols-[.82fr_1.18fr] overflow-hidden rounded-2xl bg-[#422f36]"><div className="flex flex-col justify-between p-5 text-white sm:p-8"><span className="text-xs font-bold uppercase tracking-[.18em] text-white/65">{content.brand}</span><div><p className="text-xs uppercase tracking-[.16em] text-[#e7c7bd]">{content.tagline}</p><h2 className="mt-3 font-serif text-3xl leading-tight sm:text-4xl" style={headingStyle}>{content.headline}</h2></div><span className="text-xs" style={mutedStyle}>{content.intro}</span></div><div className="flex flex-col justify-center bg-gradient-to-br from-[#c99487] via-[#dfbbae] to-[#f2dfd1] p-5 sm:p-8"><div className="rounded-xl bg-white/85 p-5 shadow-xl backdrop-blur"><p className="text-xs font-bold uppercase tracking-[.14em] text-[#795159]">{content.sectionTitle}</p><div className="mt-4 space-y-3">{content.services.slice(0,3).map(item=><div className="flex items-center justify-between border-b border-[#eadbd7] pb-3 text-sm font-medium text-[#3e3035]" key={item.name}><span>{item.name}</span><ArrowRight size={15}/></div>)}</div></div></div></div></div>;
+    return <div className="rounded-[2rem] bg-[#efe3e1] p-5 sm:p-8"><div className="grid min-h-[25rem] grid-cols-[.82fr_1.18fr] overflow-hidden rounded-2xl bg-[#422f36]"><div className="flex flex-col justify-between p-5 text-white sm:p-8"><span className="text-xs font-bold uppercase tracking-[.18em] text-white/65">{content.brand}</span><div><h2 className="mt-3 font-serif text-3xl leading-tight sm:text-4xl" style={headingStyle}>{content.headline}</h2></div><span className="text-xs" style={mutedStyle}>{content.intro}</span></div><div className="flex flex-col justify-center bg-gradient-to-br from-[#c99487] via-[#dfbbae] to-[#f2dfd1] p-5 sm:p-8"><div className="rounded-xl bg-white/85 p-5 shadow-xl backdrop-blur"><p className="text-xs font-bold uppercase tracking-[.14em] text-[#795159]">{content.sectionTitle}</p><div className="mt-4 space-y-3">{content.services.slice(0,3).map(item=><div className="flex items-center justify-between border-b border-[#eadbd7] pb-3 text-sm font-medium text-[#3e3035]" key={item.name}><span>{item.name}</span><ArrowRight size={15}/></div>)}</div></div></div></div></div>;
   }
-  return <div className="rounded-[2rem] bg-[#dce5ef] p-5 sm:p-8"><div className="rounded-2xl bg-[#142b45] p-6 text-white sm:p-8"><div className="flex items-center justify-between"><span className="text-sm font-semibold">{content.tagline}</span><span className="rounded-full bg-white/10 px-3 py-1 text-xs">{content.brand}</span></div><h2 className="mt-7 text-3xl font-semibold" style={headingStyle}>{content.headline}</h2><div className="mt-7 grid grid-cols-3 gap-3">{content.services.slice(0,3).map((item,i)=><div className="rounded-xl bg-white/10 p-4" key={item.name}><Check size={16} className="text-[#a9d5c6]"/><p className="mt-4 text-sm font-medium" style={headingStyle}>{item.name}</p></div>)}</div><div className="mt-5 h-20 rounded-xl bg-gradient-to-r from-[#193c5d] via-[#24677b] to-[#7cbaa0] p-4"><div className="flex h-full items-end gap-2">{[34,52,40,76,60,88,68,96,72,84].map((h,i)=><span key={i} className="flex-1 rounded-t bg-white/80" style={{height:h+"%"}} />)}</div></div></div></div>;
+  return <div className="rounded-[2rem] bg-[#dce5ef] p-5 sm:p-8"><div className="rounded-2xl bg-[#142b45] p-6 text-white sm:p-8"><div className="flex items-center justify-between"><span className="rounded-full bg-white/10 px-3 py-1 text-xs">{content.brand}</span></div><h2 className="mt-7 text-3xl font-semibold" style={headingStyle}>{content.headline}</h2><div className="mt-7 grid grid-cols-3 gap-3">{content.services.slice(0,3).map((item,i)=><div className="rounded-xl bg-white/10 p-4" key={item.name}><Check size={16} className="text-[#a9d5c6]"/><p className="mt-4 text-sm font-medium" style={headingStyle}>{item.name}</p></div>)}</div><div className="mt-5 h-20 rounded-xl bg-gradient-to-r from-[#193c5d] via-[#24677b] to-[#7cbaa0] p-4"><div className="flex h-full items-end gap-2">{[34,52,40,76,60,88,68,96,72,84].map((h,i)=><span key={i} className="flex-1 rounded-t bg-white/80" style={{height:h+"%"}} />)}</div></div></div></div>;
 }
 
 export default function StudioShowcaseLivePreview() {
@@ -576,7 +569,7 @@ export default function StudioShowcaseLivePreview() {
     <div className="bg-slate-900 px-4 py-2 text-center text-xs !text-white">Sample · Demo only</div>
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8 lg:px-12">
-        <Link to={previewPath} className="max-w-[13rem]"><span className="block text-lg font-bold tracking-tight" style={{color:theme}}>{content.brand}</span><span className="mt-0.5 block text-[11px] text-slate-500">{content.tagline}</span></Link>
+        <Link to={previewPath} className="max-w-[13rem]"><span className="block text-lg font-bold tracking-tight" style={{color:theme}}>{content.brand}</span></Link>
         <nav aria-label="Website navigation" className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-600 sm:gap-5">
           {pages.map((item) => <Link key={item} aria-current={currentPage === item ? "page" : undefined} className={"rounded-full px-3 py-2 capitalize transition hover:bg-slate-100 " + (currentPage === item ? "font-semibold text-slate-950" : "")} to={pageHref(item)}>{demoNavigation(study.slug,item)}</Link>)}
         </nav>
@@ -586,7 +579,7 @@ export default function StudioShowcaseLivePreview() {
 
     {currentPage === "home" ? <main>
       <section className="bt-demo-hero mx-auto grid max-w-7xl items-center gap-12 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[.9fr_1.1fr] lg:gap-14 lg:px-12 lg:py-24">
-        <div className="bt-demo-copy"><p className="text-xs font-bold uppercase tracking-[.18em]" style={{color:readableInk("#ffffff",theme)}}>{content.tagline}</p><h1 className="mt-5 max-w-[13ch] text-5xl font-semibold leading-[1.02] tracking-[-.055em] text-slate-950 sm:text-6xl lg:text-7xl">{content.headline}</h1><p className="mt-6 max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">{content.intro}</p><div className="mt-8 flex flex-wrap items-center gap-3"><Link to={pageHref("contact")} className="inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold text-white" style={{backgroundColor:theme,color:accentInk}}>{content.cta}<ArrowRight size={16}/></Link><Link to={pageHref("services")} className="inline-flex min-h-12 items-center rounded-full border border-slate-300 px-5 text-sm font-semibold text-slate-700">Explore services</Link></div><div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">{content.reassurance.map((item)=><span className="inline-flex items-center gap-1.5" key={item}><Check size={13} style={{color:theme}}/>{item}</span>)}</div></div>
+        <div className="bt-demo-copy"><h1 className="mt-5 max-w-[13ch] text-5xl font-semibold leading-[1.02] tracking-[-.055em] text-slate-950 sm:text-6xl lg:text-7xl">{content.headline}</h1><p className="mt-6 max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">{content.intro}</p><div className="mt-8 flex flex-wrap items-center gap-3"><Link to={pageHref("contact")} className="inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold text-white" style={{backgroundColor:theme,color:accentInk}}>{content.cta}<ArrowRight size={16}/></Link><Link to={pageHref("services")} className="inline-flex min-h-12 items-center rounded-full border border-slate-300 px-5 text-sm font-semibold text-slate-700">Explore services</Link></div><div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">{content.reassurance.map((item)=><span className="inline-flex items-center gap-1.5" key={item}><Check size={13} style={{color:theme}}/>{item}</span>)}</div></div>
         <div className="bt-demo-media"><DemoArtwork slug={study.slug} content={content} theme={config?.theme}/></div>
       </section>
       <IndustryExperience key={study.slug} slug={study.slug} services={content.services.map(s=>({title:s.name,detail:s.copy}))} contact={pageHref("contact")} servicePath={pageHref("services")}/>

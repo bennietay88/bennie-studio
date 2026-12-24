@@ -227,14 +227,12 @@ export default function ProspectPreviewPage() {
       <section className="border-b border-[#dfe2ea] bg-white">
         <div className="mx-auto flex max-w-[100rem] flex-col gap-4 px-4 py-5 sm:px-6 md:flex-row md:items-end md:justify-between lg:px-8">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#1741ed]">Your redesigned website direction</p>
+
             <h1 className="mt-2 max-w-4xl text-2xl font-bold leading-tight tracking-[-0.025em] text-[#15191f] sm:text-3xl">
-              {preview.headline || `${preview.businessName}, made clearer online.`}
+              {preview.headline || preview.businessName}
             </h1>
           </div>
-          <p className="max-w-xl text-sm leading-6 text-[#526071]">
-            This concept preserves the strongest parts of the existing brand while improving hierarchy, trust and the path to {preview.primaryConversionPath || "contact"}.
-          </p>
+
         </div>
       </section>
 
@@ -273,40 +271,14 @@ export default function ProspectPreviewPage() {
         </div>
       </section>
 
-      <section className="border-t border-[#dfe2ea] bg-white">
-        <div className="mx-auto max-w-[90rem] px-6 py-12 sm:px-10 sm:py-14 lg:px-16">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#1741ed]">Why this preview is relevant</p>
-          <h2 className="mt-3 max-w-3xl text-3xl font-semibold tracking-[-0.03em] text-[#141821]">See the evidence, the change and the managed next step.</h2>
-          <div className="mt-8 grid gap-px overflow-hidden border border-[#dfe2ea] bg-[#dfe2ea] md:grid-cols-2 xl:grid-cols-4">
-            <article className="bg-white p-5 sm:p-6">
-              <p className="text-xs font-black uppercase tracking-[0.1em] text-[#5746e8]">01 · What we found</p>
-              <p className="mt-3 text-sm leading-6 text-[#526071]">{preview.opportunitySummary || "The existing customer journey can be made clearer and easier to act on."}</p>
-            </article>
-            <article className="bg-white p-5 sm:p-6">
-              <p className="text-xs font-black uppercase tracking-[0.1em] text-[#5746e8]">02 · What changes</p>
-              <p className="mt-3 text-sm leading-6 text-[#526071]">The preview reorganises the website around {preview.primaryConversionPath || "the primary enquiry action"} and the proposed page structure shown below.</p>
-            </article>
-            <article className="bg-white p-5 sm:p-6">
-              <p className="text-xs font-black uppercase tracking-[0.1em] text-[#5746e8]">03 · What stays grounded</p>
-              <p className="mt-3 text-sm leading-6 text-[#526071]">{preview.proofSignals[0] || "Claims, credentials and proof are finalised from business-supplied or approved evidence before launch."}</p>
-            </article>
-            <article className="bg-white p-5 sm:p-6">
-              <p className="text-xs font-black uppercase tracking-[0.1em] text-[#5746e8]">04 · After subscription</p>
-              <p className="mt-3 text-sm leading-6 text-[#526071]">{deliveryStandard ? `${deliveryStandard.targetFirstDraft}. ${deliveryStandard.revisions}. Nothing publishes until customer approval and launch QA pass.` : "Bennie Studio confirms the scope, completes the managed build, reviews it with you and runs launch QA before publication."}</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
       <section data-preview-end="summary" className="border-t border-[#dfe2ea] bg-[#111827] text-white">
         <div className="mx-auto max-w-[90rem] px-6 py-14 sm:px-10 sm:py-16 lg:px-16">
           <div className="grid gap-10 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#b9b1ff]">Why this direction</p>
-              <h2 className="mt-4 max-w-3xl text-3xl font-semibold tracking-[-0.03em] sm:text-5xl">
-                A clearer path from first visit to enquiry.
-              </h2>
-              <p className="mt-5 max-w-3xl text-base leading-7 text-slate-200">{preview.opportunitySummary}</p>
+              <h2 className="text-3xl font-semibold tracking-tight sm:text-5xl">Project details</h2>
+              <p className="mt-5 text-base leading-7 text-slate-200">
+                {deliveryStandard ? `${deliveryStandard.targetFirstDraft}. ${deliveryStandard.revisions}.` : "We’ll confirm the scope and timeline with you."} You approve the site before launch.
+              </p>
 
               {preview.proofSignals.length ? (
                 <div className="mt-8 grid gap-3 sm:grid-cols-2">
