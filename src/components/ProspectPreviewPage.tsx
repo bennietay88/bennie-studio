@@ -280,6 +280,15 @@ export default function ProspectPreviewPage() {
                 {deliveryStandard ? `${deliveryStandard.targetFirstDraft}. ${deliveryStandard.revisions}.` : "We’ll confirm the scope and timeline with you."} You approve the site before launch.
               </p>
 
+              <details className="mt-6 border-t border-white/20 py-4 text-sm leading-6 text-slate-200">
+                <summary className="cursor-pointer font-semibold text-white">Review notes</summary>
+                <dl className="mt-4 space-y-3">
+                  {preview.opportunitySummary && <div><dt className="font-semibold">What we found</dt><dd>{preview.opportunitySummary}</dd></div>}
+                  {preview.primaryConversionPath && <div><dt className="font-semibold">What changes</dt><dd>{preview.primaryConversionPath}</dd></div>}
+                  <div><dt className="font-semibold">What stays grounded</dt><dd>We’ll check claims, credentials and images with you before publication.</dd></div>
+                  <div><dt className="font-semibold">After subscription</dt><dd>We collect your brief, prepare the draft and review revisions with you before launch.</dd></div>
+                </dl>
+              </details>
               {preview.proofSignals.length ? (
                 <div className="mt-8 grid gap-3 sm:grid-cols-2">
                   {preview.proofSignals.slice(0, 6).map((item) => (
