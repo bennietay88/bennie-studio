@@ -1,3 +1,4 @@
+import { PropertyEditor } from "./property/PropertyEditor";
 import { choosePrimaryWebsite } from "../lib/primaryWebsite";
 /**
  * @license
@@ -3581,6 +3582,7 @@ export function WebsiteEditor({
                       <div className="space-y-8">
                         {section.type === "hero" && (
                           <div className="space-y-6">
+                            <PropertyEditor value={section.content.propertyShowcase} save={propertyShowcase=>updateSectionContent(page.id, section.id, {propertyShowcase})}/>
                             <div className="space-y-2">
                               <div className="flex items-center justify-between">
                                 <Label className="text-xs font-bold text-slate-700">

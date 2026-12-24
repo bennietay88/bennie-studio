@@ -1,3 +1,4 @@
+import { PropertyLibrary } from "../property/PropertyLibrary";
 import {SALES_REPLY_DRAFTS} from "../../lib/salesReplyDrafts";
 import { formatOutreachRemark } from "../../lib/bulkOutreachResults";
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
@@ -1379,6 +1380,7 @@ export function ProspectExplorer() {
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={seedMalaysiaDentalSearch}>Malaysia Dental</Button>
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={() => setIsImportModalOpen(true)}><Upload className="mr-2 h-4 w-4" />Import CSV</Button>
           <DuplicateReview refresh={fetchProspects}/>
+          <PropertyLibrary/>
           <PreviewManager local={LOCAL_OUTREACH_WORKSPACE} convert={openConversion}/>
           <RecipientConsentImport />
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={exportCsv}><Download className="mr-2 h-4 w-4" />Export CSV</Button>

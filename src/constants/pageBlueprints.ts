@@ -1464,6 +1464,9 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
       const sectionType = sectionTypeMap[block];
       const section = cloneSection(sectionType);
       const configured = buildSectionContent(section, block, blueprintPage, input);
+      if (sectionType === "hero" && !blueprintPage.slug && (blueprint.niche === "real_estate" || input.nicheId === "real-estate-v1")) {
+        configured.content = {...configured.content, propertyShowcase:{layout:"residence",video:"",units:[]}};
+      }
       const sourceVariant = input.sourceDriven
         ? sectionType === "hero"
           ? (blueprintPage.slug === "" ? (input.preferredHeroVariant || "source_brand_hero") : "page_masthead")

@@ -1,3 +1,4 @@
+import { PropertySite } from "./property/PropertySite";
 import { choosePrimaryWebsite } from "../lib/primaryWebsite";
 /**
  * @license
@@ -3148,6 +3149,13 @@ export function WebsiteRenderer({
                     </motion.section>
                   );
                 case "hero":
+                  if (["residence","collection"].includes(section.content.propertyShowcase?.layout)) {
+                    const data = section.content.propertyShowcase;
+                    const action = section.content.ctaText || section.content.primaryCta || "Contact Us";
+                    return <PropertySite key={section.id + data.units?.length + data.video} data={data}
+                      title={section.content.headline || displayBusinessName} description={section.content.subheadline}
+                      image={section.content.imageUrl} action={action} enquire={unit=>handleButtonAction(action,section.content.buttonAction,{eventType:"hero_cta_clicked",sectionId:section.id,unit})}/>;
+                  }
                   if (!website.theme?.sourceDriven && theme.designPackVersion === "1.1.0" && theme.designPackId && PACK_HERO_COMPOSITIONS[theme.designPackId] && (!activePage?.slug || activePage.slug==="home")) {
                     return <DesignPackHero key={section.id} packId={theme.designPackId} section={section} businessName={displayBusinessName} descriptor={displayBusinessDescriptor} primaryColor={theme.primaryColor} secondaryColor={theme.secondaryColor} displayFont={theme.displayFont || designProfile.displayFont} onAction={()=>handleButtonAction(section.content.ctaText||"Contact Us",section.content.buttonAction,{eventType:"hero_cta_clicked",sectionId:section.id})} onImageError={event=>applySectionImageFallback(event,section.content.fallbackImageUrl)}/>;
                   }

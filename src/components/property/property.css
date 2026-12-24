@@ -1,0 +1,208 @@
+.estate {
+  container-type: inline-size;
+  --ink: #102e4f;
+  --accent: #0756a1;
+  --paper: #f4f8fb;
+  --btn: white;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: break-word;
+}
+.estate.estate-dark {
+  --paper: #102320;
+  --ink: #fff8ec;
+  --accent: #e9c18c;
+  --btn: #14241e;
+}
+.estate .estate-wrap {
+  margin: auto;
+  max-width: 1260px;
+  padding: clamp(20px, 5cqw, 70px);
+}
+.estate .estate-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 5cqw;
+}
+.estate .estate-cover {
+  isolation: isolate;
+  position: relative;
+  background: #0a2945;
+  color: white;
+}
+.estate .estate-cover > img,
+.estate-cover:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.estate-cover:after {
+  content: "";
+  background: linear-gradient(100deg, #001b39f5, #002b54ae 57%, #00336422);
+  z-index: -1;
+}
+.estate-dark .estate-cover:after {
+  background: linear-gradient(0deg, #102320, #09151395 85%);
+}
+.estate .estate-cover .estate-grid {
+  min-height: clamp(460px, 54cqw, 740px);
+}
+.estate-dark .estate-cover .estate-grid {
+  grid-template-columns: 1fr;
+  align-items: end;
+}
+.estate .estate-cover h1,
+.estate h2,
+.estate h3 {
+  color: inherit;
+  margin: 0;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  font-weight: 600;
+  font-size: clamp(28px, 4cqw, 52px);
+}
+.estate .estate-cover h1 {
+  font-size: clamp(36px, 6cqw, 84px);
+  color: white;
+}
+.estate-dark.estate :is(h1, h2, h3) {
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+.estate .estate-wrap h2 {
+  margin: 1.4em 0 0.65em;
+}
+.estate .estate-wrap h2:first-child {
+  margin-top: 0;
+}
+.estate .estate-wrap h3 {
+  font-size: clamp(24px, 3cqw, 38px);
+}
+.estate .estate-wrap p {
+  color: inherit;
+  line-height: 1.65;
+  margin: 20px 0;
+  max-width: 54ch;
+  font-size: 18px;
+}
+.estate .estate-cover aside {
+  background: white;
+  color: #102e4f;
+  padding: clamp(20px, 3cqw, 44px);
+  border-top: 5px solid #47b4df;
+  box-shadow: 0 22px 65px #00173144;
+}
+.estate dl > div,
+.estate-tools,
+.estate-options,
+.estate-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.estate dl > div {
+  justify-content: space-between;
+  border-bottom: 1px solid #dde5ee;
+  padding: 14px 0;
+}
+.estate dd {
+  font-weight: 700;
+}
+.estate .estate-wrap button,
+.estate select {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--btn);
+  padding: 12px 18px;
+  min-height: 44px;
+  font-weight: 600;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.estate .estate-actions button + button {
+  background: #041d3299;
+  color: white;
+  border-color: white;
+}
+.estate .estate-options button[aria-pressed="false"],
+.estate select {
+  color: var(--ink);
+  background: var(--paper);
+}
+.estate .estate-wrap button:hover {
+  filter: brightness(1.15);
+  text-decoration: underline;
+}
+.estate .estate-options {
+  margin-bottom: 24px;
+}
+.estate-plan {
+  background: #fff;
+  color: #102e4f;
+  padding: 14px;
+  border: 1px solid #d4dfe7;
+}
+.estate-tools strong {
+  margin-right: auto;
+}
+.estate-scroll {
+  overflow: auto;
+  max-height: 65vh;
+  margin-top: 12px;
+}
+.estate-scroll :is(img, svg) {
+  width: 100%;
+  display: block;
+  text-anchor: middle;
+  font-size: 15px;
+}
+.estate table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.estate :is(td, th) {
+  padding: 16px 8px;
+  border-bottom: 1px solid #92a6b366;
+  vertical-align: middle;
+  text-align: left;
+}
+.estate select {
+  width: 100%;
+  padding: 6px;
+}
+.estate-video :is(video, iframe) {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border: 0;
+  background: black;
+}
+@container (max-width:760px) {
+  .estate .estate-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .estate .estate-cover .estate-grid {
+    padding-block: 60px;
+  }
+  .estate :is(td, th) {
+    padding: 12px 3px;
+    font-size: 14px;
+  }
+  .estate th:first-child {
+    width: 28%;
+  }
+  .estate-tools strong {
+    width: 100%;
+  }
+  .estate .estate-options button {
+    flex: auto;
+  }
+}

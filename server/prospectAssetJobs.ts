@@ -24,7 +24,7 @@ const sameDomain = (a: unknown,b: unknown) => {
   try { return new URL(String(a)).hostname.toLowerCase().replace(/^www\./,"") === new URL(String(b)).hostname.toLowerCase().replace(/^www\./,""); }
   catch { return false; }
 };
-const templates: Record<string,string>={clinic:"dental-clinic-v1",contractor:"renovation-contractor-v1",education:"tuition-centre-v1",restaurant:"restaurant-v1",law:"law-firm-v1",technology:"it-support-company-v1",boutique:"boutique-v1",portfolio:"photographer-v1",consultant:"consultant-v1",agency:"consultant-v1",real_estate:"consultant-v1"};
+const templates: Record<string,string>={clinic:"dental-clinic-v1",contractor:"renovation-contractor-v1",education:"tuition-centre-v1",restaurant:"restaurant-v1",law:"law-firm-v1",technology:"it-support-company-v1",boutique:"boutique-v1",portfolio:"photographer-v1",consultant:"consultant-v1",agency:"consultant-v1",real_estate:"real-estate-v1"};
 export function buildCreditFreeProspectConcept(p:any,profile:Partial<PublicPreviewProfile>):Website {
   const name=trim(p.name)||trim(profile.businessName)||"Business";
   const industry=trim(p.industry)||"Professional services";

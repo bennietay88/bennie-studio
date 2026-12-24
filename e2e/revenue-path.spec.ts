@@ -589,7 +589,7 @@ test("a paid proposal displays payment confirmation without another checkout",as
   await expect(page.getByRole("button",{name:/Accept proposal|Continue to secure checkout/i})).toHaveCount(0);
 });
 
-test("prospect sales preview presents consistent plan-aware CTAs and responsive device controls", async ({ page }, testInfo) => {
+async function openSalesDemo(page: Page, propertyShowcase?: unknown) {
   await mockSupabaseAndStripe(page);
   const previewId = "preview_sales_e2e_12345678";
   const consoleErrors: string[] = [];
@@ -627,7 +627,7 @@ test("prospect sales preview presents consistent plan-aware CTAs and responsive 
             type: "hero",
             settings: {variant:"source_brand_hero"},
             content: {
-              headline: "Reliable plumbing for local homes",
+              propertyShowcase, headline: "Reliable plumbing for local homes",
               subheadline: "Clear service, trusted proof and a simple quotation path.",
               primaryCta: "Request a Quote",
             },
@@ -641,6 +641,39 @@ test("prospect sales preview presents consistent plan-aware CTAs and responsive 
   }));
 
   await page.goto(`/preview/prospect/${previewId}`);
+  return consoleErrors;
+}
+
+for (const layout of ["residence","collection"]) {
+  test("property showcase "+layout, async ({page}, info)=>{
+    await page.route("https://www.youtube-nocookie.com/**",route=>route.fulfill({contentType:"text/html",body:"Tour test"}));
+    await openSalesDemo(page, {layout, video:"https://youtu.be/abcdefghijk",
+      units:["Garden","Lake","Hill"].map((name,i)=>({name,price:"Price "+i,plan:"/images/case-studies/photography/real-estate-agency.jpg"}))});
+    const mobile=info.project.name.includes("mobile");
+    const site=page.frameLocator('iframe[title="Responsive website preview"]');
+    const root=site.locator(".estate");
+    await page.addStyleTag({content:"html {scroll-behavior:auto!important}"});
+    await expect(root).toBeVisible();
+    if (!mobile) await page.getByRole("group",{name:"Preview device"}).getByText("Mobile").click();
+    await page.locator('iframe[title="Responsive website preview"]').evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().top-120,behavior:"instant"}));
+    await root.getByRole("button",{name:"Lake",exact:true}).evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().top-window.innerHeight/2,behavior:"instant"}));
+    await root.getByRole("button",{name:"Lake",exact:true}).click();
+    await expect(root.getByAltText("Lake floor plan")).toBeVisible();
+    await root.getByLabel("Zoom in").evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().top-window.innerHeight/2,behavior:"instant"}));
+    await root.getByLabel("Zoom in").click();
+    await expect(root.getByLabel("Reset zoom")).toHaveText("150%");
+    await root.getByLabel("Property 2").selectOption("2");
+    await expect(root.locator("td").getByText("Price 2")).toBeVisible();
+    expect(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await expect(root.locator("iframe")).toHaveCount(0);
+    await root.getByText("Load video tour").evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().top-window.innerHeight/2,behavior:"instant"}));
+    await root.getByText("Load video tour").click();
+    await expect(root.locator("iframe")).toHaveAttribute("src","https://www.youtube-nocookie.com/embed/abcdefghijk");
+  });
+}
+
+test("prospect sales preview presents consistent plan-aware CTAs and responsive device controls", async ({ page }, testInfo) => {
+  const consoleErrors = await openSalesDemo(page);
   await expect(page.getByRole("heading", { name: /Example Plumbing, presented with a clearer website direction/i })).toBeVisible();
   await expect(page.getByText("Website Growth", { exact: true })).toBeVisible();
   const primaryCtas = page.getByRole("link", { name: "See plan and price" });
