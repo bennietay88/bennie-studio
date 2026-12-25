@@ -1,4 +1,5 @@
 import { PropertyEditor } from "./property/PropertyEditor";
+import { SpecialistNicheEditor } from "./specialist/SpecialistNicheEditor";
 import { choosePrimaryWebsite } from "../lib/primaryWebsite";
 /**
  * @license
@@ -3583,6 +3584,7 @@ export function WebsiteEditor({
                         {section.type === "hero" && (
                           <div className="space-y-6">
                             <PropertyEditor value={section.content.propertyShowcase} save={propertyShowcase=>updateSectionContent(page.id, section.id, {propertyShowcase})}/>
+                            {section.content.specialistNicheExperience && <SpecialistNicheEditor value={section.content.specialistNicheExperience} save={specialistNicheExperience=>updateSectionContent(page.id, section.id, {specialistNicheExperience})}/>}
                             <div className="space-y-2">
                               <div className="flex items-center justify-between">
                                 <Label className="text-xs font-bold text-slate-700">
