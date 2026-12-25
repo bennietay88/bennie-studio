@@ -37,3 +37,20 @@ test("invalid prospect IDs are rejected before DB access",async()=>{
   assert.equal(response.statusCode,400);
   assert.equal(dbCalls,0);
 });
+
+
+test("prospect CRM field updates reject stale revisions without claiming a write",async()=>{
+  let handler:any;
+  registerProspectActivityRoutes({
+    app:{patch(_path:string,...handlers:any[]){handler=handlers.at(-1);}} as any,
+    authenticate:()=>undefined,
+    supabaseAdmin:{async rpc(){return {data:null,error:{message:"PROSPECT_CHANGED_REFRESH"}};}},
+    getProfileForUser:async()=>({role:"super_admin",status:"active"}),
+    validateBody:(schema:any)=>schema.parse({outreach_status:"contacted",expectedUpdatedAt:"2026-12-25T00:00:00.000Z"}),
+    uuidSchema:z.string().uuid(),
+  });
+  const response:any={statusCode:200,status(code:number){this.statusCode=code;return this;},json(body:any){this.body=body;return this;}};
+  await handler({params:{prospectId:"20000000-0000-4000-8000-000000000001"},user:{id:"20000000-0000-4000-8000-000000000002"}},response);
+  assert.equal(response.statusCode,409);
+  assert.match(response.body.error,/Refresh before editing/);
+});
