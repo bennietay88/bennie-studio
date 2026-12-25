@@ -116,7 +116,7 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
           .eq("source","sales_preview").contains("raw_fields",{previewShareToken:token}).maybeSingle();
         if(error)throw error;
         const raw=lead?.raw_fields&&typeof lead.raw_fields==="object"?lead.raw_fields:{};
-        if(!lead||raw.previewShareToken!==token||raw.previewShareRevokedAt||!salesPreviewActive(raw))
+        if(!lead||raw.previewShareToken!==token||raw.previewShareRevokedAt||raw.customerBusinessId||!salesPreviewActive(raw))
           return res.status(410).json({error:"This website preview link has expired.",code:"PREVIEW_EXPIRED"});
         const prospectId=String(raw.prospectId||"");
         if(!uuid.test(prospectId))return res.status(404).json({error:"Preview not found."});
@@ -134,7 +134,7 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
         const safePath=pagePath.startsWith("/")&&!pagePath.startsWith("//")?pagePath.slice(0,200):"";
         const sessionHash=createHash("sha256").update("bennie-preview-session:"+sessionId).digest("hex");
         const {data:recorded,error:recordError}=await supabaseAdmin.rpc("record_prospect_preview_event",{
-          p_event_id:eventId,p_lead_id:lead.id,p_prospect_id:prospectId,p_preview_id:token,
+          p_event_id:eventId,p_lead_id:lead.id,p_prospect_id:prospectId,p_preview_id:String(lead.id),
           p_session_hash:sessionHash,p_event_type:eventType,p_occurred_at:new Date().toISOString(),
           p_metadata:safePath?{pagePath:safePath}:{},
         });
@@ -176,9 +176,9 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
         if(uuid.test(sessionId)&&uuid.test(eventId)&&uuid.test(String(raw.prospectId||""))){
           const sessionHash=createHash("sha256").update("bennie-preview-session:"+sessionId).digest("hex");
           const {error:activityError}=await supabaseAdmin.rpc("record_prospect_preview_event",{
-            p_event_id:eventId,p_lead_id:lead.id,p_prospect_id:String(raw.prospectId),p_preview_id:token,
+            p_event_id:eventId,p_lead_id:lead.id,p_prospect_id:String(raw.prospectId),p_preview_id:String(lead.id),
             p_session_hash:sessionHash,p_event_type:"preview_view",p_occurred_at:new Date().toISOString(),
-            p_metadata:{pagePath:"/p/"+token},
+            p_metadata:{pagePath:"/p/preview"},
           });
           if(activityError)throw activityError;
         }

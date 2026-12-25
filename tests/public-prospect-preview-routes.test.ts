@@ -171,7 +171,7 @@ test("public preview CTA events are recorded with a hashed session and never tru
   assert.equal(res.statusCode,200);
   assert.equal(rpc.name,"record_prospect_preview_event");
   assert.equal(rpc.args.p_prospect_id,prospectId,"prospect identity comes from the signed preview record, not the request body");
-  assert.equal(rpc.args.p_preview_id,token);
+  assert.equal(rpc.args.p_preview_id,"lead-visitor");
   assert.equal(rpc.args.p_event_type,"pricing_clicked");
   assert.match(rpc.args.p_session_hash,/^[a-f0-9]{64}$/);
   assert.deepEqual(rpc.args.p_metadata,{pagePath:"/p/preview"});
