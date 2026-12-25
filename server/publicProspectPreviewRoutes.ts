@@ -156,7 +156,7 @@ export function registerPublicProspectPreviewRoutes({ app, rateLimit, supabaseAd
         const {data:lead,error}=await supabaseAdmin.from("leads").select("id,raw_fields,source").eq("source","sales_preview").contains("raw_fields",{previewShareToken:token}).maybeSingle();
         if(error)throw error;
         const raw=lead?.raw_fields&&typeof lead.raw_fields==="object"?lead.raw_fields:{};
-        if(!lead||raw.previewShareToken!==token||!salesPreviewActive(raw))return res.status(410).json({error:"This three-day website preview link has expired.",code:"PREVIEW_EXPIRED"});
+        if(!lead||raw.previewShareToken!==token||raw.previewShareRevokedAt||raw.customerBusinessId||!salesPreviewActive(raw))return res.status(410).json({error:"This three-day website preview link has expired.",code:"PREVIEW_EXPIRED"});
         // Staff open these links while reviewing their work. Authenticate the
         // optional bearer token server-side so that an internal inspection does
         // not count as the prospect opening the link or extend its lifetime.
