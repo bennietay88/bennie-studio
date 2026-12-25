@@ -4,6 +4,7 @@ import { PLANS } from "./plans.js";
 import { generateId } from "../lib/utils.js";
 import type { AssetReadiness, BrandPersonality, BusinessMaturity, Website, WebsiteGenerationMode, WebsitePage, WebsiteSection } from "../types.js";
 import { getVariantForMode, resolveDesignProfileForMode } from "./designProfiles.js";
+import { createSpecialistNicheExperience, type SpecialistNicheKind } from "../components/specialist/model.js";
 
 export type BlueprintPlanId = "starter" | "business" | "growth";
 export type WebsitePlanId = string;
@@ -1466,6 +1467,17 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
       const configured = buildSectionContent(section, block, blueprintPage, input);
       if (sectionType === "hero" && !blueprintPage.slug && (blueprint.niche === "real_estate" || input.nicheId === "real-estate-v1")) {
         configured.content = {...configured.content, propertyShowcase:{layout:"residence",video:"",units:[]}};
+      }
+      if (sectionType === "hero" && !blueprintPage.slug && ["clinic", "contractor", "education", "restaurant", "law"].includes(blueprint.niche)) {
+        const kind = blueprint.niche as SpecialistNicheKind;
+        const suppliedItems = (input.services || []).filter((item) => String(item || "").trim()).slice(0, 8).map((service) => {
+          const detail = (input.serviceDetails || []).find((entry) => entry.title.trim().toLowerCase() === service.trim().toLowerCase());
+          return { title: generatedServiceTitle(service), description: String(detail?.description || "").trim() };
+        });
+        configured.content = {
+          ...configured.content,
+          specialistNicheExperience: createSpecialistNicheExperience(kind, input.businessName, suppliedItems),
+        };
       }
       const sourceVariant = input.sourceDriven
         ? sectionType === "hero"

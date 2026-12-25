@@ -1,4 +1,5 @@
 import { PropertySite } from "./property/PropertySite";
+import { SpecialistNicheSite } from "./specialist/SpecialistNicheSite";
 import { choosePrimaryWebsite } from "../lib/primaryWebsite";
 /**
  * @license
@@ -3149,6 +3150,15 @@ export function WebsiteRenderer({
                     </motion.section>
                   );
                 case "hero":
+                  if (section.content.specialistNicheExperience) {
+                    const experience = section.content.specialistNicheExperience;
+                    const action = section.content.ctaText || section.content.primaryCta || experience.actionLabel || "Contact Us";
+                    return <SpecialistNicheSite key={section.id + experience.kind} value={experience}
+                      businessName={displayBusinessName} headline={section.content.headline || experience.title}
+                      description={section.content.subheadline} heroImage={section.content.imageUrl}
+                      primaryColor={theme.primaryColor} secondaryColor={theme.secondaryColor}
+                      onAction={() => handleButtonAction(action, section.content.buttonAction, {eventType:"hero_cta_clicked",sectionId:section.id,niche:experience.kind})}/>;
+                  }
                   if (["residence","collection"].includes(section.content.propertyShowcase?.layout)) {
                     const data = section.content.propertyShowcase;
                     const action = section.content.ctaText || section.content.primaryCta || "Contact Us";
