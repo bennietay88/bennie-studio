@@ -16,8 +16,9 @@ function scheduler() {
       assert.ok(task, "expected a scheduled refresh");
       task.cancelled = true;
       task.callback();
-      await Promise.resolve();
-      await Promise.resolve();
+      // Let the refresh promise and its finally handler settle. Two microtasks
+      // were insufficient when a follow-up invalidation arrived immediately.
+      await new Promise<void>(resolve => setImmediate(resolve));
     },
   };
 }
@@ -54,13 +55,12 @@ test("events received during a request schedule only one follow-up", async () =>
   controller.notify();
   assert.equal(clock.tasks.filter(task => !task.cancelled).length, 0);
   resolveRun();
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise<void>(resolve => setImmediate(resolve));
   assert.equal(clock.tasks.filter(task => !task.cancelled).length, 1);
   await clock.runNext();
   assert.equal(calls, 2);
   resolveRun();
-  await Promise.resolve();
+  await new Promise<void>(resolve => setImmediate(resolve));
   controller.dispose();
 });
 
