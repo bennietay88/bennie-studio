@@ -25,32 +25,23 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
     try {
       const profile = await getProfileForUser(req.user.id);
       if (!canManageSalesOperations(profile)) return res.status(403).json({ error: "Sales access required" });
-      const { data: prospect, error: prospectError } = await supabaseAdmin.from("prospects").select("id,name,outreach_exhausted_at").eq("id", prospectId).maybeSingle();
-      if (prospectError) throw prospectError;
-      if (!prospect) return res.status(404).json({ error: "Prospect not found" });
-      if (prospect.outreach_exhausted_at) return res.status(409).json({ error: "This prospect is archived. Reactivate before scheduling follow-ups." });
-      const now = new Date().toISOString();
-      await supabaseAdmin.from("sales_tasks").update({ status: "dismissed", updated_at: now })
-        .eq("prospect_id", prospectId).eq("task_type", "follow_up").eq("status", "open");
-      let task: any = null;
-      if (body.dueAt) {
-        const taskId = salesRecordId(`manual-follow-up:${prospectId}:${body.dueAt.slice(0, 10)}`);
-        const { data, error } = await supabaseAdmin.from("sales_tasks").upsert({
-          id: taskId, prospect_id: prospectId, title: `Follow up with ${prospect.name}`, task_type: "follow_up",
-          status: "open", priority: "medium", due_at: body.dueAt, notes: body.note || null,
-          metadata: { source: "prospect_explorer", actorId: req.user.id }, updated_at: now,
-        }, { onConflict: "id" }).select("*").single();
-        if (error) throw error;
-        task = data;
-      }
-      const { data: updatedProspect, error: updateError } = await supabaseAdmin.from("prospects")
-        .update({ next_follow_up_at: body.dueAt, updated_at: now }).eq("id", prospectId).select("*").single();
-      if (updateError) throw updateError;
-      return res.json({ prospect: updatedProspect, task });
+      const taskId = body.dueAt ? salesRecordId(`manual-follow-up:${prospectId}:${body.dueAt.slice(0, 10)}`) : null;
+      const {data,error}=await supabaseAdmin.rpc("schedule_prospect_manual_followup",{
+        p_prospect_id:prospectId,
+        p_actor_id:req.user.id,
+        p_task_id:taskId,
+        p_due_at:body.dueAt,
+        p_note:body.note||null,
+      });
+      if(error)throw error;
+      return res.json(data);
     } catch (error: any) {
       const accessError = handleProfileAccessError(res, error); if (accessError) return accessError;
-      console.error("[Prospect Follow-up] Failed:", error?.message || error);
-      return res.status(503).json({ error: "Follow-up could not be saved." });
+      const reason=String(error?.message||"");
+      if(reason.includes("PROSPECT_FOLLOWUP_BLOCKED"))return res.status(409).json({error:"This prospect is archived, converted or closed. No follow-up was changed."});
+      if(reason.includes("PGRST202")||reason.includes("function"))return res.status(503).json({error:"Follow-up database migration is not installed."});
+      console.error("[Prospect Follow-up] Failed:", reason);
+      return res.status(503).json({ error: "Follow-up could not be saved. No changes were confirmed." });
     }
   });
 
@@ -78,7 +69,7 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
       }
       // Requested-review delivery is controlled by the actual audit delivery outcome.
       // The generic task completion action must not hide an unsent report.
-      const {data:taskBefore,error:taskBeforeError}=await supabaseAdmin.from("sales_tasks").select("id,task_type,status,updated_at,lead_id,prospect_id").eq("id",taskId).maybeSingle();
+      const {data:taskBefore,error:taskBeforeError}=await supabaseAdmin.from("sales_tasks").select("id,task_type,status,updated_at,lead_id,prospect_id,metadata").eq("id",taskId).maybeSingle();
       if(taskBeforeError)throw taskBeforeError;
       if(!taskBefore)return res.status(404).json({error:"Sales task not found"});
       if(taskBefore.task_type==="review_request_delivery"&&(body.status!==undefined||body.dueAt!==undefined||body.priority!==undefined))return res.status(409).json({error:"Resolve the website review's email delivery from the request. Its status updates from the recorded delivery outcome."});
@@ -90,6 +81,7 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
       if(body.dueAt!==undefined)updates.due_at=body.dueAt;
       if(!Object.keys(updates).length)return res.status(400).json({error:"No task changes supplied"});
       updates.updated_at=new Date().toISOString();
+      updates.metadata={...(taskBefore.metadata&&typeof taskBefore.metadata==="object"?taskBefore.metadata:{}),source:taskBefore.metadata?.source||"sales_task_update",actorId:req.user.id};
       let mutation=supabaseAdmin.from("sales_tasks").update(updates).eq("id",taskId);
       if(taskBefore.updated_at)mutation=mutation.eq("updated_at",taskBefore.updated_at);
       const {data,error}=await mutation.select("*").maybeSingle();

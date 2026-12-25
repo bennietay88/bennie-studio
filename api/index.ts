@@ -43,6 +43,7 @@ import { registerSeoCustomerRoutes } from "../server/seo/customerRoutes.js";
 import { registerTeamMemberRoutes } from "../server/teamMemberRoutes.js";
 import { registerSalesInboxRoutes } from "../server/salesInboxRoutes.js";
 import { registerSalesTaskRoutes } from "../server/salesTaskRoutes.js";
+import { registerProspectActivityRoutes } from "../server/prospectActivityRoutes.js";
 import { registerPlatformSiteCmsRoutes } from "../server/platformSiteCmsRoutes.js";
 import { registerPortfolioCmsRoutes } from "../server/portfolioCms/routes.js";
 import { registerUnifiedCrmRoutes } from "../server/unifiedCrmRoutes.js";
@@ -2069,6 +2070,7 @@ async function startServer() {
   });
 
   registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getProfileForUser, validateBody, uuidSchema: UUID_SCHEMA });
+  registerProspectActivityRoutes({app,authenticate,supabaseAdmin,getProfileForUser,validateBody,uuidSchema:UUID_SCHEMA});
 
   registerProspectConversionRoutes({
     app,
