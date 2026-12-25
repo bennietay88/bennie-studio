@@ -24,6 +24,27 @@ create index if not exists prospect_preview_visitors_prospect_last_seen_idx
 create index if not exists prospect_preview_visitors_last_seen_idx
   on public.prospect_preview_visitors(last_seen_at desc);
 
+-- Retain the earliest due open task; close any pre-existing duplicates before
+-- enforcing one active preview-engagement task per prospect.
+with ranked as (
+  select id,row_number() over(
+    partition by prospect_id order by due_at asc nulls last,created_at desc,id
+  ) as position
+  from public.sales_tasks
+  where task_type='preview_engagement' and status='open' and prospect_id is not null
+)
+update public.sales_tasks task set
+  status='dismissed',
+  updated_at=now(),
+  metadata=coalesce(task.metadata,'{}'::jsonb)||jsonb_build_object(
+    'dedupedByMigration','20261226000000_prospect_preview_visitor_tracking',
+    'dedupeNote','Duplicate open preview follow-up task; original record retained as dismissed.'
+  )
+from ranked where task.id=ranked.id and ranked.position>1;
+create unique index if not exists sales_tasks_one_open_preview_engagement_per_prospect
+  on public.sales_tasks(prospect_id)
+  where task_type='preview_engagement' and status='open' and prospect_id is not null;
+
 create table if not exists public.prospect_preview_events (
   event_id uuid primary key,
   visitor_id uuid not null references public.prospect_preview_visitors(id) on delete cascade,
@@ -181,7 +202,15 @@ begin
       'preview_engagement','open','high',now_at,
       'The prospect visited their private website preview. Review the timeline and choose a personal next step. This task does not send an email.',
       jsonb_build_object('source','preview_visitor'),now_at,now_at
-    ) returning * into task;
+    )
+    on conflict (prospect_id)
+      where task_type='preview_engagement' and status='open' and prospect_id is not null
+    do update set
+      due_at=least(coalesce(public.sales_tasks.due_at,now_at),now_at),
+      priority='high',
+      metadata=coalesce(public.sales_tasks.metadata,'{}'::jsonb)||jsonb_build_object('source','preview_visitor','lastOperatorReviewAt',now_at),
+      updated_at=now_at
+    returning * into task;
   end if;
   update public.prospects set
     next_follow_up_at=case when next_follow_up_at is null or next_follow_up_at>now_at then now_at else next_follow_up_at end,
