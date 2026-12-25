@@ -124,7 +124,7 @@ export function ProspectExplorer() {
   const [outreachRequestId, setOutreachRequestId] = useState("");
   const [outreachReplyToMessageId, setOutreachReplyToMessageId] = useState<string | null>(null);
   const [outreachSending, setOutreachSending] = useState(false);
-  const [engagement, setEngagement] = useState<{ messages: any[]; tasks: any[]; events: any[] } | null>(null);
+  const [engagement, setEngagement] = useState<{ messages: any[]; tasks: any[]; events: any[]; activity: any[] } | null>(null);
   const [engagementLoading, setEngagementLoading] = useState(false);
   const [conversionProspect, setConversionProspect] = useState<any | null>(null);
   const [conversionProduct, setConversionProduct] = useState("managed-website");
@@ -453,15 +453,29 @@ export function ProspectExplorer() {
   };
 
   const updateProspect = async (id: string, patch: Record<string, any>) => {
-    const previous = prospects;
-    setProspects((current) => current.map((p) => (p.id === id ? { ...p, ...patch, _score: scoreProspect({ ...p, ...patch }) } : p)));
-    const { error } = await supabase.from("prospects").update(patch).eq("id", id);
-    if (error) {
-      setProspects(previous);
-      toast.error(error.message || "Prospect update failed");
+    const prospect = prospects.find((item) => item.id === id);
+    if (!prospect) return false;
+    try {
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw new Error("Your admin session has expired.");
+      const response=await fetch(`/api/admin/prospects/${encodeURIComponent(id)}`,{
+        method:"PATCH",
+        headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},
+        body:JSON.stringify({...patch,expectedUpdatedAt:prospect.updated_at||undefined}),
+      });
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload?.error||"Prospect update failed.");
+      const updated=payload?.prospect||payload?.data?.prospect;
+      if(!updated)throw new Error("The server did not confirm the saved prospect.");
+      setProspects((current)=>current.map((item)=>item.id===id?{...item,...updated,_score:scoreProspect({...item,...updated})}:item));
+      setSelectedProspect((current:any)=>current?.id===id?{...current,...updated}:current);
+      if(selectedProspect?.id===id)await loadEngagement(id);
+      toast.success("Prospect updated and added to the activity history.");
+      return true;
+    } catch(error:any) {
+      toast.error(error?.message||"Prospect update failed.");
       return false;
     }
-    return true;
   };
 
   const adminProspectRequest = async (url: string, body: Record<string, unknown>) => {
@@ -881,6 +895,7 @@ export function ProspectExplorer() {
         messages: payload.messages || [],
         tasks: payload.tasks || [],
         events: payload.events || [],
+        activity: payload.activity || [],
       });
     } catch (error: any) {
       setEngagement(null);
@@ -913,8 +928,9 @@ export function ProspectExplorer() {
     if (!response.ok) return toast.error(payload?.error || "Task could not be updated.");
     setEngagement((current) => current ? {
       ...current,
-      tasks: current.tasks.map((task) => task.id === taskId ? { ...task, status } : task),
+      tasks: current.tasks.map((task) => task.id === taskId ? { ...task, status, updated_at: new Date().toISOString() } : task),
     } : current);
+    if(selectedProspect?.id)await loadEngagement(selectedProspect.id);
     setProspects((current) =>
       current.map((prospect) =>
         prospect._replyTaskId === taskId
@@ -2398,6 +2414,27 @@ export function ProspectExplorer() {
                   {!(engagement?.tasks || []).some((task: any) => task.status === "open") && (
                     <p className="text-sm font-semibold text-slate-400">No open sales tasks.</p>
                   )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div><p className="text-sm font-black text-slate-900">Activity timeline</p><p className="text-xs text-slate-500">Saved CRM changes, follow-ups and pipeline events.</p></div>
+                  <Button size="sm" variant="outline" onClick={()=>selectedProspect?.id&&void loadEngagement(selectedProspect.id)} disabled={engagementLoading}><RefreshCw className={"mr-1 h-3 w-3 "+(engagementLoading?"animate-spin":"")}/>Refresh</Button>
+                </div>
+                <div className="mt-3 space-y-3">
+                  {[
+                    ...(engagement?.activity||[]).map((event:any)=>({...event,source:"activity"})),
+                    ...(engagement?.events||[]).map((event:any)=>({...event,source:"stage"})),
+                  ].sort((a:any,b:any)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()).slice(0,40).map((event:any)=>(
+                    <div key={event.source+event.id} className="border-l-2 border-indigo-200 pl-3">
+                      <p className="text-sm font-bold text-slate-800">{toTitle(event.event_type||"activity recorded")}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">{format(new Date(event.created_at),"MMM dd, yyyy · h:mm a")}{event.entity_type==="sales_task"&&event.details?.title?" · "+event.details.title:""}</p>
+                      {event.details?.after&&<p className="mt-1 text-xs text-slate-600">{Object.entries(event.details.after).map(([key,value]:any)=>key==="status"||key==="outreach_status"||key==="opportunity_level"?key.replace(/_/g," ")+": "+String(value):"").filter(Boolean).join(" · ")}</p>}
+                      {event.metadata?.from_stage!==undefined&&<p className="mt-1 text-xs text-slate-600">{String(event.metadata.from_stage||"New")} → {String(event.metadata.to_stage||"Updated")}</p>}
+                    </div>
+                  ))}
+                  {!engagementLoading&&!(engagement?.activity?.length||engagement?.events?.length)&&<p className="text-sm text-slate-400">No activity changes recorded yet.</p>}
                 </div>
               </div>
 

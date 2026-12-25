@@ -30,8 +30,9 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
       if (!prospect) return res.status(404).json({ error: "Prospect not found" });
       if (prospect.outreach_exhausted_at) return res.status(409).json({ error: "This prospect is archived. Reactivate before scheduling follow-ups." });
       const now = new Date().toISOString();
-      await supabaseAdmin.from("sales_tasks").update({ status: "dismissed", updated_at: now })
-        .eq("prospect_id", prospectId).eq("task_type", "follow_up").eq("status", "open");
+      const {error:dismissError}=await supabaseAdmin.from("sales_tasks").update({status:"dismissed",updated_at:now,metadata:{source:"prospect_explorer",actorId:req.user.id}})
+        .eq("prospect_id",prospectId).eq("task_type","follow_up").eq("status","open");
+      if(dismissError)throw dismissError;
       let task: any = null;
       if (body.dueAt) {
         const taskId = salesRecordId(`manual-follow-up:${prospectId}:${body.dueAt.slice(0, 10)}`);
@@ -90,6 +91,7 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
       if(body.dueAt!==undefined)updates.due_at=body.dueAt;
       if(!Object.keys(updates).length)return res.status(400).json({error:"No task changes supplied"});
       updates.updated_at=new Date().toISOString();
+      updates.metadata={source:"sales_task_update",actorId:req.user.id};
       let mutation=supabaseAdmin.from("sales_tasks").update(updates).eq("id",taskId);
       if(taskBefore.updated_at)mutation=mutation.eq("updated_at",taskBefore.updated_at);
       const {data,error}=await mutation.select("*").maybeSingle();

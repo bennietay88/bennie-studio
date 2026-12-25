@@ -77,23 +77,26 @@ export function registerSalesInboxRoutes({ app, authenticate, supabaseAdmin, get
       if (!canManageSalesOperations(profile)) {
         return res.status(403).json({ error: "Sales access required" });
       }
-      const [prospectResult, messagesResult, tasksResult, eventsResult] = await Promise.all([
+      const [prospectResult, messagesResult, tasksResult, eventsResult, activityResult] = await Promise.all([
         supabaseAdmin.from("prospects").select("*").eq("id", prospectId).maybeSingle(),
         supabaseAdmin.from("sales_messages").select("id,prospect_id,direction,channel,recipient,subject,body_text,status,sent_at,created_at,classification,reply_to_message_id,provider_message_id,provider_payload").eq("prospect_id", prospectId).order("created_at", { ascending: true }).limit(100),
         supabaseAdmin.from("sales_tasks").select("id,prospect_id,title,task_type,status,priority,due_at,notes,metadata,created_at,updated_at").eq("prospect_id", prospectId).order("created_at", { ascending: false }).limit(50),
-        supabaseAdmin.from("deal_stage_events").select("id,from_stage,to_stage,event_type,metadata,created_at").eq("prospect_id", prospectId).order("created_at", { ascending: false }).limit(30),
+        supabaseAdmin.from("deal_stage_events").select("id,from_stage,to_stage,event_type,metadata,created_at").eq("prospect_id", prospectId).order("created_at", { ascending: false }).limit(50),
+        supabaseAdmin.from("prospect_activity_events").select("id,actor_id,event_type,entity_type,entity_id,details,created_at").eq("prospect_id", prospectId).order("created_at", { ascending: false }).limit(100),
       ]);
       if (prospectResult.error) throw prospectResult.error;
       if (!prospectResult.data) return res.status(404).json({ error: "Prospect not found" });
       if (messagesResult.error) throw messagesResult.error;
       if (tasksResult.error) throw tasksResult.error;
-      if (eventsResult.error) console.warn("Prospect stage events unavailable:", eventsResult.error.message);
+      if (eventsResult.error) throw eventsResult.error;
+      if (activityResult.error) throw activityResult.error;
       res.setHeader("Cache-Control", "no-store");
       return res.json({
         prospect: prospectResult.data,
         messages: messagesResult.data || [],
         tasks: tasksResult.data || [],
         events: eventsResult.data || [],
+        activity: activityResult.data || [],
       });
     } catch (error: any) {
       const accessError = handleProfileAccessError(res, error); if (accessError) return accessError;

@@ -58,3 +58,19 @@ test("sales task routes map disabled profile lookup to 403 before CRM reads", as
   assert.deepEqual(response.body, { error: "Account access is disabled" });
   assert.equal(databaseReads, 0);
 });
+
+test("manual follow-up scheduling checks errors while dismissing prior tasks", async()=>{
+  const calls:string[]=[];
+  const result:any={statusCode:200,json(body:any){this.body=body;return this;},status(code:number){this.statusCode=code;return this;}};
+  const chain:any={select(){return chain;},eq(){return chain;},maybeSingle:async()=>({data:{id:"20000000-0000-4000-8000-000000000001",name:"Prospect",outreach_exhausted_at:null},error:null}),update(){return chain;},upsert(){return chain;},single:async()=>({data:{id:"task"},error:null})};
+  const db={from(table:string){calls.push(table);return {...chain,update(){return {eq(){return {eq:async()=>({error:{message:"dismissal failed"}})}}}}};}};
+  let route:any;
+  registerSalesTaskRoutes({
+    app:{post(_p:string,...handlers:any[]){route=handlers.at(-1);},patch(){} } as any,
+    authenticate:()=>undefined,supabaseAdmin:db,getProfileForUser:async()=>({role:"super_admin"}),
+    validateBody:()=>({dueAt:"2026-12-26T00:00:00.000Z",note:"Call"}),uuidSchema:z.string().uuid(),
+  });
+  await route({params:{prospectId:"20000000-0000-4000-8000-000000000001"},user:{id:"actor"}},result);
+  assert.equal(result.statusCode,503);
+  assert.equal(calls.includes("sales_tasks"),true);
+});

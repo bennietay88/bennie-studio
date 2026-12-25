@@ -262,14 +262,13 @@ export function registerProspectConversionRoutes({
         .single();
       if (updateError) throw updateError;
 
-      await supabaseAdmin
-        .from("sales_tasks")
-        .update({ status: "completed", updated_at: now })
-        .eq("prospect_id", prospectId)
-        .eq("status", "open");
+      const {error:tasksError}=await supabaseAdmin.from("sales_tasks")
+        .update({status:"completed",updated_at:now,metadata:{source:"prospect_conversion",actorId:req.user.id}})
+        .eq("prospect_id",prospectId).eq("status","open");
+      if(tasksError)throw tasksError;
 
       if (!prospect.converted_business_id) {
-        await supabaseAdmin.from("deal_stage_events").insert({
+        const {error:stageEventError}=await supabaseAdmin.from("deal_stage_events").insert({
           prospect_id: prospectId,
           from_stage: prospect.outreach_status || prospect.status || null,
           to_stage: "won",
@@ -289,6 +288,7 @@ export function registerProspectConversionRoutes({
             actorId: req.user.id,
           },
         });
+        if(stageEventError)throw stageEventError;
       }
 
       return res.json({
