@@ -392,9 +392,11 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       }
       // Independent of delivery/payment execution; no discovery spend or emails.
       let growth:unknown={status:"unavailable"};
+      let dailyGrowthSnapshot:Awaited<ReturnType<typeof studioGrowthSnapshot>>|undefined;
       try {
         const scoring=await refreshStudioProspectScores(supabaseAdmin);
         const snapshot=await studioGrowthSnapshot(supabaseAdmin);
+        if(!snapshot.partial)dailyGrowthSnapshot=snapshot;
         growth={status:scoring.failed||snapshot.partial?"partial":"completed",scoring,generatedAt:snapshot.generatedAt};
         structuredLog("info","studio_growth_daily",{scoring,counts:snapshot.counts,generatedAt:snapshot.generatedAt,partial:snapshot.partial});
       } catch {
@@ -405,7 +407,8 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       if(process.env.VERCEL_ENV==="production"){
         try{
           const recovery=await recoverStudioEnquiries(supabaseAdmin);
-          const snapshot=await studioMonetisationSnapshot(supabaseAdmin);
+          const monetisationAt=dailyGrowthSnapshot?new Date(dailyGrowthSnapshot.generatedAt):new Date();
+          const snapshot=await studioMonetisationSnapshot(supabaseAdmin,monetisationAt,dailyGrowthSnapshot);
           const history=await recordStudioMonetisationDay(supabaseAdmin,snapshot);
           monetisation={status:recovery.failed||snapshot.partial?"partial":"completed",recovery,history};
           structuredLog("info","studio_monetisation_daily",{recovery,history,partial:snapshot.partial});
