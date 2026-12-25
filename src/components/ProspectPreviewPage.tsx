@@ -39,6 +39,17 @@ type ProspectPreviewPayload = {
   };
 };
 
+const getPreviewSessionId=(previewId:string)=>{
+  const key="bennie-preview-session:"+previewId;
+  try{
+    const existing=sessionStorage.getItem(key);
+    if(existing&&/^[0-9a-f-]{36}$/i.test(existing))return existing;
+    const next=crypto.randomUUID();
+    sessionStorage.setItem(key,next);
+    return next;
+  }catch{return crypto.randomUUID();}
+};
+
 const safeExternalUrl = (value?: string) => {
   if (!value) return "";
   try {
@@ -86,7 +97,7 @@ export default function ProspectPreviewPage() {
       sent=true;
       let accessToken="";
       try{const {data:{session}}=await supabase.auth.getSession();accessToken=session?.access_token||"";}catch{/* Tracking failure must not block a preview. */}
-      fetch(`/api/public/prospect-preview/${encodeURIComponent(token)}/viewed`,{method:"POST",headers:accessToken?{Authorization:`Bearer ${accessToken}`}:{},cache:"no-store"})
+      fetch(`/api/public/prospect-preview/${encodeURIComponent(token)}/viewed`,{method:"POST",headers:{"Content-Type":"application/json",...(accessToken?{Authorization:`Bearer ${accessToken}`}:{})},body:JSON.stringify({sessionId:getPreviewSessionId(previewId),eventId:crypto.randomUUID()}),cache:"no-store"})
         .then(async response=>{const data=await response.json().catch(()=>null);if(response.status===410&&data?.code==="PREVIEW_EXPIRED"){setPayload(null);setExpired(true);setError(data.error||"This three-day preview link has expired.");return;}if(response.ok&&data?.expiresAt)setPayload(current=>current?({...current,preview:{...current.preview,expiresAt:data.expiresAt}}):current);})
         .catch(()=>{/* A brief tracking outage must not block the preview itself. */});
     };
@@ -150,6 +161,16 @@ export default function ProspectPreviewPage() {
     ? `/pricing?product=${encodeURIComponent(product!.slug)}#plan-${product!.slug}`
     : `/book-demo?preview_id=${encodeURIComponent(preview.previewId)}`;
   const ctaLabel = selfServe ? "See plan and price" : "Discuss this preview";
+  const trackPreviewEvent=(eventType:"pricing_clicked"|"demo_clicked"|"website_opened"|"original_site_clicked")=>{
+    const token=previewId;
+    if(!/^s_[A-Za-z0-9_-]{20}$/.test(token))return;
+    void fetch(`/api/public/prospect-preview/${encodeURIComponent(token)}/events`,{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({sessionId:getPreviewSessionId(token),eventId:crypto.randomUUID(),eventType,metadata:{pagePath:window.location.pathname}}),
+      cache:"no-store",keepalive:true
+    }).catch(()=>{/* Visitor tracking must never interrupt the preview journey. */});
+  };
+
   const frameWidth = device === "mobile" ? "max-w-[430px]" : device === "tablet" ? "max-w-[820px]" : "max-w-[1600px]";
   const originalUrl = safeExternalUrl(preview.sourceUrl);
   const cleanPreviewUrl = safeExternalUrl(preview.websiteOnlyUrl);
@@ -208,6 +229,7 @@ export default function ProspectPreviewPage() {
                 href={originalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={()=>trackPreviewEvent("original_site_clicked")}
                 className="hidden min-h-10 items-center border border-[#dfe2ea] bg-white px-4 text-xs font-bold text-[#374151] transition hover:border-[#b8bdc8] md:inline-flex"
               >
                 Original site <ExternalLink className="ml-2 h-3.5 w-3.5" />
@@ -217,6 +239,7 @@ export default function ProspectPreviewPage() {
             <Link
               to={ctaHref}
               className="inline-flex min-h-11 items-center rounded-lg bg-[#1741ed] px-4 text-xs font-bold text-white transition hover:bg-[#1035c2] sm:px-5"
+              onClick={()=>trackPreviewEvent(selfServe?"pricing_clicked":"demo_clicked")}
             >
               {ctaLabel}<ArrowRight className="ml-2 h-4 w-4" />
             </Link>
@@ -248,6 +271,7 @@ export default function ProspectPreviewPage() {
                 href={cleanPreviewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={()=>trackPreviewEvent("website_opened")}
                 className="inline-flex items-center text-xs font-bold text-[#374151] hover:text-[#5746e8]"
               >
                 Open website only <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
