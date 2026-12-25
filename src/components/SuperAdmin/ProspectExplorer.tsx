@@ -913,6 +913,34 @@ export function ProspectExplorer() {
     void loadEngagement(selectedProspect.id);
   }, [selectedProspect?.id]);
 
+  // Keep the open prospect conversation current. Realtime is the fast path;
+  // refocus and a low-frequency refresh provide a fallback if a table is not
+  // enabled in the project's Supabase Realtime publication.
+  useEffect(() => {
+    const prospectId=selectedProspect?.id;
+    if(!prospectId)return;
+    let active=true;
+    const refresh=()=>{
+      if(active&&document.visibilityState==="visible")void loadEngagement(prospectId);
+    };
+    const channel=supabase.channel("prospect-engagement-"+prospectId)
+      .on("postgres_changes",{event:"*",schema:"public",table:"sales_tasks",filter:"prospect_id=eq."+prospectId},refresh)
+      .on("postgres_changes",{event:"*",schema:"public",table:"sales_messages",filter:"prospect_id=eq."+prospectId},refresh)
+      .on("postgres_changes",{event:"*",schema:"public",table:"deal_stage_events",filter:"prospect_id=eq."+prospectId},refresh)
+      .on("postgres_changes",{event:"*",schema:"public",table:"prospect_activity_events",filter:"prospect_id=eq."+prospectId},refresh)
+      .subscribe();
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    const fallback=window.setInterval(refresh,60000);
+    return()=>{
+      active=false;
+      window.clearInterval(fallback);
+      window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",refresh);
+      void supabase.removeChannel(channel);
+    };
+  },[selectedProspect?.id]);
+
   const updateSalesTask = async (taskId: string, status: "completed" | "dismissed") => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) return toast.error("Your admin session has expired.");
