@@ -161,11 +161,13 @@ export default function ProspectPreviewPage() {
     ? `/pricing?product=${encodeURIComponent(product!.slug)}#plan-${product!.slug}`
     : `/book-demo?preview_id=${encodeURIComponent(preview.previewId)}`;
   const ctaLabel = selfServe ? "See plan and price" : "Discuss this preview";
-  const trackPreviewEvent=(eventType:"pricing_clicked"|"demo_clicked"|"website_opened"|"original_site_clicked")=>{
+  const trackPreviewEvent=async(eventType:"pricing_clicked"|"demo_clicked"|"website_opened"|"original_site_clicked")=>{
     const token=previewId;
     if(!/^s_[A-Za-z0-9_-]{20}$/.test(token))return;
-    void fetch(`/api/public/prospect-preview/${encodeURIComponent(token)}/events`,{
-      method:"POST",headers:{"Content-Type":"application/json"},
+    let accessToken="";
+    try{const {data:{session}}=await supabase.auth.getSession();accessToken=session?.access_token||"";}catch{/* Tracking must remain optional. */}
+    void fetch("/api/public/prospect-preview/"+encodeURIComponent(token)+"/events",{
+      method:"POST",headers:{"Content-Type":"application/json",...(accessToken?{Authorization:"Bearer "+accessToken}:{})},
       body:JSON.stringify({sessionId:getPreviewSessionId(token),eventId:crypto.randomUUID(),eventType,metadata:{pagePath:window.location.pathname}}),
       cache:"no-store",keepalive:true
     }).catch(()=>{/* Visitor tracking must never interrupt the preview journey. */});

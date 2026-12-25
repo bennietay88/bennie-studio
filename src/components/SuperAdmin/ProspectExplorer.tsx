@@ -18,6 +18,7 @@ import {
   Upload,
   Download,
   ExternalLink,
+  Eye,
   CalendarDays,
   Copy,
   RefreshCw,
@@ -1393,7 +1394,13 @@ export function ProspectExplorer() {
         </div>
       </div>
 
-      {previewVisitorsOpen&&<PreviewVisitorsPanel onOpenProspect={(row:any)=>{setPreviewVisitorsOpen(false);setSelectedProspect({...row,id:row.prospect_id,_score:scoreProspect(row)});}}/>}
+      {previewVisitorsOpen&&<PreviewVisitorsPanel onOpenProspect={async(row:any)=>{
+        setPreviewVisitorsOpen(false);
+        const {data,error}=await supabase.from("prospects").select("*").eq("id",row.prospect_id).maybeSingle();
+        if(error||!data){toast.error(error?.message||"Prospect could not be loaded.");return;}
+        setSelectedProspect({...data,_score:scoreProspect(data)});
+        await loadEngagement(data.id);
+      }}/>}
 
       <Card className="overflow-hidden rounded-[2rem] border-slate-100 shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 bg-white px-5 py-5 text-slate-950 sm:flex-row sm:items-center sm:justify-between sm:px-6">
