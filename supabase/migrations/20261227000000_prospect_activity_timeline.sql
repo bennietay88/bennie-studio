@@ -163,7 +163,7 @@ begin
 
   if p_due_at is not null then
     task_metadata=jsonb_build_object('source','prospect_explorer','actorId',p_actor_id);
-    insert into public.sales_tasks(
+    insert into public.sales_tasks as current_task(
       id,prospect_id,title,task_type,status,priority,due_at,notes,metadata,created_at,updated_at
     ) values (
       p_task_id,p_prospect_id,'Follow up with '||prospect_before.name,'follow_up',
@@ -174,7 +174,7 @@ begin
       priority='medium',
       due_at=excluded.due_at,
       notes=excluded.notes,
-      metadata=coalesce(public.sales_tasks.metadata,'{}'::jsonb)||excluded.metadata,
+      metadata=coalesce(current_task.metadata,'{}'::jsonb)||excluded.metadata,
       updated_at=now_at
     returning * into task_row;
   end if;
