@@ -30,9 +30,15 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
       if (!prospect) return res.status(404).json({ error: "Prospect not found" });
       if (prospect.outreach_exhausted_at) return res.status(409).json({ error: "This prospect is archived. Reactivate before scheduling follow-ups." });
       const now = new Date().toISOString();
-      const {error:dismissError}=await supabaseAdmin.from("sales_tasks").update({status:"dismissed",updated_at:now,metadata:{source:"prospect_explorer",actorId:req.user.id}})
+      const {data:openTasks,error:openTasksError}=await supabaseAdmin.from("sales_tasks").select("id,metadata")
         .eq("prospect_id",prospectId).eq("task_type","follow_up").eq("status","open");
-      if(dismissError)throw dismissError;
+      if(openTasksError)throw openTasksError;
+      for(const openTask of openTasks||[]){
+        const metadata={...(openTask.metadata&&typeof openTask.metadata==="object"?openTask.metadata:{}),source:"prospect_explorer",actorId:req.user.id};
+        const {error:dismissError}=await supabaseAdmin.from("sales_tasks").update({status:"dismissed",updated_at:now,metadata})
+          .eq("id",openTask.id).eq("status","open");
+        if(dismissError)throw dismissError;
+      }
       let task: any = null;
       if (body.dueAt) {
         const taskId = salesRecordId(`manual-follow-up:${prospectId}:${body.dueAt.slice(0, 10)}`);
@@ -79,7 +85,7 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
       }
       // Requested-review delivery is controlled by the actual audit delivery outcome.
       // The generic task completion action must not hide an unsent report.
-      const {data:taskBefore,error:taskBeforeError}=await supabaseAdmin.from("sales_tasks").select("id,task_type,status,updated_at,lead_id,prospect_id").eq("id",taskId).maybeSingle();
+      const {data:taskBefore,error:taskBeforeError}=await supabaseAdmin.from("sales_tasks").select("id,task_type,status,updated_at,lead_id,prospect_id,metadata").eq("id",taskId).maybeSingle();
       if(taskBeforeError)throw taskBeforeError;
       if(!taskBefore)return res.status(404).json({error:"Sales task not found"});
       if(taskBefore.task_type==="review_request_delivery"&&(body.status!==undefined||body.dueAt!==undefined||body.priority!==undefined))return res.status(409).json({error:"Resolve the website review's email delivery from the request. Its status updates from the recorded delivery outcome."});
@@ -91,7 +97,7 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
       if(body.dueAt!==undefined)updates.due_at=body.dueAt;
       if(!Object.keys(updates).length)return res.status(400).json({error:"No task changes supplied"});
       updates.updated_at=new Date().toISOString();
-      updates.metadata={source:"sales_task_update",actorId:req.user.id};
+      updates.metadata={...(taskBefore.metadata&&typeof taskBefore.metadata==="object"?taskBefore.metadata:{}),source:taskBefore.metadata?.source||"sales_task_update",actorId:req.user.id};
       let mutation=supabaseAdmin.from("sales_tasks").update(updates).eq("id",taskId);
       if(taskBefore.updated_at)mutation=mutation.eq("updated_at",taskBefore.updated_at);
       const {data,error}=await mutation.select("*").maybeSingle();

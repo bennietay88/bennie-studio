@@ -39,7 +39,7 @@ begin
     raise exception 'INVALID_OPPORTUNITY_LEVEL';
   end if;
   perform 1 from public.profiles where id=p_actor_id and status='active'
-    and role in ('super_admin','platform_staff');
+    and (role='super_admin' or (role='platform_staff' and array_position(coalesce(staff_permissions,'{}'::text[]),'sales') is not null));
   if not found then raise exception 'SALES_ACCESS_REQUIRED'; end if;
 
   select * into strict before_row from public.prospects where id=p_prospect_id for update;
@@ -86,15 +86,19 @@ declare
   after_values jsonb;
 begin
   if new.prospect_id is null then return new; end if;
+  actor_text:=coalesce(new.metadata->>'actorId',auth.uid()::text);
+  after_values:=jsonb_build_object('status',new.status,'due_at',new.due_at,'priority',new.priority,'notes',new.notes);
+  if tg_op='INSERT' then
+    insert into public.prospect_activity_events(prospect_id,actor_id,event_type,entity_type,entity_id,details)
+    values(new.prospect_id,nullif(actor_text,'')::uuid,'sales_task_created','sales_task',new.id,
+      jsonb_build_object('taskType',new.task_type,'title',new.title,'after',after_values));
+    return new;
+  end if;
   if old.status is not distinct from new.status
     and old.due_at is not distinct from new.due_at
     and old.priority is not distinct from new.priority
     and old.notes is not distinct from new.notes then return new; end if;
-
-  actor_text:=coalesce(new.metadata->>'actorId',auth.uid()::text);
   before_values:=jsonb_build_object('status',old.status,'due_at',old.due_at,'priority',old.priority,'notes',old.notes);
-  after_values:=jsonb_build_object('status',new.status,'due_at',new.due_at,'priority',new.priority,'notes',new.notes);
-
   insert into public.prospect_activity_events(prospect_id,actor_id,event_type,entity_type,entity_id,details)
   values(new.prospect_id,nullif(actor_text,'')::uuid,'sales_task_updated','sales_task',new.id,
     jsonb_build_object('taskType',new.task_type,'title',new.title,'before',before_values,'after',after_values));
@@ -102,26 +106,24 @@ begin
 end $$;
 drop trigger if exists audit_prospect_sales_task_change on public.sales_tasks;
 create trigger audit_prospect_sales_task_change
-after update on public.sales_tasks
+after insert or update on public.sales_tasks
 for each row execute function public.audit_prospect_sales_task_change();
 
 create or replace function public.audit_prospect_followup_change()
 returns trigger language plpgsql security definer set search_path='' as $$
 declare actor_text text;
 begin
-  if old.next_follow_up_at is not distinct from new.next_follow_up_at
-    and old.outreach_status is not distinct from new.outreach_status
-    and old.opportunity_level is not distinct from new.opportunity_level then return new; end if;
+  if old.next_follow_up_at is not distinct from new.next_follow_up_at then return new; end if;
   actor_text:=auth.uid()::text;
   insert into public.prospect_activity_events(prospect_id,actor_id,event_type,entity_type,details)
-  values(new.id,nullif(actor_text,'')::uuid,'prospect_followup_or_stage_updated','prospect',
+  values(new.id,nullif(actor_text,'')::uuid,'prospect_followup_updated','prospect',
     jsonb_build_object(
-      'before',jsonb_build_object('next_follow_up_at',old.next_follow_up_at,'outreach_status',old.outreach_status,'opportunity_level',old.opportunity_level),
-      'after',jsonb_build_object('next_follow_up_at',new.next_follow_up_at,'outreach_status',new.outreach_status,'opportunity_level',new.opportunity_level)
+      'before',jsonb_build_object('next_follow_up_at',old.next_follow_up_at),
+      'after',jsonb_build_object('next_follow_up_at',new.next_follow_up_at)
     ));
   return new;
 end $$;
 drop trigger if exists audit_prospect_followup_change on public.prospects;
 create trigger audit_prospect_followup_change
-after update of next_follow_up_at,outreach_status,opportunity_level on public.prospects
+after update of next_follow_up_at on public.prospects
 for each row execute function public.audit_prospect_followup_change();
