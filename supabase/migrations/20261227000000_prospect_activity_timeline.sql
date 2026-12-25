@@ -39,7 +39,7 @@ begin
     raise exception 'INVALID_OPPORTUNITY_LEVEL';
   end if;
   perform 1 from public.profiles where id=p_actor_id and status='active'
-    and (role='super_admin' or (role='platform_staff' and array_position(coalesce(staff_permissions,'{}'::text[]),'sales') is not null));
+    and (role='super_admin' or (role='platform_staff' and coalesce(to_jsonb(staff_permissions),'[]'::jsonb) @> '["sales"]'::jsonb));
   if not found then raise exception 'SALES_ACCESS_REQUIRED'; end if;
 
   select * into strict before_row from public.prospects where id=p_prospect_id for update;
@@ -127,3 +127,65 @@ drop trigger if exists audit_prospect_followup_change on public.prospects;
 create trigger audit_prospect_followup_change
 after update of next_follow_up_at on public.prospects
 for each row execute function public.audit_prospect_followup_change();
+
+create or replace function public.schedule_prospect_manual_followup(
+  p_prospect_id uuid,
+  p_actor_id uuid,
+  p_task_id uuid,
+  p_due_at timestamptz,
+  p_note text default null
+) returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  prospect_before public.prospects%rowtype;
+  prospect_after public.prospects%rowtype;
+  task_row public.sales_tasks%rowtype;
+  task_metadata jsonb;
+  now_at timestamptz := now();
+begin
+  perform 1 from public.profiles where id=p_actor_id and status='active'
+    and (role='super_admin' or (role='platform_staff' and coalesce(to_jsonb(staff_permissions),'[]'::jsonb) @> '["sales"]'::jsonb));
+  if not found then raise exception 'SALES_ACCESS_REQUIRED'; end if;
+  if p_note is not null and length(p_note)>1000 then raise exception 'INVALID_FOLLOWUP_NOTE'; end if;
+  if p_due_at is not null and p_task_id is null then raise exception 'INVALID_FOLLOWUP_TASK_ID'; end if;
+
+  select * into strict prospect_before from public.prospects where id=p_prospect_id for update;
+  if prospect_before.outreach_exhausted_at is not null
+    or prospect_before.converted_business_id is not null
+    or prospect_before.outreach_status in ('won','lost') then
+    raise exception 'PROSPECT_FOLLOWUP_BLOCKED';
+  end if;
+
+  update public.sales_tasks set
+    status='dismissed',
+    updated_at=now_at,
+    metadata=coalesce(metadata,'{}'::jsonb)||jsonb_build_object('source','prospect_explorer','actorId',p_actor_id)
+  where prospect_id=p_prospect_id and task_type='follow_up' and status='open';
+
+  if p_due_at is not null then
+    task_metadata=jsonb_build_object('source','prospect_explorer','actorId',p_actor_id);
+    insert into public.sales_tasks(
+      id,prospect_id,title,task_type,status,priority,due_at,notes,metadata,created_at,updated_at
+    ) values (
+      p_task_id,p_prospect_id,'Follow up with '||prospect_before.name,'follow_up',
+      'open','medium',p_due_at,nullif(p_note,''),task_metadata,now_at,now_at
+    )
+    on conflict(id) do update set
+      status='open',
+      priority='medium',
+      due_at=excluded.due_at,
+      notes=excluded.notes,
+      metadata=coalesce(public.sales_tasks.metadata,'{}'::jsonb)||excluded.metadata,
+      updated_at=now_at
+    returning * into task_row;
+  end if;
+
+  update public.prospects set next_follow_up_at=p_due_at,updated_at=now_at
+    where id=p_prospect_id returning * into prospect_after;
+
+  return jsonb_build_object(
+    'prospect',to_jsonb(prospect_after),
+    'task',case when p_due_at is null then null else to_jsonb(task_row) end
+  );
+end $$;
+revoke all on function public.schedule_prospect_manual_followup(uuid,uuid,uuid,timestamptz,text) from public,anon,authenticated;
+grant execute on function public.schedule_prospect_manual_followup(uuid,uuid,uuid,timestamptz,text) to service_role;

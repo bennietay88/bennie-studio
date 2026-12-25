@@ -74,3 +74,23 @@ test("manual follow-up scheduling checks errors while dismissing prior tasks", a
   assert.equal(result.statusCode,503);
   assert.equal(calls.includes("sales_tasks"),true);
 });
+
+test("manual follow-up scheduling uses one atomic database operation",async()=>{
+  let handler:any,rpcCall:any;
+  registerSalesTaskRoutes({
+    app:{post(_path:string,...handlers:any[]){handler=handlers.at(-1);},patch(){} } as any,
+    authenticate:()=>undefined,
+    supabaseAdmin:{async rpc(name:string,args:any){rpcCall={name,args};return {data:{prospect:{id:args.p_prospect_id},task:{id:args.p_task_id}},error:null};}},
+    getProfileForUser:async()=>({role:"super_admin",status:"active"}),
+    validateBody:(schema:any,req:any,res:any)=>schema.parse({dueAt:"2026-12-26T09:00:00.000Z",note:"Call back"}),
+    uuidSchema:z.string().uuid(),
+  });
+  const response:any={statusCode:200,status(code:number){this.statusCode=code;return this;},json(body:any){this.body=body;return this;}};
+  await handler({params:{prospectId:"20000000-0000-4000-8000-000000000001"},user:{id:"20000000-0000-4000-8000-000000000002"}},response);
+  assert.equal(response.statusCode,200);
+  assert.equal(rpcCall.name,"schedule_prospect_manual_followup");
+  assert.equal(rpcCall.args.p_actor_id,"20000000-0000-4000-8000-000000000002");
+  assert.equal(rpcCall.args.p_due_at,"2026-12-26T09:00:00.000Z");
+  assert.equal(rpcCall.args.p_note,"Call back");
+});
+
