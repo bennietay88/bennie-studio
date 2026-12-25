@@ -133,3 +133,60 @@ test("non-staff prospect opens are recorded and receive the bounded viewed expir
  const res=response();await viewed({params:{previewId:token},headers:{authorization:"Bearer valid-customer-token"}},res);
  assert.equal(res.statusCode,200);assert.equal((res as any).body.staffInspection,undefined);assert.ok(update.raw_fields.previewShareViewedAt);assert.ok(Date.parse(update.raw_fields.previewShareExpiresAt)>Date.now());
 });
+
+test("public preview CTA events are recorded with a hashed session and never trust client identity", async()=>{
+  const token="s_"+ "z".repeat(20);
+  const prospectId="00000000-0000-4000-8000-000000000001";
+  let handler:any, rpc:any;
+  const lead={id:"lead-visitor",business_id:"business-1",source:"sales_preview",raw_fields:{
+    previewShareToken:token,prospectId,previewShareIssuedAt:new Date().toISOString(),
+    previewShareExpiresAt:new Date(Date.now()+3*86400000).toISOString(),
+  }};
+  const db:any={
+    from(table:string){
+      const query:any={select(){return query;},eq(){return query;},contains(){return query;},
+        maybeSingle:async()=>({data:table==="leads"?lead:null,error:null})};
+      return query;
+    },
+    async rpc(name:string,args:any){rpc={name,args};return {data:{success:true,duplicate:false},error:null};},
+  };
+  registerPublicProspectPreviewRoutes({
+    app:{get(){},post(path:string,_limit:any,callback:any){if(path.endsWith("/events"))handler=callback;}},
+    rateLimit:()=>()=>undefined,
+    supabaseAdmin:db,
+    publicAppUrl:()=>"https://app.example",
+  });
+  const res=response();
+  await handler({
+    params:{previewId:token},
+    body:{
+      sessionId:"00000000-0000-4000-8000-000000000002",
+      eventId:"00000000-0000-4000-8000-000000000003",
+      eventType:"pricing_clicked",
+      metadata:{pagePath:"/p/preview"},
+      prospectId:"00000000-0000-4000-8000-000000000099",
+    },
+    headers:{},
+  },res);
+  assert.equal(res.statusCode,200);
+  assert.equal(rpc.name,"record_prospect_preview_event");
+  assert.equal(rpc.args.p_prospect_id,prospectId,"prospect identity comes from the signed preview record, not the request body");
+  assert.equal(rpc.args.p_preview_id,token);
+  assert.equal(rpc.args.p_event_type,"pricing_clicked");
+  assert.match(rpc.args.p_session_hash,/^[a-f0-9]{64}$/);
+  assert.deepEqual(rpc.args.p_metadata,{pagePath:"/p/preview"});
+});
+
+test("invalid preview CTA event IDs are rejected before database access",async()=>{
+  let handler:any,calls=0;
+  registerPublicProspectPreviewRoutes({
+    app:{get(){},post(path:string,_limit:any,callback:any){if(path.endsWith("/events"))handler=callback;}},
+    rateLimit:()=>()=>undefined,
+    supabaseAdmin:{from(){calls++;throw new Error("database must not be touched");}},
+    publicAppUrl:()=>"https://app.example",
+  });
+  const res=response();
+  await handler({params:{previewId:"s_"+"x".repeat(20)},body:{sessionId:"bad",eventId:"bad",eventType:"unknown"},headers:{}},res);
+  assert.equal(res.statusCode,400);
+  assert.equal(calls,0);
+});
