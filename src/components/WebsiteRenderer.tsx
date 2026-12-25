@@ -3150,7 +3150,7 @@ export function WebsiteRenderer({
                     </motion.section>
                   );
                 case "hero":
-                  if (section.content.specialistNicheExperience) {
+                  if (section.content.specialistNicheExperience && !(theme.designPackVersion === "1.1.0" && theme.designPackId && PACK_HERO_COMPOSITIONS[theme.designPackId] && (!activePage?.slug || activePage.slug === "home"))) {
                     const experience = section.content.specialistNicheExperience;
                     const action = section.content.ctaText || section.content.primaryCta || experience.actionLabel || "Contact Us";
                     return <SpecialistNicheSite key={section.id + experience.kind} value={experience}
