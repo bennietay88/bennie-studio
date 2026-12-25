@@ -1,4 +1,5 @@
 import { PropertyLibrary } from "../property/PropertyLibrary";
+import { PreviewVisitorsPanel } from "./PreviewVisitorsPanel";
 import {SALES_REPLY_DRAFTS} from "../../lib/salesReplyDrafts";
 import { formatOutreachRemark } from "../../lib/bulkOutreachResults";
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
@@ -17,6 +18,7 @@ import {
   Upload,
   Download,
   ExternalLink,
+  Eye,
   CalendarDays,
   Copy,
   RefreshCw,
@@ -94,6 +96,7 @@ const LOCAL_OUTREACH_WORKSPACE = String(import.meta.env.VITE_LOCAL_OUTREACH_WORK
 export function ProspectExplorer() {
   const [prospects, setProspects] = useState<any[]>([]);
   const [preparingPreviewId,setPreparingPreviewId]=useState<string|null>(null);
+  const [previewVisitorsOpen,setPreviewVisitorsOpen]=useState(false);
   const [previewForReview,setPreviewForReview]=useState<{prospect:any;url:string;opened:boolean}|null>(null);
   const [previewFallback,setPreviewFallback]=useState<{prospect:any;stage:1|2|3;websiteStatus:boolean|"unknown";overrides:ProspectEmailOverrides}|null>(null);
   const [previewGenerationRequest,setPreviewGenerationRequest]=useState<{prospect:any;stage:1|2|3;websiteStatus:boolean|"unknown";overrides:ProspectEmailOverrides}|null>(null);
@@ -1378,6 +1381,7 @@ export function ProspectExplorer() {
         </div>
         <div className="flex flex-wrap gap-3">
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={seedMalaysiaDentalSearch}>Malaysia Dental</Button>
+          <Button variant={previewVisitorsOpen?"default":"outline"} className="rounded-xl border-slate-200" onClick={()=>setPreviewVisitorsOpen(value=>!value)}><Eye className="mr-2 h-4 w-4"/>Preview Visitors</Button>
           <Button variant="outline" className="rounded-xl border-slate-200" onClick={() => setIsImportModalOpen(true)}><Upload className="mr-2 h-4 w-4" />Import CSV</Button>
           <DuplicateReview refresh={fetchProspects}/>
           <PropertyLibrary/>
@@ -1389,6 +1393,14 @@ export function ProspectExplorer() {
           </Button>
         </div>
       </div>
+
+      {previewVisitorsOpen&&<PreviewVisitorsPanel onOpenProspect={async(row:any)=>{
+        setPreviewVisitorsOpen(false);
+        const {data,error}=await supabase.from("prospects").select("*").eq("id",row.prospect_id).maybeSingle();
+        if(error||!data){toast.error(error?.message||"Prospect could not be loaded.");return;}
+        setSelectedProspect({...data,_score:scoreProspect(data)});
+        await loadEngagement(data.id);
+      }}/>}
 
       <Card className="overflow-hidden rounded-[2rem] border-slate-100 shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 bg-white px-5 py-5 text-slate-950 sm:flex-row sm:items-center sm:justify-between sm:px-6">
