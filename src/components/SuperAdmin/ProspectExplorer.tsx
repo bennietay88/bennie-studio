@@ -923,11 +923,10 @@ export function ProspectExplorer() {
     const refresh=()=>{
       if(active&&document.visibilityState==="visible")void loadEngagement(prospectId);
     };
+    // Subscribe only to the prospect row the current user can already read.
+    // Task/message/event data stays behind the authenticated CRM endpoint.
     const channel=supabase.channel("prospect-engagement-"+prospectId)
-      .on("postgres_changes",{event:"*",schema:"public",table:"sales_tasks",filter:"prospect_id=eq."+prospectId},refresh)
-      .on("postgres_changes",{event:"*",schema:"public",table:"sales_messages",filter:"prospect_id=eq."+prospectId},refresh)
-      .on("postgres_changes",{event:"*",schema:"public",table:"deal_stage_events",filter:"prospect_id=eq."+prospectId},refresh)
-      .on("postgres_changes",{event:"*",schema:"public",table:"prospect_activity_events",filter:"prospect_id=eq."+prospectId},refresh)
+      .on("postgres_changes",{event:"*",schema:"public",table:"prospects",filter:"id=eq."+prospectId},refresh)
       .subscribe();
     window.addEventListener("focus",refresh);
     document.addEventListener("visibilitychange",refresh);
