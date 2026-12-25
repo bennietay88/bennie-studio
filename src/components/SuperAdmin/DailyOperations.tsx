@@ -1,8 +1,9 @@
 import {DailySalesWork} from "./DailySalesWork";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { AlertTriangle, Briefcase, CalendarDays, Clock3, Inbox, Loader2, RefreshCw } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { createCoalescedRefresh } from "../../lib/coalescedRefresh";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
@@ -61,6 +62,7 @@ export function DailyOperations() {
   const [projects, setProjects] = useState<DeliveryProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const refreshController = useRef<ReturnType<typeof createCoalescedRefresh> | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -99,14 +101,22 @@ export function DailyOperations() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const controller = createCoalescedRefresh(load, () => document.visibilityState !== "hidden");
+    refreshController.current = controller;
+    void controller.refresh();
+    document.addEventListener("visibilitychange", controller.visibilityChanged);
     const channel = supabase
       .channel("daily-operations")
-      .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "leads" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, controller.notify)
+      .on("postgres_changes", { event: "*", schema: "public", table: "leads" }, controller.notify)
+      .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, controller.notify)
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    return () => {
+      controller.dispose();
+      refreshController.current = null;
+      document.removeEventListener("visibilitychange", controller.visibilityChanged);
+      void supabase.removeChannel(channel);
+    };
   }, [load]);
 
   const newLeads = useMemo(() => leads.filter((lead) => lead.status === "new"), [leads]);
@@ -147,7 +157,7 @@ export function DailyOperations() {
           <h1 className="mt-2 text-4xl font-black tracking-tight text-slate-950">Customer work, at a glance</h1>
           <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-500">Start the day with the customer enquiries and booked appointments that need attention. Website delivery tools remain under Customers &amp; Delivery.</p>
         </div>
-        <Button variant="outline" className="rounded-xl" onClick={() => void load()} disabled={loading}>
+        <Button variant="outline" className="rounded-xl" onClick={() => void refreshController.current?.refresh()} disabled={loading}>
           {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />} Refresh
         </Button>
       </div>
