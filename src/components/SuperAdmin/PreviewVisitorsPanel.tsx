@@ -22,6 +22,7 @@ export function PreviewVisitorsPanel({onOpenProspect}:Props) {
   const [total,setTotal]=React.useState(0);
   const [loading,setLoading]=React.useState(false);
   const [query,setQuery]=React.useState("");
+  const [offset,setOffset]=React.useState(0);
   const [busyId,setBusyId]=React.useState("");
   const [lastError,setLastError]=React.useState("");
   const load=React.useCallback(async()=>{
@@ -29,7 +30,7 @@ export function PreviewVisitorsPanel({onOpenProspect}:Props) {
     try{
       const {data:{session}}=await supabase.auth.getSession();
       if(!session?.access_token)throw new Error("Admin session expired. Sign in again.");
-      const params=new URLSearchParams({limit:"100",q:query});
+      const params=new URLSearchParams({limit:"50",offset:String(offset),q:query});
       const response=await fetch("/api/admin/prospect-preview-visitors?"+params.toString(),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
       const payload=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(payload.error||"Preview visitors could not be loaded.");
@@ -37,7 +38,7 @@ export function PreviewVisitorsPanel({onOpenProspect}:Props) {
       setTotal(Number(payload.total)||0);
     }catch(error:any){setLastError(error?.message||"Preview visitors could not be loaded.");}
     finally{setLoading(false);}
-  },[query]);
+  },[query,offset]);
   React.useEffect(()=>{void load();},[load]);
   const createFollowUp=async(row:VisitorRow)=>{
     if(busyId)return;
@@ -62,7 +63,7 @@ export function PreviewVisitorsPanel({onOpenProspect}:Props) {
         <div className="flex items-center gap-2"><Badge variant="outline">{total} prospects</Badge><Button type="button" size="sm" variant="outline" onClick={()=>void load()} disabled={loading}><RefreshCw className={"mr-1 h-3.5 w-3.5 "+(loading?"animate-spin":"")}/>Refresh</Button></div>
       </CardHeader>
       <CardContent className="space-y-4 p-4">
-        <input aria-label="Search preview visitors" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search business, niche, location or email" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"/>
+        <input aria-label="Search preview visitors" value={query} onChange={event=>{setQuery(event.target.value);setOffset(0);}} placeholder="Search business, niche, location or email" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"/>
         {lastError&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{lastError}</p>}
         {loading&&!rows.length?<p className="py-8 text-center text-sm text-slate-500">Loading preview visitors…</p>:!rows.length?<p className="py-8 text-center text-sm text-slate-500">No prospect preview visits have been recorded yet. Staff inspections are excluded.</p>:(
           <div className="divide-y divide-slate-100">
@@ -87,6 +88,13 @@ export function PreviewVisitorsPanel({onOpenProspect}:Props) {
             </div>)}
           </div>
         )}
+        {total>50&&<div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+          <p className="text-xs text-slate-500">Showing {offset+1}–{Math.min(offset+rows.length,total)} of {total} prospects with preview activity</p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={loading||offset===0} onClick={()=>setOffset(value=>Math.max(0,value-50))}>Previous</Button>
+            <Button size="sm" variant="outline" disabled={loading||offset+rows.length>=total} onClick={()=>setOffset(value=>value+50)}>Next</Button>
+          </div>
+        </div>}
       </CardContent>
     </Card>
   );

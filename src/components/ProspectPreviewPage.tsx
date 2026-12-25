@@ -168,7 +168,7 @@ export default function ProspectPreviewPage() {
     try{const {data:{session}}=await supabase.auth.getSession();accessToken=session?.access_token||"";}catch{/* Tracking must remain optional. */}
     void fetch("/api/public/prospect-preview/"+encodeURIComponent(token)+"/events",{
       method:"POST",headers:{"Content-Type":"application/json",...(accessToken?{Authorization:"Bearer "+accessToken}:{})},
-      body:JSON.stringify({sessionId:getPreviewSessionId(token),eventId:crypto.randomUUID(),eventType,metadata:{pagePath:window.location.pathname}}),
+      body:JSON.stringify({sessionId:getPreviewSessionId(token),eventId:crypto.randomUUID(),eventType,metadata:{pagePath:"/p/preview"}}),
       cache:"no-store",keepalive:true
     }).catch(()=>{/* Visitor tracking must never interrupt the preview journey. */});
   };
