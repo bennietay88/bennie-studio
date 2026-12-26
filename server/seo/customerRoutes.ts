@@ -289,7 +289,7 @@ export function registerSeoCustomerRoutes({
         const collision = pages.find((item: any) => item?.slug === slug && item?.id !== pageId);
         if (collision) return res.status(409).json({ error: "A website page already uses this URL slug. Change the local page slug before publishing." });
         const sourceSections = Array.isArray(page.sections) ? page.sections : [];
-        const sections = sourceSections.filter((section: any) => section?.heading && section?.content).map((section: any, index: number) => ({
+        const sections: any[] = sourceSections.filter((section: any) => section?.heading && section?.content).map((section: any, index: number) => ({
           id: `local-seo-${page.id}-section-${index + 1}`,
           type: "text_content",
           content: { title: String(section.heading).slice(0, 180), body: String(section.content).slice(0, 12000) },
