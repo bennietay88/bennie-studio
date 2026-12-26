@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const api = readFileSync("api/index.ts", "utf8");
 const provider = readFileSync("server/emailProviders.ts", "utf8");
 const routes = readFileSync("server/hostingerMailRoutes.ts", "utf8");
+const inboxUi = readFileSync("src/components/SuperAdmin/HostingerMailInbox.tsx", "utf8");
 const webhook = readFileSync("server/hostingerMailWebhook.ts", "utf8");
 const mailApi = readFileSync("server/hostingerMailApi.ts", "utf8");
 const secret = readFileSync("server/runtimeIntegrationSecrets.ts", "utf8");
@@ -49,4 +50,10 @@ test("Hostinger replies use native threading and handle the no-content response"
   assert.match(mailApi, /HOSTINGER_MAIL_API_BASE/);
   assert.match(mailApi, /if \(response\.status === 204\) return null/);
   assert.match(mailApi, /\/text/);
+});
+
+test("uncertain in-app replies reuse the same idempotency key instead of risking duplicate sends", () => {
+  assert.match(inboxUi, /const requestId = replyRequestId \|\| crypto\.randomUUID\(\)/);
+  assert.match(inboxUi, /requestId,/);
+  assert.match(routes, /This reply has already been attempted\. Check the Sent folder before retrying\./);
 });
