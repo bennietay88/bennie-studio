@@ -55,12 +55,15 @@ export function findMatchingSearchConsoleProperty(properties: Array<{ siteUrl?: 
   try { target = new URL(/^https?:\/\//i.test(projectDomain) ? projectDomain : "https://" + projectDomain); }
   catch { throw new Error("SEO_PROJECT_DOMAIN_INVALID"); }
   const targetHost = target.hostname.toLowerCase().replace(/^www\./, "");
+  const normalizePath = (value: string) => value.replace(/\/+$/, "") || "/";
   return properties.find((property) => {
     const siteUrl = String(property.siteUrl || "");
     if (siteUrl.startsWith("sc-domain:")) return siteUrl.slice("sc-domain:".length).toLowerCase().replace(/^www\./, "") === targetHost;
     try {
       const url = new URL(siteUrl);
-      return url.hostname.toLowerCase().replace(/^www\./, "") === targetHost && url.protocol === target.protocol;
+      return url.hostname.toLowerCase().replace(/^www\./, "") === targetHost &&
+        url.protocol === target.protocol &&
+        normalizePath(url.pathname) === normalizePath(target.pathname);
     } catch { return false; }
   }) || null;
 }

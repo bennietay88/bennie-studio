@@ -36,4 +36,5 @@ test("Search Console property selection matches domain and URL-prefix properties
   assert.equal(findMatchingSearchConsoleProperty(properties, "https://example.com").siteUrl, "sc-domain:example.com");
   assert.equal(findMatchingSearchConsoleProperty(properties.slice(1), "https://example.com").siteUrl, "https://www.example.com/");
   assert.equal(findMatchingSearchConsoleProperty(properties, "other.com"), null);
+  assert.equal(findMatchingSearchConsoleProperty([{ siteUrl: "https://example.com/blog/" }], "https://example.com"), null);
 });
