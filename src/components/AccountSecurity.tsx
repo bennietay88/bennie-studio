@@ -7,7 +7,7 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Badge } from "./ui/badge";
 import { toast } from "sonner";
-import { Loader2, ShieldCheck, ShieldOff, Smartphone, RefreshCw } from "lucide-react";
+import { Loader2, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
 
 type TotpFactor = { id: string; friendly_name?: string | null; status: "verified" | "unverified"; created_at?: string };
 type Enrollment = { id: string; qr_code: string; secret: string; uri: string };
@@ -21,7 +21,7 @@ export function AccountSecurity() {
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [code, setCode] = useState("");
   const [friendlyName, setFriendlyName] = useState("Google Authenticator");
-  const [challenge, setChallenge] = useState<{ factorId: string; challengeId: string } | null>(null);
+  const [challenge, setChallenge] = useState<{ factorId: string; challengeId: string } | null>(null);\n  const [challengeCode, setChallengeCode] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -152,7 +152,29 @@ export function AccountSecurity() {
           <div className="flex flex-wrap gap-2"><Button onClick={() => void verifyEnrollment()} disabled={working || code.length < 6}>{working && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Verify and enable</Button><Button variant="outline" onClick={() => { setEnrollment(null); setCode(""); }}>Cancel</Button></div>
         </CardContent>
       </Card>}
-      {challenge && <Card><CardContent className="flex items-center justify-between gap-3 p-4"><p className="text-sm text-muted-foreground">A verification challenge has been created for this session.</p><Button size="sm" variant="outline" onClick={() => setChallenge(null)}><RefreshCw className="mr-2 h-4 w-4" />Dismiss</Button></CardContent></Card>}
+      {verifiedFactors.length > 0 && aal !== "aal2" && <Card>
+        <CardHeader><CardTitle>Verify this session</CardTitle><CardDescription>Your authenticator is enabled, but this session is currently at the standard assurance level. Verify to elevate it for protected account actions.</CardDescription></CardHeader>
+        <CardContent className="space-y-3">
+          {!challenge ? <Button variant="outline" disabled={working} onClick={() => void startChallenge(verifiedFactors[0].id)}>Start verification</Button> : <>
+            <Label htmlFor="mfa-session-code">Authenticator code</Label>
+            <Input id="mfa-session-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={challengeCode} onChange={(event) => setChallengeCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} placeholder="123456" />
+            <div className="flex gap-2">
+              <Button disabled={working || challengeCode.length < 6} onClick={async () => {
+                setWorking(true);
+                try {
+                  const { error } = await supabase.auth.mfa.verify({ factorId: challenge.factorId, challengeId: challenge.challengeId, code: challengeCode });
+                  if (error) throw error;
+                  await supabase.auth.refreshSession();
+                  setChallenge(null); setChallengeCode(""); await refresh();
+                  toast.success("This session is now verified.");
+                } catch (error: any) { toast.error(error?.message || "Code verification failed."); }
+                finally { setWorking(false); }
+              }}>Verify session</Button>
+              <Button variant="outline" onClick={() => { setChallenge(null); setChallengeCode(""); }}>Cancel</Button>
+            </div>
+          </>}
+        </CardContent>
+      </Card>}
       <p className="text-xs text-muted-foreground">MFA is not required to sign in or use Bennie Studio at this time. Keep access to your authenticator device. If you lose it, account recovery may require support to verify your identity.</p>
     </div>
   );
