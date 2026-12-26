@@ -399,7 +399,8 @@ export function CustomerDashboardRoute(){
                                 </ProtectedRoute>
                               }
                             />
-                            <Route path="profile" element={<Profile />} />\n                            <Route path="security" element={<AccountSecurity />} />
+                            <Route path="profile" element={<Profile />} />
+                            <Route path="security" element={<AccountSecurity />} />
                             <Route path="support" element={<Support />} />
                             <Route
                               path="*"
@@ -416,7 +417,8 @@ export function AdminDashboardRoute(){
   return (<ProtectedRoute allowedRoles={["super_admin", "platform_staff"]}>
                     <DashboardLayout role={profile?.role as any} onLogout={logout}>
                       <Routes>
-                        <Route path="security" element={<AccountSecurity />} />\n                        <Route path="/*" element={<SuperAdminDashboard />} />
+                        <Route path="security" element={<AccountSecurity />} />
+                        <Route path="/*" element={<SuperAdminDashboard />} />
                       </Routes>
                     </DashboardLayout>
                   </ProtectedRoute>);
