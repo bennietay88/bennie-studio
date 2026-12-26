@@ -29,7 +29,7 @@ export function registerSeoAiVisibilityRoutes(deps: {
   authenticate: any;
   rateLimit: (options: any) => any;
   supabaseAdmin: any;
-  assertBusinessRoleAccess: (...args: any[]) => Promise<void>;
+  assertBusinessRoleAccess: (...args: any[]) => Promise<any>;
   handleAccessError: (res: any, error: any) => any;
   safeErrorMessage: (error: any) => string;
 }) {
