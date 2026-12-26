@@ -8,7 +8,7 @@ type Dependencies = {
   resolveWebhookSecret: () => Promise<string | undefined>;
   resolveApiToken: () => Promise<string | undefined>;
   loadHostingerSettings: () => Promise<NodeJS.ProcessEnv>;
-  recordSalesReply: (db: any, event: any, getBody: () => Promise<string>, now: string) => Promise<void>;
+  recordSalesReply: (db: any, event: any, getBody: () => Promise<string>, now: string) => Promise<unknown>;
 };
 const normalizeEmail = (value: unknown) => String(value || "").trim().toLowerCase();
 const safeEqual = (provided: string, expected: string) => {
