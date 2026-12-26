@@ -310,7 +310,7 @@ export function registerHostingerMailRoutes({
       } catch (error) {
         // Never retry automatically: a network failure may occur after Hostinger accepted the send.
         await supabaseAdmin.from("sales_messages").update({
-          status: "uncertain",
+          status: "failed",
           delivery_state: "uncertain",
           delivery_uncertainty_reason: "The Hostinger API outcome could not be confirmed. Check the Sent folder before retrying.",
           error: "HOSTINGER_SEND_OUTCOME_UNCERTAIN",
