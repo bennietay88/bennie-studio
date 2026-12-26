@@ -392,7 +392,8 @@ export function registerSeoCustomerRoutes({
         await assertBusinessRoleAccess(req.user.id, businessId, { customerRoles: ["business_admin"], platformPermissions: ["delivery"] });
         const project = await loadGoogleProject(projectId);
         if (project.business_id !== businessId) return res.status(403).json({ error: "This SEO project does not belong to the selected business." });
-        if (!process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID || !process.env.SEO_OAUTH_STATE_SECRET || !process.env.SEO_TOKEN_ENCRYPTION_KEY) {
+        const googleClientId = process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID;
+        if (!googleClientId || !process.env.SEO_OAUTH_STATE_SECRET || !process.env.SEO_TOKEN_ENCRYPTION_KEY) {
           return res.status(503).json({ error: "Google Search Console OAuth is not configured on this deployment." });
         }
         const nonce = randomBytes(18).toString("hex");
@@ -404,7 +405,7 @@ export function registerSeoCustomerRoutes({
         });
         if (stateError) throw stateError;
         const params = new URLSearchParams({
-          client_id: process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID,
+          client_id: googleClientId,
           redirect_uri: googleSearchConsoleRedirectUri(),
           response_type: "code",
           scope: "https://www.googleapis.com/auth/webmasters.readonly",
