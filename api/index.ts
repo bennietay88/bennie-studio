@@ -1257,6 +1257,20 @@ async function startServer() {
   };
 
 
+  const resolveSalesReplyTo = async () => {
+    const explicit = (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO"))
+      || process.env.SALES_REPLY_TO;
+    if (explicit) return explicit;
+    try {
+      const hostinger = await loadHostingerSettings();
+      const mailbox = String(hostinger.HOSTINGER_FROM_EMAIL || hostinger.HOSTINGER_SMTP_USER || "").trim();
+      if (mailbox) return mailbox;
+    } catch {
+      // Preserve the existing support mailbox fallback if Hostinger is not configured yet.
+    }
+    return platformSettings?.supportEmail || undefined;
+  };
+
   const processDueSalesMessages = async (limit = 40, messageIds?: string[]) => runSalesDelivery({
     scope: (await salesExecutionMode(supabaseAdmin))==="local"?"non-prospects":"all",
     excludeLocalAutomatic:true,
@@ -1268,7 +1282,7 @@ async function startServer() {
       // Approved text is authoritative; a previous HTML draft must not override edits.
       const html = `<div style="font-family:Arial,sans-serif;line-height:1.65;color:#172033">${escapeHtml(message.body_text).replace(/\n/g, "<br>")}<p style="margin-top:24px;font-size:12px;color:#64748b"><a href="${unsubscribeUrl}">Stop receiving these emails</a></p></div>`;
       const provider = await getResendProvider("sales");
-      const replyTo = (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined;
+      const replyTo = await resolveSalesReplyTo();
       const { data, error } = await provider.client.emails.send({
         from: provider.from,
         to: message.recipient,
@@ -1312,7 +1326,7 @@ async function startServer() {
       throw new Error("CONTACT_PERMISSION_NOT_VERIFIED");
     }
     const provider = await getResendProvider("sales");
-    const replyTo = (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined;
+    const replyTo = await resolveSalesReplyTo();
     const { data, error } = await provider.client.emails.send({
       from: provider.from,
       to: message.recipient,
