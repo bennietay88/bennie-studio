@@ -373,15 +373,39 @@ export default function LocalSeoDashboard({ businessIdOverride }: LocalSeoDashbo
       toast.error("Publishing blocked. Complete the content checklist and resolve high duplicate risk first.");
       return;
     }
+    if (status === "published") {
+      if (!effectiveBusinessId || draft.id === "demo") {
+        toast.error("Save this page to your customer workspace before publishing.");
+        return;
+      }
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token) throw new Error("Please sign in again before publishing.");
+        const response = await fetch(`/api/seo/local-pages/${encodeURIComponent(draft.id)}/publish`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload?.error || "The local page could not be published.");
+        const nextDrafts = drafts.map((item) => item.id === draft.id ? { ...item, status: "published" as const } : item);
+        saveDrafts(nextDrafts);
+        toast.success(payload.alreadyPublished ? "This local page is already live." : `Published to your website: ${payload.url || `/${draft.slug}`}`);
+      } catch (error: any) {
+        toast.error(error?.message || "The local page could not be published.");
+      }
+      return;
+    }
     const nextDrafts = drafts.map((item) => item.id === draft.id ? { ...item, status } : item);
     saveDrafts(nextDrafts);
     if (effectiveBusinessId) {
-      await supabase
+      const { error } = await supabase
         .from("local_seo_pages")
         .update({ status, updated_at: new Date().toISOString() })
-        .eq("id", draft.id);
+        .eq("id", draft.id)
+        .eq("business_id", effectiveBusinessId);
+      if (error) toast.error("The page status could not be saved to your workspace.");
     }
-    toast.success(status === "published" ? "Local page marked as published." : `Local page moved to ${status.replace(/_/g, " ")}.`);
+    toast.success(`Local page moved to ${status.replace(/_/g, " ")}.`);
   };
 
   return (
@@ -807,7 +831,7 @@ function LocalDraftPreview({
               onClick={onPublish}
               disabled={!isDraftReady(draft)}
             >
-              Mark Published
+              Publish to live website
             </Button>
             {!isDraftReady(draft) && (
               <p className="text-xs font-semibold text-amber-700">
