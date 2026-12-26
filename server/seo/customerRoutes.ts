@@ -827,7 +827,7 @@ export function registerSeoCustomerRoutes({
   });
 
   app.post("/api/seo/integrations/google-business-profile/select-location", authenticate, async (req: any, res: any) => {
-    const parsedBody = z.object({ projectId: UUID_SCHEMA, accountName: z.string().min(1).max(120), locationName: z.string().min(1).max(120) }).strict().safeParse(req.body);
+    const parsedBody = z.object({ projectId: z.string().uuid(), accountName: z.string().min(1).max(120), locationName: z.string().min(1).max(120) }).strict().safeParse(req.body);
     if (!parsedBody.success) return res.status(400).json({ error: "Invalid Google Business Profile location selection." });
     const body = parsedBody.data;
     if (!isGoogleBusinessAccountName(body.accountName) || !isGoogleBusinessLocationName(body.locationName)) return res.status(400).json({ error: "Invalid Google Business Profile resource name." });
