@@ -150,7 +150,7 @@ export async function loadSeoWorkspace(
     admin.from("seo_rankings").select("*").eq("project_id", project.id).order("observed_at", { ascending: false }).limit(500),
     admin.from("seo_competitors").select("*").eq("project_id", project.id).order("updated_at", { ascending: false }).limit(50),
     admin.from("seo_content_items").select("*").eq("project_id", project.id).order("updated_at", { ascending: false }).limit(100),
-    admin.from("local_seo_pages").select("id,website_id,page_type,status,slug,country,state_region,city,main_service,seo_title,h1,focus_keyword,published_at,updated_at").eq("business_id", input.businessId).order("updated_at", { ascending: false }).limit(200),
+    admin.from("local_seo_pages").select("id,website_id,page_type,status,slug,country,state_region,city,main_service,seo_title,h1,focus_keyword,published_at,updated_at").eq("business_id", input.businessId).order("updated_at", { ascending: false }).limit(100),
     admin.from("seo_backlinks").select("*").eq("project_id", project.id).order("last_seen_at", { ascending: false }).limit(500),
     admin.from("seo_ai_visibility").select("*").eq("project_id", project.id).order("observed_at", { ascending: false }).limit(200),
     admin.from("seo_integrations").select("id,project_id,provider,status,configuration,last_synced_at,last_error,created_at,updated_at").eq("project_id", project.id),
