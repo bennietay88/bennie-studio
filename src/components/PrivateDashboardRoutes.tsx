@@ -399,7 +399,7 @@ export function CustomerDashboardRoute(){
                                 </ProtectedRoute>
                               }
                             />
-                            <Route path="profile" element={<Profile />} />
+                            <Route path="profile" element={<Profile />} />\n                            <Route path="security" element={<AccountSecurity />} />
                             <Route path="support" element={<Support />} />
                             <Route
                               path="*"
