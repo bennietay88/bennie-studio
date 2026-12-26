@@ -8,6 +8,8 @@ export const portfolioSchema = z.object({
   id: z.string().optional(),
   title: z.string().trim().min(2).max(200),
   client: z.string().trim().max(150).optional().default(""),
+  /** Internal-only reference to the client's written permission or release. Never included in public portfolio output. */
+  publicationEvidence: z.string().trim().max(500).optional().default(""),
   industry: z.string().trim().max(100),
   category: z.string().trim().max(100),
   classification: z.enum(["Client Project", "Internal Product", "Internal Demo", "Concept Project", "Template", "Redesign Exercise"]).default("Concept Project"),
@@ -209,6 +211,8 @@ export const testimonialSchema = z.object({
   displayOrder: z.number().int().default(0),
   published: z.boolean().default(false),
   approvedForPublication: z.boolean().default(false),
+  /** Internal-only reference to written client permission. Never included in public testimonial output. */
+  publicationEvidence: z.string().trim().max(500).default(""),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional()
 }).strict();

@@ -81,7 +81,10 @@ test("homepage and pricing HTML use verified checkout catalogue and fail closed 
  test("homepage SEO, first paint and preview entry are industry neutral", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(html.includes("<title>" + HOME_SEO_TITLE + "</title>"));
-  assert.match(html, /Build and manage your business website\./);
+  assert.match(html, /Websites built and managed to win enquiries\./);
+  assert.match(html, /See my free website preview/);
+  assert.match(html, /Compare managed plans/);
+  assert.doesNotMatch(html, /Build it yourself or let Bennie Studio handle the work/);
   assert.match(html, /href="\/book-demo">Book a website consultation/);
   assert.doesNotMatch(html, /generate-preview\?industry=contractor|websites for renovation contractors/i);
   assert.match(html, /href="\/examples"/);
@@ -89,3 +92,43 @@ test("homepage and pricing HTML use verified checkout catalogue and fail closed 
   assert.match(html, /Renovation contractor \/ Sample/);
   assert.doesNotMatch(html, /NOT A LIVE CLIENT WEBSITE|not a commissioned client result/i);
  });
+
+
+test("custom WordPress public summary exposes MYR prices and scope to crawlers", async () => {
+  const source = (path:string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  const bundle = {
+    "index.html": { type: "asset", source: source("index.html") },
+    "resources/index.html": { type: "asset", source: source("resources/index.html") },
+    "case-studies/index.html": { type: "asset", source: source("case-studies/index.html") },
+  };
+  const emitted = new Map<string,string>();
+  const hook = publicRouteHtml(async () => new Response(null,{status:503})).generateBundle;
+  if (!hook || typeof hook === "function") throw Error("Missing ordered HTML generation hook");
+  await Reflect.apply(hook.handler,{emitFile:(asset:{fileName:string;source:string})=>emitted.set(asset.fileName,asset.source)},[{},bundle,false]);
+  const page = emitted.get("custom-websites/index.html") || "";
+  for (const price of ["RM 3,800","RM 5,800","RM 7,800","RM 800","RM 1,500","RM 3,000"]) {
+    assert.ok(page.includes(price), "Missing MYR price " + price);
+  }
+  assert.match(page,/Custom project starting budgets/);
+  assert.match(page,/Smaller WordPress starter projects/);
+  assert.match(page,/written proposal defines pages, functionality, revisions/);
+  assert.match(page,/Request a scoped quotation/);
+  assert.doesNotMatch(page,/US\$(?:199|399|699|899|1,399|1,899)/);
+});
+
+test("ecommerce public summary explains the MYR starting budget and quotation scope", async () => {
+  const source = (path:string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  const bundle = {
+    "index.html": { type: "asset", source: source("index.html") },
+    "resources/index.html": { type: "asset", source: source("resources/index.html") },
+    "case-studies/index.html": { type: "asset", source: source("case-studies/index.html") },
+  };
+  const emitted = new Map<string,string>();
+  const hook = publicRouteHtml(async () => new Response(null,{status:503})).generateBundle;
+  if (!hook || typeof hook === "function") throw Error("Missing ordered HTML generation hook");
+  await Reflect.apply(hook.handler,{emitFile:(asset:{fileName:string;source:string})=>emitted.set(asset.fileName,asset.source)},[{},bundle,false]);
+  const page = emitted.get("ecommerce/index.html") || "";
+  assert.match(page,/RM 7,800/);
+  assert.match(page,/payment provider, shipping regions, taxes, fulfilment/);
+  assert.doesNotMatch(page,/US\$699/);
+});

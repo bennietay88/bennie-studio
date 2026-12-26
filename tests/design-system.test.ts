@@ -56,7 +56,7 @@ test("public brand uses product-led positioning guardrails", async () => {
   ]);
 
   assert.match(homepage, /<ConversionHomepage onCta=\{go\}/);
-  assert.match(conversionHomepage, /Build and manage your business website\./);
+  assert.match(conversionHomepage, /Websites built and managed to win enquiries\./);
   const startup = await import("node:fs/promises").then(fs => fs.readFile(new URL("../index.html", import.meta.url), "utf8"));
   const startupTitle = startup.match(/class="bt-start-title" role="heading" aria-level="1">([^]*?)<\/div>/)?.[1];
   const hydratedTitle = conversionHomepage.match(/<h1 id="c26-title">([^]*?)<\/h1>/)?.[1];
@@ -64,7 +64,10 @@ test("public brand uses product-led positioning guardrails", async () => {
   assert.equal(startupTitle, hydratedTitle, "Startup and hydrated hero headings must agree");
   assert.match(conversionHomepage, /See my free website preview/);
   assert.match(homepage, /usePublicCommercialPricing/);
-  assert.match(conversionHomepage, /to="\/signup"/);
+  assert.match(conversionHomepage, /to="\/website-builder"/);
+  assert.match(chrome, /label: "Managed Websites", href: "\/services"/);
+  assert.match(chrome, /primaryHref = user \? "\/dashboard\/website" : "\/generate-preview"/);
+  assert.match(chrome, /primaryLabel = user \? "Open Website Builder" : "Free Website Preview"/);
   assert.match(conversionHomepage, /to="\/services"/);
   for (const section of ["StudioSignatureStage","StudioSelectedWork","StudioComparisonDemo","StudioProcessTimeline"]) assert.ok(conversionHomepage.includes("<"+section));
   assert.doesNotMatch(conversionHomepage, /ManagedWebsiteVisual|not fabricated client projects/);

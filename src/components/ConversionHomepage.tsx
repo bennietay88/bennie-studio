@@ -17,11 +17,11 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
       <section className="c26-hero sfn-hero" aria-labelledby="c26-title">
         <div className="c26-hero-grid brand-shell">
           <div className="c26-hero-copy">
-            <h1 id="c26-title">Build and manage your business website.</h1>
-            <p className="c26-intro">Build it yourself or let Bennie Studio handle the work.</p>
+            <h1 id="c26-title">Websites built and managed to win enquiries.</h1>
+            <p className="c26-intro">We plan, design, launch and look after your website so customers can understand your offer, trust your business and take the next step.</p>
             <div className="c26-actions">
-              <Link className="c26-button c26-button-blue" to="/signup">Start Building <ArrowUpRight aria-hidden="true" size={19} /></Link>
-              <Link className="c26-quiet-link" to="/services">Managed Websites <ArrowUpRight size={16} aria-hidden="true" /></Link>
+              <Link className="c26-button c26-button-blue" to="/generate-preview">See my free website preview <ArrowUpRight aria-hidden="true" size={19} /></Link>
+              <Link className="c26-quiet-link" to="/pricing">Compare managed plans <ArrowUpRight size={16} aria-hidden="true" /></Link>
             </div>
           </div>
           <StudioSignatureStage studies={showcases}/>
@@ -29,10 +29,10 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
       </section>
 
       <section className="brand-shell py-12 sm:py-16" aria-labelledby="website-options-title">
-        <div className="mx-auto max-w-3xl text-center"><h2 id="website-options-title">Choose your website service</h2></div>
+        <div className="mx-auto max-w-3xl text-center"><h2 id="website-options-title">Choose how you want your website handled</h2><p className="mt-3 text-slate-600">Most businesses choose managed delivery when they want one team responsible for the build and ongoing care.</p></div>
         <div className="mt-7 grid gap-5 md:grid-cols-2">
-          <article className="bt-premium-card flex flex-col p-6 sm:p-8"><h3 className="text-2xl font-semibold">Build it yourself</h3><p className="mt-3 text-slate-600">Create and manage your site using the website builder.</p><Link to="/website-builder" className="c27-button mt-6 self-start">Start Building <ArrowRight className="ml-2 h-4 w-4"/></Link></article>
-          <article className="bt-premium-card flex flex-col p-6 sm:p-8"><h3 className="text-2xl font-semibold">Managed Websites</h3><p className="mt-3 text-slate-600">We design, launch and manage your website.</p><Link to="/services" className="c27-button mt-6 self-start">Explore Managed Websites <ArrowRight className="ml-2 h-4 w-4"/></Link></article>
+          <article className="bt-premium-card flex flex-col border-blue-200 bg-blue-50/40 p-6 sm:p-8"><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Recommended for busy businesses</p><h3 className="mt-2 text-2xl font-semibold">Managed Websites</h3><p className="mt-3 text-slate-600">We plan, design, launch, host and maintain your website, with a clear customer enquiry path and defined support.</p><Link to="/services" className="c27-button mt-6 self-start">Explore Managed Websites <ArrowRight className="ml-2 h-4 w-4"/></Link></article>
+          <article className="bt-premium-card flex flex-col p-6 sm:p-8"><h3 className="text-2xl font-semibold">Website Builder</h3><p className="mt-3 text-slate-600">Prefer to create and manage the site yourself? Explore the self-service builder and templates.</p><Link to="/website-builder" className="c27-button mt-6 self-start">Explore the Website Builder <ArrowRight className="ml-2 h-4 w-4"/></Link></article>
         </div>
       </section>
 
