@@ -110,6 +110,7 @@ export function HostingerMailInbox() {
       const result = await request("/api/admin/hostinger-mail/messages/" + encodeURIComponent(String(message.uid)) + "?" + query.toString());
       setSelected(result as MailDetail);
       setReply("");
+      setReplyRequestId(null);
       setMessages((current) => current.map((row) => row.uid === message.uid ? { ...row, unseen: false } : row));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "The email could not be opened.");
