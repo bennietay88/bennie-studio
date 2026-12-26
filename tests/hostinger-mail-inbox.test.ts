@@ -55,5 +55,6 @@ test("Hostinger replies use native threading and handle the no-content response"
 test("uncertain in-app replies reuse the same idempotency key instead of risking duplicate sends", () => {
   assert.match(inboxUi, /const requestId = replyRequestId \|\| crypto\.randomUUID\(\)/);
   assert.match(inboxUi, /requestId,/);
+  assert.match(inboxUi, /setSelected\(result as MailDetail\);[\s\S]{0,100}setReplyRequestId\(null\)/);
   assert.match(routes, /This reply has already been attempted\. Check the Sent folder before retrying\./);
 });
