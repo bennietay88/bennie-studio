@@ -273,16 +273,19 @@ export function registerSeoCustomerRoutes({
         if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return res.status(422).json({ error: "The page slug is invalid." });
         const { data: website, error: websiteError } = await supabaseAdmin
           .from("websites")
-          .select("id,business_id,status,pages,seo,updated_at,is_primary")
+          .select("id,business_id,status,pages,seo,updated_at,is_primary,is_internal_pilot,archived_at")
           .eq("business_id", page.business_id)
+          .eq("status", "published")
+          .is("archived_at", null)
+          .eq("is_internal_pilot", false)
           .order("is_primary", { ascending: false })
           .order("updated_at", { ascending: false })
           .limit(1)
           .maybeSingle();
         if (websiteError) throw websiteError;
         if (!website) return res.status(409).json({ error: "No customer website is connected to this business." });
-        if (website.status !== "published" && website.status !== "live") {
-          return res.status(409).json({ error: "The customer website must be live before a local page can be published." });
+        if (website.status !== "published") {
+          return res.status(409).json({ error: "The customer website must be published before a local page can be published." });
         }
         const pages = Array.isArray(website.pages) ? website.pages : [];
         const pageId = `local-seo-${page.id}`;

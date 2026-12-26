@@ -21,7 +21,7 @@ function setup(options: { websiteStatus?: string; collision?: boolean } = {}) {
     id: websiteId, business_id: businessId, status: options.websiteStatus || "published",
     updated_at: "2026-12-01T00:00:00.000Z",
     pages: options.collision ? [{ id: "existing-page", title: "Existing", slug: page.slug, sections: [] }] : [],
-    seo: {}, is_primary: true,
+    seo: {}, is_primary: true, is_internal_pilot: false, archived_at: null,
   };
   const routes = new Map<string, Function[]>();
   const app: any = {
@@ -38,6 +38,7 @@ function setup(options: { websiteStatus?: string; collision?: boolean } = {}) {
         update(next: any) { operation = "update"; values = next; return query; },
         insert() { operation = "insert"; return query; },
         eq(key: string, value: any) { filters[key] = value; return query; },
+        is() { return query; },
         order() { return query; },
         limit() { return query; },
         maybeSingle: async () => {
