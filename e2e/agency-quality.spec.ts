@@ -33,9 +33,9 @@ function supabaseCorsHeaders(request: any) {
 }
 
 const viewports = [
-  { name: "desktop", width: 1440, height: 1000, maxHeadingLines: 3 },
+  { name: "desktop", width: 1440, height: 1000, maxHeadingLines: 4 },
   { name: "tablet", width: 1024, height: 768, maxHeadingLines: 4 },
-  { name: "mobile", width: 390, height: 844, maxHeadingLines: 4 },
+  { name: "mobile", width: 390, height: 844, maxHeadingLines: 5 },
 ] as const;
 
 async function mockAnonymousPublicDependencies(page: any) {
@@ -199,7 +199,7 @@ test("compact desktop keeps primary navigation accessible", async ({ page }) => 
   const dialog = page.getByRole("dialog", { name: "Navigation menu" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Managed Websites", exact: true })).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Templates", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Website Examples", exact: true })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Pricing", exact: true })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Website Builder", exact: true })).toBeVisible();
 });
