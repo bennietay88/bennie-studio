@@ -196,6 +196,26 @@ async function signIn(page: Page, role: "super_admin" | "business_admin" | "staf
   );
 }
 
+test("enrolled accounts must verify TOTP before protected dashboard content renders", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop", "Run the MFA sign-in flow once in Chromium.");
+  await installPersona(page, "client");
+  await page.route("**/auth/v1/factors", async (route) => json(route, {
+    all: [{ id: "mfa-factor-1", factor_type: "totp", status: "verified", friendly_name: "Google Authenticator" }],
+    totp: [{ id: "mfa-factor-1", factor_type: "totp", status: "verified", friendly_name: "Google Authenticator" }],
+    phone: [],
+  }));
+  await page.route("**/auth/v1/factors/mfa-factor-1/challenge", async (route) => json(route, { id: "mfa-challenge-1", expires_at: new Date(Date.now() + 60_000).toISOString() }));
+  await page.route("**/auth/v1/factors/mfa-factor-1/verify", async (route) => json(route, { message: "Invalid TOTP code" }, 400));
+
+  await signIn(page, "client");
+  await expect(page.getByRole("heading", { name: "Verify it’s you" })).toBeVisible();
+  await expect(page.getByText("Monthly Website Reports", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Authenticator code").fill("000000");
+  await page.getByRole("button", { name: "Verify and continue" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Invalid TOTP code" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Verify it’s you" })).toBeVisible();
+});
+
 test("customer dashboard shows only reviewed monthly reports with loading, empty and retry states", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium-desktop", "Run the authenticated report flow once in Chromium.");
 
