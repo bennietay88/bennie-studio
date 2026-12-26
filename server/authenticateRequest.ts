@@ -13,7 +13,7 @@ export function createAuthenticateRequest(supabase: AuthClient, listFactors?: Fa
       if (!authHeader)
         return res.status(401).json({ error: "Missing Authorization header" });
 
-      const match = typeof authHeader === "string" ? /^Bearer ([^\\s,]+)$/i.exec(authHeader) : null;
+      const match = typeof authHeader === "string" ? /^Bearer ([^\s,]+)$/i.exec(authHeader) : null;
       const token = match?.[1];
       if (!token || token === "undefined" || token.length > 8192) {
         return res.status(401).json({ error: "Unauthorized: Invalid token" });
