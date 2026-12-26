@@ -416,7 +416,7 @@ export function AdminDashboardRoute(){
   return (<ProtectedRoute allowedRoles={["super_admin", "platform_staff"]}>
                     <DashboardLayout role={profile?.role as any} onLogout={logout}>
                       <Routes>
-                        <Route path="/*" element={<SuperAdminDashboard />} />
+                        <Route path="security" element={<AccountSecurity />} />\n                        <Route path="/*" element={<SuperAdminDashboard />} />
                       </Routes>
                     </DashboardLayout>
                   </ProtectedRoute>);
