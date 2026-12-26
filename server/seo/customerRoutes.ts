@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
-import { decryptGoogleRefreshToken, encryptGoogleRefreshToken, exchangeGoogleAuthorizationCode, findMatchingSearchConsoleProperty, isoDateDaysAgo, listGoogleSearchConsoleProperties, queryGoogleSearchAnalytics, refreshGoogleAccessToken, revokeGoogleRefreshToken, signSeoOAuthState, verifySeoOAuthState } from "./googleSearchConsole.js";
+import { decryptGoogleRefreshToken, encryptGoogleRefreshToken, exchangeGoogleAuthorizationCode, findMatchingSearchConsoleProperty, isGoogleSearchConsoleMetricDate, isoDateDaysAgo, listGoogleSearchConsoleProperties, queryGoogleSearchAnalytics, refreshGoogleAccessToken, revokeGoogleRefreshToken, signSeoOAuthState, verifySeoOAuthState } from "./googleSearchConsole.js";
 
 
 type Dependencies = {
@@ -563,7 +563,7 @@ export function registerSeoCustomerRoutes({
             imported_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           };
-        }).filter((row: any) => /^\\d{4}-\\d{2}-\\d{2}$/.test(row.metric_date));
+        }).filter((row: any) => isGoogleSearchConsoleMetricDate(row.metric_date));
         for (let offset = 0; offset < records.length; offset += 500) {
           const { error } = await supabaseAdmin.from("seo_search_console_daily")
             .upsert(records.slice(offset, offset + 500), { onConflict: "project_id,metric_date,query,page,country,device,search_type" });
