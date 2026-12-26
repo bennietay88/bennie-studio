@@ -28,7 +28,7 @@ export function validateRecord(kind:Kind,id:string,input:unknown):Record<string,
   }
   if(parsed.approvedForPublication!==true||!String(parsed.challenge||"").trim()||!String(parsed.solution||"").trim()||!serializePublicPortfolioItem({...parsed,id}))throw new Error("Publishing requires approval, valid images, description, brief and solution");
  }
- if(kind==="testimonials"&&parsed.published===true&&parsed.approvedForPublication!==true)throw new Error("Publishing a testimonial requires approval");
+ if(kind==="testimonials"&&parsed.published===true&&(parsed.approvedForPublication!==true||!String(parsed.publicationEvidence||"").trim()))throw new Error("Publishing a testimonial requires approval and an internal reference to written client permission.");
  if(kind!=="settings"&&kind!=="demo")parsed.id=id;
  return parsed;
 }

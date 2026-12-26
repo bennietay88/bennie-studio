@@ -211,6 +211,8 @@ export const testimonialSchema = z.object({
   displayOrder: z.number().int().default(0),
   published: z.boolean().default(false),
   approvedForPublication: z.boolean().default(false),
+  /** Internal-only reference to written client permission. Never included in public testimonial output. */
+  publicationEvidence: z.string().trim().max(500).default(""),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional()
 }).strict();
