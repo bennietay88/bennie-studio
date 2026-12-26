@@ -116,3 +116,18 @@ export const disconnectGoogleBusinessProfile = (projectId: string) =>
     "/api/seo/integrations/google-business-profile/" + encodeURIComponent(projectId),
     { method: "DELETE" },
   );
+
+
+export const recordAiVisibilityObservation = (input: {
+  projectId: string;
+  provider: string;
+  query: string;
+  observationType: "observed" | "estimated" | "inferred";
+  brandMentioned: boolean;
+  citedUrls: string[];
+  competitorMentions: string[];
+  notes?: string;
+}) => authenticatedRequest<{ success: boolean; observation: Record<string, any> }>("/api/seo/ai-visibility/observations", {
+  method: "POST",
+  body: JSON.stringify(input),
+});

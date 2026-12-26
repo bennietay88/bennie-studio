@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
-import { decryptGoogleRefreshToken, encryptGoogleRefreshToken, exchangeGoogleAuthorizationCode, findMatchingSearchConsoleProperty, isoDateDaysAgo, listGoogleSearchConsoleProperties, queryGoogleSearchAnalytics, refreshGoogleAccessToken, revokeGoogleRefreshToken, signSeoOAuthState, verifySeoOAuthState } from "./googleSearchConsole.js";
+import { decryptGoogleRefreshToken, encryptGoogleRefreshToken, exchangeGoogleAuthorizationCode, findMatchingSearchConsoleProperty, isGoogleSearchConsoleMetricDate, isoDateDaysAgo, listGoogleSearchConsoleProperties, queryGoogleSearchAnalytics, refreshGoogleAccessToken, revokeGoogleRefreshToken, signSeoOAuthState, verifySeoOAuthState } from "./googleSearchConsole.js";
 
 
 type Dependencies = {
@@ -563,7 +563,7 @@ export function registerSeoCustomerRoutes({
             imported_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           };
-        }).filter((row: any) => /^\\d{4}-\\d{2}-\\d{2}$/.test(row.metric_date));
+        }).filter((row: any) => isGoogleSearchConsoleMetricDate(row.metric_date));
         for (let offset = 0; offset < records.length; offset += 500) {
           const { error } = await supabaseAdmin.from("seo_search_console_daily")
             .upsert(records.slice(offset, offset + 500), { onConflict: "project_id,metric_date,query,page,country,device,search_type" });
@@ -719,5 +719,60 @@ export function registerSeoCustomerRoutes({
       }
     },
   );
+  app.post(
+    "/api/seo/ai-visibility/observations",
+    authenticate,
+    rateLimit({ windowMs: 60 * 60 * 1000, max: 30, keyPrefix: "seo-ai-visibility", key: (req) => req.user?.id || "anonymous" }),
+    async (req: any, res: any) => {
+      const parsed = z.object({
+        projectId: z.string().uuid(),
+        provider: z.string().trim().min(2).max(80),
+        query: z.string().trim().min(3).max(500),
+        observationType: z.enum(["observed", "estimated", "inferred"]).default("observed"),
+        brandMentioned: z.boolean(),
+        citedUrls: z.array(z.string().trim().url()).max(20).default([]),
+        competitorMentions: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+        notes: z.string().trim().max(2000).optional(),
+      }).strict().safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: "Invalid AI visibility observation.", details: parsed.error.flatten() });
+      const body = parsed.data;
+      const citationUrls = body.citedUrls.map((value) => {
+        try { return new URL(value); } catch { return null; }
+      });
+      if (citationUrls.some((url) => !url || !["http:", "https:"].includes(url.protocol) || url.username || url.password)) {
+        return res.status(400).json({ error: "Citations must be public HTTP(S) URLs without embedded credentials." });
+      }
+      try {
+        const { data: project, error: projectError } = await supabaseAdmin
+          .from("seo_projects").select("id,business_id").eq("id", body.projectId).maybeSingle();
+        if (projectError) throw projectError;
+        if (!project) return res.status(404).json({ error: "SEO project not found." });
+        await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin", "staff"], platformPermissions: ["delivery"] });
+        const workspace = await loadSeoWorkspace(supabaseAdmin, { businessId: project.business_id });
+        const visibilityModule = workspace.access?.modules?.find((module: any) => module.module_key === "ai_visibility");
+        if (!workspace.access?.activated || !visibilityModule?.enabled) {
+          return res.status(403).json({ error: "AI Visibility is not enabled for this website." });
+        }
+        const { data: observation, error: insertError } = await supabaseAdmin.from("seo_ai_visibility").insert({
+          business_id: project.business_id,
+          project_id: project.id,
+          provider: body.provider,
+          query: body.query,
+          observed_at: new Date().toISOString(),
+          observation_type: body.observationType,
+          brand_mentioned: body.brandMentioned,
+          cited_urls: citationUrls.map((url) => url!.toString()),
+          competitor_mentions: body.competitorMentions,
+          evidence: { entryMethod: "manual", notes: body.notes || null, recordedBy: req.user.id },
+        }).select("*").single();
+        if (insertError) throw insertError;
+        return res.status(201).json({ success: true, observation });
+      } catch (error: any) {
+        if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
+        return res.status(500).json({ error: safeErrorMessage(error) });
+      }
+    },
+  );
+
 
 }
