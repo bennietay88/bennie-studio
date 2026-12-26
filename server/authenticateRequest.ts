@@ -1,5 +1,5 @@
 type AuthClient = { auth: { getUser(token: string): PromiseLike<{ data: { user: any }; error: any }> } };
-type FactorLookup = (token: string) => PromiseLike<{ data: { totp?: Array<{ status?: string }> } | null; error: any }>;
+type FactorLookup = (token: string) => PromiseLike<{ data: { totp: Array<{ status?: string }> } | null; error: any }>;
 
 /**
  * Verifies the access token with Supabase first. For accounts with a verified
@@ -42,10 +42,10 @@ export function createAuthenticateRequest(supabase: AuthClient, listFactors?: Fa
         let factorResult: Awaited<ReturnType<FactorLookup>>;
         try { factorResult = await listFactors(token); } catch { return res.status(503).json({ error: "Account security verification is temporarily unavailable." }); }
         const { data: factors, error: factorError } = factorResult;
-        if (factorError || !factors) {
+        if (factorError || !factors || !Array.isArray(factors.totp)) {
           return res.status(503).json({ error: "Account security verification is temporarily unavailable." });
         }
-        const enrolled = (factors.totp || []).some((factor) => factor.status === "verified");
+        const enrolled = factors.totp.some((factor) => factor.status === "verified");
         if (enrolled && claims.aal !== "aal2") {
           return res.status(403).json({ error: "MFA_REQUIRED", code: "MFA_REQUIRED" });
         }
