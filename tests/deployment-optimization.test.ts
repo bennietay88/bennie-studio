@@ -17,6 +17,7 @@ test("Vercel only builds authorized main and release-candidate branches", () => 
     "/api/cron/sales-automation",
     "/api/internal/billing/process-cancellations",
     "/api/cron/website-audits",
+    "/api/cron/seo-monthly-reports",
   ]);
   assert.ok(vercel.routes.some((route: { src?: string }) => route.src === "^/api(?:/(.*))?$"));
 });

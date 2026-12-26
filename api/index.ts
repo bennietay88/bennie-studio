@@ -41,6 +41,7 @@ import { createAiAccessGuard } from "../server/aiAccessGuard.js";
 import { registerSeoAdminRoutes } from "../server/seo/adminRoutes.js";
 import { registerSeoCustomerRoutes } from "../server/seo/customerRoutes.js";
 import { registerSeoAiVisibilityRoutes } from "../server/seo/aiVisibilityRoutes.js";
+import { registerSeoReportRoutes } from "../server/seo/reportRoutes.js";
 import { registerTeamMemberRoutes } from "../server/teamMemberRoutes.js";
 import { registerSalesInboxRoutes } from "../server/salesInboxRoutes.js";
 import { registerSalesTaskRoutes } from "../server/salesTaskRoutes.js";
@@ -1381,6 +1382,16 @@ async function startServer() {
   });
 
   registerSeoAiVisibilityRoutes({
+    app,
+    authenticate,
+    rateLimit,
+    supabaseAdmin,
+    assertBusinessRoleAccess,
+    handleAccessError,
+    safeErrorMessage,
+  });
+
+  registerSeoReportRoutes({
     app,
     authenticate,
     rateLimit,
