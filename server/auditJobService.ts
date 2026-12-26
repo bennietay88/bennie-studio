@@ -9,6 +9,8 @@ import { auditReportPath } from "./auditShareLinks.js";
 import { claimAsyncJob, completeAsyncJob, failAsyncJob, publishJobToQstash, type AsyncJobRecord } from "./jobQueue.js";
 import { captureServerError } from "./observability.js";
 import { analyzeTechnicalSeo } from "./seo/auditEngine.js";
+import { analyzeOrganicSite } from "./seo/organicGrowthAudit.js";
+import { crawlOrganicSite } from "./seo/siteCrawler.js";
 import type { createWebsiteAuditService } from "./websiteAuditService.js";
 type AuditService=ReturnType<typeof createWebsiteAuditService>;
 type Deps={supabaseAdmin:SupabaseClient;fetchAuditResource:AuditService["fetchAuditResource"];safeStatus:AuditService["safeStatus"];runWebsiteAudit:AuditService["runWebsiteAudit"];buildPreviewProfileFromWebsite?:AuditService["buildPreviewProfileFromWebsite"];captureProspectProfile?:AuditService["captureProspectProfile"];getPlatformSettings:()=>any;publicAppUrl:()=>string;loadHostingerSettings:()=>Promise<NodeJS.ProcessEnv>;getResendProvider:(purpose?:"sales"|"transactional")=>Promise<any>;escapeHtml:(value:any)=>string;sendConfiguredEmail:(purpose:"sales"|"transactional",input:any,idempotencyKey?:string)=>Promise<any>;safeErrorMessage:(error:any)=>string};
@@ -66,41 +68,56 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
       error_message: null,
     }).eq("id", payload.auditRunId).eq("project_id", payload.projectId);
 
-    const startedAt = Date.now();
-    const { response, finalUrl } = await fetchAuditResource(sourceUrl);
-    const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
-      throw new Error("The SEO project URL did not return an HTML page.");
-    }
-    const html = await response.text();
-    if (!html.trim() || new TextEncoder().encode(html).length > 2_000_000) {
-      throw new Error("The SEO project page returned no analysable HTML or exceeded the audit limit.");
-    }
-
-    const origin = new URL(finalUrl).origin;
-
-    const internalTargets = [...html.matchAll(/<a\b[^>]+href=["']([^"'#]+)["']/gi)]
-      .map((match) => { try { return new URL(match[1], finalUrl); } catch { return null; } })
-      .filter((target): target is URL => Boolean(target && target.origin === origin && ["http:", "https:"].includes(target.protocol)))
-      .filter((target, index, list) => list.findIndex((item) => item.href === target.href) === index)
-      .slice(0, 8);
-    const [robotsFound, sitemapFound, linkResults, moduleConfig] = await Promise.all([
-      safeStatus(`${origin}/robots.txt`),
-      safeStatus(`${origin}/sitemap.xml`),
-      Promise.all(internalTargets.map(async (target) => ({ target: target.href, ok: await safeStatus(target.href) }))),
-      supabaseAdmin.from("seo_module_definitions").select("default_config").eq("module_key", "technical").maybeSingle(),
-    ]);
-    const technicalResult = analyzeTechnicalSeo({
-      url: finalUrl,
-      html,
-      statusCode: response.status,
-      responseTimeMs: Date.now() - startedAt,
-      robotsFound,
-      sitemapFound,
-      checkedLinks: linkResults.length,
-      brokenLinks: linkResults.filter((item) => !item.ok).map((item) => item.target),
+    const { data: moduleConfig } = await supabaseAdmin.from("seo_module_definitions")
+      .select("default_config").eq("module_key", "technical").maybeSingle();
+    const configuredLimit = Number(moduleConfig?.default_config?.pagesPerAudit || 100);
+    const crawl = await crawlOrganicSite(sourceUrl, fetchAuditResource, {
+      maxPages: Math.max(1, Math.min(200, configuredLimit)),
+      maxBytesPerPage: 2_000_000,
+    });
+    if (!crawl.pages.length) throw new Error("The SEO crawler could not retrieve any HTML pages.");
+    const rootPage = crawl.pages[0];
+    const rootLinks = (rootPage.internalLinks || []).slice(0, 50);
+    const brokenLinks = crawl.failedUrls.filter((url) => rootLinks.includes(url));
+    const technicalResultBase = analyzeTechnicalSeo({
+      url: rootPage.url,
+      html: rootPage.html,
+      statusCode: rootPage.statusCode,
+      responseTimeMs: rootPage.responseTimeMs,
+      robotsFound: crawl.robotsTxtFound,
+      sitemapFound: crawl.sitemapFound,
+      checkedLinks: rootLinks.length,
+      brokenLinks,
       weights: moduleConfig?.default_config?.healthWeights,
     });
+    const organicResult = analyzeOrganicSite(crawl.pages.map((page) => ({
+      ...page,
+      brokenInternalLinks: (page.internalLinks || []).filter((url) => crawl.failedUrls.includes(url)),
+    })));
+    const mergedFindings = [
+      ...technicalResultBase.findings,
+      ...organicResult.findings,
+    ].filter((finding, index, all) => all.findIndex((candidate) => candidate.issueKey === finding.issueKey) === index);
+    const technicalResult = {
+      ...technicalResultBase,
+      findings: mergedFindings,
+      score: Math.round((technicalResultBase.score + organicResult.score) / 2),
+      summary: `Crawled ${crawl.pages.length} of up to ${Math.max(1, Math.min(200, configuredLimit))} pages. ${technicalResultBase.summary} Site-wide analysis found ${organicResult.findings.length} additional issue categories.`,
+      metrics: {
+        ...technicalResultBase.metrics,
+        ...organicResult.metrics,
+        pagesCrawled: crawl.pages.length,
+        sitemapUrlsDiscovered: crawl.sitemapUrlsDiscovered,
+        crawlSkippedUrls: crawl.skippedUrls,
+        crawlFailedUrls: crawl.failedUrls.length,
+      },
+      scoreExplanation: {
+        ...technicalResultBase.scoreExplanation,
+        methodology: "Combined homepage technical checks with a bounded same-origin crawl and site-wide metadata, accessibility, indexing and structured-data checks. Scores are diagnostic indicators, not search-ranking predictions.",
+        sitewideScore: organicResult.score,
+        pagesCrawled: crawl.pages.length,
+      },
+    };
 
     const { data: previousIssues, error: previousIssuesError } = await supabaseAdmin
       .from("seo_issues")
@@ -183,7 +200,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
     const { error: runUpdateError } = await supabaseAdmin.from("seo_audit_runs").update({
         status: "completed",
         source_url: finalUrl,
-        pages_crawled: 1,
+        pages_crawled: crawl.pages.length,
         health_score: technicalResult.score,
         health_explanation: technicalResult.scoreExplanation,
         summary: technicalResult.summary,

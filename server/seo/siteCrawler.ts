@@ -81,6 +81,7 @@ export async function crawlOrganicSite(
     const checked = validateCrawlTarget(requestedUrl, root.hostname);
     if (!checked.ok || !checked.url) { skippedUrls += 1; continue; }
     try {
+      const pageStartedAt = Date.now();
       const { response, finalUrl } = await fetchPage(checked.url);
       const final = validateCrawlTarget(finalUrl, root.hostname);
       if (!final.ok || !final.url || new URL(final.url).origin !== root.origin) {
@@ -98,7 +99,7 @@ export async function crawlOrganicSite(
       pages.push({
         url: final.url,
         statusCode: response.status,
-        responseTimeMs: 0,
+        responseTimeMs: Date.now() - pageStartedAt,
         html,
         internalLinks,
       });
