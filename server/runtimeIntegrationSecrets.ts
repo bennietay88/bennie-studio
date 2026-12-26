@@ -1,7 +1,7 @@
 import {isProductionConfigProfile} from "./appConfigProfile.js";
 import type { Application } from "express";
 
-export const integrationKeys=["STRIPE_SECRET_KEY","STRIPE_WEBHOOK_SECRET","RESEND_WEBHOOK_SECRET","HOSTINGER_MAIL_WEBHOOK_SECRET","RESEND_RECEIVING_API_KEY"] as const;
+export const integrationKeys=["STRIPE_SECRET_KEY","STRIPE_WEBHOOK_SECRET","RESEND_WEBHOOK_SECRET","HOSTINGER_MAIL_WEBHOOK_SECRET","HOSTINGER_MAIL_API_TOKEN","RESEND_RECEIVING_API_KEY"] as const;
 export type IntegrationKey=typeof integrationKeys[number];
 type Store={from:(table:string)=>any;rpc:(name:string,args:any)=>any};
 export function validIntegrationSecret(key:IntegrationKey,value:unknown):value is string {
