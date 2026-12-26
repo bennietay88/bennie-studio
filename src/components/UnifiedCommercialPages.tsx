@@ -8,9 +8,10 @@ import { WORK_SAMPLES } from "../lib/unifiedPortfolioStudies";
 
 const ORIGIN = "https://app.bennietay.com";
 import { isActiveDemo } from "../portfolio-native/data/flagshipSelection";
+import { packageList, type PackageId } from "../lib/customWebsitePackages";
 import type { ProjectOfferId } from "../lib/customProjectOffers";
 import {projectOfferList,projectOffers} from "../lib/customProjectOffers";
-const customQuote=(id?:ProjectOfferId)=>"/book-demo?product=custom-wordpress&market=MY"+(id?"&package="+id:"");
+const customQuote=(id?:PackageId|ProjectOfferId)=>"/book-demo?product=custom-wordpress&market=MY"+(id?"&package="+id:"");
 const cta = "c27-button";
 const outline = "c27-quiet";
 function record(label:string,target:string){trackPublicEvent({eventType:"sales_cta_clicked",label,target});}
@@ -72,6 +73,14 @@ export function CustomWebsiteServices(){
     <Link className={cta+" mt-auto"} to={customQuote(p.id)} onClick={()=>record("Custom project: "+p.id,customQuote(p.id))}>Discuss this project</Link>
    </article>)}</div>
    <p className="mt-5 text-sm text-slate-600">No payment is collected from this enquiry. Final price, exclusions, revision rounds, hosting, licences, payment milestones and acceptance criteria are confirmed in your written proposal.</p>
+  </section>
+  <section className="mt-14" aria-labelledby="wordpress-starter-options">
+   <div className="max-w-3xl"><h2 id="wordpress-starter-options" className="text-3xl font-semibold">Smaller WordPress starter projects</h2><p className="mt-3 brand-copy">For a simpler brief with a tighter scope, these fixed starter references are also quoted in MYR. The written agreement confirms deliverables, payment milestones and any exclusions before payment.</p></div>
+   <div className="mt-6 grid gap-5 md:grid-cols-3">{packageList.map(p=><article key={p.id} className="flex flex-col bt-premium-card p-6">
+    <h3 className="text-xl font-semibold">{p.name}</h3><p className="mt-4 text-3xl font-semibold">{p.displayPrice}</p><p className="mt-3 leading-7 text-slate-600">{p.description}</p>
+    <ul className="my-5 space-y-2 text-sm text-slate-700">{p.features.map(f=><li key={f}>✓ {f}</li>)}</ul>
+    <Link className={outline+" mt-auto"} to={customQuote(p.id)} onClick={()=>record("WordPress starter project: "+p.id,customQuote(p.id))}>Request a written quote</Link>
+   </article>)}</div>
   </section>
   <section className="mt-14 grid gap-5 md:grid-cols-2" aria-label="Custom website scope">
    <article className="bt-premium-card p-6"><h2 className="text-2xl font-semibold">What we can scope</h2><ul className="mt-4 space-y-3 text-sm leading-6 text-slate-700">{["Brand-led design and responsive page layouts","Information architecture and service-page structure","Content refinement using verified business information","Contact and enquiry journeys agreed for the project","Technical SEO foundations and launch checks","Editable WordPress pages and documented handover"].map(x=><li key={x}>✓ {x}</li>)}</ul></article>
