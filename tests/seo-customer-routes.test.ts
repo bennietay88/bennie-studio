@@ -63,6 +63,7 @@ test("customer SEO routes retain authentication, rate limits and tenant checks",
 
   const source = readFileSync(new URL("../server/seo/customerRoutes.ts", import.meta.url), "utf8");
   assert.equal((source.match(/assertBusinessRoleAccess\(req\.user\.id,/g) || []).length, 15);
+  assert.doesNotMatch(source, /status: "disconnected"/);
   assert.match(source, /access\.emergencyStop/);
   assert.match(source, /monthlyAuditLimit/);
   assert.match(source, /publishJobToQstash\(job\.id\)/);
