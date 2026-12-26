@@ -4,6 +4,7 @@ import {
   decryptGoogleRefreshToken,
   encryptGoogleRefreshToken,
   findMatchingSearchConsoleProperty,
+  isGoogleSearchConsoleMetricDate,
   signSeoOAuthState,
   verifySeoOAuthState,
 } from "../server/seo/googleSearchConsole.js";
@@ -37,4 +38,12 @@ test("Search Console property selection matches domain and URL-prefix properties
   assert.equal(findMatchingSearchConsoleProperty(properties.slice(1), "https://example.com").siteUrl, "https://www.example.com/");
   assert.equal(findMatchingSearchConsoleProperty(properties, "other.com"), null);
   assert.equal(findMatchingSearchConsoleProperty([{ siteUrl: "https://example.com/blog/" }], "https://example.com"), null);
+});
+
+
+test("Search Console metric dates must be real ISO calendar dates", () => {
+  assert.equal(isGoogleSearchConsoleMetricDate("2026-12-26"), true);
+  assert.equal(isGoogleSearchConsoleMetricDate("2026-02-29"), false);
+  assert.equal(isGoogleSearchConsoleMetricDate("2026-13-01"), false);
+  assert.equal(isGoogleSearchConsoleMetricDate("not-a-date"), false);
 });
