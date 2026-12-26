@@ -16,7 +16,7 @@ export function registerCustomDomainResolveRoutes(
   app: import("express").Express,
   supabaseAdmin: any,
   options: { cache?: PublishedWebsiteCache | null; rateLimit?: (options: { windowMs: number; max: number; keyPrefix: string }) => any } = {},
- ) {
+) {
   const resolvePublicSiteForHost = async (host: string) => {
     const tenant = classifyTenantHost(host);
     if (tenant.kind !== "custom_domain" && tenant.kind !== "subdomain") return null;
