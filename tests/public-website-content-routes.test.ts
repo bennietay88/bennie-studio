@@ -65,7 +65,7 @@ function setup() {
 test("public published website content is read through a tenant/version cache", async () => {
   const ctx = setup();
   const [rateLimit, handler] = ctx.routes.get("/api/public/websites/:businessId")!;
-  assert.equal(ctx.rateLimitConfigs[0].keyPrefix, "public-website-content");
+  assert.ok(ctx.rateLimitConfigs.some((config) => config.keyPrefix === "public-website-content"));
   const first = ctx.response();
   await handler({ params: { businessId } }, first);
   const second = ctx.response();
