@@ -252,4 +252,116 @@ export function registerSeoCustomerRoutes({
   });
 
 
+  app.post(
+    "/api/seo/local-pages/:pageId/publish",
+    authenticate,
+    rateLimit({ windowMs: 60 * 1000, max: 10, keyPrefix: "seo-local-page-publish", key: (req) => req.user?.id || "anonymous" }),
+    async (req: any, res: any) => {
+      if (!UUID_SCHEMA.safeParse(req.params.pageId).success) return res.status(400).json({ error: "Invalid local SEO page ID" });
+      try {
+        const { data: page, error: pageError } = await supabaseAdmin
+          .from("local_seo_pages").select("*").eq("id", req.params.pageId).maybeSingle();
+        if (pageError) throw pageError;
+        if (!page) return res.status(404).json({ error: "Local SEO page not found" });
+        await assertBusinessRoleAccess(req.user.id, page.business_id, { customerRoles: ["business_admin"], platformPermissions: ["delivery"] });
+        if (page.status === "published" && page.published_at) return res.json({ success: true, alreadyPublished: true, publishedAt: page.published_at });
+        const suggestions = Array.isArray(page.suggestions) ? page.suggestions : [];
+        if (page.duplicate_risk === "high" || suggestions.length > 0) {
+          return res.status(422).json({ error: "This page has outstanding quality checks and cannot be published yet.", suggestions });
+        }
+        const slug = String(page.slug || "").trim().toLowerCase().replace(/^\/+|\/+$/g, "");
+        if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return res.status(422).json({ error: "The page slug is invalid." });
+        const { data: website, error: websiteError } = await supabaseAdmin
+          .from("websites")
+          .select("id,business_id,status,pages,seo,updated_at,is_primary,is_internal_pilot,archived_at")
+          .eq("business_id", page.business_id)
+          .eq("status", "published")
+          .is("archived_at", null)
+          .eq("is_internal_pilot", false)
+          .order("is_primary", { ascending: false })
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (websiteError) throw websiteError;
+        if (!website) return res.status(409).json({ error: "No customer website is connected to this business." });
+        if (website.status !== "published") {
+          return res.status(409).json({ error: "The customer website must be published before a local page can be published." });
+        }
+        const pages = Array.isArray(website.pages) ? website.pages : [];
+        const pageId = `local-seo-${page.id}`;
+        const collision = pages.find((item: any) => item?.slug === slug && item?.id !== pageId);
+        if (collision) return res.status(409).json({ error: "A website page already uses this URL slug. Change the local page slug before publishing." });
+        const sourceSections = Array.isArray(page.sections) ? page.sections : [];
+        const contentSections = sourceSections.filter((section: any) => section?.heading && section?.content);
+        if (!contentSections.length) return res.status(422).json({ error: "The local page has no publishable content sections." });
+        const title = String(page.h1 || page.city || "Local service").slice(0, 180);
+        const sections: any[] = [
+          {
+            id: "local-seo-" + page.id + "-hero",
+            type: "hero",
+            settings: { variant: "page_masthead" },
+            content: {
+              headline: title,
+              subheadline: String(page.meta_description || "").slice(0, 320),
+            },
+            isVisible: true,
+          },
+          ...contentSections.map((section: any, index: number) => ({
+            id: "local-seo-" + page.id + "-section-" + (index + 1),
+            type: "text_content",
+            content: { title: String(section.heading).slice(0, 180), body: String(section.content).slice(0, 12000) },
+            isVisible: true,
+          })),
+        ];
+        const faqItems = Array.isArray(page.faqs) ? page.faqs.filter((item: any) => item?.question && item?.answer) : [];
+        if (faqItems.length) sections.push({
+          id: `local-seo-${page.id}-faq`,
+          type: "faq",
+          settings: { variant: "source_faq" },
+          content: { title: "Frequently asked questions", items: faqItems.slice(0, 20).map((item: any) => ({ question: String(item.question).slice(0, 300), answer: String(item.answer).slice(0, 2000) })) },
+          isVisible: true,
+        });
+        const websitePage = {
+          id: pageId,
+          title,
+          slug,
+          sections,
+          seo: {
+            title: String(page.seo_title || title).slice(0, 180),
+            description: String(page.meta_description || "").slice(0, 320),
+            keywords: [page.focus_keyword, ...(Array.isArray(page.supporting_keywords) ? page.supporting_keywords : [])].filter(Boolean).slice(0, 30),
+            region: page.state_region || page.country || undefined,
+            placename: page.city || undefined,
+            structuredData: page.schema_json && typeof page.schema_json === "object" && !Array.isArray(page.schema_json) ? page.schema_json : undefined,
+          },
+        };
+        const nextPages = [...pages.filter((item: any) => item?.id !== pageId), websitePage];
+        let updateQuery = supabaseAdmin.from("websites").update({ pages: nextPages, updated_at: new Date().toISOString() }).eq("id", website.id).eq("business_id", page.business_id);
+        if (website.updated_at) updateQuery = updateQuery.eq("updated_at", website.updated_at);
+        const { data: updatedWebsite, error: updateError } = await updateQuery.select("id,updated_at").maybeSingle();
+        if (updateError) throw updateError;
+        if (!updatedWebsite) return res.status(409).json({ error: "The website changed during publishing. Refresh and try again." });
+        const publishedAt = new Date().toISOString();
+        const { error: pageUpdateError } = await supabaseAdmin.from("local_seo_pages").update({
+          status: "published", website_id: website.id, published_at: publishedAt, updated_at: publishedAt,
+        }).eq("id", page.id).eq("business_id", page.business_id);
+        if (pageUpdateError) throw pageUpdateError;
+        await supabaseAdmin.from("seo_activity_logs").insert({
+          business_id: page.business_id,
+          event_type: "local_seo_page_published",
+          object_type: "local_seo_page",
+          object_id: page.id,
+          description: `Published local SEO page /${slug} to the customer website.`,
+          metadata: { websiteId: website.id, slug },
+        });
+        return res.json({ success: true, websiteId: website.id, slug, url: `/${slug}`, publishedAt });
+      } catch (error: any) {
+        if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) {
+          return handleAccessError(res, error);
+        }
+        return res.status(500).json({ error: safeErrorMessage(error) });
+      }
+    },
+  );
+
 }

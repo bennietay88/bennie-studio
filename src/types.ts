@@ -375,6 +375,7 @@ export interface WebsitePage {
     phone?: string;
     openingHours?: string[];
     priceRange?: string;
+    structuredData?: Record<string, unknown>;
     // GEO (Generative Engine Optimization)
     brandVoice?: string;
     coreValueProposition?: string;

@@ -4,6 +4,7 @@ import { choosePrimaryWebsite } from "../src/lib/primaryWebsite.js";
 import { publicSubscriptionAllowed } from "../src/lib/billingLifecycle.js";
 import { loadPublishedWebsiteContent, type PublishedWebsiteCache, type PublishedCacheObserver } from "./publishedWebsiteCache.js";
 import { structuredLog } from "./observability.js";
+import { buildCustomerRobotsTxt, buildCustomerSitemapXml } from "./seo/publicSitemap.js";
 
 // Sample only anonymous cache outcomes; never log hostnames, tenant IDs or content.
 const sampleCacheOutcome = (): PublishedCacheObserver | undefined => Math.random() < 0.05
@@ -16,6 +17,71 @@ export function registerCustomDomainResolveRoutes(
   supabaseAdmin: any,
   options: { cache?: PublishedWebsiteCache | null; rateLimit?: (options: { windowMs: number; max: number; keyPrefix: string }) => any } = {},
 ) {
+  const resolvePublicSiteForHost = async (host: string) => {
+    const tenant = classifyTenantHost(host);
+    if (tenant.kind !== "custom_domain" && tenant.kind !== "subdomain") return null;
+    if (tenant.kind === "custom_domain" && !isValidCustomDomain(host)) return null;
+    const fields = "id,name,subdomain,custom_domain,custom_domain_status,custom_domain_verified_at,custom_domain_suspended,custom_domain_permission_confirmed,ssl_status,status,subscription_status,subscription_grace_until,trial_ends_at";
+    const query = supabaseAdmin.from("businesses").select(fields);
+    const { data: businesses, error: businessError } = tenant.kind === "subdomain"
+      ? await query.eq("subdomain", tenant.subdomain).limit(1)
+      : await query.in("custom_domain", tenant.candidates).limit(3);
+    if (businessError) throw businessError;
+    const business = tenant.kind === "custom_domain"
+      ? (businesses || []).find((item: any) => tenant.candidates.includes(normalizeDomainInput(item.custom_domain || "")))
+      : businesses?.[0];
+    if (!business || business.status !== "active" || !publicSubscriptionAllowed(business, { allowTrial: true })) return null;
+    if (tenant.kind === "custom_domain" && (
+      business.custom_domain_suspended ||
+      !business.custom_domain_permission_confirmed ||
+      business.custom_domain_status !== "connected" ||
+      !business.custom_domain_verified_at ||
+      business.ssl_status !== "issued"
+    )) return null;
+    const { data: rows, error: websiteError } = await supabaseAdmin.from("websites")
+      .select("id,business_id,status,is_primary,is_internal_pilot,archived_at,updated_at,pages")
+      .eq("business_id", business.id)
+      .eq("status", "published")
+      .is("archived_at", null)
+      .eq("is_internal_pilot", false)
+      .order("is_primary", { ascending: false })
+      .limit(2);
+    if (websiteError) throw websiteError;
+    const website = choosePrimaryWebsite<any>(rows || []);
+    if (!website || website.business_id !== business.id) return null;
+    return { business, website };
+  };
+
+  const sitemapLimit = options.rateLimit?.({ windowMs: 60 * 1000, max: 60, keyPrefix: "customer-sitemap" }) || ((_req: any, _res: any, next: any) => next());
+  app.get("/sitemap.xml", sitemapLimit, async (req: any, res: any, next: any) => {
+    try {
+      const host = normalizeDomainInput(String(req.headers.host || req.hostname || ""));
+      const tenant = classifyTenantHost(host);
+      if (tenant.kind === "platform") return next();
+      const resolved = await resolvePublicSiteForHost(host);
+      if (!resolved) return res.status(404).send("Sitemap not found.");
+      res.setHeader("Content-Type", "application/xml; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
+      return res.send(buildCustomerSitemapXml(host, resolved.website.pages || [], resolved.website.updated_at));
+    } catch {
+      return res.status(503).send("Sitemap temporarily unavailable.");
+    }
+  });
+  app.get("/robots.txt", sitemapLimit, async (req: any, res: any, next: any) => {
+    try {
+      const host = normalizeDomainInput(String(req.headers.host || req.hostname || ""));
+      const tenant = classifyTenantHost(host);
+      if (tenant.kind === "platform") return next();
+      const resolved = await resolvePublicSiteForHost(host);
+      if (!resolved) return res.status(404).send("Robots file not found.");
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
+      return res.send(buildCustomerRobotsTxt(host));
+    } catch {
+      return res.status(503).send("Robots file temporarily unavailable.");
+    }
+  });
+
   app.get("/api/public/websites/:businessId", options.rateLimit?.({ windowMs: 60 * 1000, max: 300, keyPrefix: "public-website-content" }) || ((_req: any, _res: any, next: any) => next()), async (req: any, res: any) => {
     res.setHeader("Cache-Control", "private, no-store");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(req.params.businessId || ""))) {

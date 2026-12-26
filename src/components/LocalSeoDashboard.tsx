@@ -57,7 +57,7 @@ const writeStoredDrafts = (businessId: string | undefined | null, drafts: LocalS
 
 const rowToDraft = (row: any): LocalSeoPageDraft | null => {
   const savedDraft = row?.local_inputs?.draft;
-  if (savedDraft) return savedDraft;
+  if (savedDraft) return { ...savedDraft, id: row.id, status: row.status || savedDraft.status };
   if (!row) return null;
   return {
     id: row.id,
@@ -289,14 +289,14 @@ export default function LocalSeoDashboard({ businessIdOverride }: LocalSeoDashbo
     writeStoredDrafts(businessId, nextDrafts);
   };
 
-  const persistDraft = async (draft: LocalSeoPageDraft) => {
-    if (!effectiveBusinessId) return false;
-
-    const { error } = await supabase
+  const persistDraft = async (draft: LocalSeoPageDraft): Promise<string | null> => {
+    if (!effectiveBusinessId) return null;
+    const { data, error } = await supabase
       .from("local_seo_pages")
-      .insert([draftToRow(draft, input, effectiveBusinessId, profile.uid)]);
-
-    return !error;
+      .insert([draftToRow(draft, input, effectiveBusinessId, profile.uid)])
+      .select("id")
+      .single();
+    return error ? null : String(data?.id || "") || null;
   };
 
   const handleCreateDraft = async () => {
@@ -305,8 +305,13 @@ export default function LocalSeoDashboard({ businessIdOverride }: LocalSeoDashbo
       return;
     }
     saveDrafts([previewDraft, ...drafts]);
-    const persisted = await persistDraft(previewDraft);
-    toast.success(persisted ? "Local page draft saved for review." : "Local page draft saved locally. Apply the migration to store it in Supabase.");
+    const persistedId = await persistDraft(previewDraft);
+    if (persistedId) {
+      saveDrafts([{ ...previewDraft, id: persistedId }, ...drafts]);
+      toast.success("Local page draft saved for review.");
+    } else {
+      toast.success("Local page draft saved locally. It is not yet publishable until database storage is available.");
+    }
   };
 
   const handleBulkDrafts = async () => {
@@ -323,8 +328,14 @@ export default function LocalSeoDashboard({ businessIdOverride }: LocalSeoDashbo
     saveDrafts([...newDrafts, ...drafts]);
     if (effectiveBusinessId) {
       const rows = newDrafts.map((draft) => draftToRow(draft, { ...input, city: draft.h1.replace(`${input.mainService} in `, "") }, effectiveBusinessId!, profile.uid));
-      const { error } = await supabase.from("local_seo_pages").insert(rows);
-      toast.success(error ? `${newDrafts.length} drafts saved locally. Apply the migration to store them in Supabase.` : `${newDrafts.length} local page drafts saved.`);
+      const { data, error } = await supabase.from("local_seo_pages").insert(rows).select("id");
+      if (error) {
+        toast.error("The bulk drafts could not be saved to your workspace.");
+      } else {
+        const saved = newDrafts.map((draft, index) => ({ ...draft, id: String(data?.[index]?.id || draft.id) }));
+        saveDrafts([...saved, ...drafts]);
+        toast.success(`${saved.length} local page drafts saved.`);
+      }
       return;
     }
     toast.success(`${newDrafts.length} local page drafts created.`);
@@ -361,8 +372,14 @@ export default function LocalSeoDashboard({ businessIdOverride }: LocalSeoDashbo
       const rowsToInsert = importedDrafts.map((draft) =>
         draftToRow(draft, { ...input, city: draft.h1.replace(`${input.mainService} in `, "") }, effectiveBusinessId!, profile.uid),
       );
-      const { error } = await supabase.from("local_seo_pages").insert(rowsToInsert);
-      toast.success(error ? `${importedDrafts.length} CSV drafts saved locally. Apply the migration to store them in Supabase.` : `${importedDrafts.length} CSV drafts saved for review.`);
+      const { data, error } = await supabase.from("local_seo_pages").insert(rowsToInsert).select("id");
+      if (error) {
+        toast.error("The CSV drafts could not be saved to your workspace.");
+      } else {
+        const saved = importedDrafts.map((draft, index) => ({ ...draft, id: String(data?.[index]?.id || draft.id) }));
+        saveDrafts([...saved, ...drafts]);
+        toast.success(`${saved.length} CSV drafts saved for review.`);
+      }
       return;
     }
     toast.success(`${importedDrafts.length} CSV drafts created.`);
@@ -373,15 +390,39 @@ export default function LocalSeoDashboard({ businessIdOverride }: LocalSeoDashbo
       toast.error("Publishing blocked. Complete the content checklist and resolve high duplicate risk first.");
       return;
     }
+    if (status === "published") {
+      if (!effectiveBusinessId || draft.id === "demo") {
+        toast.error("Save this page to your customer workspace before publishing.");
+        return;
+      }
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token) throw new Error("Please sign in again before publishing.");
+        const response = await fetch(`/api/seo/local-pages/${encodeURIComponent(draft.id)}/publish`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload?.error || "The local page could not be published.");
+        const nextDrafts = drafts.map((item) => item.id === draft.id ? { ...item, status: "published" as const } : item);
+        saveDrafts(nextDrafts);
+        toast.success(payload.alreadyPublished ? "This local page is already live." : `Published to your website: ${payload.url || `/${draft.slug}`}`);
+      } catch (error: any) {
+        toast.error(error?.message || "The local page could not be published.");
+      }
+      return;
+    }
     const nextDrafts = drafts.map((item) => item.id === draft.id ? { ...item, status } : item);
     saveDrafts(nextDrafts);
     if (effectiveBusinessId) {
-      await supabase
+      const { error } = await supabase
         .from("local_seo_pages")
         .update({ status, updated_at: new Date().toISOString() })
-        .eq("id", draft.id);
+        .eq("id", draft.id)
+        .eq("business_id", effectiveBusinessId);
+      if (error) toast.error("The page status could not be saved to your workspace.");
     }
-    toast.success(status === "published" ? "Local page marked as published." : `Local page moved to ${status.replace(/_/g, " ")}.`);
+    toast.success(`Local page moved to ${status.replace(/_/g, " ")}.`);
   };
 
   return (
@@ -807,7 +848,7 @@ function LocalDraftPreview({
               onClick={onPublish}
               disabled={!isDraftReady(draft)}
             >
-              Mark Published
+              Publish to live website
             </Button>
             {!isDraftReady(draft) && (
               <p className="text-xs font-semibold text-amber-700">

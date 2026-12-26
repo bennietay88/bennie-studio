@@ -1592,6 +1592,9 @@ export function WebsiteRenderer({
     if (override?.description) result.description = override.description;
     if (override?.ogImage) result.ogImage = override.ogImage;
     if (override?.favicon) result.favicon = override.favicon;
+    if (override?.structuredData && typeof override.structuredData === "object" && !Array.isArray(override.structuredData)) {
+      result.structuredData = override.structuredData;
+    }
     if (
       override?.keywords &&
       override.keywords.length > 0 &&
@@ -1643,6 +1646,14 @@ export function WebsiteRenderer({
   const generateJsonLd = () => {
     if (!website) return null;
     const { seo } = website;
+    const pageStructuredData = currentPageSeo?.structuredData;
+    if (pageStructuredData && typeof pageStructuredData === "object" && !Array.isArray(pageStructuredData)) {
+      return JSON.stringify({
+        ...pageStructuredData,
+        "@context": "https://schema.org",
+        url: window.location.href,
+      }).replace(/</g, "\\u003c");
+    }
     const schema: any = {
       "@context": "https://schema.org",
       "@type": seo.businessType || "LocalBusiness",
