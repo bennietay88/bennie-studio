@@ -228,7 +228,6 @@ export function SeoReportsView({ data, onRefresh }: { data: SeoWorkspaceData; on
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Next priorities</p>
                   {(Array.isArray(report.next_priorities) ? report.next_priorities : []).slice(0, 5).map((priority: any, index: number) => <p key={index} className="text-sm leading-6 text-slate-700">{typeof priority === "string" ? priority : priority.title || priority.action}</p>)}
                 </div>
-                <p className="text-xs text-slate-400">Generated {report.created_at ? new Date(report.created_at).toLocaleString() : "date unavailable"}</p>
               </CardContent>
             </Card>
           ))}
