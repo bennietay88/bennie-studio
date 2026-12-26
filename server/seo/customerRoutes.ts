@@ -665,7 +665,7 @@ export function registerSeoCustomerRoutes({
         }
         if (integration?.id) {
           const { error: updateError } = await supabaseAdmin.from("seo_integrations")
-            .update({ status: "disconnected", credential_reference: null, configuration: {}, last_error: null, updated_at: new Date().toISOString() })
+            .update({ status: "not_connected", credential_reference: null, configuration: {}, last_error: null, updated_at: new Date().toISOString() })
             .eq("id", integration.id);
           if (updateError) throw updateError;
         }
