@@ -108,10 +108,43 @@ export function SeoOpportunitiesView({ data, onRefresh }: { data: SeoWorkspaceDa
 }
 
 export function SeoTechnicalView({ data }: { data: SeoWorkspaceData }) {
-  if (data.issues.length === 0) {
-    return <EmptyState title="No technical findings yet" detail="Run the technical audit to collect observable evidence from the current website. No result is invented before the scan completes." />;
-  }
-  return <div className="space-y-4">{data.issues.map((issue) => <IssueCard key={issue.id} issue={issue} />)}</div>;
+  const pageSpeed = data.latestAudit?.metrics?.pageSpeed as {
+    status?: string; strategy?: string; performanceScore?: number | null; seoScore?: number | null;
+    accessibilityScore?: number | null; bestPracticesScore?: number | null; lcpMs?: number | null;
+    cls?: number | null; tbtMs?: number | null; errorCode?: string;
+  } | undefined;
+  return (
+    <div className="space-y-4">
+      {pageSpeed && (
+        <Card className="rounded-3xl border-slate-200 shadow-sm">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle className="text-base font-black">Mobile PageSpeed Insights</CardTitle>
+              <Badge variant="outline" className="rounded-full">{pageSpeed.status === "complete" ? "Lighthouse lab results" : "Unavailable"}</Badge>
+            </div>
+            <p className="text-xs text-slate-500">Lab diagnostics for the scanned page. These are not CrUX field measurements or guaranteed search rankings.</p>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Performance", pageSpeed.performanceScore === null || pageSpeed.performanceScore === undefined ? "—" : pageSpeed.performanceScore + "/100"],
+              ["LCP", pageSpeed.lcpMs == null ? "—" : (pageSpeed.lcpMs / 1000).toFixed(2) + " s"],
+              ["CLS", pageSpeed.cls == null ? "—" : pageSpeed.cls.toFixed(3)],
+              ["Total blocking time", pageSpeed.tbtMs == null ? "—" : Math.round(pageSpeed.tbtMs) + " ms"],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-2xl bg-slate-50 p-4">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p>
+                <p className="mt-2 text-xl font-black text-slate-950">{value}</p>
+              </div>
+            ))}
+            {pageSpeed.status !== "complete" && <p className="text-xs text-slate-500 sm:col-span-2 lg:col-span-4">PageSpeed could not return a result ({pageSpeed.errorCode || "unknown error"}). The rest of the SEO audit remains valid.</p>}
+          </CardContent>
+        </Card>
+      )}
+      {data.issues.length === 0
+        ? <EmptyState title="No technical findings yet" detail="Run the technical audit to collect observable evidence from the current website. No result is invented before the scan completes." />
+        : data.issues.map((issue) => <IssueCard key={issue.id} issue={issue} />)}
+    </div>
+  );
 }
 
 export function SeoTasksView({ data }: { data: SeoWorkspaceData }) {
