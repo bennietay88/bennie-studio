@@ -298,7 +298,6 @@ export function registerSeoCustomerRoutes({
           content: { title: String(section.heading).slice(0, 180), body: String(section.content).slice(0, 12000) },
           isVisible: true,
         }));
-        if (!sections.length) return res.status(422).json({ error: "The local page has no publishable content sections." });
         const faqItems = Array.isArray(page.faqs) ? page.faqs.filter((item: any) => item?.question && item?.answer) : [];
         if (faqItems.length) sections.push({
           id: `local-seo-${page.id}-faq`,

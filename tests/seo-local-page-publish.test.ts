@@ -88,8 +88,10 @@ test("publishing writes a real page to the live website and records publication"
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.url, "/web-design-petaling-jaya");
   assert.equal(ctx.website.pages.length, 1);
-  assert.equal(ctx.website.pages[0].sections[0].type, "text_content");
-  assert.equal(ctx.website.pages[0].sections[1].settings.variant, "source_faq");
+  assert.equal(ctx.website.pages[0].sections[0].type, "hero");
+  assert.equal(ctx.website.pages[0].sections[0].content.headline, "Website Design in Petaling Jaya");
+  assert.equal(ctx.website.pages[0].sections[1].type, "text_content");
+  assert.equal(ctx.website.pages[0].sections[2].settings.variant, "source_faq");
   assert.equal(ctx.website.pages[0].seo.structuredData["@type"], "LocalBusiness");
   assert.equal(ctx.page.status, "published");
 });
