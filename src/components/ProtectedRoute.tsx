@@ -12,7 +12,7 @@ export const ProtectedRoute = ({
   children: React.ReactNode;
   allowedRoles?: string[];
 }) => {
-  const { user, profile, business, loading } = useAuth();
+  const { user, profile, business, loading, mfaRequired, mfaError, verifyMfa } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -41,6 +41,7 @@ export const ProtectedRoute = ({
     );
   }
 
+  if (mfaRequired || mfaError) return <MfaChallenge error={mfaError} verifyMfa={verifyMfa} />;
   if (!profile || profile.uid !== user.id) return <div role="alert" className="p-6 text-center"><p>Unable to verify account access.</p><Button variant="outline" onClick={() => window.location.reload()}>Retry</Button></div>;
 
   if (profile?.status === "suspended" || profile?.status === "terminated") {
@@ -124,82 +125,35 @@ export const ProtectedRoute = ({
     );
   }
 
-  return <MfaSessionGate userId={user.id}>{children}</MfaSessionGate>;
+  return <>{children}</>;
 };
 
-function MfaSessionGate({ children, userId }: { children: React.ReactNode; userId: string }) {
-  const [checking, setChecking] = React.useState(true);
-  const [required, setRequired] = React.useState(false);
-  const [factorId, setFactorId] = React.useState("");
+function MfaChallenge({ error, verifyMfa }: { error: string | null; verifyMfa: (code: string) => Promise<void> }) {
   const [code, setCode] = React.useState("");
   const [working, setWorking] = React.useState(false);
-  const [error, setError] = React.useState("");
-  const [fatalError, setFatalError] = React.useState("");
-
-  React.useEffect(() => {
-    let active = true;
-    const check = async () => {
-      setChecking(true);
-      setFatalError("");
-      try {
-        const { supabase } = await import("../lib/supabase");
-        const [{ data: assurance, error: assuranceError }, { data: factors, error: factorsError }] = await Promise.all([
-          supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-          supabase.auth.mfa.listFactors(),
-        ]);
-        if (assuranceError) throw assuranceError;
-        if (factorsError) throw factorsError;
-        if (!active) return;
-        if (assurance.nextLevel === "aal2" && assurance.currentLevel !== "aal2") {
-          const verified = (factors.totp || []).find((factor) => factor.status === "verified");
-          if (!verified) throw new Error("An authenticator is required for this account, but no verified TOTP factor is available. Contact Bennie Studio support for account recovery.");
-          setFactorId(verified.id);
-          setRequired(true);
-        } else {
-          setRequired(false);
-        }
-      } catch (cause: any) {
-        if (active) setFatalError(cause?.message || "Unable to verify your account security level. Please retry.");
-      } finally {
-        if (active) setChecking(false);
-      }
-    };
-    void check();
-    return () => { active = false; };
-  }, [userId]);
-
-  const verify = async (event: React.FormEvent) => {
+  const [challengeError, setChallengeError] = React.useState("");
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!/^\d{6,8}$/.test(code)) {
-      setError("Enter the current code from your authenticator app.");
-      return;
-    }
     setWorking(true);
-    setError("");
+    setChallengeError("");
     try {
-      const { supabase } = await import("../lib/supabase");
-      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId });
-      if (challengeError) throw challengeError;
-      const { error: verifyError } = await supabase.auth.mfa.verify({
-        factorId,
-        challengeId: challenge.id,
-        code,
-      });
-      if (verifyError) throw verifyError;
-      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (assuranceError) throw assuranceError;
-      if (assurance.currentLevel !== "aal2") throw new Error("Authenticator verification did not elevate this session. Please try again.");
-      setRequired(false);
+      await verifyMfa(code);
       setCode("");
     } catch (cause: any) {
-      setError(cause?.message || "The authenticator code could not be verified. Try the latest code.");
+      setChallengeError(cause?.message || "Verification failed. Try the latest code.");
     } finally {
       setWorking(false);
     }
   };
-
-  if (checking) return <div role="status" aria-live="polite" className="flex min-h-screen items-center justify-center p-8 text-sm text-slate-500"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Checking account security…</div>;
-  if (fatalError) return <div role="alert" className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-4 p-6 text-center"><Shield className="h-10 w-10 text-amber-600" /><h1 className="text-xl font-semibold">Unable to verify account security</h1><p className="text-sm text-slate-600">{fatalError}</p><Button variant="outline" onClick={() => window.location.reload()}>Retry</Button></div>;
-  if (required) return <div className="flex min-h-screen items-center justify-center bg-slate-50 p-5 dark:bg-slate-950"><form onSubmit={verify} className="w-full max-w-md space-y-5 rounded-2xl border bg-white p-7 shadow-sm dark:bg-slate-900"><div className="flex items-center gap-3"><Shield className="h-7 w-7 text-indigo-600" /><div><h1 className="text-xl font-semibold">Verify it’s you</h1><p className="text-sm text-slate-500">Enter the code from your authenticator app to continue.</p></div></div><label htmlFor="signin-mfa-code" className="block text-sm font-medium">Authenticator code</label><input id="signin-mfa-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*" maxLength={8} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} className="w-full rounded-lg border bg-transparent px-3 py-3 text-center text-xl tracking-[0.35em]" placeholder="123456" required />{error && <p role="alert" className="text-sm text-red-600">{error}</p>}<Button type="submit" disabled={working || code.length < 6} className="w-full">{working ? "Verifying…" : "Verify and continue"}</Button><p className="text-xs text-slate-500">Lost access to your authenticator? Contact Bennie Studio support for identity-verified account recovery. Do not share your setup key or verification codes.</p></form></div>;
-  return <>{children}</>;
-};
+  return <div className="flex min-h-screen items-center justify-center bg-slate-50 p-5 dark:bg-slate-950">
+    <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl border bg-white p-7 shadow-sm dark:bg-slate-900">
+      <div className="flex items-center gap-3"><Shield className="h-7 w-7 text-indigo-600" /><div><h1 className="text-xl font-semibold">Verify it’s you</h1><p className="text-sm text-slate-500">Your account has an authenticator enabled. Enter its current code to continue.</p></div></div>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      <label htmlFor="signin-mfa-code" className="block text-sm font-medium">Authenticator code</label>
+      <input id="signin-mfa-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*" maxLength={8} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} className="w-full rounded-lg border bg-transparent px-3 py-3 text-center text-xl tracking-[0.35em]" placeholder="123456" required />
+      {challengeError && <p role="alert" className="text-sm text-red-600">{challengeError}</p>}
+      <Button type="submit" disabled={working || code.length < 6} className="w-full">{working ? "Verifying…" : "Verify and continue"}</Button>
+      <p className="text-xs text-slate-500">Lost access to your authenticator? Contact Bennie Studio support for identity-verified account recovery. Do not share setup keys or verification codes.</p>
+    </form>
+  </div>;
+}
