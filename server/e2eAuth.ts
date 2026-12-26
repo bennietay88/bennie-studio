@@ -42,6 +42,9 @@ export function createE2EAuthClient(secret: string) {
           return { data: { user: null }, error: error instanceof Error ? error : new Error("Invalid test token") };
         }
       },
+      async listFactors(_token: string) {
+        return { data: { all: [], totp: [], phone: [] }, error: null };
+      },
     },
   };
 }
