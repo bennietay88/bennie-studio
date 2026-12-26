@@ -9,7 +9,7 @@ import { auditReportPath } from "./auditShareLinks.js";
 import { claimAsyncJob, completeAsyncJob, failAsyncJob, publishJobToQstash, type AsyncJobRecord } from "./jobQueue.js";
 import { captureServerError } from "./observability.js";
 import { analyzeTechnicalSeo } from "./seo/auditEngine.js";
-import { analyzeOrganicSite } from "./seo/organicGrowthAudit.js";
+import { analyzeGeoReadiness, analyzeOrganicSite } from "./seo/organicGrowthAudit.js";
 import { crawlOrganicSite } from "./seo/siteCrawler.js";
 import type { createWebsiteAuditService } from "./websiteAuditService.js";
 type AuditService=ReturnType<typeof createWebsiteAuditService>;
@@ -99,9 +99,31 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
       ...page,
       brokenInternalLinks: (page.internalLinks || []).filter((url) => crawl.failedUrls.includes(url)),
     })));
+    const descriptionTag = (rootPage.html.match(/<meta\b[^>]*>/gi) || []).find((tag) => /\bname=["']description["']/i.test(tag));
+    const geoDescription = descriptionTag?.match(/\bcontent=["']([^"']*)["']/i)?.[1] || "";
+    const geoResult = analyzeGeoReadiness({
+      html: rootPage.html,
+      businessName: business.name,
+      description: geoDescription,
+    });
+    const geoFindings = Object.entries(geoResult.checks)
+      .filter(([, passed]) => !passed)
+      .map(([checkKey], index) => ({
+        issueKey: "geo-readiness:" + checkKey,
+        moduleKey: "technical" as const,
+        severity: "medium" as const,
+        title: "GEO readiness: " + checkKey.replace(/([A-Z])/g, " $1").toLowerCase(),
+        whatWeFound: geoResult.recommendations[index] || "This GEO readiness check needs review.",
+        whyItMatters: "Clear business entities, factual service information and consistent references help search engines and AI systems interpret the business accurately.",
+        recommendedAction: geoResult.recommendations[index] || "Review this GEO readiness check and add verifiable business information.",
+        evidence: { check: checkKey, geoReadinessScore: geoResult.score, schemaTypes: geoResult.schemaTypes, url: rootPage.url },
+        affectedUrls: [rootPage.url],
+        effort: "low" as const,
+      }));
     const mergedFindings = [
       ...technicalResultBase.findings,
       ...organicResult.findings,
+      ...geoFindings,
     ].filter((finding, index, all) => all.findIndex((candidate) => candidate.issueKey === finding.issueKey) === index);
     const technicalResult = {
       ...technicalResultBase,
@@ -116,12 +138,16 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         crawlSkippedUrls: crawl.skippedUrls,
         crawlFailedUrls: crawl.failedUrls.length,
         crawlTimeBudgetExhausted: crawl.timeBudgetExhausted,
+        geoReadinessScore: geoResult.score,
+        geoReadinessChecks: geoResult.checks,
+        geoSchemaTypes: geoResult.schemaTypes,
       },
       scoreExplanation: {
         ...technicalResultBase.scoreExplanation,
         methodology: "Combined homepage technical checks with a bounded same-origin crawl and site-wide metadata, accessibility, indexing and structured-data checks. Scores are diagnostic indicators, not search-ranking predictions.",
         sitewideScore: organicResult.score,
         pagesCrawled: crawl.pages.length,
+        geoReadinessScore: geoResult.score,
       },
     };
 
