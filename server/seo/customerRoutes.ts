@@ -588,6 +588,8 @@ export function registerSeoCustomerRoutes({
         if (updateError) throw updateError;
         return res.json({ success: true, summary: { clicks, impressions, averagePosition: configuration.averagePosition, ctr: configuration.ctr, rows: records.length, startDate, endDate }, lastSyncedAt: syncedAt });
       } catch (error: any) {
+        if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
+        if (error?.message === "GOOGLE_BUSINESS_PROFILE_NOT_CONNECTED") return res.status(409).json({ error: "Google Business Profile is not connected." });
         return res.status(502).json({ error: safeErrorMessage(error) });
       }
     },
