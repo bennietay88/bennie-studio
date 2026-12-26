@@ -268,6 +268,9 @@ export function Sidebar({
             { to: "/admin/status", icon: Shield, label: "System Status", permission: "customer_health" },
           ],
         },
+        { label: "Account", items: [
+          { to: "/admin/security", icon: ShieldCheck, label: "Security & MFA" },
+        ]},
       ];
     }
 
