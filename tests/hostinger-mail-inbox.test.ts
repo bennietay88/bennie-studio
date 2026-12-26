@@ -10,7 +10,7 @@ const webhook = readFileSync("server/hostingerMailWebhook.ts", "utf8");
 const mailApi = readFileSync("server/hostingerMailApi.ts", "utf8");
 const secret = readFileSync("server/runtimeIntegrationSecrets.ts", "utf8");
 const env = readFileSync("server/environmentManager.ts", "utf8");
-const vaultMigration = readFileSync("supabase/migrations/20261226133000_hostinger_mail_api_secret.sql", "utf8");
+const vaultMigration = readFileSync("supabase/migrations/20261226152537_hostinger_mail_api_secret.sql", "utf8");
 
 test("Hostinger Mail API token is registered in the secret vault and SQL allowlist", () => {
   assert.match(secret, /HOSTINGER_MAIL_API_TOKEN/);
