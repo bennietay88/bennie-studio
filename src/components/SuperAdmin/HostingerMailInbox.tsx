@@ -68,15 +68,12 @@ export function HostingerMailInbox() {
       setMessages(Array.isArray(result.data) ? result.data : []);
       setLastRefresh(new Date().toISOString());
       setError("");
-      if (selected && (selected.message.path !== activeFolder || !result.data?.some((message: MailMessage) => message.uid === selected.message.uid))) {
-        setSelected(null);
-      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Inbox refresh failed.");
     } finally {
       setRefreshing(false);
     }
-  }, [selected]);
+  }, []);
 
   const loadStatus = useCallback(async (silent = false) => {
     try {
@@ -174,7 +171,7 @@ export function HostingerMailInbox() {
         </div>
         {configured && mailbox && (
           <div className="flex items-center gap-2">
-            <select value={folder} onChange={(e) => { setFolder(e.target.value); setSelected(null); void loadMessages(mailbox, e.target.value); }}
+            <select value={folder} onChange={(e) => { setFolder(e.target.value); setSelected(null); }}
               className="h-9 max-w-[180px] rounded-lg border bg-white px-2 text-sm" aria-label="Mailbox folder">
               {(folders.length ? folders : [{ path: "INBOX", name: "Inbox" }]).map((item) => (
                 <option key={item.path} value={item.path}>{item.name || item.path}</option>
