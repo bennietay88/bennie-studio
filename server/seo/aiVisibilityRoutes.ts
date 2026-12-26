@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeAiVisibilityObservation } from "./aiVisibility.js";
 
 const providerSchema = z.enum(["chatgpt", "perplexity", "google_ai_overview", "gemini", "claude", "other"]);
 const httpUrlSchema = z.string().trim().url().max(2048).refine((value) => /^https?:\/\//i.test(value), "Only HTTP(S) URLs are allowed.");
@@ -74,23 +75,27 @@ export function registerSeoAiVisibilityRoutes(deps: {
         await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin", "staff"], platformPermissions: ["delivery"] });
         const value = parsed.data;
         const observedAt = value.observedAt || new Date().toISOString();
-        const citedUrls = [...new Set(value.citedUrls)];
-        const competitorMentions = [...new Set(value.competitorMentions)];
-        const evidence = {
-          ...(value.sourceUrl ? { sourceUrl: value.sourceUrl } : {}),
-          ...(value.note ? { note: value.note } : {}),
-          recordedBy: "customer",
-        };
+        const normalized = normalizeAiVisibilityObservation({
+          provider: value.provider,
+          query: value.query,
+          observationType: value.observationType,
+          brandMentioned: value.brandMentioned,
+          citedUrls: value.citedUrls,
+          competitorMentions: value.competitorMentions,
+          sourceUrl: value.sourceUrl,
+          note: value.note,
+        });
+        const evidence = { ...normalized.evidence, recordedBy: "customer" };
         const { data, error } = await supabaseAdmin.from("seo_ai_visibility").insert({
           business_id: project.business_id,
           project_id: project.id,
-          provider: value.provider,
-          query: value.query,
+          provider: normalized.provider,
+          query: normalized.query,
           observed_at: observedAt,
-          observation_type: value.observationType,
-          brand_mentioned: value.brandMentioned ?? null,
-          cited_urls: citedUrls,
-          competitor_mentions: competitorMentions,
+          observation_type: normalized.observationType,
+          brand_mentioned: normalized.brandMentioned,
+          cited_urls: normalized.citedUrls,
+          competitor_mentions: normalized.competitorMentions,
           evidence,
         }).select("id,provider,query,observed_at,observation_type,brand_mentioned,cited_urls,competitor_mentions,evidence,created_at").single();
         if (error) throw error;
