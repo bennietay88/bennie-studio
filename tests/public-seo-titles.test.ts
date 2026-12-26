@@ -81,7 +81,7 @@ test("homepage and pricing HTML use verified checkout catalogue and fail closed 
  test("homepage SEO, first paint and preview entry are industry neutral", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(html.includes("<title>" + HOME_SEO_TITLE + "</title>"));
-  assert.match(html, /A business website built and managed around your customers\./);
+  assert.match(html, /Websites built and managed to win enquiries\./);
   assert.match(html, /See my free website preview/);
   assert.match(html, /Compare managed plans/);
   assert.doesNotMatch(html, /Build it yourself or let Bennie Studio handle the work/);
