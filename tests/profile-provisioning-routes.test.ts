@@ -17,7 +17,7 @@ function response() {
 
 test("profile route remains at its authenticated position before business access setup", () => {
   const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
-  const auth = api.indexOf("const authenticate = createAuthenticateRequest(supabase)");
+  const auth = api.indexOf("const authenticate = createAuthenticateRequest(");
   const registration = api.indexOf("registerProfileProvisioningRoutes(app", auth);
   const businessAccess = api.indexOf("const { getProfileForUser", registration);
   assert.ok(auth > 0 && registration > auth && businessAccess > registration);
