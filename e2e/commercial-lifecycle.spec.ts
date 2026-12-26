@@ -38,8 +38,24 @@ async function installPersona(page: Page, role: "super_admin" | "business_admin"
     app_metadata: {},
     created_at: new Date().toISOString(),
   };
+  // Supabase's AAL helper decodes the access-token JWT locally. Keep the
+  // fixture structurally valid so MFA checks exercise the real SDK behavior.
+  const jwtPart = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const accessToken = [
+    jwtPart({ alg: "HS256", typ: "JWT" }),
+    jwtPart({
+      sub: userId,
+      role: "authenticated",
+      aal: "aal1",
+      aud: "authenticated",
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      iat: Math.floor(Date.now() / 1000),
+      session_id: `e2e-${role}-session`,
+    }),
+    "e2e-signature",
+  ].join(".");
   const session = {
-    access_token: `e2e-${role}-token`,
+    access_token: accessToken,
     refresh_token: "e2e-refresh",
     expires_in: 3600,
     expires_at: Math.floor(Date.now() / 1000) + 3600,
@@ -139,6 +155,7 @@ async function installPersona(page: Page, role: "super_admin" | "business_admin"
       return;
     }
     if (url.pathname.includes("/auth/v1/token")) return json(route, session);
+    if (url.pathname.endsWith("/auth/v1/factors")) return json(route, { factors: [] });
     if (url.pathname.includes("/auth/v1/user")) return json(route, user);
     if (url.pathname.includes("/auth/v1/signup")) return json(route, { user, session });
 
