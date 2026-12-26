@@ -282,6 +282,7 @@ export function Sidebar({
           { to: "/dashboard/approvals", icon: ShieldCheck, label: "Review & Approvals" },
           { to: "/dashboard/update-requests", icon: FileText, label: "Update Requests" },
           { to: "/dashboard/support", icon: Headphones, label: "Support" },
+          { to: "/dashboard/security", icon: ShieldCheck, label: "Security & MFA" },
         ]},
       ];
     }
