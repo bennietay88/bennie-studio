@@ -109,7 +109,8 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
     });
     const fetchDiscoveryText = async (path: string) => {
       try {
-        const response = await fetchAuditResource(new URL(path, rootPage.url).toString(), "GET", 4_000);
+        const fetched = await fetchAuditResource(new URL(path, rootPage.url).toString(), "GET", 4_000);
+        const response = fetched.response;
         if (!response.ok) return "";
         const contentLength = Number(response.headers.get("content-length") || 0);
         if (contentLength > 256_000) return "";
