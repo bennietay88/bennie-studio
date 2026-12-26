@@ -5,10 +5,12 @@ import { readFileSync } from "node:fs";
 const api = readFileSync("api/index.ts", "utf8");
 const env = readFileSync(".env.example", "utf8");
 
-test("sales emails do not send archive BCC copies", () => {
+test("sales emails do not send archive BCC copies and use the Hostinger reply resolver", () => {
   assert.doesNotMatch(api, /\bbcc\s*:/i);
   assert.doesNotMatch(api, /SALES_ARCHIVE_EMAIL/);
-  assert.match(api, /replyTo: \(await managedEmailConfig\(supabaseAdmin, "SALES_REPLY_TO"\)\) \|\| process\.env\.SALES_REPLY_TO/);
+  assert.match(api, /const resolveSalesReplyTo = async/);
+  assert.match(api, /const replyTo = await resolveSalesReplyTo\(\)/);
+  assert.match(api, /const hostinger = await loadHostingerSettings\(\)/);
 });
 
 test("sales archive mailbox is not configurable", () => {

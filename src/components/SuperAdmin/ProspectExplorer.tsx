@@ -71,6 +71,7 @@ import { ManualBulkProspectIntros } from "./ManualBulkProspectIntros";
 import { DuplicateReview } from "./DuplicateReview";
 import { PreviewManager } from "./PreviewManager";
 import { RecipientConsentImport } from "./RecipientConsentImport";
+import { HostingerMailInbox } from "./HostingerMailInbox";
 
 const WEBSITE_STATUSES = ["unknown", "no_website", "weak", "average", "strong"];
 const OPPORTUNITY_LEVELS = ["low", "medium", "high"];
@@ -1445,6 +1446,7 @@ export function ProspectExplorer() {
         await loadEngagement(data.id);
       }}/>}
 
+      <HostingerMailInbox />
       <Card className="overflow-hidden rounded-[2rem] border-slate-100 shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 bg-white px-5 py-5 text-slate-950 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>

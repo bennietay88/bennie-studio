@@ -1,7 +1,7 @@
 import {isProductionConfigProfile} from "./appConfigProfile.js";
 import type { Application } from "express";
 
-export const integrationKeys=["STRIPE_SECRET_KEY","STRIPE_WEBHOOK_SECRET","RESEND_WEBHOOK_SECRET","HOSTINGER_MAIL_WEBHOOK_SECRET","RESEND_RECEIVING_API_KEY"] as const;
+export const integrationKeys=["STRIPE_SECRET_KEY","STRIPE_WEBHOOK_SECRET","RESEND_WEBHOOK_SECRET","HOSTINGER_MAIL_WEBHOOK_SECRET","HOSTINGER_MAIL_API_TOKEN","RESEND_RECEIVING_API_KEY"] as const;
 export type IntegrationKey=typeof integrationKeys[number];
 type Store={from:(table:string)=>any;rpc:(name:string,args:any)=>any};
 export function validIntegrationSecret(key:IntegrationKey,value:unknown):value is string {
@@ -52,9 +52,20 @@ export function registerIntegrationSecretRoutes(app:Application,{authenticate,su
     if(!["adopt","rotate","reset","activate","verify"].includes(action))return res.status(400).json({error:"Invalid operation."});
     // Webhook rotation changes a provider-side signing contract. Only adopt the
     // existing working credential; coordinate rotation in the provider first.
-    if(action==="rotate"&&key!=="STRIPE_SECRET_KEY")return res.status(400).json({error:"Rotate this credential with its provider and Vercel first; then adopt the verified deployment value."});
+    if(action==="rotate"&&!["STRIPE_SECRET_KEY","HOSTINGER_MAIL_API_TOKEN"].includes(key))return res.status(400).json({error:"Rotate this credential with its provider first; then store the replacement value."});
     let value:unknown=action==="reset"?null:action==="adopt"?process.env[key]?.trim():action==="rotate"?req.body?.secret:null;
     if(action==="verify"){
+      if(key==="HOSTINGER_MAIL_API_TOKEN"){
+        try{
+          const current=await resolveIntegrationSecret(supabaseAdmin,key);
+          if(!validIntegrationSecret(key,current))return res.status(400).json({error:"No usable Hostinger Mail API token."});
+          const response=await fetch("https://api.mail.hostinger.com/api/v1/me",{headers:{Authorization:"Bearer "+current,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(8000),cache:"no-store"});
+          if(!response.ok)return res.status(409).json({error:"Hostinger rejected the API token or its mailbox scope."});
+          const payload=await response.json() as {data?:{mailboxes?:unknown[]}};
+          if(!Array.isArray(payload.data?.mailboxes))return res.status(503).json({error:"Hostinger returned an unexpected account response."});
+          return res.json({ok:true,mailboxCount:payload.data.mailboxes.length});
+        }catch{return res.status(503).json({error:"Hostinger Mail API access could not be verified."});}
+      }
       if(key!=="STRIPE_SECRET_KEY")return res.status(400).json({error:"Verify webhook delivery in the provider dashboard; no generic signature probe is available."});
       try{const current=await resolveIntegrationSecret(supabaseAdmin,key);if(!validIntegrationSecret(key,current))return res.status(400).json({error:"No usable live Stripe credential."});await stripeAccount(current);return res.json({ok:true,accountVerified:true});}catch{return res.status(503).json({error:"Stripe account access could not be verified."});}
     }
