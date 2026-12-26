@@ -199,7 +199,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
     const completedAt = new Date().toISOString();
     const { error: runUpdateError } = await supabaseAdmin.from("seo_audit_runs").update({
         status: "completed",
-        source_url: finalUrl,
+        source_url: rootPage.url,
         pages_crawled: crawl.pages.length,
         health_score: technicalResult.score,
         health_explanation: technicalResult.scoreExplanation,
