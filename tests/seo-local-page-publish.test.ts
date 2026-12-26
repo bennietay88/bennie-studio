@@ -27,6 +27,7 @@ function setup(options: { websiteStatus?: string; collision?: boolean } = {}) {
   const app: any = {
     get(path: string, ...handlers: Function[]) { routes.set(`GET ${path}`, handlers); },
     post(path: string, ...handlers: Function[]) { routes.set(`POST ${path}`, handlers); },
+    delete(path: string, ...handlers: Function[]) { routes.set(`DELETE ${path}`, handlers); },
   };
   const supabaseAdmin: any = {
     from(table: string) {
