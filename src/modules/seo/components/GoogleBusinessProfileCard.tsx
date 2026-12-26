@@ -129,7 +129,6 @@ export function GoogleBusinessProfileCard({ businessId, projectId }: Props) {
   };
 
   const configuration = integration?.configuration || {};
-  const chosen = locations.find((item) => item.name === configuration.selectedLocationName);
 
   return (
     <Card className="overflow-hidden rounded-3xl border-slate-200 shadow-sm">
