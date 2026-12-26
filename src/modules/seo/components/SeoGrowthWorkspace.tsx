@@ -193,7 +193,7 @@ export default function SeoGrowthWorkspace() {
           {section === "tasks" && <SeoTasksView data={data} />}
           {section === "reports" && <SeoReportsView data={data} />}
           {section === "integrations" && data.project && <SeoIntegrationsView businessId={data.project.business_id} projectId={data.project.id} />}
-          {["keywords", "competitors", "content", "local-seo", "authority", "ai-visibility"].includes(section) && <SeoDataModuleView section={section} data={data} />}
+          {["keywords", "competitors", "content", "local-seo", "authority", "ai-visibility"].includes(section) && <SeoDataModuleView section={section} data={data} onRefresh={refresh} />}
         </main>
       </div>
     </div>

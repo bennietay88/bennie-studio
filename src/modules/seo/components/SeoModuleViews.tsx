@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, FileSearch, Link2, ListTodo, Search, Sparkles
 import { toast } from "sonner";
 import type { SeoIssue, SeoWorkspaceData } from "../types";
 import { createSeoTask } from "../api";
+import { createAiVisibilityObservation } from "../aiVisibilityApi";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
@@ -199,7 +200,150 @@ export function SeoReportsView({ data }: { data: SeoWorkspaceData }) {
   );
 }
 
-export function SeoDataModuleView({ section, data }: { section: string; data: SeoWorkspaceData }) {
+
+function SeoAiVisibilityView({ projectId, observations, onRefresh }: {
+  projectId: string;
+  observations: Array<Record<string, any>>;
+  onRefresh: () => Promise<void>;
+}) {
+  const [provider, setProvider] = React.useState("chatgpt");
+  const [query, setQuery] = React.useState("");
+  const [brandMentioned, setBrandMentioned] = React.useState("yes");
+  const [citedUrls, setCitedUrls] = React.useState("");
+  const [competitors, setCompetitors] = React.useState("");
+  const [sourceUrl, setSourceUrl] = React.useState("");
+  const [note, setNote] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!projectId) {
+      toast.error("Select a website SEO project before recording an observation.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await createAiVisibilityObservation(projectId, {
+        provider: provider as "chatgpt" | "perplexity" | "google_ai_overview" | "gemini" | "claude" | "other",
+        query: query.trim(),
+        observationType: "observed",
+        brandMentioned: brandMentioned === "yes",
+        citedUrls: citedUrls.split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
+        competitorMentions: competitors.split(/[,\n]/).map((value) => value.trim()).filter(Boolean),
+        ...(sourceUrl.trim() ? { sourceUrl: sourceUrl.trim() } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      });
+      toast.success("AI visibility observation recorded.");
+      setQuery("");
+      setCitedUrls("");
+      setCompetitors("");
+      setSourceUrl("");
+      setNote("");
+      await onRefresh();
+    } catch (error: any) {
+      toast.error(error?.message || "Could not save the AI visibility observation.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const providerLabels: Record<string, string> = {
+    chatgpt: "ChatGPT",
+    perplexity: "Perplexity",
+    google_ai_overview: "Google AI Overviews",
+    gemini: "Gemini",
+    claude: "Claude",
+    other: "Other",
+  };
+  const providerLabel = (value: string) => providerLabels[value] || value;
+
+  return (
+    <div className="space-y-6">
+      <Card className="rounded-3xl border-slate-200 shadow-sm">
+        <CardHeader>
+          <CardTitle className="text-lg font-black">Record an AI search observation</CardTitle>
+          <p className="text-sm leading-6 text-slate-500">Run the query in the selected AI search product, then record exactly what appeared. Bennie Studio does not invent mentions, citations or rankings.</p>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
+            <label className="space-y-2 text-sm font-bold text-slate-700">
+              AI product
+              <select value={provider} onChange={(event) => setProvider(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">
+                <option value="chatgpt">ChatGPT</option>
+                <option value="perplexity">Perplexity</option>
+                <option value="google_ai_overview">Google AI Overviews</option>
+                <option value="gemini">Gemini</option>
+                <option value="claude">Claude</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label className="space-y-2 text-sm font-bold text-slate-700">
+              Query tested
+              <input required minLength={2} maxLength={500} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="e.g. best web design agency in Kuala Lumpur" className="min-h-11 w-full rounded-xl border border-slate-300 px-3 font-normal" />
+            </label>
+            <label className="space-y-2 text-sm font-bold text-slate-700">
+              Was the business mentioned?
+              <select value={brandMentioned} onChange={(event) => setBrandMentioned(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
+            </label>
+            <label className="space-y-2 text-sm font-bold text-slate-700">
+              Public result / share URL (optional)
+              <input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://…" className="min-h-11 w-full rounded-xl border border-slate-300 px-3 font-normal" />
+            </label>
+            <label className="space-y-2 text-sm font-bold text-slate-700 md:col-span-2">
+              Cited URLs (one per line)
+              <textarea rows={3} value={citedUrls} onChange={(event) => setCitedUrls(event.target.value)} placeholder="https://example.com/article" className="w-full rounded-xl border border-slate-300 p-3 font-normal" />
+            </label>
+            <label className="space-y-2 text-sm font-bold text-slate-700 md:col-span-2">
+              Competitors mentioned (comma or line separated)
+              <textarea rows={2} value={competitors} onChange={(event) => setCompetitors(event.target.value)} placeholder="Competitor A, Competitor B" className="w-full rounded-xl border border-slate-300 p-3 font-normal" />
+            </label>
+            <label className="space-y-2 text-sm font-bold text-slate-700 md:col-span-2">
+              Notes / context
+              <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Location, language, personalization state, or anything affecting the result…" className="w-full rounded-xl border border-slate-300 p-3 font-normal" />
+            </label>
+            <div className="flex items-center justify-between gap-3 md:col-span-2">
+              <p className="text-xs leading-5 text-slate-500">Saved as an observed result with the current timestamp. Estimated or inferred data is never mixed into observed results.</p>
+              <Button type="submit" disabled={saving || !projectId || !query.trim()} className="rounded-full bg-slate-950 font-bold text-white">{saving ? "Saving…" : "Save observation"}</Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <div className="flex items-center justify-between gap-3">
+        <div><h3 className="text-lg font-black text-slate-950">Recorded observations</h3><p className="text-sm text-slate-500">Latest 100 records for this website.</p></div>
+        <Badge variant="secondary">{observations.length} records</Badge>
+      </div>
+      {observations.length === 0 ? (
+        <EmptyState title="No AI visibility observations yet" detail="Record a real response above. The dashboard will keep observed, estimated and inferred results separate." />
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {observations.map((row, index) => (
+            <Card key={String(row.id || index)} className="rounded-3xl border-slate-200 shadow-sm">
+              <CardContent className="space-y-3 p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge variant="secondary">{providerLabel(String(row.provider || "other"))}</Badge>
+                  <Badge variant={row.observation_type === "observed" ? "default" : "outline"}>{row.observation_type || "unknown"}</Badge>
+                </div>
+                <h4 className="text-base font-black text-slate-950">{row.query}</h4>
+                <p className="text-sm font-semibold text-slate-600">Brand mentioned: {row.brand_mentioned === true ? "Yes" : row.brand_mentioned === false ? "No" : "Not recorded"}</p>
+                <p className="text-xs text-slate-400">{row.observed_at ? new Date(row.observed_at).toLocaleString() : "Time not recorded"}</p>
+                {Array.isArray(row.cited_urls) && row.cited_urls.length > 0 && <div className="space-y-1"><p className="text-xs font-bold uppercase text-slate-500">Cited sources</p>{row.cited_urls.map((url: string) => <a key={url} href={url} target="_blank" rel="noreferrer" className="block break-all text-xs text-indigo-700 underline">{url}</a>)}</div>}
+                {Array.isArray(row.competitor_mentions) && row.competitor_mentions.length > 0 && <p className="text-sm text-slate-600">Competitors: {row.competitor_mentions.join(", ")}</p>}
+                {row.evidence?.note && <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600">{row.evidence.note}</p>}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SeoDataModuleView({ section, data, onRefresh }: { section: string; data: SeoWorkspaceData; onRefresh: () => Promise<void> }) {
+  if (section === "ai-visibility") return <SeoAiVisibilityView projectId={data.project?.id || ""} observations={data.aiVisibility} onRefresh={onRefresh} />;
   const config: Record<string, { title: string; detail: string; icon: React.ElementType; rows: Array<Record<string, any>> }> = {
     keywords: { title: "No keywords are tracked yet", detail: "Add keyword themes manually or connect a supported search provider. Rankings will never be fabricated.", icon: Search, rows: data.keywords as any },
     competitors: { title: "No competitors are being monitored", detail: "Add a real competitor domain before Bennie Studio compares observable pages, keywords, links, or visibility.", icon: FileSearch, rows: data.competitors },
