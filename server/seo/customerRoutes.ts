@@ -314,6 +314,9 @@ export function registerSeoCustomerRoutes({
             title: String(page.seo_title || title).slice(0, 180),
             description: String(page.meta_description || "").slice(0, 320),
             keywords: [page.focus_keyword, ...(Array.isArray(page.supporting_keywords) ? page.supporting_keywords : [])].filter(Boolean).slice(0, 30),
+            region: page.state_region || page.country || undefined,
+            placename: page.city || undefined,
+            structuredData: page.schema_json && typeof page.schema_json === "object" && !Array.isArray(page.schema_json) ? page.schema_json : undefined,
           },
         };
         const nextPages = [...pages.filter((item: any) => item?.id !== pageId), websitePage];

@@ -13,6 +13,7 @@ function setup(options: { websiteStatus?: string; collision?: boolean } = {}) {
     duplicate_risk: "low", suggestions: [], h1: "Website Design in Petaling Jaya",
     seo_title: "Website Design Petaling Jaya | Example", meta_description: "A local website design service.",
     focus_keyword: "website design Petaling Jaya", supporting_keywords: ["web designer Petaling Jaya"],
+    schema_json: { "@context": "https://schema.org", "@type": "LocalBusiness", name: "Example", areaServed: ["Petaling Jaya"] },
     sections: [{ heading: "Local website design", content: "We help businesses create clear, useful websites." }],
     faqs: [{ question: "How do I start?", answer: "Contact our team for a consultation." }],
   };
@@ -88,6 +89,7 @@ test("publishing writes a real page to the live website and records publication"
   assert.equal(ctx.website.pages.length, 1);
   assert.equal(ctx.website.pages[0].sections[0].type, "text_content");
   assert.equal(ctx.website.pages[0].sections[1].settings.variant, "source_faq");
+  assert.equal(ctx.website.pages[0].seo.structuredData["@type"], "LocalBusiness");
   assert.equal(ctx.page.status, "published");
 });
 
