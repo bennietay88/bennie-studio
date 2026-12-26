@@ -1,0 +1,136 @@
+const HOSTINGER_MAIL_API_BASE = "https://api.mail.hostinger.com";
+
+export type HostingerMailbox = { resourceId: string; address: string };
+export type HostingerMessage = {
+  uid: number;
+  path: string;
+  date: string;
+  flags: string[];
+  unseen: boolean;
+  size: number;
+  subject: string | null;
+  from: { name: string; address: string } | null;
+  to: Array<{ name: string; address: string }>;
+  cc: Array<{ name: string; address: string }>;
+  bcc: Array<{ name: string; address: string }>;
+  messageId: string | null;
+  inReplyTo: string | null;
+  attachments: Array<{ id: string; filename: string; contentType: string; sizeBytes: number; inline: boolean }>;
+};
+export type HostingerMessageContent = { text: string; html: string };
+export type HostingerMailAccount = { orderResourceId: string; mailboxes: HostingerMailbox[] };
+
+export class HostingerMailApiError extends Error {
+  constructor(public readonly status: number, public readonly code: string) {
+    super("HOSTINGER_MAIL_API_ERROR");
+    this.name = "HostingerMailApiError";
+  }
+}
+
+async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T | null> {
+  if (!token || token.length < 10) throw new Error("HOSTINGER_MAIL_API_TOKEN_MISSING");
+  const response = await fetch(HOSTINGER_MAIL_API_BASE + path, {
+    ...init,
+    redirect: "error",
+    signal: init.signal || AbortSignal.timeout(12_000),
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...init.headers,
+    },
+  });
+  if (response.status === 204) return null;
+  const payload = await response.json().catch(() => ({})) as any;
+  if (!response.ok) {
+    const code = typeof payload?.code === "string" ? payload.code.slice(0, 80) : "PROVIDER_ERROR";
+    throw new HostingerMailApiError(response.status, code);
+  }
+  return (payload?.data ?? payload) as T;
+}
+
+export async function getHostingerMailAccount(token: string): Promise<HostingerMailAccount> {
+  const result = await request<HostingerMailAccount>(token, "/api/v1/me");
+  if (!result || !Array.isArray(result.mailboxes)) throw new Error("HOSTINGER_MAIL_ACCOUNT_INVALID");
+  return result;
+}
+
+export async function assertHostingerMailbox(token: string, mailboxResourceId: string): Promise<HostingerMailbox> {
+  if (!/^AC[A-Za-z0-9]+$/.test(mailboxResourceId)) throw new Error("HOSTINGER_MAILBOX_INVALID");
+  const account = await getHostingerMailAccount(token);
+  const mailbox = account.mailboxes.find((item) => item.resourceId === mailboxResourceId);
+  if (!mailbox) throw new Error("HOSTINGER_MAILBOX_NOT_AUTHORIZED");
+  return mailbox;
+}
+
+function messagePath(mailboxResourceId: string, folder: string) {
+  if (!/^AC[A-Za-z0-9]+$/.test(mailboxResourceId)) throw new Error("HOSTINGER_MAILBOX_INVALID");
+  if (!folder || folder.length > 100 || !/^[A-Za-z0-9_. -]+$/.test(folder)) throw new Error("HOSTINGER_FOLDER_INVALID");
+  return `/api/v1/mailboxes/${encodeURIComponent(mailboxResourceId)}/folders/${encodeURIComponent(folder)}`;
+}
+
+export async function listHostingerMessages(
+  token: string,
+  mailboxResourceId: string,
+  folder: string,
+  page = 1,
+  perPage = 25,
+): Promise<{ data: HostingerMessage[]; pagination: { page: number; perPage: number; total: number; totalPages: number } | null }> {
+  const base = messagePath(mailboxResourceId, folder);
+  const params = new URLSearchParams({ page: String(page), perPage: String(perPage), sort: "-date" });
+  const result = await request<{ data: HostingerMessage[]; pagination?: { page: number; perPage: number; total: number; totalPages: number } }>(
+    token, `${base}/messages?${params.toString()}`,
+  );
+  return { data: Array.isArray(result?.data) ? result.data : [], pagination: result?.pagination || null };
+}
+
+export async function getHostingerMessage(
+  token: string,
+  mailboxResourceId: string,
+  folder: string,
+  uid: number,
+): Promise<{ message: HostingerMessage; content: HostingerMessageContent }> {
+  if (!Number.isSafeInteger(uid) || uid < 1) throw new Error("HOSTINGER_MESSAGE_UID_INVALID");
+  const base = messagePath(mailboxResourceId, folder);
+  const [message, content] = await Promise.all([
+    request<HostingerMessage>(token, `${base}/messages/${uid}`),
+    request<HostingerMessageContent>(token, `${base}/messages/${uid}/text`),
+  ]);
+  if (!message || !content) throw new Error("HOSTINGER_MESSAGE_UNAVAILABLE");
+  return { message, content };
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[character] || character));
+}
+
+export async function replyToHostingerMessage(input: {
+  token: string;
+  mailboxResourceId: string;
+  folder: string;
+  uid: number;
+  bodyText: string;
+}) {
+  const { message } = await getHostingerMessage(input.token, input.mailboxResourceId, input.folder, input.uid);
+  const recipient = String(message.from?.address || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) throw new Error("HOSTINGER_REPLY_RECIPIENT_INVALID");
+  const subject = String(message.subject || "Your email enquiry").replace(/^\s*re:\s*/i, "").trim();
+  const safeBody = input.bodyText.trim();
+  if (!safeBody || safeBody.length > 50_000) throw new Error("HOSTINGER_REPLY_BODY_INVALID");
+  const payload = {
+    to: [recipient],
+    subject: /^re:/i.test(String(message.subject || "")) ? String(message.subject) : `Re: ${subject}`,
+    text: safeBody,
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.65;white-space:pre-wrap">${escapeHtml(safeBody)}</div>`,
+    inReplyTo: { uid: input.uid, folder: input.folder },
+  };
+  await request<null>(input.token, `/api/v1/mailboxes/${encodeURIComponent(input.mailboxResourceId)}/send`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+    // A timeout after submission is an uncertain send. Callers must not retry automatically.
+    signal: AbortSignal.timeout(20_000),
+  });
+  return { acceptedForDelivery: true, recipient, subject: payload.subject };
+}
