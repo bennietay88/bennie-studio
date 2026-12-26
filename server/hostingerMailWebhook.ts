@@ -7,6 +7,7 @@ type Dependencies = {
   supabaseAdmin: any;
   resolveWebhookSecret: () => Promise<string | undefined>;
   resolveApiToken: () => Promise<string | undefined>;
+  loadHostingerSettings: () => Promise<NodeJS.ProcessEnv>;
   recordSalesReply: (db: any, event: any, getBody: () => Promise<string>, now: string) => Promise<void>;
 };
 const normalizeEmail = (value: unknown) => String(value || "").trim().toLowerCase();
@@ -24,7 +25,7 @@ function hostingerTimestamp(value: unknown) {
 }
 
 export function registerHostingerMailWebhook({
-  app, supabaseAdmin, resolveWebhookSecret, resolveApiToken, recordSalesReply,
+  app, supabaseAdmin, resolveWebhookSecret, resolveApiToken, loadHostingerSettings, recordSalesReply,
 }: Dependencies) {
   app.post("/api/webhooks/hostinger-mail", async (req: any, res: any) => {
     const expectedSecret = await resolveWebhookSecret();
@@ -39,12 +40,12 @@ export function registerHostingerMailWebhook({
 
       const token = await resolveApiToken();
       if (!token) throw new Error("HOSTINGER_MAIL_API_TOKEN_MISSING");
-      const account = await getHostingerMailAccount(token);
+      const [account, hostingerSettings] = await Promise.all([getHostingerMailAccount(token), loadHostingerSettings()]);
       const detail = payload.message && typeof payload.message === "object" ? payload.message
         : payload.data?.message && typeof payload.data.message === "object" ? payload.data.message
         : payload.data && typeof payload.data === "object" ? payload.data : {};
       const mailboxAddress = normalizeEmail(firstString(payload.mailbox, payload.data?.mailbox, detail.mailbox));
-      const configuredMailbox = String(process.env.HOSTINGER_SMTP_USER || "").trim().toLowerCase();
+      const configuredMailbox = String(hostingerSettings.HOSTINGER_SMTP_USER || hostingerSettings.HOSTINGER_FROM_EMAIL || "").trim().toLowerCase();
       const mailbox = account.mailboxes.find((item) =>
         normalizeEmail(item.address) === (mailboxAddress || configuredMailbox)
       );
