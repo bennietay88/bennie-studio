@@ -37,14 +37,14 @@ const attr = (tag: string, name: string) => {
   return String(match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim();
 };
 const meta = (html: string, name: string) => {
-  const tags = html.match(/<meta\\b[^>]*>/gi) || [];
+  const tags = html.match(/<meta\b[^>]*>/gi) || [];
   for (const tag of tags) {
     if ([attr(tag, "name"), attr(tag, "property")].some((v) => v.toLowerCase() === name.toLowerCase())) return attr(tag, "content");
   }
   return "";
 };
-const titleOf = (html: string) => text(html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || "");
-const normalize = (value: string) => value.trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+const titleOf = (html: string) => text(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "");
+const normalize = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 const safeHttpUrl = (value: string) => {
   try {
     const url = new URL(value);
@@ -57,11 +57,11 @@ export function validateCrawlTarget(value: string, rootHost?: string): { ok: boo
   const url = safeHttpUrl(value);
   if (!url) return { ok: false, reason: "Only valid HTTP(S) URLs are crawlable." };
   if (url.username || url.password) return { ok: false, reason: "URLs containing credentials are not allowed." };
-  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host === "metadata.google.internal") {
     return { ok: false, reason: "Local and metadata hosts are not crawlable." };
   }
-  if (/^(127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.)/.test(host) || /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host) || host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:")) {
+  if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(host) || /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host) || host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:")) {
     return { ok: false, reason: "Private and link-local addresses are not crawlable." };
   }
   if (rootHost && host !== rootHost.toLowerCase()) return { ok: false, reason: "Cross-domain crawling is not allowed." };
@@ -72,7 +72,7 @@ export function validateCrawlTarget(value: string, rootHost?: string): { ok: boo
 export function extractSitemapUrls(xml: string, baseUrl: string, limit = 500): string[] {
   const base = safeHttpUrl(baseUrl);
   if (!base) return [];
-  const matches = [...xml.matchAll(/<loc>\\s*([^<]+?)\\s*<\\/loc>/gi)].map((match) => {
+  const matches = [...xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi)].map((match) => {
     try { return new URL(text(match[1]), base).toString(); } catch { return ""; }
   });
   return [...new Set(matches.filter((item) => {
@@ -89,16 +89,16 @@ export function analyzeOrganicSite(pages: OrganicPageSnapshot[]): OrganicSiteAud
     const description = meta(page.html, "description");
     if (title) titleCounts.set(normalize(title), (titleCounts.get(normalize(title)) || 0) + 1);
     if (description) descriptionCounts.set(normalize(description), (descriptionCounts.get(normalize(description)) || 0) + 1);
-    const images = page.html.match(/<img\\b[^>]*>/gi) || [];
+    const images = page.html.match(/<img\b[^>]*>/gi) || [];
     const missingAlt = images.filter((image) => !attr(image, "alt")).length;
-    const jsonLd = [...page.html.matchAll(/<script\\b[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    const jsonLd = [...page.html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
     const invalidJsonLd = jsonLd.filter((match) => {
       try { JSON.parse(match[1].trim()); return false; } catch { return true; }
     }).length;
-    const h1 = (page.html.match(/<h1\\b/gi) || []).length;
+    const h1 = (page.html.match(/<h1\b/gi) || []).length;
     return {
       page, title, description, missingAlt, h1, invalidJsonLd,
-      noindex: /(?:^|[,;\\s])(?:noindex|none)(?:$|[,;\\s])/i.test(meta(page.html, "robots") + " " + meta(page.html, "googlebot")),
+      noindex: /(?:^|[,;\s])(?:noindex|none)(?:$|[,;\s])/i.test(meta(page.html, "robots") + " " + meta(page.html, "googlebot")),
       viewport: Boolean(meta(page.html, "viewport")),
       openGraph: Boolean(meta(page.html, "og:title") || meta(page.html, "og:description") || meta(page.html, "og:image")),
     };
@@ -178,7 +178,7 @@ export type GeoReadinessInput = {
 };
 
 export function analyzeGeoReadiness(input: GeoReadinessInput) {
-  const jsonLd = [...input.html.matchAll(/<script\\b[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  const jsonLd = [...input.html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
   const parsed: any[] = [];
   for (const match of jsonLd) {
     try {
