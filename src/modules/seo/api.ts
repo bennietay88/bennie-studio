@@ -109,3 +109,36 @@ export const getGoogleSearchConsolePerformance = (projectId: string) =>
   authenticatedRequest<{ success: boolean; topQueries: Array<Record<string, any>>; topPages: Array<Record<string, any>>; dailyTrend: Array<Record<string, any>> }>(
     "/api/seo/integrations/google-search-console/performance/" + encodeURIComponent(projectId),
   );
+
+
+export const getGoogleBusinessProfileStatus = (projectId: string) =>
+  authenticatedRequest<{ success: boolean; integration: Record<string, any> | null }>(
+    "/api/seo/integrations/google-business-profile/status/" + encodeURIComponent(projectId),
+  );
+
+export const getGoogleBusinessProfileConnectUrl = (businessId: string, projectId: string) =>
+  authenticatedRequest<{ url: string }>(
+    "/api/seo/integrations/google-business-profile/connect?businessId=" + encodeURIComponent(businessId) + "&projectId=" + encodeURIComponent(projectId),
+  );
+
+export const getGoogleBusinessProfileLocations = (projectId: string) =>
+  authenticatedRequest<{ success: boolean; locations: Array<Record<string, any>> }>(
+    "/api/seo/integrations/google-business-profile/locations/" + encodeURIComponent(projectId),
+  );
+
+export const selectGoogleBusinessProfileLocation = (projectId: string, accountName: string, locationName: string) =>
+  authenticatedRequest<{ success: boolean; configuration: Record<string, any> }>(
+    "/api/seo/integrations/google-business-profile/select-location",
+    { method: "POST", body: JSON.stringify({ projectId, accountName, locationName }) },
+  );
+
+export const getGoogleBusinessProfileReviews = (projectId: string) =>
+  authenticatedRequest<{ success: boolean; reviews: Array<Record<string, any>>; summary: Record<string, any>; retrievedAt: string }>(
+    "/api/seo/integrations/google-business-profile/reviews/" + encodeURIComponent(projectId),
+  );
+
+export const disconnectGoogleBusinessProfile = (projectId: string) =>
+  authenticatedRequest<{ success: boolean }>(
+    "/api/seo/integrations/google-business-profile/" + encodeURIComponent(projectId),
+    { method: "DELETE" },
+  );
