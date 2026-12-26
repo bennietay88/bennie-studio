@@ -224,7 +224,7 @@ export function SeoReportsView({ data, projectId }: { data: SeoWorkspaceData; pr
       ) : (
         <div className="space-y-4">
           {reports.map((report) => {
-            const search = report.measured_results?.searchConsole;
+            const search = (report.measured_results as any)?.searchConsole as any;
             return (
               <Card key={report.id} className="rounded-3xl border-slate-200 shadow-sm">
                 <CardHeader className="flex-row items-center justify-between gap-4">
