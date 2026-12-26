@@ -8,9 +8,9 @@ import { WORK_SAMPLES } from "../lib/unifiedPortfolioStudies";
 
 const ORIGIN = "https://app.bennietay.com";
 import { isActiveDemo } from "../portfolio-native/data/flagshipSelection";
-import { packageList, type PackageId } from "../lib/customWebsitePackages";
-import {projectOfferList,projectOffers,type ProjectOfferId} from "../lib/customProjectOffers";
-const customQuote=(id?:PackageId|ProjectOfferId)=>"/book-demo?product=custom-wordpress&market=MY"+(id?"&package="+id:"");
+import type { ProjectOfferId } from "../lib/customProjectOffers";
+import {projectOfferList,projectOffers} from "../lib/customProjectOffers";
+const customQuote=(id?:ProjectOfferId)=>"/book-demo?product=custom-wordpress&market=MY"+(id?"&package="+id:"");
 const cta = "c27-button";
 const outline = "c27-quiet";
 function record(label:string,target:string){trackPublicEvent({eventType:"sales_cta_clicked",label,target});}
