@@ -1,3 +1,20 @@
+-- Keep the registry constraint aligned with the function's allowlist.
+ALTER TABLE public.app_integration_secret_registry
+  DROP CONSTRAINT IF EXISTS app_integration_secret_registry_key_check;
+
+ALTER TABLE public.app_integration_secret_registry
+  ADD CONSTRAINT app_integration_secret_registry_key_check
+  CHECK (
+    key = ANY (ARRAY[
+      'STRIPE_SECRET_KEY',
+      'STRIPE_WEBHOOK_SECRET',
+      'RESEND_WEBHOOK_SECRET',
+      'HOSTINGER_MAIL_WEBHOOK_SECRET',
+      'HOSTINGER_MAIL_API_TOKEN',
+      'RESEND_RECEIVING_API_KEY'
+    ]::text[])
+  );
+
 -- Add Hostinger Mail API credentials to the existing integration Vault allowlist.
 -- No existing credentials or provider assignments are changed.
 CREATE OR REPLACE FUNCTION public.set_app_integration_secret(
