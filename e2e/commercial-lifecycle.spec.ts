@@ -207,7 +207,10 @@ test("enrolled accounts must verify TOTP before protected dashboard content rend
   await page.route("**/auth/v1/factors/mfa-factor-1/challenge", async (route) => json(route, { id: "mfa-challenge-1", expires_at: new Date(Date.now() + 60_000).toISOString() }));
   await page.route("**/auth/v1/factors/mfa-factor-1/verify", async (route) => json(route, { message: "Invalid TOTP code" }, 400));
 
-  await signIn(page, "client");
+  await page.goto("/login");
+  await page.getByTestId("auth-email").fill("customer@example.test");
+  await page.getByTestId("auth-password").fill("Password123!");
+  await page.getByTestId("auth-submit").click();
   await expect(page.getByRole("heading", { name: "Verify it’s you" })).toBeVisible();
   await expect(page.getByText("Monthly Website Reports", { exact: true })).toHaveCount(0);
   await page.getByLabel("Authenticator code").fill("000000");
