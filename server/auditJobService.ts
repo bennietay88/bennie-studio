@@ -49,7 +49,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         .single(),
       supabaseAdmin
         .from("businesses")
-        .select("id,name,custom_domain")
+        .select("id,name,custom_domain,industry,location,country,city,phone,whatsapp_number,address,description")
         .eq("id", payload.businessId)
         .single(),
     ]);
@@ -107,6 +107,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
       html: rootPage.html,
       businessName: business.name,
       description: geoDescription,
+      phone: business.phone || business.whatsapp_number || undefined,
     });
     const fetchDiscoveryText = async (path: string) => {
       try {
@@ -167,6 +168,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
     const mergedFindings = [
       ...technicalResultBase.findings,
       ...organicResult.findings,
+      ...aiDiscoveryFindings,
       ...geoFindings,
       ...pageSpeedFindings,
     ].filter((finding, index, all) => all.findIndex((candidate) => candidate.issueKey === finding.issueKey) === index);
@@ -186,6 +188,9 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         geoReadinessScore: geoResult.score,
         geoReadinessChecks: geoResult.checks,
         geoSchemaTypes: geoResult.schemaTypes,
+        aiDiscoveryScore: aiDiscoveryResult.score,
+        aiDiscoveryChecks: aiDiscoveryResult.checks,
+        blockedAiCrawlers: aiDiscoveryResult.blockedAgents,
         pageSpeed,
       },
       scoreExplanation: {
@@ -194,6 +199,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         sitewideScore: organicResult.score,
         pagesCrawled: crawl.pages.length,
         geoReadinessScore: geoResult.score,
+        aiDiscoveryScore: aiDiscoveryResult.score,
         pageSpeedScore: pageSpeed.performanceScore,
       },
     };
