@@ -95,6 +95,17 @@ export async function refreshGoogleAccessToken(refreshToken: string) {
   return String(payload.access_token);
 }
 
+export async function revokeGoogleRefreshToken(refreshToken: string) {
+  if (!refreshToken) return;
+  const body = new URLSearchParams({ token: refreshToken });
+  const response = await fetch("https://oauth2.googleapis.com/revoke", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  if (!response.ok && response.status !== 400) throw new Error("GOOGLE_OAUTH_REVOKE_FAILED");
+}
+
 export async function listGoogleSearchConsoleProperties(accessToken: string) {
   const response = await fetch("https://www.googleapis.com/webmasters/v3/sites", { headers: { Authorization: "Bearer " + accessToken } });
   const payload = await response.json().catch(() => ({})) as any;
@@ -125,4 +136,11 @@ export function isoDateDaysAgo(days: number, from = new Date()) {
   const date = new Date(from);
   date.setUTCDate(date.getUTCDate() - Math.max(0, Math.floor(days)));
   return date.toISOString().slice(0, 10);
+}
+
+
+export function isGoogleSearchConsoleMetricDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
+  const date = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
