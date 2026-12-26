@@ -42,10 +42,10 @@ test("public site distinguishes studio examples from commissioned client work", 
   if ((page.viewportSize()?.width ?? 1440) < 1280) {
     await expect(mobileToggle).toBeVisible();
     await mobileToggle.click();
-    await expect(page.getByRole("dialog", { name: "Navigation menu" }).getByRole("link", { name: /^Templates$/i })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Navigation menu" }).getByRole("link", { name: /^Website Examples$/i })).toBeVisible();
     await page.getByRole("button", { name: "Close navigation menu" }).click();
   } else {
-    await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: /^Templates$/i })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: /^Website Examples$/i })).toBeVisible();
   }
   await expect(page.getByText(/not commissioned client projects or measured client outcomes/i)).toBeVisible();
 });
