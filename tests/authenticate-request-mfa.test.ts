@@ -70,3 +70,13 @@ test("MFA middleware rejects a token whose subject does not match the verified u
   assert.equal(result.next, false);
   assert.equal(result.res.statusCode, 401);
 });
+
+test("MFA middleware fails closed on an unexpected factor response shape", async () => {
+  const middleware = createAuthenticateRequest(
+    { auth: { getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }) } },
+    async () => ({ data: {} as any, error: null }),
+  );
+  const result = await invoke(middleware, token("aal1"));
+  assert.equal(result.next, false);
+  assert.equal(result.res.statusCode, 503);
+});
