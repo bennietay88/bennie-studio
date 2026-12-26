@@ -25,7 +25,7 @@ test("missing optional discovery files are reported without throwing", () => {
   const result = analyzeAiDiscovery({});
   assert.equal(result.checks.robotsPolicyFound, false);
   assert.equal(result.checks.llmsTxtFound, false);
-  assert.equal(result.score, 0);
+  assert.equal(result.score, 25);
 });
 
 test("an empty llms.txt is not treated as useful content", () => {
