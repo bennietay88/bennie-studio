@@ -10,6 +10,7 @@ import { claimAsyncJob, completeAsyncJob, failAsyncJob, publishJobToQstash, type
 import { captureServerError } from "./observability.js";
 import { analyzeTechnicalSeo } from "./seo/auditEngine.js";
 import { analyzeGeoReadiness, analyzeOrganicSite } from "./seo/organicGrowthAudit.js";
+import { analyzeAiDiscovery } from "./seo/aiDiscovery.js";
 import { crawlOrganicSite } from "./seo/siteCrawler.js";
 import { buildPageSpeedFindings, fetchPageSpeedInsights } from "./seo/pageSpeedInsights.js";
 import type { createWebsiteAuditService } from "./websiteAuditService.js";
@@ -107,6 +108,36 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
       businessName: business.name,
       description: geoDescription,
     });
+    const fetchDiscoveryText = async (path: string) => {
+      try {
+        const fetched = await fetchAuditResource(new URL(path, rootPage.url).toString(), "GET", 4_000);
+        const response = fetched.response;
+        if (!response.ok) return "";
+        const contentLength = Number(response.headers.get("content-length") || 0);
+        if (contentLength > 256_000) return "";
+        const body = await response.text();
+        return body.length <= 256_000 ? body : "";
+      } catch { return ""; }
+    };
+    const [robotsTxt, llmsTxt] = await Promise.all([
+      fetchDiscoveryText("/robots.txt"),
+      fetchDiscoveryText("/llms.txt"),
+    ]);
+    const aiDiscoveryResult = analyzeAiDiscovery({ robotsTxt, llmsTxt });
+    const aiDiscoveryFindings = Object.entries(aiDiscoveryResult.checks)
+      .filter(([, passed]) => !passed)
+      .map(([checkKey]) => ({
+        issueKey: "ai-discovery:" + checkKey,
+        moduleKey: "technical" as const,
+        severity: checkKey === "aiCrawlerAccessNotBlocked" ? "medium" as const : "low" as const,
+        title: "AI discovery: " + checkKey.replace(/([A-Z])/g, " $1").toLowerCase(),
+        whatWeFound: aiDiscoveryResult.recommendations[checkKey] || "This AI discovery check needs review.",
+        whyItMatters: "AI search crawlers need access to accurate, useful public information. These checks assess crawl configuration, not whether an AI system will cite the business.",
+        recommendedAction: aiDiscoveryResult.recommendations[checkKey] || "Review the public discovery files and crawler policy.",
+        evidence: { check: checkKey, aiDiscoveryScore: aiDiscoveryResult.score, url: rootPage.url },
+        affectedUrls: [rootPage.url],
+        effort: "low" as const,
+      }));
     const geoFindings = Object.entries(geoResult.checks)
       .filter(([, passed]) => !passed)
       .map(([checkKey], index) => ({
