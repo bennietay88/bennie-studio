@@ -660,7 +660,7 @@ export async function recordSalesReply(db: Db, event: Row, getBody: () => Promis
     : existing.classification;
   const automatic = ["automatic_reply", "delivery_notification"].includes(classification);
   const attribution = prior ? (manual || existing?.provider_payload?.attribution==="operator_confirmed" ? "operator_confirmed" : "provider_thread_reference") : "unmatched";
-  const replyMetadata={...existing?.provider_payload,attribution,references:references.length?references:existing?.provider_payload?.references||[],provider:event.provider||"resend",...(manual?{reconciledBy:manual.actorId,reconciliationEvidence:manual.evidence,reconciledAt:now}:{})};
+  const replyMetadata={...existing?.provider_payload,...(event.data?.provider_payload&&typeof event.data.provider_payload==="object"?event.data.provider_payload:{}),attribution,references:references.length?references:existing?.provider_payload?.references||[],provider:event.provider||"resend",...(manual?{reconciledBy:manual.actorId,reconciliationEvidence:manual.evidence,reconciledAt:now}:{})};
   if (!existing) checked(await db.from("sales_messages").upsert({
     id: salesRecordId(key), idempotency_key: key, enrollment_id: prior?.enrollment_id || null,
     prospect_id: prior?.prospect_id || null, lead_id: prior?.lead_id || null,
