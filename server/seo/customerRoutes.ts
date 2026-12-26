@@ -1,8 +1,8 @@
 import type { Express } from "express";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
-import { decryptGoogleRefreshToken, encryptGoogleRefreshToken, exchangeGoogleAuthorizationCode, findMatchingSearchConsoleProperty, isoDateDaysAgo, listGoogleSearchConsoleProperties, queryGoogleSearchAnalytics, refreshGoogleAccessToken, signSeoOAuthState, verifySeoOAuthState } from "./googleSearchConsole.js";
-import { getGoogleBusinessReviewSummary, isGoogleBusinessAccountName, isGoogleBusinessLocationName, listGoogleBusinessAccounts, listGoogleBusinessLocations, listGoogleBusinessReviews, safeGoogleBusinessLocation } from "./googleBusinessProfile.js";
+import { decryptGoogleRefreshToken, encryptGoogleRefreshToken, exchangeGoogleAuthorizationCode, findMatchingSearchConsoleProperty, isGoogleSearchConsoleMetricDate, isoDateDaysAgo, listGoogleSearchConsoleProperties, queryGoogleSearchAnalytics, refreshGoogleAccessToken, revokeGoogleRefreshToken, signSeoOAuthState, verifySeoOAuthState } from "./googleSearchConsole.js";
+
 
 type Dependencies = {
   app: Express;
@@ -563,7 +563,7 @@ export function registerSeoCustomerRoutes({
             imported_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           };
-        }).filter((row: any) => /^\\d{4}-\\d{2}-\\d{2}$/.test(row.metric_date));
+        }).filter((row: any) => isGoogleSearchConsoleMetricDate(row.metric_date));
         for (let offset = 0; offset < records.length; offset += 500) {
           const { error } = await supabaseAdmin.from("seo_search_console_daily")
             .upsert(records.slice(offset, offset + 500), { onConflict: "project_id,metric_date,query,page,country,device,search_type" });
@@ -678,203 +678,7 @@ export function registerSeoCustomerRoutes({
   );
 
 
-  const googleBusinessProfileAppUrl = (process.env.APP_PUBLIC_URL || process.env.PUBLIC_APP_URL || "https://app.bennietay.com").replace(/\/+$/, "");
-  const googleBusinessProfileRedirectUri = () => process.env.GOOGLE_BUSINESS_PROFILE_REDIRECT_URI || googleBusinessProfileAppUrl + "/api/seo/integrations/google-business-profile/callback";
   const googleBusinessProfileProvider = "google_business_profile";
-  const loadGoogleBusinessProfileIntegration = async (projectId: string) => {
-    const { data, error } = await supabaseAdmin.from("seo_integrations")
-      .select("id,business_id,project_id,status,credential_reference,configuration,last_synced_at,last_error")
-      .eq("project_id", projectId).eq("provider", googleBusinessProfileProvider).maybeSingle();
-    if (error) throw error;
-    return data;
-  };
-  const loadGoogleBusinessProfileAccessToken = async (projectId: string) => {
-    const { data: credential, error } = await supabaseAdmin.from("seo_integration_credentials")
-      .select("encrypted_payload").eq("project_id", projectId).eq("provider", googleBusinessProfileProvider).maybeSingle();
-    if (error) throw error;
-    if (!credential?.encrypted_payload) throw new Error("GOOGLE_BUSINESS_PROFILE_NOT_CONNECTED");
-    const refreshToken = decryptGoogleRefreshToken(credential.encrypted_payload);
-    return refreshGoogleAccessToken(refreshToken);
-  };
-
-  app.get("/api/seo/integrations/google-business-profile/connect", authenticate,
-    rateLimit({ windowMs: 60 * 1000, max: 5, keyPrefix: "seo-gbp-connect", key: (req) => req.user?.id || "anonymous" }),
-    async (req: any, res: any) => {
-      const businessId = String(req.query.businessId || "");
-      const projectId = String(req.query.projectId || "");
-      if (!UUID_SCHEMA.safeParse(businessId).success || !UUID_SCHEMA.safeParse(projectId).success) {
-        return res.status(400).json({ error: "Valid business and SEO project IDs are required." });
-      }
-      try {
-        await assertBusinessRoleAccess(req.user.id, businessId, { customerRoles: ["business_admin"], platformPermissions: ["delivery"] });
-        const project = await loadGoogleProject(projectId);
-        if (project.business_id !== businessId) return res.status(403).json({ error: "This SEO project does not belong to the selected business." });
-        if (!process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID || !process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET || !process.env.SEO_OAUTH_STATE_SECRET || !process.env.SEO_TOKEN_ENCRYPTION_KEY) {
-          return res.status(503).json({ error: "Google OAuth is not configured on this deployment." });
-        }
-        const nonce = randomBytes(18).toString("hex");
-        const now = Date.now();
-        const signedState = signSeoOAuthState({ nonce, businessId, projectId, userId: req.user.id, issuedAt: now });
-        const { error: stateError } = await supabaseAdmin.from("seo_oauth_states").insert({
-          nonce, business_id: businessId, project_id: projectId, user_id: req.user.id,
-          provider: googleBusinessProfileProvider, expires_at: new Date(now + 10 * 60 * 1000).toISOString(),
-        });
-        if (stateError) throw stateError;
-        const params = new URLSearchParams({
-          client_id: process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID,
-          redirect_uri: googleBusinessProfileRedirectUri(),
-          response_type: "code",
-          scope: "https://www.googleapis.com/auth/business.manage",
-          access_type: "offline",
-          prompt: "consent",
-          include_granted_scopes: "true",
-          state: signedState,
-        });
-        return res.json({ url: "https://accounts.google.com/o/oauth2/v2/auth?" + params.toString() });
-      } catch (error: any) {
-        if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
-        return res.status(500).json({ error: safeErrorMessage(error) });
-      }
-    },
-  );
-
-  app.get("/api/seo/integrations/google-business-profile/callback", async (req: any, res: any) => {
-    const code = String(req.query.code || "");
-    const stateValue = String(req.query.state || "");
-    if (req.query.error) return res.redirect(302, googleBusinessProfileAppUrl + "/dashboard/seo/integrations?googleBusiness=error&reason=authorization_denied");
-    let projectId: string | undefined;
-    try {
-      const state = verifySeoOAuthState(stateValue);
-      projectId = state.projectId;
-      const { data: stateRow, error: stateReadError } = await supabaseAdmin.from("seo_oauth_states")
-        .select("nonce,business_id,project_id,user_id,expires_at,consumed_at")
-        .eq("nonce", state.nonce).eq("provider", googleBusinessProfileProvider)
-        .gt("expires_at", new Date().toISOString()).is("consumed_at", null).maybeSingle();
-      if (stateReadError) throw stateReadError;
-      if (!stateRow || stateRow.user_id !== state.userId || stateRow.business_id !== state.businessId || stateRow.project_id !== state.projectId) {
-        return res.redirect(302, googleBusinessProfileAppUrl + "/dashboard/seo/integrations?googleBusiness=error&reason=state_expired");
-      }
-      const { data: consumed, error: consumeError } = await supabaseAdmin.from("seo_oauth_states")
-        .update({ consumed_at: new Date().toISOString() }).eq("nonce", state.nonce).is("consumed_at", null).select("id").maybeSingle();
-      if (consumeError) throw consumeError;
-      if (!consumed) return res.redirect(302, googleBusinessProfileAppUrl + "/dashboard/seo/integrations?googleBusiness=error&reason=state_replayed");
-      await assertBusinessRoleAccess(state.userId, state.businessId, { customerRoles: ["business_admin"], platformPermissions: ["delivery"] });
-      const project = await loadGoogleProject(state.projectId);
-      if (project.business_id !== state.businessId) throw new Error("GOOGLE_BUSINESS_PROFILE_PROJECT_MISMATCH");
-      const tokenResponse = await exchangeGoogleAuthorizationCode({ code, redirectUri: googleBusinessProfileRedirectUri() });
-      let refreshToken = tokenResponse.refresh_token || "";
-      if (!refreshToken) {
-        const { data: existing } = await supabaseAdmin.from("seo_integration_credentials")
-          .select("encrypted_payload").eq("project_id", state.projectId).eq("provider", googleBusinessProfileProvider).maybeSingle();
-        if (existing?.encrypted_payload) refreshToken = decryptGoogleRefreshToken(existing.encrypted_payload);
-      }
-      if (!refreshToken) throw new Error("GOOGLE_BUSINESS_PROFILE_REFRESH_TOKEN_MISSING");
-      const accounts = await listGoogleBusinessAccounts(tokenResponse.access_token);
-      if (!accounts.length) throw new Error("GOOGLE_BUSINESS_PROFILE_NO_ACCOUNTS");
-      const { data: credential, error: credentialError } = await supabaseAdmin.from("seo_integration_credentials")
-        .upsert({ business_id: state.businessId, project_id: state.projectId, provider: googleBusinessProfileProvider, encrypted_payload: encryptGoogleRefreshToken(refreshToken), key_version: 1, updated_at: new Date().toISOString() }, { onConflict: "project_id,provider" })
-        .select("id").single();
-      if (credentialError) throw credentialError;
-      const { error: integrationError } = await supabaseAdmin.from("seo_integrations").upsert({
-        business_id: state.businessId, project_id: state.projectId, provider: googleBusinessProfileProvider,
-        status: "connected", credential_reference: credential.id,
-        configuration: { connectedAt: new Date().toISOString(), selectedAccountName: null, selectedLocationName: null },
-        last_error: null, updated_at: new Date().toISOString(),
-      }, { onConflict: "project_id,provider" });
-      if (integrationError) throw integrationError;
-      return res.redirect(302, googleBusinessProfileAppUrl + "/dashboard/seo/integrations?googleBusiness=connected&projectId=" + encodeURIComponent(state.projectId));
-    } catch {
-      return res.redirect(302, googleBusinessProfileAppUrl + "/dashboard/seo/integrations?googleBusiness=error&reason=connection_failed" + (projectId ? "&projectId=" + encodeURIComponent(projectId) : ""));
-    }
-  });
-
-  app.get("/api/seo/integrations/google-business-profile/status/:projectId", authenticate, async (req: any, res: any) => {
-    if (!UUID_SCHEMA.safeParse(req.params.projectId).success) return res.status(400).json({ error: "Invalid SEO project ID." });
-    try {
-      const project = await loadGoogleProject(req.params.projectId);
-      await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin", "staff"], platformPermissions: ["delivery"] });
-      const integration = await loadGoogleBusinessProfileIntegration(project.id);
-      return res.json({ success: true, integration: integration ? { status: integration.status, configuration: integration.configuration || {}, lastSyncedAt: integration.last_synced_at, lastError: integration.last_error } : null });
-    } catch (error: any) {
-      if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
-      return res.status(500).json({ error: safeErrorMessage(error) });
-    }
-  });
-
-  app.get("/api/seo/integrations/google-business-profile/locations/:projectId", authenticate, async (req: any, res: any) => {
-    if (!UUID_SCHEMA.safeParse(req.params.projectId).success) return res.status(400).json({ error: "Invalid SEO project ID." });
-    try {
-      const project = await loadGoogleProject(req.params.projectId);
-      await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin", "staff"], platformPermissions: ["delivery"] });
-      const accessToken = await loadGoogleBusinessProfileAccessToken(project.id);
-      const accounts = await listGoogleBusinessAccounts(accessToken);
-      const locations: any[] = [];
-      for (const account of accounts.slice(0, 20)) {
-        const accountName = String(account.name || "");
-        if (!isGoogleBusinessAccountName(accountName)) continue;
-        const rows = await listGoogleBusinessLocations(accessToken, accountName);
-        for (const location of rows) {
-          const safe = safeGoogleBusinessLocation(location);
-          if (isGoogleBusinessLocationName(safe.name)) locations.push({ ...safe, accountName });
-        }
-      }
-      return res.json({ success: true, locations });
-    } catch (error: any) {
-      if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
-      if (error?.message === "GOOGLE_BUSINESS_PROFILE_NOT_CONNECTED") return res.status(409).json({ error: "Google Business Profile is not connected." });
-      return res.status(502).json({ error: safeErrorMessage(error) });
-    }
-  });
-
-  app.post("/api/seo/integrations/google-business-profile/select-location", authenticate, async (req: any, res: any) => {
-    const parsedBody = z.object({ projectId: z.string().uuid(), accountName: z.string().min(1).max(120), locationName: z.string().min(1).max(120) }).strict().safeParse(req.body);
-    if (!parsedBody.success) return res.status(400).json({ error: "Invalid Google Business Profile location selection." });
-    const body = parsedBody.data;
-    if (!isGoogleBusinessAccountName(body.accountName) || !isGoogleBusinessLocationName(body.locationName)) return res.status(400).json({ error: "Invalid Google Business Profile resource name." });
-    try {
-      const project = await loadGoogleProject(body.projectId);
-      await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin"], platformPermissions: ["delivery"] });
-      const accessToken = await loadGoogleBusinessProfileAccessToken(project.id);
-      const accounts = await listGoogleBusinessAccounts(accessToken);
-      if (!accounts.some((account: any) => account.name === body.accountName)) return res.status(403).json({ error: "The selected Google account is not accessible." });
-      const locations = await listGoogleBusinessLocations(accessToken, body.accountName);
-      if (!locations.some((location: any) => location.name === body.locationName)) return res.status(403).json({ error: "The selected location does not belong to this Google account." });
-      const integration = await loadGoogleBusinessProfileIntegration(project.id);
-      if (!integration) return res.status(409).json({ error: "Google Business Profile is not connected." });
-      const configuration = { ...(integration.configuration || {}), selectedAccountName: body.accountName, selectedLocationName: body.locationName };
-      const { error } = await supabaseAdmin.from("seo_integrations").update({ configuration, updated_at: new Date().toISOString() }).eq("id", integration.id);
-      if (error) throw error;
-      return res.json({ success: true, configuration });
-    } catch (error: any) {
-      if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
-      if (error?.message === "GOOGLE_BUSINESS_PROFILE_NOT_CONNECTED") return res.status(409).json({ error: "Google Business Profile is not connected." });
-      return res.status(502).json({ error: safeErrorMessage(error) });
-    }
-  });
-
-  app.get("/api/seo/integrations/google-business-profile/reviews/:projectId", authenticate, async (req: any, res: any) => {
-    if (!UUID_SCHEMA.safeParse(req.params.projectId).success) return res.status(400).json({ error: "Invalid SEO project ID." });
-    try {
-      const project = await loadGoogleProject(req.params.projectId);
-      await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin", "staff"], platformPermissions: ["delivery"] });
-      const integration = await loadGoogleBusinessProfileIntegration(project.id);
-      const locationName = String(integration?.configuration?.selectedLocationName || "");
-      if (!integration || integration.status !== "connected" || !isGoogleBusinessLocationName(locationName)) {
-        return res.status(409).json({ error: "Connect Google Business Profile and select a verified location first." });
-      }
-      const accessToken = await loadGoogleBusinessProfileAccessToken(project.id);
-      const [reviews, summary] = await Promise.all([
-        listGoogleBusinessReviews(accessToken, locationName),
-        getGoogleBusinessReviewSummary(accessToken, locationName),
-      ]);
-      // Google review content is returned live and deliberately not persisted.
-      return res.json({ success: true, reviews, summary, retrievedAt: new Date().toISOString() });
-    } catch (error: any) {
-      if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
-      if (error?.message === "GOOGLE_BUSINESS_PROFILE_NOT_CONNECTED") return res.status(409).json({ error: "Google Business Profile is not connected." });
-      return res.status(502).json({ error: safeErrorMessage(error) });
-    }
-  });
 
   app.delete("/api/seo/integrations/google-business-profile/:projectId", authenticate,
     rateLimit({ windowMs: 60 * 1000, max: 5, keyPrefix: "seo-gbp-disconnect", key: (req) => req.user?.id || "anonymous" }),
@@ -887,6 +691,17 @@ export function registerSeoCustomerRoutes({
           .eq("project_id", project.id).eq("provider", googleBusinessProfileProvider).maybeSingle();
         if (error) throw error;
         if (integration?.credential_reference) {
+          const { data: credential, error: credentialReadError } = await supabaseAdmin.from("seo_integration_credentials")
+            .select("id,encrypted_payload").eq("id", integration.credential_reference).eq("project_id", project.id).maybeSingle();
+          if (credentialReadError) throw credentialReadError;
+          if (credential?.encrypted_payload) {
+            const decoded = decryptGoogleRefreshToken(credential.encrypted_payload);
+            let refreshToken = decoded;
+            try { refreshToken = String(JSON.parse(decoded).refreshToken || ""); } catch { /* Legacy token was stored as a raw encrypted string. */ }
+            if (refreshToken) {
+              try { await revokeGoogleRefreshToken(refreshToken); } catch { /* Remove the local credential even if remote revocation fails. */ }
+            }
+          }
           const { error: deleteError } = await supabaseAdmin.from("seo_integration_credentials").delete()
             .eq("id", integration.credential_reference).eq("project_id", project.id);
           if (deleteError) throw deleteError;
@@ -904,5 +719,60 @@ export function registerSeoCustomerRoutes({
       }
     },
   );
+  app.post(
+    "/api/seo/ai-visibility/observations",
+    authenticate,
+    rateLimit({ windowMs: 60 * 60 * 1000, max: 30, keyPrefix: "seo-ai-visibility", key: (req) => req.user?.id || "anonymous" }),
+    async (req: any, res: any) => {
+      const parsed = z.object({
+        projectId: z.string().uuid(),
+        provider: z.string().trim().min(2).max(80),
+        query: z.string().trim().min(3).max(500),
+        observationType: z.enum(["observed", "estimated", "inferred"]).default("observed"),
+        brandMentioned: z.boolean(),
+        citedUrls: z.array(z.string().trim().url()).max(20).default([]),
+        competitorMentions: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+        notes: z.string().trim().max(2000).optional(),
+      }).strict().safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: "Invalid AI visibility observation.", details: parsed.error.flatten() });
+      const body = parsed.data;
+      const citationUrls = body.citedUrls.map((value) => {
+        try { return new URL(value); } catch { return null; }
+      });
+      if (citationUrls.some((url) => !url || !["http:", "https:"].includes(url.protocol) || url.username || url.password)) {
+        return res.status(400).json({ error: "Citations must be public HTTP(S) URLs without embedded credentials." });
+      }
+      try {
+        const { data: project, error: projectError } = await supabaseAdmin
+          .from("seo_projects").select("id,business_id").eq("id", body.projectId).maybeSingle();
+        if (projectError) throw projectError;
+        if (!project) return res.status(404).json({ error: "SEO project not found." });
+        await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin", "staff"], platformPermissions: ["delivery"] });
+        const workspace = await loadSeoWorkspace(supabaseAdmin, { businessId: project.business_id });
+        const visibilityModule = workspace.access?.modules?.find((module: any) => module.module_key === "ai_visibility");
+        if (!workspace.access?.activated || !visibilityModule?.enabled) {
+          return res.status(403).json({ error: "AI Visibility is not enabled for this website." });
+        }
+        const { data: observation, error: insertError } = await supabaseAdmin.from("seo_ai_visibility").insert({
+          business_id: project.business_id,
+          project_id: project.id,
+          provider: body.provider,
+          query: body.query,
+          observed_at: new Date().toISOString(),
+          observation_type: body.observationType,
+          brand_mentioned: body.brandMentioned,
+          cited_urls: citationUrls.map((url) => url!.toString()),
+          competitor_mentions: body.competitorMentions,
+          evidence: { entryMethod: "manual", notes: body.notes || null, recordedBy: req.user.id },
+        }).select("*").single();
+        if (insertError) throw insertError;
+        return res.status(201).json({ success: true, observation });
+      } catch (error: any) {
+        if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
+        return res.status(500).json({ error: safeErrorMessage(error) });
+      }
+    },
+  );
+
 
 }
