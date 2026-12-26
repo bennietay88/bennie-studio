@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { analyzeGeoReadiness, analyzeOrganicSite, extractSitemapUrls, validateCrawlTarget } from "../server/seo/organicGrowthAudit.js";
 
 test("crawl target rejects local, private, credentialed and cross-domain URLs", () => {
@@ -35,4 +36,12 @@ test("GEO readiness distinguishes visible evidence from schema and profile claim
   assert.equal(result.checks.entitySchema, true);
   assert.equal(result.checks.externalEntityReferences, true);
   assert.ok(result.score > 0);
+});
+
+
+test("SEO audit persists AI discovery findings and metrics", () => {
+  const source = readFileSync(new URL("../server/auditJobService.ts", import.meta.url), "utf8");
+  assert.match(source, /\.\.\.aiDiscoveryFindings/);
+  assert.match(source, /aiDiscoveryChecks: aiDiscoveryResult\.checks/);
+  assert.match(source, /blockedAiCrawlers: aiDiscoveryResult\.blockedAgents/);
 });
