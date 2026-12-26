@@ -40,6 +40,7 @@ test("customer SEO routes retain authentication, rate limits and tenant checks",
     "/api/seo/integrations/google-search-console/performance/:projectId",
     "/api/seo/integrations/google-search-console/:projectId",
     "/api/seo/integrations/google-business-profile/:projectId",
+    "/api/seo/ai-visibility/observations",
   ]);
   assert.deepEqual(registered[0].handlers[0], authenticate);
   assert.deepEqual(registered[1].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
@@ -54,9 +55,11 @@ test("customer SEO routes retain authentication, rate limits and tenant checks",
   assert.deepEqual(registered[7].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
   assert.deepEqual(registered[8].handlers[0], authenticate);
   assert.deepEqual(registered[9].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
+  assert.deepEqual(registered.at(-1)?.handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
+  assert.equal(rateLimitOptions.at(-1).keyPrefix, "seo-ai-visibility");
 
   const source = readFileSync(new URL("../server/seo/customerRoutes.ts", import.meta.url), "utf8");
-  assert.equal((source.match(/assertBusinessRoleAccess\(req\.user\.id,/g) || []).length, 10);
+  assert.equal((source.match(/assertBusinessRoleAccess\(req\.user\.id,/g) || []).length, 11);
   assert.doesNotMatch(source, /status: "disconnected"/);
   assert.match(source, /access\.emergencyStop/);
   assert.match(source, /monthlyAuditLimit/);
