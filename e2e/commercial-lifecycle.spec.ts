@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { REPLY_FIRST_TEMPLATES } from "../tests/fixtures/replyFirstOutreachTemplates";
 import { expect, Page, Route, test } from "@playwright/test";
 import { salesEmailPermissionBlockReason } from "../src/lib/salesAutomation";
@@ -38,22 +39,24 @@ async function installPersona(page: Page, role: "super_admin" | "business_admin"
     app_metadata: {},
     created_at: new Date().toISOString(),
   };
-  // Supabase's AAL helper decodes the access-token JWT locally. Keep the
-  // fixture structurally valid so MFA checks exercise the real SDK behavior.
+  // Signed local fixture token: Supabase's browser SDK decodes AAL claims,
+  // while the isolated API test verifier validates the same signature.
   const jwtPart = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const accessToken = [
-    jwtPart({ alg: "HS256", typ: "JWT" }),
-    jwtPart({
-      sub: userId,
-      role: "authenticated",
-      aal: "aal1",
-      aud: "authenticated",
-      exp: Math.floor(Date.now() / 1000) + 3600,
-      iat: Math.floor(Date.now() / 1000),
-      session_id: `e2e-${role}-session`,
-    }),
-    "e2e-signature",
-  ].join(".");
+  const jwtHeader = jwtPart({ alg: "HS256", typ: "JWT" });
+  const jwtPayload = jwtPart({
+    sub: userId,
+    email,
+    role: "authenticated",
+    aal: "aal1",
+    aud: "authenticated",
+    exp: Math.floor(Date.now() / 1000) + 3600,
+    iat: Math.floor(Date.now() / 1000),
+    session_id: `e2e-${role}-session`,
+  });
+  const jwtSignature = createHmac("sha256", "bennie-studio-local-e2e-only-signing-key-v1")
+    .update(`${jwtHeader}.${jwtPayload}`)
+    .digest("base64url");
+  const accessToken = `${jwtHeader}.${jwtPayload}.${jwtSignature}`;
   const session = {
     access_token: accessToken,
     refresh_token: "e2e-refresh",
