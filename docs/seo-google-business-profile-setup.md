@@ -1,35 +1,44 @@
-# Google Business Profile integration setup
+# Google Business Profile online-only integration
 
-This integration uses the Google Business Profile APIs with the business.manage OAuth scope. Customers must authorize their own Google account and must have access to the specific Business Profile account and location.
+Bennie Studio uses the Google Business Profile APIs only after a customer manually signs in with Google and explicitly initiates a read request. The browser receives a short-lived OAuth access token through Google Identity Services and calls Google's APIs directly. Access tokens stay in browser memory only.
 
-## Google Cloud prerequisites
+This design intentionally does not:
+- Request offline access or refresh tokens.
+- Store Google OAuth tokens on the server.
+- Proxy Business Profile API requests through Bennie Studio server endpoints.
+- Run background or scheduled Business Profile requests.
+- Automatically reply to reviews or edit Business Profile listings.
+- Persist or aggregate review content.
 
-1. Use the same Google OAuth web client as Search Console, or configure a dedicated client by aligning the server OAuth configuration.
-2. Request Google Business Profile API access for the Google Cloud project. Google requires an active, verified profile for 60+ days and a website representing that business. Approval is granted at the Cloud project level.
-3. Enable the Business Profile Account Management, Business Information, and Reviews APIs.
-4. Add this exact authorized redirect URI to the OAuth client:
-   https://app.bennietay.com/api/seo/integrations/google-business-profile/callback
-5. Ensure the OAuth consent screen includes the Business Profile scope:
+## Google Cloud setup (Bennie Studio project)
+
+The Business Profile API project belongs to Bennie Studio as the software provider. Google requires manual end-user sign-in and prohibits indirect third-party programmatic access through a provider's API project. The app therefore uses an online-only browser token and direct browser-to-Google API calls.
+
+1. Request Business Profile API access for the Bennie Studio Google Cloud project. Google requires the applicant to manage a verified and active Business Profile for 60+ days and have a website representing the business. The qualifying profile can be the applicant's own office or a client profile they manage.
+2. Enable the Business Profile Account Management, Business Information and Reviews APIs after approval.
+3. Create an OAuth 2.0 Web application client in that project.
+4. Add the authorized JavaScript origin: https://app.bennietay.com
+5. Configure the OAuth consent screen for the business.manage scope:
    https://www.googleapis.com/auth/business.manage
+6. Set this public client ID in Vercel for Production and Preview as needed:
+   VITE_GOOGLE_BUSINESS_PROFILE_CLIENT_ID
 
-Google Business Profile API access is not public or automatic. A connected Google account still only exposes profiles that account is authorized to manage. Google may return quota or permission errors until the Cloud project has been approved.
+No OAuth client secret or refresh token is used by this online-only browser flow. Do not add a client secret to Vercel for this integration.
 
-## Vercel environment
+## Customer workflow
 
-The integration reuses:
-- GOOGLE_SEARCH_CONSOLE_CLIENT_ID
-- GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET
-- SEO_OAUTH_STATE_SECRET
-- SEO_TOKEN_ENCRYPTION_KEY
+1. A customer opens the SEO integrations dashboard.
+2. They manually select Sign in with Google and grant Business Profile access.
+3. They manually load authorized locations and select one.
+4. They manually request the current review summary and recent reviews.
+5. When the token expires or the page is reloaded, they sign in again.
 
-Set:
-- GOOGLE_BUSINESS_PROFILE_REDIRECT_URI=https://app.bennietay.com/api/seo/integrations/google-business-profile/callback
-
-The OAuth client must have both the Search Console and Business Profile callback URLs registered if both integrations use it.
+The Google account must have permission to manage the selected Business Profile. API approval for the Bennie Studio project does not grant access to profiles the signed-in user cannot manage.
 
 ## Data handling
 
-- Refresh tokens are encrypted in the service-role-only credential table.
-- Location selection stores only the selected account and location resource identifiers.
-- Review text and review-level content are fetched live and are not persisted by Bennie Studio.
-- Review replies and listing edits are not automated. Any future write action must require specific customer approval.
+- Access tokens are held in React memory only and discarded on sign-out, page reload or expiry.
+- Review data is fetched live and displayed without persistence.
+- Selected locations are kept in the current browser session only.
+- The cleanup endpoint removes legacy encrypted credentials created by the earlier server-side implementation.
+- No review replies, Q&A responses, listing edits or background tasks are performed.

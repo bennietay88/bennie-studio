@@ -4,106 +4,99 @@ import { toast } from "sonner";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
+import { disconnectGoogleBusinessProfile } from "../api";
 import {
-  disconnectGoogleBusinessProfile,
-  getGoogleBusinessProfileConnectUrl,
-  getGoogleBusinessProfileLocations,
-  getGoogleBusinessProfileReviews,
-  getGoogleBusinessProfileStatus,
-  selectGoogleBusinessProfileLocation,
-} from "../api";
+  getGoogleBusinessReviewSummary,
+  isGoogleBusinessProfileTokenActive,
+  listGoogleBusinessAccounts,
+  listGoogleBusinessLocations,
+  listGoogleBusinessReviews,
+  requestGoogleBusinessProfileAccessToken,
+  type GoogleBusinessProfileLocation,
+} from "../googleBusinessProfileClient";
 
-type Props = { businessId: string; projectId: string };
-type Location = Record<string, any>;
+type Props = { projectId: string };
 
 const formatDate = (value?: string | null) => value ? new Date(value).toLocaleString() : "Not retrieved yet";
 
-export function GoogleBusinessProfileCard({ businessId, projectId }: Props) {
-  const [integration, setIntegration] = React.useState<Record<string, any> | null>(null);
-  const [locations, setLocations] = React.useState<Location[]>([]);
+export function GoogleBusinessProfileCard({ projectId }: Props) {
+  const [accessToken, setAccessToken] = React.useState<string | null>(null);
+  const [expiresAt, setExpiresAt] = React.useState(0);
+  const [locations, setLocations] = React.useState<GoogleBusinessProfileLocation[]>([]);
   const [selectedLocation, setSelectedLocation] = React.useState("");
   const [reviews, setReviews] = React.useState<Array<Record<string, any>>>([]);
   const [summary, setSummary] = React.useState<Record<string, any> | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [busy, setBusy] = React.useState<"connect" | "locations" | "select" | "reviews" | "disconnect" | null>(null);
+  const [busy, setBusy] = React.useState<"connect" | "locations" | "reviews" | "disconnect" | null>(null);
 
-  const refresh = React.useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await getGoogleBusinessProfileStatus(projectId);
-      const next = result.integration || null;
-      setIntegration(next);
-      setSelectedLocation(String(next?.configuration?.selectedLocationName || ""));
-    } catch (error: any) {
-      toast.error(error?.message || "Could not load Google Business Profile status.");
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId]);
-
-  React.useEffect(() => { void refresh(); }, [refresh]);
-  React.useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const result = params.get("googleBusiness");
-    if (result === "connected") toast.success("Google Business Profile connected.");
-    if (result === "error") toast.error("Google Business Profile connection failed: " + (params.get("reason") || "please check API access and try again"));
-    if (result) {
-      params.delete("googleBusiness");
-      params.delete("reason");
-      params.delete("projectId");
-      const query = params.toString();
-      window.history.replaceState({}, "", window.location.pathname + (query ? "?" + query : ""));
-    }
-  }, []);
-
-  const connected = integration?.status === "connected";
-  const loadLocations = async () => {
-    setBusy("locations");
-    try {
-      const result = await getGoogleBusinessProfileLocations(projectId);
-      setLocations(result.locations || []);
-      if (!result.locations?.length) toast.info("No accessible Business Profile locations were returned.");
-    } catch (error: any) {
-      toast.error(error?.message || "Could not load Business Profile locations. Confirm Google API approval and permissions.");
-    } finally {
-      setBusy(null);
-    }
-  };
+  const connected = Boolean(accessToken && isGoogleBusinessProfileTokenActive(expiresAt));
+  const clientId = import.meta.env.VITE_GOOGLE_BUSINESS_PROFILE_CLIENT_ID as string | undefined;
 
   const handleConnect = async () => {
+    if (!clientId) {
+      toast.error("Google Business Profile is not configured yet. Set VITE_GOOGLE_BUSINESS_PROFILE_CLIENT_ID in the production environment.");
+      return;
+    }
     setBusy("connect");
     try {
-      const result = await getGoogleBusinessProfileConnectUrl(businessId, projectId);
-      const target = new URL(result.url);
-      if (target.origin !== "https://accounts.google.com") throw new Error("The Google authorization URL was invalid.");
-      window.location.assign(target.toString());
+      const result = await requestGoogleBusinessProfileAccessToken(clientId);
+      setAccessToken(result.accessToken);
+      setExpiresAt(result.expiresAt);
+      setLocations([]);
+      setSelectedLocation("");
+      setReviews([]);
+      setSummary(null);
+      toast.success("Google Business Profile signed in. Access is temporary and remains in this browser session only.");
     } catch (error: any) {
-      toast.error(error?.message || "Could not start Google authorization.");
+      toast.error(error?.message || "Google sign-in failed.");
+    } finally {
       setBusy(null);
     }
   };
 
-  const handleSelect = async () => {
-    const location = locations.find((item) => item.name === selectedLocation);
-    if (!location?.accountName) return;
-    setBusy("select");
+  const loadLocations = async () => {
+    if (!accessToken || !connected) {
+      toast.error("Sign in to Google again to continue.");
+      return;
+    }
+    setBusy("locations");
     try {
-      await selectGoogleBusinessProfileLocation(projectId, location.accountName, location.name);
-      toast.success("Business Profile location selected.");
-      await refresh();
+      const accounts = await listGoogleBusinessAccounts(accessToken);
+      const rows: GoogleBusinessProfileLocation[] = [];
+      for (const account of accounts.slice(0, 100)) {
+        const accountName = String(account.name || "");
+        if (!accountName) continue;
+        const accountLocations = await listGoogleBusinessLocations(accessToken, accountName);
+        rows.push(...accountLocations);
+      }
+      setLocations(rows);
+      if (!rows.length) toast.info("No Business Profile locations are accessible to this Google account.");
     } catch (error: any) {
-      toast.error(error?.message || "Could not select this location.");
+      toast.error(error?.message || "Could not load Business Profile locations.");
     } finally {
       setBusy(null);
     }
+  };
+
+  const handleSelectLocation = () => {
+    if (!locations.some((location) => location.name === selectedLocation)) return;
+    setReviews([]);
+    setSummary(null);
+    toast.success("Business Profile location selected for this session.");
   };
 
   const handleReviews = async () => {
+    if (!accessToken || !connected || !selectedLocation) {
+      toast.error("Sign in and select a Business Profile location first.");
+      return;
+    }
     setBusy("reviews");
     try {
-      const result = await getGoogleBusinessProfileReviews(projectId);
-      setReviews(result.reviews || []);
-      setSummary(result.summary || null);
+      const [nextReviews, nextSummary] = await Promise.all([
+        listGoogleBusinessReviews(accessToken, selectedLocation),
+        getGoogleBusinessReviewSummary(accessToken, selectedLocation),
+      ]);
+      setReviews(nextReviews);
+      setSummary(nextSummary);
     } catch (error: any) {
       toast.error(error?.message || "Could not retrieve current reviews.");
     } finally {
@@ -112,23 +105,24 @@ export function GoogleBusinessProfileCard({ businessId, projectId }: Props) {
   };
 
   const handleDisconnect = async () => {
-    if (!window.confirm("Disconnect Google Business Profile for this website?")) return;
     setBusy("disconnect");
+    setAccessToken(null);
+    setExpiresAt(0);
+    setLocations([]);
+    setSelectedLocation("");
+    setReviews([]);
+    setSummary(null);
     try {
       await disconnectGoogleBusinessProfile(projectId);
-      setLocations([]);
-      setReviews([]);
-      setSummary(null);
-      toast.success("Google Business Profile disconnected.");
-      await refresh();
+      toast.success("Google Business Profile session ended and any legacy stored token was removed.");
     } catch (error: any) {
-      toast.error(error?.message || "Could not disconnect Google Business Profile.");
+      toast.error(error?.message || "Session ended, but legacy credential cleanup could not be confirmed.");
     } finally {
       setBusy(null);
     }
   };
 
-  const configuration = integration?.configuration || {};
+  const chosenLocation = locations.find((location) => location.name === selectedLocation);
 
   return (
     <Card className="overflow-hidden rounded-3xl border-slate-200 shadow-sm">
@@ -137,39 +131,41 @@ export function GoogleBusinessProfileCard({ businessId, projectId }: Props) {
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-white"><MapPin className="h-6 w-6" /></div>
           <div>
             <CardTitle className="text-lg font-black">Google Business Profile</CardTitle>
-            <CardDescription className="mt-1">Verified profile locations, current review summaries and recent reviews.</CardDescription>
+            <CardDescription className="mt-1">Manually signed-in, read-only profile and review insights.</CardDescription>
           </div>
         </div>
-        <Badge variant={connected ? "default" : "secondary"}>{loading ? "Checking" : connected ? "Connected" : "Not connected"}</Badge>
+        <Badge variant={connected ? "default" : "secondary"}>{connected ? "Signed in" : "Sign-in required"}</Badge>
       </CardHeader>
       <CardContent className="space-y-5 p-6">
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
+          <p className="font-bold text-slate-900">Online-only Google access</p>
+          <p className="mt-1">You sign in directly with Google and initiate each data request. The temporary access token stays in browser memory only; Bennie Studio does not store refresh tokens or run background Business Profile requests. Sign in again when the token expires or you reload this page.</p>
+        </div>
         {connected ? (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900">
-              <div className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5" />Google account authorized</div>
+              <div className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5" />Google account signed in for this session</div>
               <a href="https://business.google.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold underline">Open Business Profile <ExternalLink className="h-3.5 w-3.5" /></a>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <Button variant="outline" onClick={loadLocations} disabled={busy !== null || loading} className="rounded-full font-bold"><RefreshCw className={"mr-2 h-4 w-4 " + (busy === "locations" ? "animate-spin" : "")} />{busy === "locations" ? "Loading locations…" : "Load authorized locations"}</Button>
-            </div>
+            <Button variant="outline" onClick={loadLocations} disabled={busy !== null} className="rounded-full font-bold"><RefreshCw className={"mr-2 h-4 w-4 " + (busy === "locations" ? "animate-spin" : "")} />{busy === "locations" ? "Loading locations…" : "Load authorized locations"}</Button>
             {locations.length > 0 && (
               <div className="flex flex-col gap-3 sm:flex-row">
                 <select value={selectedLocation} onChange={(event) => setSelectedLocation(event.target.value)} className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm">
                   <option value="">Choose a Business Profile location</option>
                   {locations.map((location) => <option key={location.name} value={location.name}>{location.title || location.name}{location.websiteUri ? " — " + location.websiteUri : ""}</option>)}
                 </select>
-                <Button onClick={handleSelect} disabled={!selectedLocation || busy !== null} className="rounded-full bg-slate-950 font-bold text-white">Use this location</Button>
+                <Button onClick={handleSelectLocation} disabled={!selectedLocation || busy !== null} className="rounded-full bg-slate-950 font-bold text-white">Use this location</Button>
               </div>
             )}
-            {configuration.selectedLocationName && (
+            {chosenLocation && (
               <div className="rounded-2xl border border-slate-200 p-4">
-                <p className="text-sm font-bold text-slate-900">Selected location</p>
-                <p className="mt-1 break-all text-xs text-slate-600">{configuration.selectedLocationName}</p>
-                <Button onClick={handleReviews} disabled={busy !== null} className="mt-4 rounded-full bg-slate-950 font-bold text-white"><Activity className="mr-2 h-4 w-4" />{busy === "reviews" ? "Retrieving…" : "Retrieve current reviews"}</Button>
+                <p className="text-sm font-bold text-slate-900">{chosenLocation.title}</p>
+                <p className="mt-1 break-all text-xs text-slate-600">{chosenLocation.name}</p>
+                <Button onClick={handleReviews} disabled={busy !== null || !connected} className="mt-4 rounded-full bg-slate-950 font-bold text-white"><Activity className="mr-2 h-4 w-4" />{busy === "reviews" ? "Retrieving…" : "Retrieve current reviews"}</Button>
                 {summary && (
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-500">Average rating</p><p className="mt-1 text-2xl font-black text-slate-950">{summary.averageRating ?? "—"}</p></div>
-                    <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-500">Review count</p><p className="mt-1 text-2xl font-black text-slate-950">{summary.reviewCount ?? "—"}</p></div>
+                    <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-500">Review count</p><p className="mt-1 text-2xl font-black text-slate-950">{summary.reviewCount ?? summary.totalReviewCount ?? "—"}</p></div>
                   </div>
                 )}
                 {reviews.length > 0 && (
@@ -185,14 +181,17 @@ export function GoogleBusinessProfileCard({ businessId, projectId }: Props) {
                 )}
               </div>
             )}
-            <p className="text-xs leading-5 text-slate-500">Review content is fetched live and not stored by Bennie Studio. Replies and profile edits are not automated.</p>
-            <Button variant="outline" onClick={handleDisconnect} disabled={busy !== null || loading} className="rounded-full font-bold"><Unplug className="mr-2 h-4 w-4" />Disconnect</Button>
+            <p className="text-xs leading-5 text-slate-500">Review content is displayed live and is not stored by Bennie Studio. No review replies or profile edits are automated.</p>
+            <Button variant="outline" onClick={handleDisconnect} disabled={busy !== null} className="rounded-full font-bold"><Unplug className="mr-2 h-4 w-4" />Sign out</Button>
           </>
         ) : (
           <>
-            <p className="text-sm leading-6 text-slate-600">Authorize access to the Google Business Profile locations you manage. This integration requires Google to approve the Business Profile APIs for the Bennie Studio Cloud project; connecting an account alone does not grant API access to every listing.</p>
-            {integration?.last_error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{integration.last_error}</p>}
-            <Button onClick={handleConnect} disabled={busy !== null || loading} className="rounded-full bg-slate-950 font-bold text-white"><Link2 className="mr-2 h-4 w-4" />{busy === "connect" ? "Connecting…" : "Connect Google Business Profile"}</Button>
+            <p className="text-sm leading-6 text-slate-600">Google requires a person to sign in before Business Profile API requests are made. This read-only connection does not use offline access or refresh tokens.</p>
+            <div className="flex flex-wrap gap-3">
+              <Button onClick={handleConnect} disabled={busy !== null} className="rounded-full bg-slate-950 font-bold text-white"><Link2 className="mr-2 h-4 w-4" />{busy === "connect" ? "Opening Google sign-in…" : "Sign in with Google"}</Button>
+              <Button variant="outline" onClick={handleDisconnect} disabled={busy !== null || !projectId} className="rounded-full font-bold"><Unplug className="mr-2 h-4 w-4" />Clear previous connection</Button>
+            </div>
+            {!clientId && <p className="text-xs text-amber-700">Production setup is incomplete: VITE_GOOGLE_BUSINESS_PROFILE_CLIENT_ID is not configured.</p>}
           </>
         )}
       </CardContent>

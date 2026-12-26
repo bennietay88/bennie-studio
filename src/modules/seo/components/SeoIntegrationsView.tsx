@@ -174,7 +174,7 @@ export function SeoIntegrationsView({ businessId, projectId }: Props) {
           )}
         </CardContent>
       </Card>
-      <GoogleBusinessProfileCard businessId={businessId} projectId={projectId} />
+      <GoogleBusinessProfileCard projectId={projectId} />
     </div>
   );
 }
