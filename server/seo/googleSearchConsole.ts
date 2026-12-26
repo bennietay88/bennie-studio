@@ -95,6 +95,17 @@ export async function refreshGoogleAccessToken(refreshToken: string) {
   return String(payload.access_token);
 }
 
+export async function revokeGoogleRefreshToken(refreshToken: string) {
+  if (!refreshToken) return;
+  const body = new URLSearchParams({ token: refreshToken });
+  const response = await fetch("https://oauth2.googleapis.com/revoke", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  if (!response.ok && response.status !== 400) throw new Error("GOOGLE_OAUTH_REVOKE_FAILED");
+}
+
 export async function listGoogleSearchConsoleProperties(accessToken: string) {
   const response = await fetch("https://www.googleapis.com/webmasters/v3/sites", { headers: { Authorization: "Bearer " + accessToken } });
   const payload = await response.json().catch(() => ({})) as any;
