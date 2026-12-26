@@ -247,14 +247,15 @@ function SeoAiVisibilityView({ projectId, observations, onRefresh }: {
     }
   };
 
-  const providerLabel = (value: string) => ({
+  const providerLabels: Record<string, string> = {
     chatgpt: "ChatGPT",
     perplexity: "Perplexity",
     google_ai_overview: "Google AI Overviews",
     gemini: "Gemini",
     claude: "Claude",
     other: "Other",
-  }[value] || value);
+  };
+  const providerLabel = (value: string) => providerLabels[value] || value;
 
   return (
     <div className="space-y-6">
