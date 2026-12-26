@@ -273,7 +273,7 @@ export function SeoDataModuleView({ section, data, onRefresh }: { section: strin
         </Card>
         {data.aiVisibility.length === 0 ? <EmptyState title={current.title} detail={current.detail} /> : (
           <div className="grid gap-4 xl:grid-cols-2">
-            {data.aiVisibility.map((row, index) => (
+            {(data.aiVisibility as Array<Record<string, any>>).map((row, index) => (
               <Card key={String(row.id || index)} className="rounded-3xl border-slate-200 shadow-sm">
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><Icon className="h-5 w-5 text-indigo-600" /><span className="text-sm font-bold text-slate-700">{row.provider || "AI product"}</span></div><Badge variant="outline" className="rounded-full capitalize">{row.observation_type || "recorded"}</Badge></div>
