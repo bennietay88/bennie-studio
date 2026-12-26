@@ -128,7 +128,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
       .filter(([, passed]) => !passed)
       .map(([checkKey]) => ({
         issueKey: "ai-discovery:" + checkKey,
-        moduleKey: "ai_visibility" as const,
+        moduleKey: "technical" as const,
         severity: checkKey === "aiCrawlerAccessNotBlocked" ? "medium" as const : "low" as const,
         title: "AI discovery: " + checkKey.replace(/([A-Z])/g, " $1").toLowerCase(),
         whatWeFound: aiDiscoveryResult.recommendations[checkKey] || "This AI discovery check needs review.",
