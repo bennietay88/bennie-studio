@@ -23,6 +23,9 @@ export function validateRecord(kind:Kind,id:string,input:unknown):Record<string,
  if(kind==="demo"&&!demoIds.some(x=>x===id))throw new Error("Unknown live demonstration");
  const parsed=schemas[kind].parse(input) as Record<string,unknown>;
  if(kind==="portfolio"&&parsed.published===true){
+  if(parsed.classification==="Client Project"&&(!String(parsed.client||"").trim()||!String(parsed.publicationEvidence||"").trim())){
+   throw new Error("Publishing a Client Project requires a client label and an internal reference to written publication permission.");
+  }
   if(parsed.approvedForPublication!==true||!String(parsed.challenge||"").trim()||!String(parsed.solution||"").trim()||!serializePublicPortfolioItem({...parsed,id}))throw new Error("Publishing requires approval, valid images, description, brief and solution");
  }
  if(kind==="testimonials"&&parsed.published===true&&parsed.approvedForPublication!==true)throw new Error("Publishing a testimonial requires approval");
