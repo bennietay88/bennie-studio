@@ -17,7 +17,7 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
       <section className="c26-hero sfn-hero" aria-labelledby="c26-title">
         <div className="c26-hero-grid brand-shell">
           <div className="c26-hero-copy">
-            <h1 id="c26-title">A business website built and managed around your customers.</h1>
+            <h1 id="c26-title">Websites built and managed to win enquiries.</h1>
             <p className="c26-intro">We plan, design, launch and look after your website so customers can understand your offer, trust your business and take the next step.</p>
             <div className="c26-actions">
               <Link className="c26-button c26-button-blue" to="/generate-preview">See my free website preview <ArrowUpRight aria-hidden="true" size={19} /></Link>
