@@ -19,6 +19,7 @@ import { registerPublicFunnelRoutes } from "../server/publicFunnelRoutes.js";
 import { registerFinanceRoutes } from "../server/financeRoutes.js";
 import { createBusinessAccess } from "../server/businessAccess.js";
 import { createAuthenticateRequest } from "../server/authenticateRequest.js";
+import { createE2EAuthClient } from "../server/e2eAuth.js";
 import { getPilotRelease, registerCommercialReleaseRoutes } from "../server/commercialReleaseRoutes.js";
 import { registerStripeConnectRoutes } from "../server/stripeConnectRoutes.js";
 import { registerOtcWaiverRoutes } from "../server/otcWaiverRoutes.js";
@@ -855,8 +856,12 @@ function verifyStatePayload(state: string) {
 }
 
 async function startServer() {
-  // Supabase Auth Middleware
-  const authenticate = createAuthenticateRequest(supabase);
+  // Browser E2E uses signed, synthetic identities only on the isolated local test server.
+  // The strict environment guard prevents this verifier from being reachable on hosted deployments.
+  const e2eAuthEnabled = process.env.E2E_TEST === "true" && !process.env.VERCEL && process.env.NODE_ENV === "test";
+  const authenticate = createAuthenticateRequest(
+    e2eAuthEnabled ? createE2EAuthClient(process.env.E2E_AUTH_SECRET || "") : supabase,
+  );
 
   // Profile provisioning is the first authenticated customer route and keeps
   // its original position before tenant/business middleware construction.
