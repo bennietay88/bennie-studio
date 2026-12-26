@@ -228,7 +228,7 @@ export function Sidebar({
             { to: "/admin/traffic", icon: BarChart3, label: "Traffic Analytics", moduleId: "traffic_analytics" },
             { to: "/admin/status", icon: Shield, label: "System Status" },
             { to: "/admin/ecosystem_architect", icon: ShieldCheck, label: "Ecosystem Architect", moduleId: "ecosystem_architect" },
-            { to: "/admin/settings", icon: Settings, label: "Platform Settings" },
+            { to: "/admin/settings", icon: Settings, label: "Platform Settings" },\n            { to: "/admin/security", icon: ShieldCheck, label: "Security & MFA" },
           ]
         }
       ];
@@ -316,7 +316,7 @@ export function Sidebar({
           { to: "/dashboard/billing", icon: CreditCard, label: "Billing" },
           { to: "/dashboard/team", icon: Users, label: "Team & Access" },
           { to: "/dashboard/settings", icon: Settings, label: "Business Settings" },
-          { to: "/dashboard/profile", icon: User, label: "Account & Export" },
+          { to: "/dashboard/profile", icon: User, label: "Account & Export" },\n          { to: "/dashboard/security", icon: ShieldCheck, label: "Security & MFA" },
         ]},
       ];
     }
@@ -324,7 +324,7 @@ export function Sidebar({
     if (role === "affiliate") {
       return [{ label: "Affiliate", items: [
         { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
-        { to: "/dashboard/profile", icon: User, label: "Profile" },
+        { to: "/dashboard/profile", icon: User, label: "Profile" },\n        { to: "/dashboard/security", icon: ShieldCheck, label: "Security & MFA" },
         { to: "/dashboard/support", icon: Headphones, label: "Support" },
       ] }];
     }
