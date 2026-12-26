@@ -1196,8 +1196,12 @@ async function startServer() {
     const setting = purpose === "sales"
       ? platformSettings?.salesEmailProvider
       : platformSettings?.transactionalEmailProvider;
+    // All customer-facing mail should reply into the Hostinger mailbox by default.
+    // The sales transport itself remains Resend for campaigns and prospect outreach.
+    const replyTo = input.replyTo || await resolveSalesReplyTo();
+    const routedInput = { ...input, replyTo };
     if (purpose !== "sales" && selectEmailProvider(setting) === "hostinger") {
-      const { to, tags: _tags, ...message } = input;
+      const { to, tags: _tags, ...message } = routedInput;
       const recipients = Array.isArray(to) ? to : [to];
       const receipts: Array<{ id: string }> = [];
       for (const recipient of recipients) {
@@ -1210,7 +1214,7 @@ async function startServer() {
       return { data: { id: receipts[0]?.id || "" }, error: null, provider: "hostinger" };
     }
     const { client, from } = await getResendProvider(purpose);
-    const payload = { ...input, from };
+    const payload = { ...routedInput, from };
     const result = idempotencyKey
       ? await client.emails.send(payload, { idempotencyKey })
       : await client.emails.send(payload);
@@ -1232,7 +1236,7 @@ async function startServer() {
       const receipt = await sendHostingerMail({
         to: input.email,
         ...invite,
-        replyTo: (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
+        replyTo: await resolveSalesReplyTo(),
       }, await loadHostingerSettings(), reserveHostingerEmailQuota);
       return {
         status: input.hasAccount ? "existing_user_notified" : "invite_sent",
@@ -1244,7 +1248,7 @@ async function startServer() {
       from: (await getResendProvider()).from,
       to: input.email,
       ...invite,
-      replyTo: (await managedEmailConfig(supabaseAdmin, "SALES_REPLY_TO")) || process.env.SALES_REPLY_TO || platformSettings?.supportEmail || undefined,
+      replyTo: await resolveSalesReplyTo(),
     }, { idempotencyKey: "customer-onboarding-" + input.businessId + "-" + input.requestId });
     if (error || !data?.id) throw new Error("CUSTOMER_INVITE_DELIVERY_FAILED");
     return {
