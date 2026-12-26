@@ -21,7 +21,8 @@ export function AccountSecurity() {
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [code, setCode] = useState("");
   const [friendlyName, setFriendlyName] = useState("Google Authenticator");
-  const [challenge, setChallenge] = useState<{ factorId: string; challengeId: string } | null>(null);\n  const [challengeCode, setChallengeCode] = useState("");
+  const [challenge, setChallenge] = useState<{ factorId: string; challengeId: string } | null>(null);
+  const [challengeCode, setChallengeCode] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -104,7 +105,7 @@ export function AccountSecurity() {
       const { data, error } = await supabase.auth.mfa.challenge({ factorId });
       if (error) throw error;
       setChallenge({ factorId, challengeId: data.id });
-      toast.info("A fresh authenticator challenge is ready. Enter its current code when prompted by a protected action.");
+      
     } catch (error: any) {
       toast.error(error?.message || "Could not start verification.");
     } finally { setWorking(false); }
@@ -157,7 +158,7 @@ export function AccountSecurity() {
         <CardContent className="space-y-3">
           {!challenge ? <Button variant="outline" disabled={working} onClick={() => void startChallenge(verifiedFactors[0].id)}>Start verification</Button> : <>
             <Label htmlFor="mfa-session-code">Authenticator code</Label>
-            <Input id="mfa-session-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={challengeCode} onChange={(event) => setChallengeCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} placeholder="123456" />
+            <Input id="mfa-session-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={challengeCode} onChange={(event) => setChallengeCode(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="123456" />
             <div className="flex gap-2">
               <Button disabled={working || challengeCode.length < 6} onClick={async () => {
                 setWorking(true);
