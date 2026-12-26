@@ -39,3 +39,19 @@ test("crawler rejects non-public/non-web start targets", async () => {
   await assert.rejects(() => crawlOrganicSite("file:///etc/passwd", async () => { throw new Error("must not fetch"); }));
   await assert.rejects(() => crawlOrganicSite("http://127.0.0.1", async () => { throw new Error("must not fetch"); }));
 });
+
+
+test("crawler respects robots disallow rules and records HTTP failures", async () => {
+  const fetchPage = async (url: string) => {
+    if (url.endsWith("/robots.txt")) return { response: response("User-agent: *\nDisallow: /private\nAllow: /private/public"), finalUrl: url };
+    if (url.endsWith("/sitemap.xml")) return { response: response("<urlset><url><loc>https://example.com/private</loc></url><url><loc>https://example.com/private/public</loc></url><url><loc>https://example.com/missing</loc></url></urlset>", 200, "application/xml"), finalUrl: url };
+    if (url.endsWith("/")) return { response: response(html()), finalUrl: url };
+    if (url.endsWith("/missing")) return { response: response("Not found", 404), finalUrl: url };
+    return { response: response(html()), finalUrl: url };
+  };
+  const result = await crawlOrganicSite("https://example.com", fetchPage, { maxPages: 10 });
+  assert.ok(!result.pages.some((page) => page.url.endsWith("/private")));
+  assert.ok(result.pages.some((page) => page.url.endsWith("/private/public")));
+  assert.ok(result.failedUrls.some((url) => url.endsWith("/missing")));
+  assert.ok(result.skippedUrls >= 1);
+});

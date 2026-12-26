@@ -49,12 +49,28 @@ export async function crawlOrganicSite(
   let skippedUrls = 0;
   let robotsTxtFound = false;
   let sitemapFound = false;
+  const robotsRules: Array<{ allow: boolean; path: string }> = [];
   let sitemapUrlsDiscovered = 0;
 
   // Fetch robots and sitemap through the same SSRF-safe transport.
   try {
     const robots = await fetchPage(new URL("/robots.txt", root).toString());
     robotsTxtFound = robots.response.ok;
+    if (robots.response.ok) {
+      const body = await robots.response.text();
+      let appliesToAll = false;
+      for (const rawLine of body.split(/\r?\n/)) {
+        const line = rawLine.split("#", 1)[0].trim();
+        const separator = line.indexOf(":");
+        if (separator < 0) continue;
+        const directive = line.slice(0, separator).trim().toLowerCase();
+        const value = line.slice(separator + 1).trim();
+        if (directive === "user-agent") appliesToAll = value === "*";
+        else if (appliesToAll && (directive === "allow" || directive === "disallow") && value.startsWith("/")) {
+          robotsRules.push({ allow: directive === "allow", path: value });
+        }
+      }
+    }
   } catch { /* An unavailable robots file is recorded, not fatal. */ }
   try {
     const sitemap = await fetchPage(new URL("/sitemap.xml", root).toString());
@@ -80,12 +96,22 @@ export async function crawlOrganicSite(
     visited.add(requestedUrl);
     const checked = validateCrawlTarget(requestedUrl, root.hostname);
     if (!checked.ok || !checked.url) { skippedUrls += 1; continue; }
+    const parsedTarget = new URL(checked.url);
+    const path = parsedTarget.pathname + parsedTarget.search;
+    const matchingRule = robotsRules
+      .filter((rule) => rule.path && path.startsWith(rule.path))
+      .sort((a, b) => b.path.length - a.path.length)[0];
+    if (matchingRule && !matchingRule.allow) { skippedUrls += 1; continue; }
     try {
       const pageStartedAt = Date.now();
       const { response, finalUrl } = await fetchPage(checked.url);
       const final = validateCrawlTarget(finalUrl, root.hostname);
       if (!final.ok || !final.url || new URL(final.url).origin !== root.origin) {
         skippedUrls += 1;
+        continue;
+      }
+      if (!response.ok) {
+        failedUrls.push(requestedUrl);
         continue;
       }
       const contentType = response.headers.get("content-type") || "";
@@ -96,6 +122,7 @@ export async function crawlOrganicSite(
         continue;
       }
       const internalLinks = readLinks(html, final.url, root.origin);
+      if (pages.some((page) => page.url === final.url)) continue;
       pages.push({
         url: final.url,
         statusCode: response.status,
