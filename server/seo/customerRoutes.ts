@@ -820,6 +820,8 @@ export function registerSeoCustomerRoutes({
       }
       return res.json({ success: true, locations });
     } catch (error: any) {
+      if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
+      if (error?.message === "GOOGLE_BUSINESS_PROFILE_NOT_CONNECTED") return res.status(409).json({ error: "Google Business Profile is not connected." });
       return res.status(502).json({ error: safeErrorMessage(error) });
     }
   });
@@ -843,6 +845,8 @@ export function registerSeoCustomerRoutes({
       if (error) throw error;
       return res.json({ success: true, configuration });
     } catch (error: any) {
+      if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
+      if (error?.message === "GOOGLE_BUSINESS_PROFILE_NOT_CONNECTED") return res.status(409).json({ error: "Google Business Profile is not connected." });
       return res.status(502).json({ error: safeErrorMessage(error) });
     }
   });
@@ -865,6 +869,8 @@ export function registerSeoCustomerRoutes({
       // Google review content is returned live and deliberately not persisted.
       return res.json({ success: true, reviews, summary, retrievedAt: new Date().toISOString() });
     } catch (error: any) {
+      if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
+      if (error?.message === "GOOGLE_BUSINESS_PROFILE_NOT_CONNECTED") return res.status(409).json({ error: "Google Business Profile is not connected." });
       return res.status(502).json({ error: safeErrorMessage(error) });
     }
   });
