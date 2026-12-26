@@ -30,7 +30,7 @@ test("homepage first paint shows the actual hero example rather than an empty lo
   await page.route("**/assets/*.js", route=>route.abort());
   await page.goto("/",{waitUntil:"domcontentloaded"});
   const first=page.locator("#bt-public-start[data-bt-home]");
-  await expect(first.getByRole("heading",{name:"A business website built and managed around your customers."})).toBeVisible();
+  await expect(first.getByRole("heading",{name:"Websites built and managed to win enquiries."})).toBeVisible();
   await expect(first.getByText("Make the next quote feel easy.",{exact:true})).toBeVisible();
   await expect(first.locator('img[src="/template-assets/flagship-renovation.jpg"]')).toBeVisible();
   await expect(first.getByRole("link",{name:"See my free website preview"})).toHaveAttribute("href","/generate-preview");
