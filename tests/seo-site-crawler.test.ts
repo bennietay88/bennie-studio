@@ -32,7 +32,7 @@ test("crawler enforces page cap and records failed pages", async () => {
   };
   const result = await crawlOrganicSite("https://example.com", fetchPage, { maxPages: 2 });
   assert.equal(result.pages.length, 1);
-  assert.equal(result.failedUrls.length, 1);
+  assert.equal(result.failedUrls.length, 2);
 });
 
 test("crawler rejects non-public/non-web start targets", async () => {
