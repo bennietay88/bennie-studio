@@ -71,10 +71,15 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
     const { data: moduleConfig } = await supabaseAdmin.from("seo_module_definitions")
       .select("default_config").eq("module_key", "technical").maybeSingle();
     const configuredLimit = Number(moduleConfig?.default_config?.pagesPerAudit || 100);
-    const crawl = await crawlOrganicSite(sourceUrl, fetchAuditResource, {
-      maxPages: Math.max(1, Math.min(200, configuredLimit)),
-      maxBytesPerPage: 2_000_000,
-    });
+    const crawl = await crawlOrganicSite(
+      sourceUrl,
+      (url) => fetchAuditResource(url, "GET", 4_000),
+      {
+        maxPages: Math.max(1, Math.min(200, configuredLimit)),
+        maxBytesPerPage: 2_000_000,
+        maxDurationMs: 45_000,
+      },
+    );
     if (!crawl.pages.length) throw new Error("The SEO crawler could not retrieve any HTML pages.");
     const rootPage = crawl.pages[0];
     const rootLinks = (rootPage.internalLinks || []).slice(0, 50);
@@ -110,6 +115,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         sitemapUrlsDiscovered: crawl.sitemapUrlsDiscovered,
         crawlSkippedUrls: crawl.skippedUrls,
         crawlFailedUrls: crawl.failedUrls.length,
+        crawlTimeBudgetExhausted: crawl.timeBudgetExhausted,
       },
       scoreExplanation: {
         ...technicalResultBase.scoreExplanation,

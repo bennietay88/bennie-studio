@@ -9,6 +9,7 @@ export type SiteCrawlResult = {
   failedUrls: string[];
   robotsTxtFound: boolean;
   sitemapFound: boolean;
+  timeBudgetExhausted: boolean;
 };
 
 const MAX_HTML_BYTES = 2_000_000;
@@ -34,13 +35,15 @@ const readLinks = (html: string, pageUrl: string, origin: string) => {
 export async function crawlOrganicSite(
   startUrl: string,
   fetchPage: (url: string) => Promise<CrawlFetchResult>,
-  options: { maxPages?: number; maxBytesPerPage?: number } = {},
+  options: { maxPages?: number; maxBytesPerPage?: number; maxDurationMs?: number } = {},
 ): Promise<SiteCrawlResult> {
   const start = validateCrawlTarget(startUrl);
   if (!start.ok || !start.url) throw new Error(start.reason || "Invalid crawl target");
   const root = new URL(start.url);
   const maxPages = Math.max(1, Math.min(200, Math.floor(options.maxPages || 100)));
   const maxBytes = Math.max(64_000, Math.min(MAX_HTML_BYTES, options.maxBytesPerPage || MAX_HTML_BYTES));
+  const maxDurationMs = Math.max(10_000, Math.min(120_000, options.maxDurationMs || 45_000));
+  const deadline = Date.now() + maxDurationMs;
   const queue: string[] = [root.toString()];
   const queued = new Set(queue);
   const visited = new Set<string>();
@@ -90,7 +93,7 @@ export async function crawlOrganicSite(
     }
   } catch { /* Sitemap discovery is optional; crawl linked pages regardless. */ }
 
-  while (queue.length && pages.length < maxPages) {
+  while (queue.length && pages.length < maxPages && Date.now() < deadline) {
     const requestedUrl = queue.shift()!;
     if (visited.has(requestedUrl)) continue;
     visited.add(requestedUrl);
@@ -141,5 +144,7 @@ export async function crawlOrganicSite(
   }
 
   // A URL in sitemap and page links may have failed; cap the diagnostic list.
-  return { pages, rootUrl: root.toString(), sitemapUrlsDiscovered, skippedUrls, failedUrls: failedUrls.slice(0, 200), robotsTxtFound, sitemapFound };
+  const timeBudgetExhausted = queue.length > 0 && Date.now() >= deadline;
+  if (timeBudgetExhausted) skippedUrls += queue.length;
+  return { pages, rootUrl: root.toString(), sitemapUrlsDiscovered, skippedUrls, failedUrls: failedUrls.slice(0, 200), robotsTxtFound, sitemapFound, timeBudgetExhausted };
 }
