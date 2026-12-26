@@ -2,7 +2,7 @@ import React from "react";
 import { ArrowRight, CheckCircle2, FileSearch, Link2, ListTodo, Search, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import type { SeoIssue, SeoWorkspaceData } from "../types";
-import { createSeoTask } from "../api";
+import { createSeoTask, generateSeoMonthlyReport } from "../api";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
@@ -176,25 +176,75 @@ export function SeoTasksView({ data }: { data: SeoWorkspaceData }) {
   );
 }
 
-export function SeoReportsView({ data }: { data: SeoWorkspaceData }) {
-  if (data.reports.length === 0) {
-    return <EmptyState title="No monthly SEO report yet" detail="Reports will use measured search and enquiry data, completed work, and evidence-based observations. Until enough data exists, Bennie Studio will show that plainly." />;
-  }
+export function SeoReportsView({ data, projectId }: { data: SeoWorkspaceData; projectId: string }) {
+  const [reports, setReports] = React.useState(data.reports);
+  const [reportMonth, setReportMonth] = React.useState(() => {
+    const previous = new Date();
+    previous.setUTCDate(1);
+    previous.setUTCMonth(previous.getUTCMonth() - 1);
+    return previous.toISOString().slice(0, 7);
+  });
+  const [generating, setGenerating] = React.useState(false);
+
+  React.useEffect(() => setReports(data.reports), [data.reports]);
+
+  const generate = async () => {
+    setGenerating(true);
+    try {
+      const result = await generateSeoMonthlyReport(projectId, reportMonth);
+      setReports((current) => [result.report as any, ...current.filter((item) => item.id !== result.report.id)]);
+      toast.success("Monthly SEO report generated as a draft.");
+    } catch (error: any) {
+      toast.error(error?.message || "Could not generate the monthly report.");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   return (
-    <div className="space-y-4">
-      {data.reports.map((report) => (
-        <Card key={report.id} className="rounded-3xl border-slate-200 shadow-sm">
-          <CardHeader className="flex-row items-center justify-between gap-4">
-            <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-indigo-600">Monthly SEO summary</p><CardTitle className="mt-2 text-xl font-black">{report.report_month}</CardTitle></div>
-            <Badge variant="outline" className={`rounded-full capitalize ${tone(report.status)}`}>{report.status}</Badge>
-          </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-400">Results</p><p className="mt-2 text-sm font-semibold text-slate-700">{Object.keys(report.measured_results || {}).length ? "Measured data recorded" : "Not enough data yet"}</p></div>
-            <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-400">What changed</p><p className="mt-2 text-sm font-semibold text-slate-700">{report.work_completed?.length || 0} completed items</p></div>
-            <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-400">Next</p><p className="mt-2 text-sm font-semibold text-slate-700">{report.next_priorities?.length || 0} priorities</p></div>
-          </CardContent>
-        </Card>
-      ))}
+    <div className="space-y-5">
+      <Card className="rounded-3xl border-slate-200 shadow-sm">
+        <CardContent className="flex flex-wrap items-end justify-between gap-4 p-5">
+          <div>
+            <h2 className="text-lg font-black text-slate-950">Monthly organic growth report</h2>
+            <p className="mt-1 max-w-2xl text-sm text-slate-600">Generate a draft from actual Search Console data, completed tasks, technical audits and recorded AI visibility observations. Missing data is shown as unavailable, never as zero.</p>
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="space-y-1 text-xs font-bold uppercase tracking-wide text-slate-500">Report month
+              <input type="month" value={reportMonth} onChange={(event) => setReportMonth(event.target.value)} className="block rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800" />
+            </label>
+            <Button onClick={generate} disabled={generating || !/^\d{4}-\d{2}$/.test(reportMonth)} className="rounded-full bg-slate-950 font-bold text-white">
+              {generating ? "Generating…" : "Generate draft report"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+      {reports.length === 0 ? (
+        <EmptyState title="No monthly SEO report yet" detail="Choose a reporting month and generate the first evidence-based draft. Search Console data appears only after the correct property is connected and synced." />
+      ) : (
+        <div className="space-y-4">
+          {reports.map((report) => {
+            const search = report.measured_results?.searchConsole;
+            return (
+              <Card key={report.id} className="rounded-3xl border-slate-200 shadow-sm">
+                <CardHeader className="flex-row items-center justify-between gap-4">
+                  <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-indigo-600">Monthly SEO summary</p><CardTitle className="mt-2 text-xl font-black">{report.report_month}</CardTitle></div>
+                  <Badge variant="outline" className={`rounded-full capitalize ${tone(report.status)}`}>{report.status}</Badge>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-400">Organic search</p><p className="mt-2 text-sm font-semibold text-slate-700">{search?.available ? `${Number(search.clicks || 0).toLocaleString()} clicks · ${Number(search.impressions || 0).toLocaleString()} impressions` : "Search Console data unavailable"}</p></div>
+                    <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-400">What changed</p><p className="mt-2 text-sm font-semibold text-slate-700">{report.work_completed?.length || 0} completed items</p></div>
+                    <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-400">Next</p><p className="mt-2 text-sm font-semibold text-slate-700">{report.next_priorities?.length || 0} priorities</p></div>
+                  </div>
+                  {report.observations?.length > 0 && <div><h3 className="text-sm font-black text-slate-900">Observations</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">{report.observations.slice(0, 5).map((item: any, index: number) => <li key={index}>{item.text}</li>)}</ul></div>}
+                  {report.next_priorities?.length > 0 && <div><h3 className="text-sm font-black text-slate-900">Next priorities</h3><ul className="mt-2 space-y-2">{report.next_priorities.slice(0, 5).map((item: any, index: number) => <li key={index} className="rounded-xl border border-slate-100 p-3"><p className="text-sm font-bold text-slate-800">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.recommendedAction}</p></li>)}</ul></div>}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

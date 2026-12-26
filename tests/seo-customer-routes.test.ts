@@ -39,6 +39,9 @@ test("customer SEO routes retain authentication, rate limits and tenant checks",
     "/api/seo/integrations/google-search-console/sync",
     "/api/seo/integrations/google-search-console/performance/:projectId",
     "/api/seo/integrations/google-search-console/:projectId",
+    "/api/seo/ai-visibility/:projectId",
+    "/api/seo/ai-visibility",
+    "/api/seo/reports/generate",
   ]);
   assert.deepEqual(registered[0].handlers[0], authenticate);
   assert.deepEqual(registered[1].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
@@ -53,9 +56,12 @@ test("customer SEO routes retain authentication, rate limits and tenant checks",
   assert.deepEqual(registered[7].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
   assert.deepEqual(registered[8].handlers[0], authenticate);
   assert.deepEqual(registered[9].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
+  assert.deepEqual(registered[10].handlers[0], authenticate);
+  assert.deepEqual(registered[11].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
+  assert.deepEqual(registered[12].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
 
   const source = readFileSync(new URL("../server/seo/customerRoutes.ts", import.meta.url), "utf8");
-  assert.equal((source.match(/assertBusinessRoleAccess\(req\.user\.id,/g) || []).length, 9);
+  assert.equal((source.match(/assertBusinessRoleAccess\(req\.user\.id,/g) || []).length, 12);
   assert.match(source, /access\.emergencyStop/);
   assert.match(source, /monthlyAuditLimit/);
   assert.match(source, /publishJobToQstash\(job\.id\)/);

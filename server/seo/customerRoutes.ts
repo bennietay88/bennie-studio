@@ -674,4 +674,184 @@ export function registerSeoCustomerRoutes({
     },
   );
 
+
+  app.get("/api/seo/ai-visibility/:projectId", authenticate, async (req: any, res: any) => {
+    if (!UUID_SCHEMA.safeParse(req.params.projectId).success) return res.status(400).json({ error: "Invalid SEO project ID." });
+    try {
+      const project = await loadGoogleProject(req.params.projectId);
+      await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin", "staff"], platformPermissions: ["delivery"] });
+      const { data, error } = await supabaseAdmin.from("seo_ai_visibility")
+        .select("id,provider,query,observed_at,observation_type,brand_mentioned,cited_urls,competitor_mentions,evidence,created_at")
+        .eq("project_id", project.id)
+        .order("observed_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return res.json({ success: true, observations: data || [] });
+    } catch (error: any) {
+      if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
+      return res.status(500).json({ error: safeErrorMessage(error) });
+    }
+  });
+
+  app.post("/api/seo/ai-visibility", authenticate,
+    rateLimit({ windowMs: 15 * 60 * 1000, max: 20, keyPrefix: "seo-ai-visibility", key: (req) => req.user?.id || "anonymous" }),
+    async (req: any, res: any) => {
+      const schema = z.object({
+        projectId: z.string().uuid(),
+        provider: z.enum(["ChatGPT", "Gemini", "Perplexity", "Claude", "Other"]),
+        query: z.string().trim().min(3).max(1000),
+        observedAt: z.string().datetime(),
+        brandMentioned: z.boolean(),
+        citedUrls: z.array(z.string().url().refine((value) => ["http:", "https:"].includes(new URL(value).protocol))).max(20).default([]),
+        competitorMentions: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+        evidenceNotes: z.string().trim().max(2000).optional(),
+      });
+      const parsed = schema.safeParse(req.body || {});
+      if (!parsed.success) return res.status(400).json({ error: "Invalid AI visibility observation.", details: parsed.error.flatten() });
+      try {
+        const project = await loadGoogleProject(parsed.data.projectId);
+        await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin", "staff"], platformPermissions: ["delivery"] });
+        const { data, error } = await supabaseAdmin.from("seo_ai_visibility")
+          .insert({
+            business_id: project.business_id,
+            project_id: project.id,
+            provider: parsed.data.provider,
+            query: parsed.data.query,
+            observed_at: parsed.data.observedAt,
+            observation_type: "observed",
+            brand_mentioned: parsed.data.brandMentioned,
+            cited_urls: parsed.data.citedUrls,
+            competitor_mentions: parsed.data.competitorMentions,
+            evidence: {
+              source: "manual_user_observation",
+              notes: parsed.data.evidenceNotes || "",
+              recordedBy: req.user.id,
+            },
+          })
+          .select("id,provider,query,observed_at,observation_type,brand_mentioned,cited_urls,competitor_mentions,evidence,created_at")
+          .single();
+        if (error) throw error;
+        return res.status(201).json({ success: true, observation: data });
+      } catch (error: any) {
+        if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
+        return res.status(500).json({ error: safeErrorMessage(error) });
+      }
+    },
+  );
+
+  app.post("/api/seo/reports/generate", authenticate,
+    rateLimit({ windowMs: 15 * 60 * 1000, max: 6, keyPrefix: "seo-monthly-report", key: (req) => req.user?.id || "anonymous" }),
+    async (req: any, res: any) => {
+      const schema = z.object({
+        projectId: z.string().uuid(),
+        reportMonth: z.string().regex(/^\\d{4}-\\d{2}$/).refine((value) => {
+          const month = Number(value.slice(5, 7));
+          return month >= 1 && month <= 12;
+        }).optional(),
+      });
+      const parsed = schema.safeParse(req.body || {});
+      if (!parsed.success) return res.status(400).json({ error: "A valid SEO project ID and YYYY-MM report month are required." });
+      try {
+        const project = await loadGoogleProject(parsed.data.projectId);
+        await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin"], platformPermissions: ["delivery"] });
+        const now = new Date();
+        const defaultMonthDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+        const monthKey = parsed.data.reportMonth || defaultMonthDate.toISOString().slice(0, 7);
+        const [year, month] = monthKey.split("-").map(Number);
+        const monthStart = new Date(Date.UTC(year, month - 1, 1));
+        const monthEnd = new Date(Date.UTC(year, month, 1));
+        const startDate = monthStart.toISOString().slice(0, 10);
+        const endDate = monthEnd.toISOString().slice(0, 10);
+        const startIso = monthStart.toISOString();
+        const endIso = monthEnd.toISOString();
+
+        const [searchResult, taskResult, issueResult, auditResult, visibilityResult] = await Promise.all([
+          supabaseAdmin.from("seo_search_console_daily").select("metric_date,query,page,clicks,impressions,position").eq("project_id", project.id).gte("metric_date", startDate).lt("metric_date", endDate).limit(20_000),
+          supabaseAdmin.from("seo_tasks").select("id,title,priority,completed_at,status").eq("project_id", project.id).eq("status", "completed").gte("completed_at", startIso).lt("completed_at", endIso).order("completed_at", { ascending: false }).limit(100),
+          supabaseAdmin.from("seo_issues").select("id,title,severity,status,recommended_action").eq("project_id", project.id).in("status", ["open", "planned", "in_progress", "awaiting_approval"]).order("severity", { ascending: true }).limit(10),
+          supabaseAdmin.from("seo_audit_runs").select("health_score,summary,metrics,pages_crawled,completed_at").eq("project_id", project.id).eq("status", "completed").gte("created_at", startIso).lt("created_at", endIso).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          supabaseAdmin.from("seo_ai_visibility").select("provider,query,observed_at,brand_mentioned,cited_urls,observation_type").eq("project_id", project.id).gte("observed_at", startIso).lt("observed_at", endIso).limit(500),
+        ]);
+        for (const result of [searchResult, taskResult, issueResult, auditResult, visibilityResult]) if (result.error) throw result.error;
+        const searchRows = searchResult.data || [];
+        const clicks = searchRows.reduce((sum: number, row: any) => sum + Number(row.clicks || 0), 0);
+        const impressions = searchRows.reduce((sum: number, row: any) => sum + Number(row.impressions || 0), 0);
+        const weightedPosition = impressions ? searchRows.reduce((sum: number, row: any) => sum + Number(row.position || 0) * Number(row.impressions || 0), 0) / impressions : null;
+        const aggregate = (key: "query" | "page") => {
+          const groups = new Map<string, { label: string; clicks: number; impressions: number }>();
+          for (const row of searchRows as any[]) {
+            const label = String(row[key] || "").trim();
+            if (!label) continue;
+            const item = groups.get(label) || { label, clicks: 0, impressions: 0 };
+            item.clicks += Number(row.clicks || 0);
+            item.impressions += Number(row.impressions || 0);
+            groups.set(label, item);
+          }
+          return [...groups.values()].map((item) => ({ [key]: item.label, clicks: item.clicks, impressions: item.impressions, ctr: item.impressions ? item.clicks / item.impressions : 0 }))
+            .sort((a, b) => b.clicks - a.clicks).slice(0, 10);
+        };
+        const daily = new Map<string, { date: string; clicks: number; impressions: number }>();
+        for (const row of searchRows as any[]) {
+          const date = String(row.metric_date || "");
+          const item = daily.get(date) || { date, clicks: 0, impressions: 0 };
+          item.clicks += Number(row.clicks || 0);
+          item.impressions += Number(row.impressions || 0);
+          daily.set(date, item);
+        }
+        const aiRows = visibilityResult.data || [];
+        const latestAudit = auditResult.data;
+        const observations: Array<Record<string, unknown>> = [];
+        if (searchRows.length) observations.push({ type: "search_console", text: "Search Console supplied finalized query and landing-page data for the reporting month." });
+        else observations.push({ type: "data_gap", text: "No Search Console rows were available for this month. Connect the correct property and allow Google to process the reporting period." });
+        if (latestAudit) observations.push({ type: "technical_audit", text: latestAudit.summary || "A technical SEO audit completed during this month.", healthScore: latestAudit.health_score });
+        if (aiRows.length) observations.push({ type: "ai_visibility", text: aiRows.length + " manually observed AI search results were recorded during this month.", brandMentions: aiRows.filter((row: any) => row.brand_mentioned === true).length });
+        if (!aiRows.length) observations.push({ type: "ai_visibility_gap", text: "No manual AI visibility observations were recorded for this month." });
+        const nextPriorities = (issueResult.data || []).slice(0, 5).map((issue: any) => ({
+          title: issue.title, severity: issue.severity, status: issue.status, recommendedAction: issue.recommended_action,
+        }));
+        if (!searchRows.length) nextPriorities.unshift({ title: "Connect Google Search Console", severity: "high", status: "blocked", recommendedAction: "Connect the verified Search Console property to establish a measured organic baseline." });
+        const measuredResults = {
+          searchConsole: {
+            available: searchRows.length > 0,
+            clicks: searchRows.length ? clicks : null,
+            impressions: searchRows.length ? impressions : null,
+            ctr: impressions ? clicks / impressions : null,
+            averagePosition: weightedPosition,
+            rows: searchRows.length,
+            startDate,
+            endDateExclusive: endDate,
+          },
+          latestAudit: latestAudit ? {
+            healthScore: latestAudit.health_score,
+            pagesCrawled: latestAudit.pages_crawled,
+            geoReadinessScore: latestAudit.metrics?.geoReadinessScore ?? null,
+            pageSpeedScore: latestAudit.metrics?.pageSpeed?.performanceScore ?? null,
+          } : null,
+          aiVisibility: { observations: aiRows.length, brandMentions: aiRows.filter((row: any) => row.brand_mentioned === true).length },
+        };
+        const searchPerformance = { topQueries: aggregate("query"), topPages: aggregate("page"), dailyTrend: [...daily.values()].sort((a, b) => a.date.localeCompare(b.date)) };
+        const { data: report, error: reportError } = await supabaseAdmin.from("seo_reports")
+          .upsert({
+            business_id: project.business_id,
+            project_id: project.id,
+            report_month: startDate,
+            status: "draft",
+            measured_results: measuredResults,
+            search_performance: searchPerformance,
+            work_completed: (taskResult.data || []).map((task: any) => ({ id: task.id, title: task.title, priority: task.priority, completedAt: task.completed_at })),
+            observations,
+            next_priorities: nextPriorities,
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "project_id,report_month" })
+          .select("*")
+          .single();
+        if (reportError) throw reportError;
+        return res.status(201).json({ success: true, report });
+      } catch (error: any) {
+        if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
+        return res.status(500).json({ error: safeErrorMessage(error) });
+      }
+    },
+  );
+
 }

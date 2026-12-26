@@ -109,3 +109,24 @@ export const getGoogleSearchConsolePerformance = (projectId: string) =>
   authenticatedRequest<{ success: boolean; topQueries: Array<Record<string, any>>; topPages: Array<Record<string, any>>; dailyTrend: Array<Record<string, any>> }>(
     "/api/seo/integrations/google-search-console/performance/" + encodeURIComponent(projectId),
   );
+
+
+export const getSeoAiVisibilityObservations = (projectId: string) =>
+  authenticatedRequest<{ success: boolean; observations: Array<Record<string, any>> }>(
+    "/api/seo/ai-visibility/" + encodeURIComponent(projectId),
+  );
+
+export const createSeoAiVisibilityObservation = (payload: {
+  projectId: string; provider: string; query: string; observedAt: string; brandMentioned: boolean;
+  citedUrls: string[]; competitorMentions: string[]; evidenceNotes?: string;
+}) =>
+  authenticatedRequest<{ success: boolean; observation: Record<string, any> }>(
+    "/api/seo/ai-visibility",
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+
+export const generateSeoMonthlyReport = (projectId: string, reportMonth?: string) =>
+  authenticatedRequest<{ success: boolean; report: Record<string, any> }>(
+    "/api/seo/reports/generate",
+    { method: "POST", body: JSON.stringify({ projectId, reportMonth }) },
+  );
