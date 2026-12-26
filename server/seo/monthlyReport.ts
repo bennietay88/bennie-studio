@@ -29,9 +29,9 @@ export function buildSeoMonthlyReport(input: {
     ? searchRows.reduce((sum, row) => sum + Number(row.position || 0) * Number(row.impressions || 0), 0) / impressions
     : null;
   const ctr = impressions ? clicks / impressions : null;
+  const isOpen = (issue: ReportIssue) => !["validated", "dismissed", "implemented"].includes(String(issue.status || ""));
   const severityOrder: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
-  const priorities = [...issues]
-    .filter((issue) => !["validated", "dismissed", "implemented"].includes(String(issue.status || "")))
+  const priorities = [...issues].filter(isOpen)
     .sort((a, b) => (severityOrder[a.severity] ?? 4) - (severityOrder[b.severity] ?? 4))
     .slice(0, 5)
     .map((issue) => ({
@@ -41,7 +41,7 @@ export function buildSeoMonthlyReport(input: {
       action: issue.recommended_action || "Review this open SEO issue.",
       module: issue.module_key || "technical",
     }));
-  const report = {
+  return {
     business_id: input.businessId,
     project_id: input.projectId,
     report_month: input.reportMonth,
@@ -49,7 +49,7 @@ export function buildSeoMonthlyReport(input: {
     measured_results: {
       healthScore: input.latestAudit?.health_score ?? null,
       pagesCrawled: input.latestAudit?.pages_crawled ?? input.latestAudit?.metrics?.pagesCrawled ?? null,
-      openIssues: issues.filter((issue) => !["validated", "dismissed", "implemented"].includes(String(issue.status || ""))).length,
+      openIssues: issues.filter(isOpen).length,
       completedTasks: tasks.length,
       publishedLocalPages: localPages.length,
       trackedKeywords: Number(input.trackedKeywords || 0),
@@ -57,7 +57,7 @@ export function buildSeoMonthlyReport(input: {
       observedBrandMentions: visibility.filter((row) => row.observation_type === "observed" && row.brand_mentioned === true).length,
       organicClicks: searchRows.length ? clicks : null,
       organicImpressions: searchRows.length ? impressions : null,
-      organicCtr: searchRows.length ? (ctr === null ? null : Number(ctr.toFixed(4))) : null,
+      organicCtr: searchRows.length && ctr !== null ? Number(ctr.toFixed(4)) : null,
       averagePosition: averagePosition === null ? null : Number(averagePosition.toFixed(2)),
       organicLeads: null,
     },
@@ -94,5 +94,4 @@ export function buildSeoMonthlyReport(input: {
     ],
     next_priorities: priorities.length ? priorities : ["Continue monitoring technical health and collect measured Search Console data."],
   };
-  return report;
 }

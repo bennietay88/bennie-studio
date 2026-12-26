@@ -178,29 +178,65 @@ export function SeoTasksView({ data }: { data: SeoWorkspaceData }) {
   );
 }
 
-export function SeoReportsView({ data }: { data: SeoWorkspaceData }) {
-  if (data.reports.length === 0) {
-    return <EmptyState title="No monthly SEO report yet" detail="Reports will use measured search and enquiry data, completed work, and evidence-based observations. Until enough data exists, Bennie Studio will show that plainly." />;
-  }
+export function SeoReportsView({ data, onRefresh }: { data: SeoWorkspaceData; onRefresh?: () => Promise<void> }) {
+  const [generating, setGenerating] = React.useState(false);
+  const generate = async () => {
+    if (!data.project?.id || !onRefresh) return;
+    setGenerating(true);
+    try {
+      await generateSeoMonthlyReport(data.project.id);
+      toast.success("Monthly organic growth report draft generated.");
+      await onRefresh();
+    } catch (error: any) {
+      toast.error(error?.message || "Could not generate the monthly report.");
+    } finally {
+      setGenerating(false);
+    }
+  };
   return (
-    <div className="space-y-4">
-      {data.reports.map((report) => (
-        <Card key={report.id} className="rounded-3xl border-slate-200 shadow-sm">
-          <CardHeader className="flex-row items-center justify-between gap-4">
-            <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-indigo-600">Monthly SEO summary</p><CardTitle className="mt-2 text-xl font-black">{report.report_month}</CardTitle></div>
-            <Badge variant="outline" className={`rounded-full capitalize ${tone(report.status)}`}>{report.status}</Badge>
-          </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-400">Results</p><p className="mt-2 text-sm font-semibold text-slate-700">{Object.keys(report.measured_results || {}).length ? "Measured data recorded" : "Not enough data yet"}</p></div>
-            <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-400">What changed</p><p className="mt-2 text-sm font-semibold text-slate-700">{report.work_completed?.length || 0} completed items</p></div>
-            <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-400">Next</p><p className="mt-2 text-sm font-semibold text-slate-700">{report.next_priorities?.length || 0} priorities</p></div>
-          </CardContent>
-        </Card>
-      ))}
+    <div className="space-y-6">
+      <Card className="rounded-3xl border-slate-200 shadow-sm">
+        <CardHeader>
+          <CardTitle className="text-lg font-black">Monthly organic growth report</CardTitle>
+          <p className="text-sm leading-6 text-slate-500">Generate a draft for the last completed calendar month using actual audit, task, local-page and Search Console records. Missing data stays unavailable rather than being estimated.</p>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-4">
+          <p className="text-sm text-slate-600">Reports are saved as drafts for review. Search Console figures appear only after a successful data sync.</p>
+          <Button onClick={generate} disabled={generating || !data.project?.id || !onRefresh} className="rounded-full bg-slate-950 font-bold text-white">{generating ? "Generating…" : "Generate last month's report"}</Button>
+        </CardContent>
+      </Card>
+      {data.reports.length === 0 ? (
+        <EmptyState title="No monthly reports yet" detail="Generate the first draft to bring together completed work, audit health, local pages, AI visibility observations and measured search performance." />
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {data.reports.map((report) => (
+            <Card key={report.id} className="rounded-3xl border-slate-200 shadow-sm">
+              <CardContent className="space-y-4 p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-base font-black text-slate-950">{new Date(report.report_month + "T00:00:00.000Z").toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" })}</h3>
+                  <Badge variant="outline" className={`rounded-full capitalize ${tone(report.status)}`}>{report.status}</Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Health score</p><p className="mt-1 text-xl font-black">{report.measured_results?.healthScore ?? "—"}</p></div>
+                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Organic clicks</p><p className="mt-1 text-xl font-black">{report.measured_results?.organicClicks ?? "—"}</p></div>
+                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Impressions</p><p className="mt-1 text-xl font-black">{report.measured_results?.organicImpressions ?? "—"}</p></div>
+                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Completed tasks</p><p className="mt-1 text-xl font-black">{report.measured_results?.completedTasks ?? 0}</p></div>
+                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Local pages</p><p className="mt-1 text-xl font-black">{report.measured_results?.publishedLocalPages ?? 0}</p></div>
+                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Open issues</p><p className="mt-1 text-xl font-black">{report.measured_results?.openIssues ?? 0}</p></div>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Next priorities</p>
+                  {(Array.isArray(report.next_priorities) ? report.next_priorities : []).slice(0, 5).map((priority: any, index: number) => <p key={index} className="text-sm leading-6 text-slate-700">{typeof priority === "string" ? priority : priority.title || priority.action}</p>)}
+                </div>
+                <p className="text-xs text-slate-400">Generated {report.created_at ? new Date(report.created_at).toLocaleString() : "date unavailable"}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
-
 
 function SeoAiVisibilityView({ projectId, observations, onRefresh }: {
   projectId: string;
@@ -344,76 +380,7 @@ function SeoAiVisibilityView({ projectId, observations, onRefresh }: {
 }
 
 
-function SeoReportsView({ projectId, reports, onRefresh }: {
-  projectId: string;
-  reports: Array<Record<string, any>>;
-  onRefresh: () => Promise<void>;
-}) {
-  const [generating, setGenerating] = React.useState(false);
-  const generate = async () => {
-    if (!projectId) return toast.error("Select an SEO project first.");
-    setGenerating(true);
-    try {
-      await generateSeoMonthlyReport(projectId);
-      toast.success("Monthly organic growth report draft generated.");
-      await onRefresh();
-    } catch (error: any) {
-      toast.error(error?.message || "Could not generate the monthly report.");
-    } finally {
-      setGenerating(false);
-    }
-  };
-  const monthLabel = (value: string) => {
-    const date = new Date(value + "T00:00:00.000Z");
-    return Number.isFinite(date.getTime()) ? date.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" }) : value;
-  };
-  return (
-    <div className="space-y-6">
-      <Card className="rounded-3xl border-slate-200 shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-lg font-black">Monthly organic growth report</CardTitle>
-          <p className="text-sm leading-6 text-slate-500">Generate a draft for the last completed calendar month using actual audit, task, local-page and Search Console records. Missing data stays unavailable rather than being estimated.</p>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center justify-between gap-4">
-          <div className="text-sm text-slate-600">Reports are saved as drafts for review. Search Console figures appear only after a successful data sync.</div>
-          <Button onClick={generate} disabled={generating || !projectId} className="rounded-full bg-slate-950 font-bold text-white">{generating ? "Generating…" : "Generate last month's report"}</Button>
-        </CardContent>
-      </Card>
-      {reports.length === 0 ? (
-        <EmptyState title="No monthly reports yet" detail="Generate the first draft to bring together completed work, audit health, local pages, AI visibility observations and measured search performance." />
-      ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {reports.map((report, index) => (
-            <Card key={String(report.id || index)} className="rounded-3xl border-slate-200 shadow-sm">
-              <CardContent className="space-y-4 p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-base font-black text-slate-950">{monthLabel(String(report.report_month || ""))}</h3>
-                  <Badge variant={report.status === "published" ? "default" : "secondary"}>{report.status || "draft"}</Badge>
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Health score</p><p className="mt-1 text-xl font-black">{report.measured_results?.healthScore ?? "—"}</p></div>
-                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Organic clicks</p><p className="mt-1 text-xl font-black">{report.measured_results?.organicClicks ?? "—"}</p></div>
-                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Impressions</p><p className="mt-1 text-xl font-black">{report.measured_results?.organicImpressions ?? "—"}</p></div>
-                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Completed tasks</p><p className="mt-1 text-xl font-black">{report.measured_results?.completedTasks ?? 0}</p></div>
-                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Local pages</p><p className="mt-1 text-xl font-black">{report.measured_results?.publishedLocalPages ?? 0}</p></div>
-                  <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Open issues</p><p className="mt-1 text-xl font-black">{report.measured_results?.openIssues ?? 0}</p></div>
-                </div>
-                <div className="space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Next priorities</p>
-                  {(Array.isArray(report.next_priorities) ? report.next_priorities : []).slice(0, 5).map((priority: any, priorityIndex: number) => <p key={priorityIndex} className="text-sm leading-6 text-slate-700">{typeof priority === "string" ? priority : priority.title || priority.action}</p>)}
-                </div>
-                <p className="text-xs text-slate-400">Generated {report.created_at ? new Date(report.created_at).toLocaleString() : "date unavailable"}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function SeoDataModuleView({ section, data, onRefresh }: { section: string; data: SeoWorkspaceData; onRefresh: () => Promise<void> }) {
-  if (section === "reports") return <SeoReportsView projectId={data.project?.id || ""} reports={data.reports} onRefresh={onRefresh} />;
   if (section === "ai-visibility") return <SeoAiVisibilityView projectId={data.project?.id || ""} observations={data.aiVisibility} onRefresh={onRefresh} />;
   const config: Record<string, { title: string; detail: string; icon: React.ElementType; rows: Array<Record<string, any>> }> = {
     keywords: { title: "No keywords are tracked yet", detail: "Add keyword themes manually or connect a supported search provider. Rankings will never be fabricated.", icon: Search, rows: data.keywords as any },
