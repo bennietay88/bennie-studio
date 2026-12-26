@@ -1,5 +1,6 @@
 import React from "react";
 import { Activity, CheckCircle2, ExternalLink, Link2, RefreshCw, Unplug } from "lucide-react";
+import { GoogleBusinessProfileCard } from "./GoogleBusinessProfileCard";
 import { toast } from "sonner";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
@@ -173,12 +174,7 @@ export function SeoIntegrationsView({ businessId, projectId }: Props) {
           )}
         </CardContent>
       </Card>
-      <Card className="rounded-3xl border-dashed border-slate-300 bg-slate-50 shadow-none">
-        <CardContent className="p-6">
-          <p className="font-bold text-slate-800">Google Business Profile</p>
-          <p className="mt-1 text-sm leading-6 text-slate-600">The next integration will add verified profile locations and review performance. Google Business Profile API access requires a separately approved Google Cloud project; no local rankings or review counts will be fabricated.</p>
-        </CardContent>
-      </Card>
+      <GoogleBusinessProfileCard businessId={businessId} projectId={projectId} />
     </div>
   );
 }
