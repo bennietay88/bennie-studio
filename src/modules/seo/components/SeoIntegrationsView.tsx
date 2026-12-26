@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../..
 import {
   disconnectGoogleSearchConsole,
   getGoogleSearchConsoleConnectUrl,
+  getGoogleSearchConsolePerformance,
   getGoogleSearchConsoleStatus,
   syncGoogleSearchConsole,
 } from "../api";
@@ -18,14 +19,19 @@ const formatDate = (value?: string | null) => value ? new Date(value).toLocaleSt
 
 export function SeoIntegrationsView({ businessId, projectId }: Props) {
   const [integration, setIntegration] = React.useState<Record<string, any> | null>(null);
+  const [performance, setPerformance] = React.useState<{ topQueries: Array<Record<string, any>>; topPages: Array<Record<string, any>>; dailyTrend: Array<Record<string, any>> }>({ topQueries: [], topPages: [], dailyTrend: [] });
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState<"connect" | "sync" | "disconnect" | null>(null);
 
   const refresh = React.useCallback(async () => {
     setLoading(true);
     try {
-      const result = await getGoogleSearchConsoleStatus(projectId);
+      const [result, performanceResult] = await Promise.all([
+        getGoogleSearchConsoleStatus(projectId),
+        getGoogleSearchConsolePerformance(projectId),
+      ]);
       setIntegration(result.integration || null);
+      setPerformance(performanceResult);
     } catch (error: any) {
       toast.error(error?.message || "Could not load integration status.");
     } finally {
@@ -127,6 +133,30 @@ export function SeoIntegrationsView({ businessId, projectId }: Props) {
                     <p className="mt-2 text-2xl font-black text-slate-950">{value === undefined || value === null ? "—" : typeof value === "number" ? formatNumber(value) : value}</p>
                   </div>
                 ))}
+              </div>
+              <div className="grid gap-5 lg:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 p-4">
+                  <h3 className="font-black text-slate-900">Top search queries</h3>
+                  <div className="mt-3 space-y-3">
+                    {performance.topQueries.length ? performance.topQueries.slice(0, 8).map((item) => (
+                      <div key={String(item.query)} className="flex items-start justify-between gap-4 border-b border-slate-100 pb-2 text-sm last:border-0">
+                        <span className="min-w-0 break-words font-semibold text-slate-700">{item.query}</span>
+                        <span className="shrink-0 text-right text-slate-500">{formatNumber(item.clicks)} clicks<br />{formatNumber(item.impressions)} impressions</span>
+                      </div>
+                    )) : <p className="text-sm text-slate-500">No query rows returned for this reporting window.</p>}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 p-4">
+                  <h3 className="font-black text-slate-900">Top landing pages</h3>
+                  <div className="mt-3 space-y-3">
+                    {performance.topPages.length ? performance.topPages.slice(0, 8).map((item) => (
+                      <div key={String(item.page)} className="flex items-start justify-between gap-4 border-b border-slate-100 pb-2 text-sm last:border-0">
+                        <span className="min-w-0 break-all font-semibold text-slate-700">{item.page}</span>
+                        <span className="shrink-0 text-right text-slate-500">{formatNumber(item.clicks)} clicks<br />{formatNumber(item.impressions)} impressions</span>
+                      </div>
+                    )) : <p className="text-sm text-slate-500">No landing-page rows returned for this reporting window.</p>}
+                  </div>
+                </div>
               </div>
               <p className="text-xs text-slate-500">Last sync: {formatDate(integration?.last_synced_at)}. Reporting window: {configuration.dateRange?.startDate || "—"} to {configuration.dateRange?.endDate || "—"}.</p>
               <div className="flex flex-wrap gap-3">

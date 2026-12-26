@@ -103,3 +103,9 @@ export const disconnectGoogleSearchConsole = (projectId: string) =>
     "/api/seo/integrations/google-search-console/" + encodeURIComponent(projectId),
     { method: "DELETE" },
   );
+
+
+export const getGoogleSearchConsolePerformance = (projectId: string) =>
+  authenticatedRequest<{ success: boolean; topQueries: Array<Record<string, any>>; topPages: Array<Record<string, any>>; dailyTrend: Array<Record<string, any>> }>(
+    "/api/seo/integrations/google-search-console/performance/" + encodeURIComponent(projectId),
+  );

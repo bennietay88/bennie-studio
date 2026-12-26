@@ -591,6 +591,58 @@ export function registerSeoCustomerRoutes({
     },
   );
 
+  app.get("/api/seo/integrations/google-search-console/performance/:projectId", authenticate, async (req: any, res: any) => {
+    if (!UUID_SCHEMA.safeParse(req.params.projectId).success) return res.status(400).json({ error: "Invalid SEO project ID." });
+    try {
+      const project = await loadGoogleProject(req.params.projectId);
+      await assertBusinessRoleAccess(req.user.id, project.business_id, { customerRoles: ["business_admin", "staff"], platformPermissions: ["delivery"] });
+      const { data, error } = await supabaseAdmin.from("seo_search_console_daily")
+        .select("metric_date,query,page,clicks,impressions,position")
+        .eq("project_id", project.id)
+        .order("metric_date", { ascending: false })
+        .limit(10_000);
+      if (error) throw error;
+      const rows = data || [];
+      const aggregate = (key: "query" | "page") => {
+        const groups = new Map<string, { label: string; clicks: number; impressions: number; weightedPosition: number }>();
+        for (const row of rows) {
+          const label = String(row[key] || "").trim();
+          if (!label) continue;
+          const item = groups.get(label) || { label, clicks: 0, impressions: 0, weightedPosition: 0 };
+          const impressions = Number(row.impressions || 0);
+          item.clicks += Number(row.clicks || 0);
+          item.impressions += impressions;
+          item.weightedPosition += Number(row.position || 0) * impressions;
+          groups.set(label, item);
+        }
+        return [...groups.values()].map((item) => ({
+          [key]: item.label,
+          clicks: item.clicks,
+          impressions: item.impressions,
+          ctr: item.impressions ? item.clicks / item.impressions : 0,
+          position: item.impressions ? Number((item.weightedPosition / item.impressions).toFixed(2)) : 0,
+        })).sort((a, b) => b.clicks - a.clicks).slice(0, 10);
+      };
+      const days = new Map<string, { date: string; clicks: number; impressions: number }>();
+      for (const row of rows) {
+        const date = String(row.metric_date || "");
+        const item = days.get(date) || { date, clicks: 0, impressions: 0 };
+        item.clicks += Number(row.clicks || 0);
+        item.impressions += Number(row.impressions || 0);
+        days.set(date, item);
+      }
+      return res.json({
+        success: true,
+        topQueries: aggregate("query"),
+        topPages: aggregate("page"),
+        dailyTrend: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
+      });
+    } catch (error: any) {
+      if (["BUSINESS_ID_REQUIRED", "BUSINESS_NOT_FOUND", "PROFILE_NOT_FOUND", "FORBIDDEN_BUSINESS_ACCESS", "ACCOUNT_DISABLED"].includes(error?.message)) return handleAccessError(res, error);
+      return res.status(500).json({ error: safeErrorMessage(error) });
+    }
+  });
+
   app.delete("/api/seo/integrations/google-search-console/:projectId", authenticate,
     rateLimit({ windowMs: 60 * 1000, max: 5, keyPrefix: "seo-gsc-disconnect", key: (req) => req.user?.id || "anonymous" }),
     async (req: any, res: any) => {
