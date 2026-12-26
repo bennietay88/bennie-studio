@@ -189,7 +189,7 @@ export function HostingerMailInbox() {
           <div className="space-y-3 p-6">
             <p className="text-sm font-semibold text-slate-900">Connect your Hostinger mailbox</p>
             <p className="text-sm text-slate-600">In Settings → Environment & Configuration → Payment & integration Vault, select HOSTINGER_MAIL_API_TOKEN, save the token from Hostinger Agentic Mail → API, then verify it. The token must include access to the mailbox configured in Hostinger Email Provider Settings.</p>
-            <Button variant="outline" onClick={() => window.location.assign("/admin/environment-manager")}>Open Environment Manager</Button>
+            <p className="text-xs text-slate-500">After the release, open the admin Environment &amp; Configuration Manager and save the token in Payment &amp; integration Vault.</p>
           </div>
         ) : (
           <div className="grid min-h-[420px] md:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.4fr)]">
