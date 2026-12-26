@@ -152,6 +152,8 @@ import { checkMonthlyEnquiryRoutes } from "../server/enquiryRouteChecks.js";
 import { generateMonthlyGrowthReportDrafts } from "../server/monthlyGrowthReports.js";
 import { registerMonthlyGrowthReportRoutes } from "../server/monthlyGrowthReportRoutes.js";
 import { registerEmailProviderRoutes } from "../server/emailProviderRoutes.js";
+import { registerHostingerMailRoutes } from "../server/hostingerMailRoutes.js";
+import { registerHostingerMailWebhook } from "../server/hostingerMailWebhook.js";
 import { registerEmailTestRoutes } from "../server/emailTestRoutes.js";
 import { loadTransactionalTemplate, registerTransactionalTemplateRoutes } from "../server/transactionalEmailTemplates.js";
 import { renderTransactionalTemplate } from "../src/lib/transactionalEmailTemplates.js";
@@ -2325,52 +2327,30 @@ async function startServer() {
   });
 
 
-  // Hostinger is the actual reply mailbox. Its webhook is separate from Resend's
-  // provider-delivery webhook, which does not observe mail delivered to Hostinger.
-  app.post("/api/webhooks/hostinger-mail", async (req: any, res: any) => {
-    const configuredSecret = String(await resolveIntegrationSecret(supabaseAdmin, "HOSTINGER_MAIL_WEBHOOK_SECRET") || "");
-    if (!configuredSecret) return res.status(503).json({ error: "Mail webhook is not configured" });
-    const suppliedToken = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-    const provided = Buffer.from(suppliedToken);
-    const configured = Buffer.from(configuredSecret);
-    if (!suppliedToken || provided.length !== configured.length || !crypto.timingSafeEqual(provided, configured)) {
-      return res.status(401).json({ error: "Unauthorized" });
-    }
-    try {
-      const payload = req.body && typeof req.body === "object" ? req.body : {};
-      const eventType = String(payload.event || payload.type || payload.data?.event || "");
-      if (eventType !== "message.received") return res.json({ received: true, ignored: true });
-      const detail = payload.message || payload.data?.message || payload.data || {};
-      const fromValue = detail.from || payload.from || "";
-      const sender = typeof fromValue === "string" ? fromValue : String(fromValue?.address || "");
-      if (!normalizeSalesEmail(sender)) return res.json({ received: true, ignored: true });
-      const eventId = detail.uid || detail.messageId || detail.message_id || detail.id || payload.id
-        || crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
-      const event = {
-        provider: "hostinger",
-        type: "email.received",
-        created_at: detail.date || detail.timestamp || payload.timestamp || new Date().toISOString(),
-        data: {
-          email_id: `hostinger:${String(eventId).slice(0, 128)}`,
-          from: sender,
-          subject: String(detail.subject || payload.subject || "Email reply").slice(0, 500),
-          in_reply_to: detail.inReplyTo || detail.in_reply_to || "",
-          references: detail.references || detail.headers?.references || [],
-          headers: detail.headers || {},
-        },
-      };
-      // Hostinger's webhook provides a preview, not necessarily the complete body.
-      // Never present this as a full message or fabricate a reply.
-      const snippet = String(detail.preview || detail.snippet || detail.text || "").slice(0, 1000);
-      await recordSalesReply(supabaseAdmin, event, async () =>
-        `[Hostinger email received; open the hello@bennietay.com mailbox to read and reply to the full message.${snippet ? ` Provider preview: ${snippet}` : ""}]`,
-        new Date().toISOString(),
-      );
-      return res.json({ received: true });
-    } catch (error: any) {
-      structuredLog("warn", "hostinger_sales_reply_sync_failed", { reason: String(error?.message || "unknown").slice(0, 100) });
-      return res.status(503).json({ error: "Reply sync unavailable; retry delivery" });
-    }
+  registerHostingerMailRoutes({
+    app,
+    authenticate,
+    supabaseAdmin,
+    getProfileForUser,
+    canManageSalesOperations,
+    resolveApiToken: () => resolveIntegrationSecret(supabaseAdmin, "HOSTINGER_MAIL_API_TOKEN"),
+    resolveWebhookSecret: () => resolveIntegrationSecret(supabaseAdmin, "HOSTINGER_MAIL_WEBHOOK_SECRET"),
+    saveWebhookSecret: async (secret, actorId) => {
+      const { error } = await supabaseAdmin.rpc("set_app_integration_secret", {
+        p_key: "HOSTINGER_MAIL_WEBHOOK_SECRET", p_secret: secret, p_actor: actorId, p_enabled: true,
+      });
+      if (error) throw new Error("HOSTINGER_WEBHOOK_SECRET_STORE_FAILED");
+    },
+    loadHostingerSettings,
+    publicAppUrl,
+  });
+  registerHostingerMailWebhook({
+    app,
+    supabaseAdmin,
+    resolveWebhookSecret: () => resolveIntegrationSecret(supabaseAdmin, "HOSTINGER_MAIL_WEBHOOK_SECRET"),
+    resolveApiToken: () => resolveIntegrationSecret(supabaseAdmin, "HOSTINGER_MAIL_API_TOKEN"),
+    loadHostingerSettings,
+    recordSalesReply,
   });
 
   app.post("/api/webhooks/resend", express.raw({ type: "application/json", limit: "1mb" }), async (req: any, res) => {
