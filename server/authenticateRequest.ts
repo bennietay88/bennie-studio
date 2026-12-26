@@ -1,12 +1,19 @@
-/** Auth client is injected to preserve the existing deployment and test boundary. */
-export function createAuthenticateRequest(supabase: { auth: { getUser(token: string): PromiseLike<{ data: { user: any }; error: any }> } }) {
+type AuthClient = { auth: { getUser(token: string): PromiseLike<{ data: { user: any }; error: any }> } };
+type FactorLookup = (token: string) => PromiseLike<{ data: { totp?: Array<{ status?: string }> } | null; error: any }>;
+
+/**
+ * Verifies the access token with Supabase first. For accounts with a verified
+ * TOTP factor, every authenticated API request additionally requires an AAL2
+ * token. Factor lookup failures fail closed rather than silently downgrading.
+ */
+export function createAuthenticateRequest(supabase: AuthClient, listFactors?: FactorLookup) {
   return async (req: any, res: any, next: any) => {
     try {
       const authHeader = req.headers.authorization;
       if (!authHeader)
         return res.status(401).json({ error: "Missing Authorization header" });
 
-      const match = typeof authHeader === "string" ? /^Bearer ([^\s,]+)$/i.exec(authHeader) : null;
+      const match = typeof authHeader === "string" ? /^Bearer ([^\\s,]+)$/i.exec(authHeader) : null;
       const token = match?.[1];
       if (!token || token === "undefined" || token.length > 8192) {
         return res.status(401).json({ error: "Unauthorized: Invalid token" });
@@ -18,9 +25,28 @@ export function createAuthenticateRequest(supabase: { auth: { getUser(token: str
       } = await supabase.auth.getUser(token);
 
       if (error || !user) {
-        return res
-          .status(401)
-          .json({ error: "Unauthorized: Invalid or expired token" });
+        return res.status(401).json({ error: "Unauthorized: Invalid or expired token" });
+      }
+
+      if (listFactors) {
+        const claims = (() => {
+          try {
+            const parts = token.split(".");
+            if (parts.length !== 3) return null;
+            return JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+          } catch { return null; }
+        })();
+        if (!claims || claims.sub !== user.id) {
+          return res.status(401).json({ error: "Unauthorized: Invalid token claims" });
+        }
+        const { data: factors, error: factorError } = await listFactors(token);
+        if (factorError || !factors) {
+          return res.status(503).json({ error: "Account security verification is temporarily unavailable." });
+        }
+        const enrolled = (factors.totp || []).some((factor) => factor.status === "verified");
+        if (enrolled && claims.aal !== "aal2") {
+          return res.status(403).json({ error: "MFA_REQUIRED", code: "MFA_REQUIRED" });
+        }
       }
 
       req.user = user;
