@@ -80,3 +80,32 @@ export const retrySeoJob = (jobId: string) =>
     method: "POST",
     body: JSON.stringify({}),
   });
+
+
+export const getGoogleSearchConsoleStatus = (projectId: string) =>
+  authenticatedRequest<{ success: boolean; integration: Record<string, any> }>(
+    "/api/seo/integrations/google-search-console/status/" + encodeURIComponent(projectId),
+  );
+
+export const getGoogleSearchConsoleConnectUrl = (businessId: string, projectId: string) =>
+  authenticatedRequest<{ url: string }>(
+    "/api/seo/integrations/google-search-console/connect?businessId=" + encodeURIComponent(businessId) + "&projectId=" + encodeURIComponent(projectId),
+  );
+
+export const syncGoogleSearchConsole = (projectId: string) =>
+  authenticatedRequest<{ success: boolean; summary: Record<string, any>; lastSyncedAt: string }>(
+    "/api/seo/integrations/google-search-console/sync",
+    { method: "POST", body: JSON.stringify({ projectId }) },
+  );
+
+export const disconnectGoogleSearchConsole = (projectId: string) =>
+  authenticatedRequest<{ success: boolean }>(
+    "/api/seo/integrations/google-search-console/" + encodeURIComponent(projectId),
+    { method: "DELETE" },
+  );
+
+
+export const getGoogleSearchConsolePerformance = (projectId: string) =>
+  authenticatedRequest<{ success: boolean; topQueries: Array<Record<string, any>>; topPages: Array<Record<string, any>>; dailyTrend: Array<Record<string, any>> }>(
+    "/api/seo/integrations/google-search-console/performance/" + encodeURIComponent(projectId),
+  );

@@ -5,7 +5,7 @@ import { registerSeoCustomerRoutes } from "../server/seo/customerRoutes.ts";
 
 test("customer SEO routes retain authentication, rate limits and tenant checks", () => {
   const registered: Array<{ method: string; path: string; handlers: any[] }> = [];
-  const app = Object.fromEntries(["get", "post"].map((method) => [method,
+  const app = Object.fromEntries(["get", "post", "delete"].map((method) => [method,
     (path: string, ...handlers: any[]) => registered.push({ method, path, handlers }),
   ])) as any;
   const authenticate = () => undefined;
@@ -33,6 +33,12 @@ test("customer SEO routes retain authentication, rate limits and tenant checks",
     "/api/seo/projects/:projectId/audit",
     "/api/seo/opportunities/:opportunityId/tasks",
     "/api/seo/local-pages/:pageId/publish",
+    "/api/seo/integrations/google-search-console/connect",
+    "/api/seo/integrations/google-search-console/callback",
+    "/api/seo/integrations/google-search-console/status/:projectId",
+    "/api/seo/integrations/google-search-console/sync",
+    "/api/seo/integrations/google-search-console/performance/:projectId",
+    "/api/seo/integrations/google-search-console/:projectId",
   ]);
   assert.deepEqual(registered[0].handlers[0], authenticate);
   assert.deepEqual(registered[1].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
@@ -41,9 +47,15 @@ test("customer SEO routes retain authentication, rate limits and tenant checks",
   assert.equal(rateLimitOptions[0].key({}), "anonymous");
   assert.deepEqual(registered[2].handlers[0], authenticate);
   assert.deepEqual(registered[3].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
+  assert.deepEqual(registered[4].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
+  assert.equal(registered[5].method, "get");
+  assert.deepEqual(registered[6].handlers[0], authenticate);
+  assert.deepEqual(registered[7].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
+  assert.deepEqual(registered[8].handlers[0], authenticate);
+  assert.deepEqual(registered[9].handlers.slice(0, 2), [authenticate, rateLimitMiddleware]);
 
   const source = readFileSync(new URL("../server/seo/customerRoutes.ts", import.meta.url), "utf8");
-  assert.equal((source.match(/assertBusinessRoleAccess\(req\.user\.id,/g) || []).length, 4);
+  assert.equal((source.match(/assertBusinessRoleAccess\(req\.user\.id,/g) || []).length, 9);
   assert.match(source, /access\.emergencyStop/);
   assert.match(source, /monthlyAuditLimit/);
   assert.match(source, /publishJobToQstash\(job\.id\)/);
@@ -55,7 +67,7 @@ test("customer SEO routes retain authentication, rate limits and tenant checks",
 test("foreign SEO opportunity content is not loaded before tenant authorization", async () => {
   const registered: Array<{ method: string; path: string; handlers: any[] }> = [];
   const reads: string[] = [];
-  const app = Object.fromEntries(["get", "post"].map((method) => [method,
+  const app = Object.fromEntries(["get", "post", "delete"].map((method) => [method,
     (path: string, ...handlers: any[]) => registered.push({ method, path, handlers }),
   ])) as any;
   const supabaseAdmin = {

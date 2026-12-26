@@ -10,6 +10,7 @@ import { getSeoWorkspace, requestSeoAudit } from "../api";
 import type { SeoModuleKey, SeoWorkspaceData } from "../types";
 import { SeoOverview } from "./SeoOverview";
 import { SeoDataModuleView, SeoOpportunitiesView, SeoReportsView, SeoTasksView, SeoTechnicalView } from "./SeoModuleViews";
+import { SeoIntegrationsView } from "./SeoIntegrationsView";
 
 const ROUTES: Array<{ module: SeoModuleKey; path: string; label: string }> = [
   { module: "overview", path: "overview", label: "Overview" },
@@ -23,6 +24,7 @@ const ROUTES: Array<{ module: SeoModuleKey; path: string; label: string }> = [
   { module: "ai_visibility", path: "ai-visibility", label: "AI Visibility" },
   { module: "tasks", path: "tasks", label: "Tasks" },
   { module: "reports", path: "reports", label: "Reports" },
+  { module: "integrations", path: "integrations", label: "Integrations" },
 ];
 
 const readSection = (pathname: string) => pathname.split("/seo/")[1]?.split("/")[0] || "overview";
@@ -190,6 +192,7 @@ export default function SeoGrowthWorkspace() {
           {section === "technical" && <SeoTechnicalView data={data} />}
           {section === "tasks" && <SeoTasksView data={data} />}
           {section === "reports" && <SeoReportsView data={data} />}
+          {section === "integrations" && data.project && <SeoIntegrationsView businessId={data.project.business_id} projectId={data.project.id} />}
           {["keywords", "competitors", "content", "local-seo", "authority", "ai-visibility"].includes(section) && <SeoDataModuleView section={section} data={data} />}
         </main>
       </div>
