@@ -676,7 +676,7 @@ export function registerSeoCustomerRoutes({
   );
 
 
-  const googleBusinessProfileAppUrl = (process.env.APP_PUBLIC_URL || process.env.PUBLIC_APP_URL || "https://app.bennietay.com").replace(/\\/+$/, "");
+  const googleBusinessProfileAppUrl = (process.env.APP_PUBLIC_URL || process.env.PUBLIC_APP_URL || "https://app.bennietay.com").replace(/\/+$/, "");
   const googleBusinessProfileRedirectUri = () => process.env.GOOGLE_BUSINESS_PROFILE_REDIRECT_URI || googleBusinessProfileAppUrl + "/api/seo/integrations/google-business-profile/callback";
   const googleBusinessProfileProvider = "google_business_profile";
   const loadGoogleBusinessProfileIntegration = async (projectId: string) => {
