@@ -864,11 +864,19 @@ async function startServer() {
     e2eAuthClient || supabase,
     async (token) => {
       if (e2eAuthClient) return e2eAuthClient.auth.listFactors(token);
-      const userScopedAuth = createClient(supabaseUrl, supabaseAnonKey, {
-        auth: { autoRefreshToken: false, persistSession: false },
-        global: { headers: { Authorization: `Bearer ${token}` } },
-      });
-      return userScopedAuth.auth.mfa.listFactors();
+      try {
+        const response = await fetch(`${supabaseUrl}/auth/v1/factors`, {
+          method: "GET",
+          headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${token}`, Accept: "application/json" },
+          cache: "no-store",
+          redirect: "error",
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!response.ok) return { data: null, error: new Error("MFA factor lookup rejected") };
+        return { data: await response.json(), error: null };
+      } catch {
+        return { data: null, error: new Error("MFA factor lookup unavailable") };
+      }
     },
   );
 
