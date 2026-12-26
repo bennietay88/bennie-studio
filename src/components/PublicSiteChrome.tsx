@@ -14,11 +14,11 @@ import { usePublishedPlatformCms } from "../lib/platformSiteCms";
 import { getPublicSiteConfig } from "../lib/publicSiteConfigCache";
 
 const publicNavItems = [
-  { label: "Website Builder", href: "/website-builder" },
-  { label: "Templates", href: "/templates" },
   { label: "Managed Websites", href: "/services" },
   { label: "Pricing", href: "/pricing" },
-  { label: "About", href: "/about" },
+  { label: "Website Examples", href: "/examples" },
+  { label: "Custom Websites", href: "/custom-websites" },
+  { label: "Website Builder", href: "/website-builder" },
 ] as const;
 
 const footerGroups = [
@@ -62,8 +62,8 @@ export function PublicSiteHeader() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   // The marketing shell is intentionally invariant across routes.
-  const primaryHref = user ? "/dashboard/website" : "/signup";
-  const primaryLabel = user ? "Open Website Builder" : "Get Started";
+  const primaryHref = user ? "/dashboard/website" : "/generate-preview";
+  const primaryLabel = user ? "Open Website Builder" : "Free Website Preview";
   const navigation = publicNavItems;
   React.useEffect(()=>{const handle=(event:MouseEvent)=>{const anchor=event.target instanceof Element ? event.target.closest("a[href]") : null;if(!anchor)return;let url:URL;try{url=new URL(anchor.getAttribute("href") || "",window.location.href);}catch{return;}if(url.origin!==window.location.origin)return;const type:Record<string,string>={"/generate-preview":"preview_cta_clicked","/pricing":"pricing_cta_clicked","/book-demo":"book_demo_cta_clicked"};if(type[url.pathname])trackPublicEvent({eventType:type[url.pathname],label:anchor.textContent?.trim()||url.pathname,target:url.pathname+url.search});};document.addEventListener("click",handle,true);return()=>document.removeEventListener("click",handle,true);},[]);
   const primaryExternal = /^https?:\/\//i.test(primaryHref);

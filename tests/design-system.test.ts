@@ -65,6 +65,9 @@ test("public brand uses product-led positioning guardrails", async () => {
   assert.match(conversionHomepage, /See my free website preview/);
   assert.match(homepage, /usePublicCommercialPricing/);
   assert.match(conversionHomepage, /to="\/website-builder"/);
+  assert.match(chrome, /label: "Managed Websites", href: "\/services"/);
+  assert.match(chrome, /primaryHref = user \? "\/dashboard\/website" : "\/generate-preview"/);
+  assert.match(chrome, /primaryLabel = user \? "Open Website Builder" : "Free Website Preview"/);
   assert.match(conversionHomepage, /to="\/services"/);
   for (const section of ["StudioSignatureStage","StudioSelectedWork","StudioComparisonDemo","StudioProcessTimeline"]) assert.ok(conversionHomepage.includes("<"+section));
   assert.doesNotMatch(conversionHomepage, /ManagedWebsiteVisual|not fabricated client projects/);
