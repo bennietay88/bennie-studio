@@ -51,6 +51,7 @@ export function HostingerMailInbox() {
   const [messages, setMessages] = useState<MailMessage[]>([]);
   const [selected, setSelected] = useState<MailDetail | null>(null);
   const [reply, setReply] = useState("");
+  const [replyRequestId, setReplyRequestId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sending, setSending] = useState(false);
@@ -134,6 +135,8 @@ export function HostingerMailInbox() {
   async function sendReply() {
     if (!mailbox || !selected || !reply.trim()) return;
     setSending(true);
+    const requestId = replyRequestId || crypto.randomUUID();
+    setReplyRequestId(requestId);
     try {
       const result = await request("/api/admin/hostinger-mail/messages/" + encodeURIComponent(String(selected.message.uid)) + "/reply", {
         method: "POST",
@@ -141,11 +144,12 @@ export function HostingerMailInbox() {
           mailboxResourceId: mailbox.resourceId,
           folder,
           bodyText: reply.trim(),
-          requestId: crypto.randomUUID(),
+          requestId,
         }),
       });
       toast.success(result.alreadySent ? "This reply was already sent." : "Hostinger accepted your reply.");
       setReply("");
+      setReplyRequestId(null);
       await loadMessages(mailbox, folder, true);
     } catch (e) {
       const message = e instanceof Error ? e.message : "Reply could not be sent.";
