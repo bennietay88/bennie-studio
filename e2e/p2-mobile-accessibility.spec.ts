@@ -53,7 +53,7 @@ test("short-screen navigation keeps the bottom action reachable and route change
   await action.click();
   await expect(page).toHaveURL(/\/generate-preview(?:\?|$)/);
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator('input[type="text"]').first()).toBeVisible();
+  await expect(page.locator("#preview-business-type")).toBeVisible();
   expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
   // Signup is private. Returning to the public page must still offer a choice.
   await page.goBack();
