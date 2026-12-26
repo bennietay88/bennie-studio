@@ -99,7 +99,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
       sitemapFound,
       checkedLinks: linkResults.length,
       brokenLinks: linkResults.filter((item) => !item.ok).map((item) => item.target),
-      weights: moduleConfig.data?.default_config?.healthWeights,
+      weights: moduleConfig?.default_config?.healthWeights,
     });
 
     const { data: previousIssues, error: previousIssuesError } = await supabaseAdmin
