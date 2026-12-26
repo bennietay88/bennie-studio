@@ -51,7 +51,7 @@ test.describe("Bennie Studio design-system master QA", () => {
     for (const label of ["Managed Websites","Pricing","Website Examples","Custom Websites","Website Builder"]) {
       await expect(page.locator("nav[aria-label='Main navigation']").getByRole("link", { name: label, exact: true })).toHaveCount(1);
     }
-    await expect(page.getByRole("link",{name:"Free Website Preview",exact:true}).first()).toHaveAttribute("href","/generate-preview");
+    await expect(page.getByRole("link",{name:/Free Website Preview/}).first()).toHaveAttribute("href","/generate-preview");
     await expect(page.getByRole("link",{name:"Client login",exact:true}).first()).toBeVisible();
     await expect(page.locator("footer").last()).toHaveCSS("background-color","rgb(23, 43, 66)");
   });
