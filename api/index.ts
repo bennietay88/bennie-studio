@@ -859,8 +859,17 @@ async function startServer() {
   // Browser E2E uses signed, synthetic identities only on the isolated local test server.
   // The strict environment guard prevents this verifier from being reachable on hosted deployments.
   const e2eAuthEnabled = process.env.E2E_TEST === "true" && !process.env.VERCEL && process.env.NODE_ENV === "test";
+  const e2eAuthClient = e2eAuthEnabled ? createE2EAuthClient(process.env.E2E_AUTH_SECRET || "") : null;
   const authenticate = createAuthenticateRequest(
-    e2eAuthEnabled ? createE2EAuthClient(process.env.E2E_AUTH_SECRET || "") : supabase,
+    e2eAuthClient || supabase,
+    async (token) => {
+      if (e2eAuthClient) return e2eAuthClient.auth.listFactors(token);
+      const userScopedAuth = createClient(supabaseUrl, supabaseAnonKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      return userScopedAuth.auth.mfa.listFactors();
+    },
   );
 
   // Profile provisioning is the first authenticated customer route and keeps
