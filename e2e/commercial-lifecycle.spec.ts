@@ -155,7 +155,7 @@ async function installPersona(page: Page, role: "super_admin" | "business_admin"
       return;
     }
     if (url.pathname.includes("/auth/v1/token")) return json(route, session);
-    if (url.pathname.endsWith("/auth/v1/factors")) return json(route, { factors: [] });
+    if (url.pathname.endsWith("/auth/v1/factors")) return json(route, { all: [], totp: [], phone: [] });
     if (url.pathname.includes("/auth/v1/user")) return json(route, user);
     if (url.pathname.includes("/auth/v1/signup")) return json(route, { user, session });
 
