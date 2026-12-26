@@ -51,9 +51,13 @@ export function registerHostingerMailWebhook({
       );
       if (!mailbox) throw new Error("HOSTINGER_MAILBOX_NOT_IN_TOKEN_SCOPE");
 
-      const senderValue = firstString(detail.from, payload.from, payload.data?.from) || "";
-      const sender = typeof senderValue === "string" ? senderValue : String((senderValue as any)?.address || "");
-      const senderAddress = typeof sender === "string" ? (sender.includes("<") ? sender.match(/<([^>]+)>/)?.[1] || sender : sender) : "";
+      const senderValue = detail.from ?? payload.from ?? payload.data?.from ?? "";
+      const senderText = typeof senderValue === "string"
+        ? senderValue
+        : String(senderValue?.address || senderValue?.email || "");
+      const senderAddress = senderText.includes("<")
+        ? senderText.match(/<([^>]+)>/)?.[1] || senderText
+        : senderText;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(senderAddress))) {
         return res.json({ received: true, ignored: true, reason: "unusable_sender" });
       }
