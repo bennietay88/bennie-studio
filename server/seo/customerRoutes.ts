@@ -292,12 +292,27 @@ export function registerSeoCustomerRoutes({
         const collision = pages.find((item: any) => item?.slug === slug && item?.id !== pageId);
         if (collision) return res.status(409).json({ error: "A website page already uses this URL slug. Change the local page slug before publishing." });
         const sourceSections = Array.isArray(page.sections) ? page.sections : [];
-        const sections: any[] = sourceSections.filter((section: any) => section?.heading && section?.content).map((section: any, index: number) => ({
-          id: `local-seo-${page.id}-section-${index + 1}`,
-          type: "text_content",
-          content: { title: String(section.heading).slice(0, 180), body: String(section.content).slice(0, 12000) },
-          isVisible: true,
-        }));
+        const contentSections = sourceSections.filter((section: any) => section?.heading && section?.content);
+        if (!contentSections.length) return res.status(422).json({ error: "The local page has no publishable content sections." });
+        const title = String(page.h1 || page.city || "Local service").slice(0, 180);
+        const sections: any[] = [
+          {
+            id: "local-seo-" + page.id + "-hero",
+            type: "hero",
+            settings: { variant: "page_masthead" },
+            content: {
+              headline: title,
+              subheadline: String(page.meta_description || "").slice(0, 320),
+            },
+            isVisible: true,
+          },
+          ...contentSections.map((section: any, index: number) => ({
+            id: "local-seo-" + page.id + "-section-" + (index + 1),
+            type: "text_content",
+            content: { title: String(section.heading).slice(0, 180), body: String(section.content).slice(0, 12000) },
+            isVisible: true,
+          })),
+        ];
         const faqItems = Array.isArray(page.faqs) ? page.faqs.filter((item: any) => item?.question && item?.answer) : [];
         if (faqItems.length) sections.push({
           id: `local-seo-${page.id}-faq`,
@@ -306,7 +321,6 @@ export function registerSeoCustomerRoutes({
           content: { title: "Frequently asked questions", items: faqItems.slice(0, 20).map((item: any) => ({ question: String(item.question).slice(0, 300), answer: String(item.answer).slice(0, 2000) })) },
           isVisible: true,
         });
-        const title = String(page.h1 || page.city || "Local service").slice(0, 180);
         const websitePage = {
           id: pageId,
           title,
