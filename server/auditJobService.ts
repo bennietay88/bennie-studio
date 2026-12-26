@@ -11,6 +11,7 @@ import { captureServerError } from "./observability.js";
 import { analyzeTechnicalSeo } from "./seo/auditEngine.js";
 import { analyzeGeoReadiness, analyzeOrganicSite } from "./seo/organicGrowthAudit.js";
 import { crawlOrganicSite } from "./seo/siteCrawler.js";
+import { buildPageSpeedFindings, fetchPageSpeedInsights } from "./seo/pageSpeedInsights.js";
 import type { createWebsiteAuditService } from "./websiteAuditService.js";
 type AuditService=ReturnType<typeof createWebsiteAuditService>;
 type Deps={supabaseAdmin:SupabaseClient;fetchAuditResource:AuditService["fetchAuditResource"];safeStatus:AuditService["safeStatus"];runWebsiteAudit:AuditService["runWebsiteAudit"];buildPreviewProfileFromWebsite?:AuditService["buildPreviewProfileFromWebsite"];captureProspectProfile?:AuditService["captureProspectProfile"];getPlatformSettings:()=>any;publicAppUrl:()=>string;loadHostingerSettings:()=>Promise<NodeJS.ProcessEnv>;getResendProvider:(purpose?:"sales"|"transactional")=>Promise<any>;escapeHtml:(value:any)=>string;sendConfiguredEmail:(purpose:"sales"|"transactional",input:any,idempotencyKey?:string)=>Promise<any>;safeErrorMessage:(error:any)=>string};
@@ -120,16 +121,29 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         affectedUrls: [rootPage.url],
         effort: "low" as const,
       }));
+    const pageSpeed = await fetchPageSpeedInsights(rootPage.url, {
+      strategy: "mobile",
+      apiKey: process.env.PAGESPEED_INSIGHTS_API_KEY,
+      timeoutMs: 15_000,
+    });
+    const pageSpeedFindings = buildPageSpeedFindings(pageSpeed).map((finding) => ({
+      ...finding,
+      moduleKey: "technical" as const,
+      whyItMatters: "Mobile performance affects usability, conversion and search experience. These are Lighthouse lab diagnostics, not field ranking guarantees.",
+      affectedUrls: [rootPage.url],
+      effort: "medium" as const,
+    }));
     const mergedFindings = [
       ...technicalResultBase.findings,
       ...organicResult.findings,
       ...geoFindings,
+      ...pageSpeedFindings,
     ].filter((finding, index, all) => all.findIndex((candidate) => candidate.issueKey === finding.issueKey) === index);
     const technicalResult = {
       ...technicalResultBase,
       findings: mergedFindings,
-      score: Math.round((technicalResultBase.score + organicResult.score) / 2),
-      summary: `Crawled ${crawl.pages.length} of up to ${Math.max(1, Math.min(200, configuredLimit))} pages. ${technicalResultBase.summary} Site-wide analysis found ${organicResult.findings.length} additional issue categories.`,
+      score: Math.round([technicalResultBase.score, organicResult.score, ...(pageSpeed.performanceScore !== null ? [pageSpeed.performanceScore] : [])].reduce((sum, value) => sum + value, 0) / (pageSpeed.performanceScore !== null ? 3 : 2)),
+      summary: `Crawled ${crawl.pages.length} of up to ${Math.max(1, Math.min(200, configuredLimit))} pages. ${technicalResultBase.summary} Site-wide analysis found ${organicResult.findings.length} additional issue categories. Mobile Lighthouse: ${pageSpeed.status === "complete" ? pageSpeed.performanceScore + "/100" : "unavailable"}.`,
       metrics: {
         ...technicalResultBase.metrics,
         ...organicResult.metrics,
@@ -141,6 +155,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         geoReadinessScore: geoResult.score,
         geoReadinessChecks: geoResult.checks,
         geoSchemaTypes: geoResult.schemaTypes,
+        pageSpeed,
       },
       scoreExplanation: {
         ...technicalResultBase.scoreExplanation,
@@ -148,6 +163,7 @@ export function createAuditJobService({supabaseAdmin,fetchAuditResource,safeStat
         sitewideScore: organicResult.score,
         pagesCrawled: crawl.pages.length,
         geoReadinessScore: geoResult.score,
+        pageSpeedScore: pageSpeed.performanceScore,
       },
     };
 
