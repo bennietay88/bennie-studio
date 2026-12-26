@@ -33,9 +33,9 @@ function supabaseCorsHeaders(request: any) {
 }
 
 const viewports = [
-  { name: "desktop", width: 1440, height: 1000, maxHeadingLines: 4 },
+  { name: "desktop", width: 1440, height: 1000, maxHeadingLines: 3 },
   { name: "tablet", width: 1024, height: 768, maxHeadingLines: 4 },
-  { name: "mobile", width: 390, height: 844, maxHeadingLines: 5 },
+  { name: "mobile", width: 390, height: 844, maxHeadingLines: 4 },
 ] as const;
 
 async function mockAnonymousPublicDependencies(page: any) {
