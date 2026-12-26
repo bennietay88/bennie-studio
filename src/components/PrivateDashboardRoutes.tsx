@@ -6,6 +6,9 @@ import { lazy } from "../lib/lazyRoute";
 const Profile = lazy(() =>
   import("./Profile").then((m) => ({ default: m.Profile })),
 );
+const AccountSecurity = lazy(() =>
+  import("./AccountSecurity").then((m) => ({ default: m.AccountSecurity })),
+);
 const DashboardOverview = lazy(() => import("./DashboardOverview"));
 const SuperAdminDashboard = lazy(
   () => import("./SuperAdminDashboard"),
