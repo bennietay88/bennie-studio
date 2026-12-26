@@ -39,7 +39,9 @@ export function createAuthenticateRequest(supabase: AuthClient, listFactors?: Fa
         if (!claims || claims.sub !== user.id) {
           return res.status(401).json({ error: "Unauthorized: Invalid token claims" });
         }
-        const { data: factors, error: factorError } = await listFactors(token);
+        let factorResult: Awaited<ReturnType<FactorLookup>>;
+        try { factorResult = await listFactors(token); } catch { return res.status(503).json({ error: "Account security verification is temporarily unavailable." }); }
+        const { data: factors, error: factorError } = factorResult;
         if (factorError || !factors) {
           return res.status(503).json({ error: "Account security verification is temporarily unavailable." });
         }
