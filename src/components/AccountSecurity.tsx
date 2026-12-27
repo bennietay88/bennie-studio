@@ -33,7 +33,8 @@ export function AccountSecurity() {
       ]);
       if (factorError) throw factorError;
       if (levelError) throw levelError;
-      setFactors((factorData.totp || []) as TotpFactor[]);
+      if (!Array.isArray(factorData.totp)) throw new Error("Account security status could not be verified.");
+      setFactors(factorData.totp as TotpFactor[]);
       setAal(levelData.currentLevel || "aal1");
     } catch (error: any) {
       toast.error(error?.message || "Unable to load account security settings.");
