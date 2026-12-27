@@ -679,3 +679,80 @@ BEGIN
   EXECUTE format('GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE businessos.%I TO service_role',t);
  END LOOP;
 END $$;
+
+
+-- Inbound WhatsApp Cloud API ingestion. The public webhook verifies Meta's
+-- signature in the application server; this RPC only accepts service-role calls.
+CREATE OR REPLACE FUNCTION public.studio_businessos_ingest_whatsapp(p_phone_number_id text,p_payload jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE entry_row record; change_row record; msg record; stat record;
+ v_value jsonb; v_business uuid; v_contact_id uuid; v_conversation_id uuid;
+ v_from text; v_name text; v_message_id text; v_body text; v_type text;
+ v_country text; v_status text; v_received integer:=0; v_updated integer:=0;
+BEGIN
+ IF p_phone_number_id IS NULL OR length(p_phone_number_id)>100 OR jsonb_typeof(p_payload)<>'object' THEN
+  RETURN jsonb_build_object('error','Invalid webhook payload.');
+ END IF;
+ FOR entry_row IN SELECT value FROM jsonb_array_elements(coalesce(p_payload->'entry','[]'::jsonb)) AS x(value)
+ LOOP
+  FOR change_row IN SELECT value FROM jsonb_array_elements(coalesce(entry_row.value->'changes','[]'::jsonb)) AS x(value)
+  LOOP
+   v_value:=change_row.value->'value';
+   IF v_value->'metadata'->>'phone_number_id' IS DISTINCT FROM p_phone_number_id THEN CONTINUE; END IF;
+   SELECT business_id INTO v_business FROM businessos.channel_integrations
+    WHERE provider='whatsapp_business' AND external_location_id=p_phone_number_id AND status='connected' LIMIT 1;
+   IF v_business IS NULL THEN CONTINUE; END IF;
+   FOR msg IN SELECT value FROM jsonb_array_elements(coalesce(v_value->'messages','[]'::jsonb)) AS x(value)
+   LOOP
+    v_from:=msg.value->>'from'; v_message_id:=msg.value->>'id';
+    IF v_from IS NULL OR v_message_id IS NULL OR v_from !~ '^[1-9][0-9]{7,14}$' THEN CONTINUE; END IF;
+    SELECT coalesce(c.value->>'profile_name','') INTO v_name
+     FROM jsonb_array_elements(coalesce(v_value->'contacts','[]'::jsonb)) AS c(value)
+     WHERE c.value->>'wa_id'=v_from LIMIT 1;
+    v_country:=CASE WHEN v_from LIKE '60%' THEN 'MY' WHEN v_from LIKE '65%' THEN 'SG' WHEN v_from LIKE '44%' THEN 'GB' ELSE 'OTHER' END;
+    INSERT INTO businessos.messaging_contacts(business_id,channel,contact_address,country_code,display_name,consent_status)
+    VALUES(v_business,'whatsapp','+'||v_from,v_country,nullif(v_name,''),'unknown')
+    ON CONFLICT(business_id,channel,contact_address) DO UPDATE SET
+      display_name=coalesce(businessos.messaging_contacts.display_name,excluded.display_name),updated_at=now()
+    RETURNING id INTO v_contact_id;
+    INSERT INTO businessos.messaging_conversations(business_id,contact_id,provider,external_conversation_id,status,last_message_at)
+    VALUES(v_business,v_contact_id,'whatsapp_business','wa:'||v_from,'open',now())
+    ON CONFLICT(business_id,provider,external_conversation_id) DO UPDATE SET
+      status='open',last_message_at=now(),updated_at=now()
+    RETURNING id INTO v_conversation_id;
+    v_type:=CASE msg.value->>'type' WHEN 'image' THEN 'image' WHEN 'document' THEN 'document'
+      WHEN 'audio' THEN 'audio' WHEN 'video' THEN 'video' WHEN 'interactive' THEN 'interactive' ELSE 'text' END;
+    v_body:=coalesce(msg.value->'text'->>'body',msg.value->'button'->>'text',
+      msg.value->'interactive'->'button_reply'->>'title',msg.value->'interactive'->'list_reply'->>'title',
+      '[Non-text WhatsApp message]');
+    INSERT INTO businessos.messaging_messages(business_id,conversation_id,contact_id,direction,message_type,body_text,provider_message_id,status,idempotency_key)
+    VALUES(v_business,v_conversation_id,v_contact_id,'inbound',v_type,left(v_body,10000),v_message_id,'received','whatsapp:'||v_message_id)
+    ON CONFLICT(idempotency_key) DO NOTHING;
+    IF FOUND THEN
+     INSERT INTO businessos.domain_events(business_id,event_type,entity_type,entity_id,idempotency_key,payload)
+     VALUES(v_business,'inbound_message','messaging_messages',
+       (SELECT id FROM businessos.messaging_messages WHERE idempotency_key='whatsapp:'||v_message_id),
+       'whatsapp-event:'||v_message_id,jsonb_build_object('phoneNumberId',p_phone_number_id,'messageType',v_type))
+     ON CONFLICT(idempotency_key) DO NOTHING;
+     v_received:=v_received+1;
+    END IF;
+   END LOOP;
+   FOR stat IN SELECT value FROM jsonb_array_elements(coalesce(v_value->'statuses','[]'::jsonb)) AS x(value)
+   LOOP
+    v_status:=CASE stat.value->>'status' WHEN 'sent' THEN 'sent' WHEN 'delivered' THEN 'delivered' WHEN 'read' THEN 'read' WHEN 'failed' THEN 'failed' ELSE NULL END;
+    IF v_status IS NOT NULL THEN
+     UPDATE businessos.messaging_messages SET status=v_status,
+       sent_at=CASE WHEN v_status='sent' THEN coalesce(sent_at,now()) ELSE sent_at END,
+       delivered_at=CASE WHEN v_status='delivered' THEN coalesce(delivered_at,now()) ELSE delivered_at END,
+       read_at=CASE WHEN v_status='read' THEN coalesce(read_at,now()) ELSE read_at END,
+       error_code=CASE WHEN v_status='failed' THEN left(coalesce(stat.value->'errors'->0->>'code','PROVIDER_FAILED'),100) ELSE error_code END
+     WHERE provider_message_id=stat.value->>'id' AND business_id=v_business;
+     IF FOUND THEN v_updated:=v_updated+1; END IF;
+    END IF;
+   END LOOP;
+  END LOOP;
+ END LOOP;
+ RETURN jsonb_build_object('receivedMessages',v_received,'updatedStatuses',v_updated);
+END $$;
+REVOKE ALL ON FUNCTION public.studio_businessos_ingest_whatsapp(text,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.studio_businessos_ingest_whatsapp(text,jsonb) TO service_role;
