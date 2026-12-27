@@ -268,7 +268,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS bos_execution_automation_key_unique
 
 CREATE OR REPLACE FUNCTION public.studio_businessos_intelligence(p_owner uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $
-DECLARE v_businesses jsonb; v_markets jsonb; v_integrations jsonb; v_watchlists jsonb; v_leaks jsonb;
+DECLARE v_businesses jsonb; v_markets jsonb; v_integrations jsonb; v_watchlists jsonb; v_leaks jsonb; v_rules jsonb;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=p_owner AND role='super_admin' AND lower(status::text)='active') THEN
   RETURN jsonb_build_object('error','Owner access required.');
@@ -281,7 +281,7 @@ BEGIN
  SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY i.provider,i.business_id),'[]'::jsonb) INTO v_integrations
  FROM (SELECT id,business_id,provider,status,external_account_id,external_location_id,display_name,scopes,last_synced_at,last_error_code,updated_at
        FROM businessos.channel_integrations) i;
- SELECT coalesce(jsonb_agg(to_jsonb(w) ORDER BY w.market_code,w.competitor_name),'[]'::jsonb) INTO v_watchlists
+ SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.business_id,r.rule_key),'[]'::jsonb) INTO v_rules\n FROM (SELECT id,business_id,rule_key,name,trigger_type,action_type,enabled,approval_mode,last_run_at FROM businessos.automation_rules) r;\n SELECT coalesce(jsonb_agg(to_jsonb(w) ORDER BY w.market_code,w.competitor_name),'[]'::jsonb) INTO v_watchlists
  FROM (SELECT w.*,b.name AS business_name,
        (SELECT count(*)::int FROM businessos.competitor_observations o WHERE o.watchlist_id=w.id) AS observation_count
        FROM businessos.competitor_watchlists w JOIN businessos.businesses b ON b.id=w.business_id
@@ -324,7 +324,7 @@ BEGIN
  INTO v_leaks FROM leaks l;
  RETURN jsonb_build_object(
   'generatedAt',now(),'windowDays',30,'businesses',v_businesses,'markets',v_markets,
-  'integrations',v_integrations,'competitors',v_watchlists,'revenueLeaks',v_leaks,
+  'integrations',v_integrations,'competitors',v_watchlists,'automationRules',v_rules,'revenueLeaks',v_leaks,
   'notes',jsonb_build_array('Missing connector data is unknown, not zero.','Amounts are never added across currencies.','Recorded visits, leads and orders are operational counts, not verified unique people or revenue.','Recommendations are drafts; external messages, publishing and spend require owner approval.')
  );
 END $$;
@@ -428,7 +428,7 @@ BEGIN
  v_payload:=to_jsonb(NEW);
  v_stamp:=coalesce(v_payload->>'updated_at',v_payload->>'created_at',clock_timestamp()::text);
  IF TG_TABLE_NAME='conversion_events' THEN
-  v_event:=CASE NEW.event_type WHEN 'lead' THEN 'lead_created' WHEN 'proposal' THEN 'proposal_stale' ELSE 'customer_inactive' END;
+  v_event:=CASE NEW.event_type WHEN 'lead' THEN 'lead_created' WHEN 'proposal' THEN 'conversion_recorded' ELSE 'conversion_recorded' END;
  ELSIF TG_TABLE_NAME='execution_items' THEN
   IF NEW.due_on IS NULL OR NEW.due_on >= (now() at time zone 'UTC')::date OR NEW.stage IN ('done','archived') THEN RETURN NEW; END IF;
   v_event:='task_overdue';
