@@ -35,6 +35,14 @@ test("Personal Profile is its own focused page with live-priced product instead 
   assert.match(page, /PublicSiteFooter/);
 });
 
+test("public preview states the same USD-only new-customer billing policy as pricing", () => {
+  const preview = readFileSync("generate-preview/index.html", "utf8");
+  const pricing = readFileSync("pricing/index.html", "utf8");
+  assert.match(preview, /New-customer plans are currently billed in US dollars \(USD\), regardless of your country/);
+  assert.match(pricing, /New-customer website plans are currently quoted and billed in USD, regardless of your country/);
+  assert.doesNotMatch(preview, /selected country and currency/);
+});
+
 test("restored homepage retains accessible FAQs and ownership terms", () => {
   const home = readFileSync("src/components/BrandLedLandingPage.tsx", "utf8");
   assert.match(home, /c26-faq-section/);
