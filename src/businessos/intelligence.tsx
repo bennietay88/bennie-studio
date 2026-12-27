@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useState,type FormEvent} from "react";
 import {BusinessOSLink as Link,businessOSFetch as fetch} from "./client";
 import {ArrowLeft,RefreshCw,AlertTriangle,CheckCircle2,Globe2,MessageCircle,MapPin,Plus,ExternalLink} from "lucide-react";
 
@@ -12,14 +12,14 @@ const markets:Record<string,{name:string;flag:string;currency:string;zone:string
 const marketLabel=(code:string)=>markets[code]?.name||"Global / other";
 const providerLabel=(provider:string)=>provider==="whatsapp_business"?"WhatsApp Business":"Google Business Profile";
 export default function IntelligenceWorkspace(){
- const [data,setData]=useState<Snapshot|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[selected,setSelected]=useState("");
- const [competitor,setCompetitor]=useState({businessId:"",name:"",websiteUrl:"",marketCode:"MY"});
- const load=useCallback(async()=>{setError("");try{const r=await fetch("/api/businessos/intelligence");const b=await r.json() as Snapshot&{error?:string};if(!r.ok)throw Error(b.error||"Growth intelligence unavailable.");setData(b);setSelected(v=>v||b.businesses[0]?.id||"");setCompetitor(v=>({...v,businessId:v.businessId||b.businesses[0]?.id||""}));}catch(e){setError(e instanceof Error?e.message:"Growth intelligence unavailable.");}},[]);
+ const [data,setData]=useState<Snapshot|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ const [competitor,setCompetitor]=useState({businessId:"",name:"",websiteUrl:"",marketCode:"MY"});\n const [observation,setObservation]=useState({watchlistId:"",businessId:"",observationType:"offer_change",summary:"",sourceUrl:"",confidence:"medium",recommendedOpportunity:""});
+ const load=useCallback(async()=>{setError("");try{const r=await fetch("/api/businessos/intelligence");const b=await r.json() as Snapshot&{error?:string};if(!r.ok)throw Error(b.error||"Growth intelligence unavailable.");setData(b);setCompetitor(v=>({...v,businessId:v.businessId||b.businesses[0]?.id||""}));}catch(e){setError(e instanceof Error?e.message:"Growth intelligence unavailable.");}},[]);
  useEffect(()=>{void load();},[load]);
  const businessMap=useMemo(()=>new Map((data?.businesses||[]).map(b=>[b.id,b])),[data]);
  async function act(payload:Record<string,unknown>,success:string){setBusy(true);setError("");setNotice("");try{const r=await fetch("/api/businessos/intelligence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const b=await r.json() as {error?:string;ok?:boolean;created?:boolean;note?:string};if(!r.ok)throw Error(b.error||"Action could not be completed.");setNotice(b.note||success);await load();return true;}catch(e){setError(e instanceof Error?e.message:"Action could not be completed.");return false;}finally{setBusy(false);}}
- const queueLeak=(leak:Leak)=>act({action:"queue_recommendation",businessId:leak.business_id,title:leak.title,brief:leak.recommended_action+" Evidence: "+JSON.stringify(leak.evidence)+". Review the evidence and approve any external action separately.",automationKey:"leak:"+leak.business_id+":"+leak.signal_type}, "Recommendation added to Execution for review.");
- async function addCompetitor(e:React.FormEvent){e.preventDefault();if(await act({action:"add_competitor",...competitor},"Competitor added to the market watchlist."))setCompetitor(v=>({...v,name:"",websiteUrl:""}));}
+ async function addObservation(e:FormEvent){e.preventDefault();if(await act({action:"record_competitor_observation",...observation},"Competitor evidence saved for review."))setObservation(v=>({...v,summary:"",sourceUrl:"",recommendedOpportunity:""}));}\n const queueLeak=(leak:Leak)=>act({action:"queue_recommendation",businessId:leak.business_id,title:leak.title,brief:leak.recommended_action+" Evidence: "+JSON.stringify(leak.evidence)+". Review the evidence and approve any external action separately.",automationKey:"leak:"+leak.business_id+":"+leak.signal_type}, "Recommendation added to Execution for review.");
+ async function addCompetitor(e:FormEvent){e.preventDefault();if(await act({action:"add_competitor",...competitor},"Competitor added to the market watchlist."))setCompetitor(v=>({...v,name:"",websiteUrl:""}));}
  const integrations=data?.integrations||[];
  return <div className="bos-main"><header className="bos-topbar"><Link href="/businessos" className="bos-secondary"><ArrowLeft size={16}/> Business OS</Link><strong>Global growth intelligence</strong><button className="bos-secondary" disabled={busy} onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button></header><div className="bos-content">
   <div className="bos-heading"><div><p className="bos-kicker">RELEASES A–C / GLOBAL OPERATING LAYER</p><h1>Growth intelligence</h1><p>Find revenue leaks, coordinate approved automation, connect channels and monitor competitor opportunities across markets.</p></div></div>
