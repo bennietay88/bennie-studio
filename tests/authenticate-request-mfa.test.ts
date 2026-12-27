@@ -41,14 +41,16 @@ test("MFA middleware blocks AAL1 for accounts with a verified authenticator", as
   assert.equal(result.res.body.code, "MFA_REQUIRED");
 });
 
-test("MFA middleware allows AAL2 for enrolled accounts", async () => {
+test("MFA middleware allows Supabase-verified AAL2 without another factor lookup", async () => {
+  let factorLookups = 0;
   const middleware = createAuthenticateRequest(
     { auth: { getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }) } },
-    async () => ({ data: { totp: [{ status: "verified" }] }, error: null }),
+    async () => { factorLookups++; return { data: { totp: [{ status: "verified" }] }, error: null }; },
   );
   const result = await invoke(middleware, token("aal2"));
   assert.equal(result.next, true);
   assert.equal(result.req.user.id, "user-1");
+  assert.equal(factorLookups, 0);
 });
 
 test("MFA middleware fails closed when factor status cannot be verified", async () => {
