@@ -68,7 +68,7 @@ const typeDeclarationPackages=dependencyNames.filter(name=>name.startsWith("@typ
 const dependencyCandidates=dependencyNames.filter(name=>!name.startsWith("@types/")&&!packages.has(name)&&!textualPackageReferences.has(name));
 const reachable=new Set();
 function visitRuntime(key){if(reachable.has(key)||!runtimeEdges.has(key))return;reachable.add(key);for(const child of runtimeEdges.get(key))visitRuntime(child);}
-for(const root of ["src/main.tsx","api/index.ts","vite.config.ts","src/localOutreachMain.tsx","vite.local-outreach.config.ts","scripts/local-outreach-server.ts","scripts/local-outreach-worker.ts"])visitRuntime(root);
+for(const root of ["src/main.tsx","api/index.ts","middleware.ts","vite.config.ts","vite.local-outreach.config.ts","src/localOutreachMain.tsx","src/lib/managedHelmet.tsx","scripts/portable-outreach.mjs","scripts/start-local-outreach.mjs","scripts/diagnose-local-outreach.mjs","scripts/local-outreach-server.ts","scripts/local-outreach-worker.ts"])visitRuntime(root);
 const typeOnlyCandidates=[...nodes.keys()].filter(key=>/^(src|server)\//.test(key)&&!reachable.has(key)&&(/\.d\.ts$/.test(key)||ts.createSourceFile(key,fs.readFileSync(nodes.get(key),"utf8"),ts.ScriptTarget.Latest,true).statements.every(n=>ts.isInterfaceDeclaration(n)||ts.isTypeAliasDeclaration(n)||(ts.isImportDeclaration(n)&&n.importClause?.isTypeOnly)||(ts.isExportDeclaration(n)&&n.isTypeOnly))));
 const runtimeUnreachableCandidates=[...nodes.keys()].filter(key=>/^(src|server)\//.test(key)&&!reachable.has(key)&&!typeOnlyCandidates.includes(key));
 const bodyGroups=new Map();
