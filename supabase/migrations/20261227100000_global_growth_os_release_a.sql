@@ -281,7 +281,9 @@ BEGIN
  SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY i.provider,i.business_id),'[]'::jsonb) INTO v_integrations
  FROM (SELECT id,business_id,provider,status,external_account_id,external_location_id,display_name,scopes,last_synced_at,last_error_code,updated_at
        FROM businessos.channel_integrations) i;
- SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.business_id,r.rule_key),'[]'::jsonb) INTO v_rules\n FROM (SELECT id,business_id,rule_key,name,trigger_type,action_type,enabled,approval_mode,last_run_at FROM businessos.automation_rules) r;\n SELECT coalesce(jsonb_agg(to_jsonb(w) ORDER BY w.market_code,w.competitor_name),'[]'::jsonb) INTO v_watchlists
+ SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.business_id,r.rule_key),'[]'::jsonb) INTO v_rules
+ FROM (SELECT id,business_id,rule_key,name,trigger_type,action_type,enabled,approval_mode,last_run_at FROM businessos.automation_rules) r;
+ SELECT coalesce(jsonb_agg(to_jsonb(w) ORDER BY w.market_code,w.competitor_name),'[]'::jsonb) INTO v_watchlists
  FROM (SELECT w.*,b.name AS business_name,
        (SELECT count(*)::int FROM businessos.competitor_observations o WHERE o.watchlist_id=w.id) AS observation_count
        FROM businessos.competitor_watchlists w JOIN businessos.businesses b ON b.id=w.business_id
@@ -2045,7 +2047,9 @@ BEGIN
    IF v_value->'metadata'->>'phone_number_id' IS DISTINCT FROM p_phone_number_id THEN CONTINUE; END IF;
    SELECT business_id INTO v_business FROM businessos.channel_integrations
     WHERE provider='whatsapp_business' AND external_location_id=p_phone_number_id AND status IN ('connected','pending_setup') LIMIT 1;
-   IF v_business IS NULL THEN CONTINUE; END IF;\n   UPDATE businessos.channel_integrations SET status='connected',last_synced_at=now(),last_error_code=NULL,updated_at=now() WHERE provider='whatsapp_business' AND business_id=v_business AND external_location_id=p_phone_number_id;\n   FOR msg IN SELECT value FROM jsonb_array_elements(coalesce(v_value->'messages','[]'::jsonb)) AS x(value)
+   IF v_business IS NULL THEN CONTINUE; END IF;
+   UPDATE businessos.channel_integrations SET status='connected',last_synced_at=now(),last_error_code=NULL,updated_at=now() WHERE provider='whatsapp_business' AND business_id=v_business AND external_location_id=p_phone_number_id;
+   FOR msg IN SELECT value FROM jsonb_array_elements(coalesce(v_value->'messages','[]'::jsonb)) AS x(value)
    LOOP
     v_from:=msg.value->>'from'; v_message_id:=msg.value->>'id';
     IF v_from IS NULL OR v_message_id IS NULL OR v_from !~ '^[1-9][0-9]{7,14}$' THEN CONTINUE; END IF;
@@ -3388,7 +3392,9 @@ BEGIN
    IF v_value->'metadata'->>'phone_number_id' IS DISTINCT FROM p_phone_number_id THEN CONTINUE; END IF;
    SELECT business_id INTO v_business FROM businessos.channel_integrations
     WHERE provider='whatsapp_business' AND external_location_id=p_phone_number_id AND status IN ('connected','pending_setup') LIMIT 1;
-   IF v_business IS NULL THEN CONTINUE; END IF;\n   UPDATE businessos.channel_integrations SET status='connected',last_synced_at=now(),last_error_code=NULL,updated_at=now() WHERE provider='whatsapp_business' AND business_id=v_business AND external_location_id=p_phone_number_id;\n   FOR msg IN SELECT value FROM jsonb_array_elements(coalesce(v_value->'messages','[]'::jsonb)) AS x(value)
+   IF v_business IS NULL THEN CONTINUE; END IF;
+   UPDATE businessos.channel_integrations SET status='connected',last_synced_at=now(),last_error_code=NULL,updated_at=now() WHERE provider='whatsapp_business' AND business_id=v_business AND external_location_id=p_phone_number_id;
+   FOR msg IN SELECT value FROM jsonb_array_elements(coalesce(v_value->'messages','[]'::jsonb)) AS x(value)
    LOOP
     v_from:=msg.value->>'from'; v_message_id:=msg.value->>'id';
     IF v_from IS NULL OR v_message_id IS NULL OR v_from !~ '^[1-9][0-9]{7,14}$' THEN CONTINUE; END IF;
