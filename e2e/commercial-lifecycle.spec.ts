@@ -199,10 +199,14 @@ async function signIn(page: Page, role: "super_admin" | "business_admin" | "staf
 test("enrolled accounts must verify TOTP before protected dashboard content renders", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium-desktop", "Run the MFA sign-in flow once in Chromium.");
   await installPersona(page, "client");
-  await page.route("**/auth/v1/factors", async (route) => json(route, {
-    all: [{ id: "mfa-factor-1", factor_type: "totp", status: "verified", friendly_name: "Google Authenticator" }],
-    totp: [{ id: "mfa-factor-1", factor_type: "totp", status: "verified", friendly_name: "Google Authenticator" }],
-    phone: [],
+  await page.route("**/auth/v1/user", async (route) => json(route, {
+    id: clientId,
+    aud: "authenticated",
+    role: "authenticated",
+    email: "customer@example.test",
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: {},
+    factors: [{ id: "mfa-factor-1", factor_type: "totp", status: "verified", friendly_name: "Google Authenticator" }],
   }));
   await page.route("**/auth/v1/factors/mfa-factor-1/challenge", async (route) => json(route, { id: "mfa-challenge-1", expires_at: new Date(Date.now() + 60_000).toISOString() }));
   await page.route("**/auth/v1/factors/mfa-factor-1/verify", async (route) => json(route, { message: "Invalid TOTP code" }, 400));
