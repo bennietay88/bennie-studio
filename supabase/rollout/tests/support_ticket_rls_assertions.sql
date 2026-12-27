@@ -85,6 +85,25 @@ BEGIN
 END
 $$;
 
+-- Customer-health staff can review conversations but cannot post support replies.
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',false);
+DO $
+BEGIN
+  IF (SELECT count(*) FROM public.support_tickets) <> 2 THEN
+    RAISE EXCEPTION 'customer-health staff could not read all tickets';
+  END IF;
+  IF (SELECT count(*) FROM public.support_messages) <> 3 THEN
+    RAISE EXCEPTION 'customer-health staff could not read ticket conversations';
+  END IF;
+  BEGIN
+    INSERT INTO public.support_messages(ticket_id,sender_id,content)
+      VALUES ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000006','Unauthorized customer-health reply');
+    RAISE EXCEPTION 'customer-health staff was able to send a support reply';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$;
+
 -- Super admins retain full support operations access.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',false);
 DO $$
