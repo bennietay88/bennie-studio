@@ -8,26 +8,27 @@ const uploader = readFileSync(new URL("../src/components/ImageUpload.tsx", impor
 const dashboard = readFileSync(new URL("../src/components/SuperAdminDashboard.tsx", import.meta.url), "utf8");
 
 test("raw client writes to the public website-assets bucket are blocked while public reads remain unaffected", () => {
-  assert.match(migration, /AS RESTRICTIVE[\s\S]*FOR INSERT[\s\S]*bucket_id <> 'website-assets'/);
-  assert.match(migration, /FOR UPDATE[\s\S]*bucket_id <> 'website-assets'/);
-  assert.match(migration, /FOR DELETE[\s\S]*bucket_id <> 'website-assets'/);
+  assert.match(migration, /AS RESTRICTIVE[\\s\\S]*FOR INSERT[\\s\\S]*bucket_id <> 'website-assets'/);
+  assert.match(migration, /FOR UPDATE[\\s\\S]*bucket_id <> 'website-assets'/);
+  assert.match(migration, /FOR DELETE[\\s\\S]*bucket_id <> 'website-assets'/);
   assert.doesNotMatch(migration, /FOR SELECT/);
 });
 
 test("website asset upload tokens are issued only by the authenticated Super Admin endpoint", () => {
-  assert.match(routes, /\\/api\\/admin\\/assets\\/upload", authenticate, superAdminOnly/);
-  assert.match(routes, /createSignedUploadUrl/);
-  assert.match(routes, /max\\(5 \\* 1024 \\* 1024\\)/);
-  assert.match(routes, /image\\/webp/);
+  assert.ok(routes.includes('app.post("/api/admin/assets/upload", authenticate, superAdminOnly'));
+  assert.ok(routes.includes("createSignedUploadUrl"));
+  assert.ok(routes.includes('max(5 * 1024 * 1024)'));
+  assert.ok(routes.includes('"image/webp"'));
 });
 
 test("browser website-assets uploads use signed upload tokens instead of direct object writes", () => {
-  assert.match(uploader, /\\/api\\/admin\\/assets\\/upload/);
-  assert.match(uploader, /uploadToSignedUrl/);
-  assert.doesNotMatch(uploader, /\\.from\\(bucket\\)\\s*\\.upload\\(/);
+  const signedBranch = uploader.split('if (bucket === "website-assets") {')[1]?.split("} else {")[0] || "";
+  assert.ok(signedBranch.includes("/api/admin/assets/upload"));
+  assert.ok(signedBranch.includes("uploadToSignedUrl"));
+  assert.doesNotMatch(signedBranch, /\\.upload\\(/);
 });
 
 test("internal note fetch failures fail closed rather than silently blanking notes", () => {
-  assert.match(dashboard, /Internal business notes could not be loaded/);
-  assert.match(dashboard, /internalNotesResult\\.status === "rejected"/);
+  assert.ok(dashboard.includes("Internal business notes could not be loaded"));
+  assert.ok(dashboard.includes('internalNotesResult.status === "rejected"'));
 });
