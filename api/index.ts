@@ -860,25 +860,7 @@ async function startServer() {
   // The strict environment guard prevents this verifier from being reachable on hosted deployments.
   const e2eAuthEnabled = process.env.E2E_TEST === "true" && !process.env.VERCEL && process.env.NODE_ENV === "test";
   const e2eAuthClient = e2eAuthEnabled ? createE2EAuthClient(process.env.E2E_AUTH_SECRET || "") : null;
-  const authenticate = createAuthenticateRequest(
-    e2eAuthClient || supabase,
-    async (token) => {
-      if (e2eAuthClient) return e2eAuthClient.auth.listFactors(token);
-      try {
-        const response = await fetch(`${supabaseUrl}/auth/v1/factors`, {
-          method: "GET",
-          headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${token}`, Accept: "application/json" },
-          cache: "no-store",
-          redirect: "error",
-          signal: AbortSignal.timeout(5000),
-        });
-        if (!response.ok) return { data: null, error: new Error("MFA factor lookup rejected") };
-        return { data: await response.json(), error: null };
-      } catch {
-        return { data: null, error: new Error("MFA factor lookup unavailable") };
-      }
-    },
-  );
+  const authenticate = createAuthenticateRequest(e2eAuthClient || supabase);
 
   // Profile provisioning is the first authenticated customer route and keeps
   // its original position before tenant/business middleware construction.
