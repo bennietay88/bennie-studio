@@ -114,6 +114,12 @@ BEGIN
   IF (SELECT count(*) FROM public.support_messages) <> 4 THEN
     RAISE EXCEPTION 'super admin lost support message access';
   END IF;
+  UPDATE public.support_messages SET content='Edited by super admin' WHERE id='30000000-0000-4000-8000-000000000001';
+  IF FOUND THEN RAISE EXCEPTION 'super admin was able to alter immutable support history'; END IF;
+  DELETE FROM public.support_messages WHERE id='30000000-0000-4000-8000-000000000001';
+  IF FOUND THEN RAISE EXCEPTION 'super admin was able to delete immutable support history'; END IF;
+  INSERT INTO public.support_messages(ticket_id,sender_id,content)
+    VALUES ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000005','Super admin support reply');
 END
 $$;
 RESET ROLE;
