@@ -5,7 +5,7 @@ import { hasAal2Session } from "../server/authMfa.js";
 
 function request(aal: string, sub = "owner") {
   const payload = Buffer.from(JSON.stringify({ aal, sub })).toString("base64url");
-  return { headers: { authorization: \`Bearer header.\${payload}.signature\` }, user: { id: "owner" } };
+  return { headers: { authorization: "Bearer header." + payload + ".signature" }, user: { id: "owner" } };
 }
 
 test("shared AAL2 gate accepts only the authenticated user's elevated session", () => {
