@@ -58,7 +58,7 @@ test("local workspace lazy-loads route panels and gates private UI on MFA",()=>{
 });
 test("architecture inventory starts from both hosted and local application entry points",()=>{
  const graph=readFileSync("scripts/architecture-graph.mjs","utf8");
- for(const entry of ["src/main.tsx","src/localOutreachMain.tsx","vite.local-outreach.config.ts","scripts/local-outreach-server.ts","scripts/local-outreach-worker.ts"]){
+ for(const entry of ["src/main.tsx","api/index.ts","middleware.ts","src/localOutreachMain.tsx","vite.local-outreach.config.ts","src/lib/managedHelmet.tsx","scripts/portable-outreach.mjs","scripts/start-local-outreach.mjs","scripts/diagnose-local-outreach.mjs","scripts/local-outreach-server.ts","scripts/local-outreach-worker.ts"]){
   assert.ok(graph.includes(entry),entry+" must be an inventory root");
  }
 });
