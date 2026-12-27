@@ -47,7 +47,7 @@ const input =z.discriminatedUnion("action",[
  item.extend({action:z.literal("editItem"),id:uuid}),
  z.object({action:z.literal("itemStage"),id:uuid,stage}),
  z.object({action:z.literal("draft"),id:uuid}),
- z.object({action:z.literal("money"),businessId:uuid,campaignId:uuid.nullable(),kind:z.enum(["revenue","refund","expense"]),amount:z.string().regex(/^\d{1,10}(\.\d{1,2})?$/).refine(v=>Number(v)>0),currency:z.enum(["MYR","USD"]),occurredOn:day,source:short.max(100),externalRef:short,note:z.string().trim().max(1000)}),
+ z.object({action:z.literal("money"),businessId:uuid,campaignId:uuid.nullable(),kind:z.enum(["revenue","refund","expense"]),amount:z.string().regex(/^\d{1,10}(\.\d{1,2})?$/).refine(v=>Number(v)>0),currency:z.enum(["MYR","SGD","GBP","USD","EUR"]),occurredOn:day,source:short.max(100),externalRef:short,note:z.string().trim().max(1000)}),
  z.object({action:z.literal("voidMoney"),id:uuid,reason:z.string().trim().min(1).max(1000)})
 ]);
 return input;
