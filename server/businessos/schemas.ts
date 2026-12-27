@@ -96,7 +96,7 @@ export const intelligenceInput=z.discriminatedUnion("action",[
  z.object({action:z.literal("set_automation_rule"),businessId:z.string().uuid(),ruleKey:z.enum(["lead.created","traffic.no_leads","spend.no_conversion","task.overdue","competitor.change"]),enabled:z.boolean()}),
  z.object({action:z.literal("process_events")}),
  z.object({action:z.literal("add_competitor"),businessId:z.string().uuid(),name:z.string().trim().min(1).max(200),websiteUrl:z.string().url().max(1000).refine(v=>v.startsWith("https://")),marketCode:z.enum(["MY","SG","GB"])}),
- z.object({action:z.literal("record_competitor_observation"),businessId:z.string().uuid(),watchlistId:z.string().uuid(),observationType:z.enum(["offer_change","service_change","content_change","pricing_change","local_visibility","review_signal","other"]),summary:z.string().trim().min(1).max(3000),sourceUrl:z.string().url().max(1000).refine(v=>/^https?:\\/\\//i.test(v)),confidence:z.enum(["low","medium","high"]),recommendedOpportunity:z.string().trim().max(1000).optional()})
+ z.object({action:z.literal("record_competitor_observation"),businessId:z.string().uuid(),watchlistId:z.string().uuid(),observationType:z.enum(["offer_change","service_change","content_change","pricing_change","local_visibility","review_signal","other"]),summary:z.string().trim().min(1).max(3000),sourceUrl:z.string().url().max(1000).refine(v=>v.startsWith("https://")),confidence:z.enum(["low","medium","high"]),recommendedOpportunity:z.string().trim().max(1000).optional()})
 ]);
 
 
