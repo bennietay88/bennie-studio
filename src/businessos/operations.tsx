@@ -28,7 +28,7 @@ function localDate(){
  return part("year")+"-"+part("month")+"-"+part("day");
 }
 const day=(v:string|null)=>v?.slice(0,10)||"";
-const blank=(kind:Kind,business?:Business):Draft=>({businessId:business?.id||"",campaignId:"",title:"",channel:"",brief:"",dueOn:localDate(business?.time_zone||"UTC"),outcome:"",successMetric:"",kind,moneyKind:"revenue",amount:"",currency:business?.currency||"MYR",source:"",externalRef:""});
+const blank=(kind:Kind,business?:Business):Draft=>({businessId:business?.id||"",campaignId:"",title:"",channel:"",brief:"",dueOn:localDate(business?.currency||"USD"),outcome:"",successMetric:"",kind,moneyKind:"revenue",amount:"",currency:business?.currency||"MYR",source:"",externalRef:""});
 const money=(v:string)=>Number(v).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2});
 export default function OperationsWorkspace(){
  const [tab,setTab]=useState<Tab>("campaigns");
