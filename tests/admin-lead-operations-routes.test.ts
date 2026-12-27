@@ -42,8 +42,19 @@ class MemoryQuery {
   select(_columns = "*") { return this; }
   update(values: any) { this.operation = "update"; this.values = values; return this; }
   insert(values: any) { this.operation = "insert"; this.values = values; return this; }
-  eq(key: string, value: any) { this.filters.push(row => row[key] === value); return this; }
-  is(key: string, value: any) { this.filters.push(row => (row[key] ?? null) === value); return this; }
+  private readValue(row: any, key: string) {
+    const parts = key.split("->");
+    let value = row[parts.shift() || ""];
+    for (const part of parts) {
+      const text = part.startsWith(">");
+      const property = text ? part.slice(1) : part;
+      value = value == null ? null : value[property];
+      if (text && value != null) value = String(value);
+    }
+    return value;
+  }
+  eq(key: string, expected: any) { this.filters.push(row => this.readValue(row, key) === expected); return this; }
+  is(key: string, expected: any) { this.filters.push(row => (this.readValue(row, key) ?? null) === expected); return this; }
   in(key: string, values: any[]) { this.filters.push(row => values.includes(row[key])); return this; }
   async execute(single = false) {
     const rows = this.tables[this.table] ||= [];
