@@ -130,6 +130,14 @@ async function installPersonaMocks(
       await json(route, user);
       return;
     }
+    if (url.pathname.endsWith("/auth/v1/factors")) {
+      await json(route, { all: [], totp: [], phone: [] });
+      return;
+    }
+    if (url.pathname.endsWith("/auth/v1/aal")) {
+      await json(route, { currentLevel: "aal1", nextLevel: "aal1" });
+      return;
+    }
     if (url.pathname.endsWith("/rpc/get_monthly_update_allowance")) {
       await json(route, [{ allowance_period: new Date().toISOString().slice(0, 7), base_allowance: 1, extra_allowance: 0, used_allowance: 0, remaining_allowance: 1 }]);
       return;
