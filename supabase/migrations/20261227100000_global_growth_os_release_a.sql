@@ -39,6 +39,9 @@ SET market_code = CASE currency WHEN 'MYR' THEN 'MY' WHEN 'SGD' THEN 'SG' WHEN '
 ALTER TABLE businessos.money_records DROP CONSTRAINT IF EXISTS money_records_currency_check;
 ALTER TABLE businessos.money_records ADD CONSTRAINT money_records_currency_check
   CHECK (currency IN ('MYR','SGD','GBP','USD','EUR'));
+ALTER TABLE businessos.performance_observations DROP CONSTRAINT IF EXISTS performance_observations_unit_check;
+ALTER TABLE businessos.performance_observations ADD CONSTRAINT performance_observations_unit_check
+  CHECK (unit IN ('count','MYR','SGD','GBP','USD','EUR'));
 ALTER TABLE businessos.performance_observations DROP CONSTRAINT IF EXISTS performance_observations_check;
 ALTER TABLE businessos.performance_observations ADD CONSTRAINT performance_observations_check
   CHECK (((metric IN ('earnings','spend')) AND (unit IN ('MYR','SGD','GBP','USD','EUR')))
