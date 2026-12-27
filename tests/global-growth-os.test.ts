@@ -11,7 +11,7 @@ test("global market foundation supports Malaysia Singapore and UK without rewrit
  assert.match(sql,/SET market_code = CASE currency/);
  assert.doesNotMatch(sql,/UPDATE businessos\.businesses[\s\S]{0,600}SET[\s\S]*?currency = CASE/);
  const fallback=read("supabase/migrations/20261227133000_global_market_usd_fallback.sql");
- assert.match(fallback,/ALTER TABLE businessos\.businesses ALTER COLUMN currency SET DEFAULT 'USD'/);
+ assert.match(fallback,/ALTER TABLE businessos\.businesses\s+ALTER COLUMN currency SET DEFAULT 'USD'/);
  assert.match(fallback,/SET currency='USD'[\s\S]*?WHERE market_code NOT IN \('MY','SG','GB'\)/);
  assert.doesNotMatch(fallback,/UPDATE businessos\.(money_records|performance_observations)/);
 });
@@ -55,7 +55,8 @@ test("financial operations accept local market currencies without combining them
  assert.ok(ui.includes('function localDate(currency:Business["currency"]="USD")'));
  assert.ok(ui.includes('currency:business?.currency||"USD"'));
  assert.ok(ui.includes('currency:b?.currency||"USD"'));
- assert.ok(ui.includes('<option value="GLOBAL">Global / other · USD</option>'));
+ const marketUi=read("src/businessos/intelligence.tsx");
+ assert.ok(marketUi.includes('<option value="GLOBAL">Global / other · USD</option>'));
 });
 
 
