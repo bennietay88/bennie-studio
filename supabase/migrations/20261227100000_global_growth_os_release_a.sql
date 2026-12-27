@@ -4,11 +4,11 @@ SET search_path = pg_catalog, public;
 
 -- Business portfolio is market-aware. Reporting currencies are never silently converted.
 ALTER TABLE businessos.businesses
-  ADD COLUMN IF NOT EXISTS market_code text NOT NULL DEFAULT 'MY',
-  ADD COLUMN IF NOT EXISTS time_zone text NOT NULL DEFAULT 'Asia/Kuala_Lumpur',
-  ADD COLUMN IF NOT EXISTS locale text NOT NULL DEFAULT 'en-MY',
+  ADD COLUMN IF NOT EXISTS market_code text NOT NULL DEFAULT 'GLOBAL',
+  ADD COLUMN IF NOT EXISTS time_zone text NOT NULL DEFAULT 'UTC',
+  ADD COLUMN IF NOT EXISTS locale text NOT NULL DEFAULT 'en',
   ADD COLUMN IF NOT EXISTS language_code text NOT NULL DEFAULT 'en',
-  ADD COLUMN IF NOT EXISTS country_code text NOT NULL DEFAULT 'MY';
+  ADD COLUMN IF NOT EXISTS country_code text NOT NULL DEFAULT 'OTHER';
 
 ALTER TABLE businessos.businesses DROP CONSTRAINT IF EXISTS businesses_currency_check;
 ALTER TABLE businessos.businesses ADD CONSTRAINT businesses_currency_check
@@ -30,16 +30,11 @@ ALTER TABLE businessos.businesses ADD CONSTRAINT businesses_language_code_check
   CHECK (language_code ~ '^[a-z]{2}(-[A-Z]{2})?$');
 
 UPDATE businessos.businesses
-SET country_code = CASE WHEN market_code IN ('MY','SG','GB') THEN market_code ELSE 'OTHER' END,
-    time_zone = CASE WHEN market_code='MY' THEN 'Asia/Kuala_Lumpur'
-                     WHEN market_code='SG' THEN 'Asia/Singapore'
-                     WHEN market_code='GB' THEN 'Europe/London' ELSE time_zone END,
-    locale = CASE WHEN market_code='MY' THEN 'en-MY'
-                  WHEN market_code='SG' THEN 'en-SG'
-                  WHEN market_code='GB' THEN 'en-GB' ELSE locale END,
-    currency = CASE WHEN market_code='MY' THEN 'MYR'
-                    WHEN market_code='SG' THEN 'SGD'
-                    WHEN market_code='GB' THEN 'GBP' ELSE currency END;
+SET market_code = CASE currency WHEN 'MYR' THEN 'MY' WHEN 'SGD' THEN 'SG' WHEN 'GBP' THEN 'GB' ELSE 'GLOBAL' END,
+    country_code = CASE currency WHEN 'MYR' THEN 'MY' WHEN 'SGD' THEN 'SG' WHEN 'GBP' THEN 'GB' ELSE 'OTHER' END,
+    time_zone = CASE currency WHEN 'MYR' THEN 'Asia/Kuala_Lumpur' WHEN 'SGD' THEN 'Asia/Singapore' WHEN 'GBP' THEN 'Europe/London' ELSE 'UTC' END,
+    locale = CASE currency WHEN 'MYR' THEN 'en-MY' WHEN 'SGD' THEN 'en-SG' WHEN 'GBP' THEN 'en-GB' ELSE 'en' END,
+    language_code = 'en';
 
 ALTER TABLE businessos.money_records DROP CONSTRAINT IF EXISTS money_records_currency_check;
 ALTER TABLE businessos.money_records ADD CONSTRAINT money_records_currency_check
@@ -335,7 +330,7 @@ GRANT EXECUTE ON FUNCTION public.studio_businessos_intelligence(uuid) TO service
 
 CREATE OR REPLACE FUNCTION public.studio_businessos_intelligence_action(p_owner uuid,p_action jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE a text:=p_action->>'action'; bid uuid; v_id uuid; v_market text; v_currency text; v_tz text; v_locale text; v_lang text;
+DECLARE a text:=p_action->>'action'; bid uuid; v_id uuid; v_count integer:=0; v_market text; v_currency text; v_tz text; v_locale text; v_lang text;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=p_owner AND role='super_admin' AND lower(status::text)='active') THEN
   RETURN jsonb_build_object('status',403,'body',jsonb_build_object('error','Owner access required.'));
@@ -392,8 +387,8 @@ BEGIN
   SELECT w.id,coalesce(nullif(p_action->>'observationType',''),'other'),p_action->>'summary',p_action->>'sourceUrl',
     coalesce(nullif(p_action->>'confidence',''),'medium'),nullif(p_action->>'recommendedOpportunity','')
   FROM businessos.competitor_watchlists w WHERE w.id=(p_action->>'watchlistId')::uuid AND w.business_id=bid;
-  GET DIAGNOSTICS v_id = ROW_COUNT;
-  RETURN jsonb_build_object('status',CASE WHEN v_id IS NULL THEN 404 ELSE 200 END,'body',jsonb_build_object('ok',true));
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  RETURN jsonb_build_object('status',CASE WHEN v_count=0 THEN 404 ELSE 200 END,'body',jsonb_build_object('ok',v_count=1));
  ELSE
   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Unsupported action.'));
  END IF;
