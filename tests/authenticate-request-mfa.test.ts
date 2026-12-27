@@ -53,7 +53,7 @@ test("MFA middleware fails closed on malformed factor metadata", async () => {
 });
 
 test("MFA middleware rejects a token whose subject does not match the verified user", async () => {
-  const middleware = createAuthenticateRequest(authClient({ id: "user-2", factors: [] }));
+  const middleware = createAuthenticateRequest(authClient({ id: "user-2", factors: [{ factor_type: "totp", status: "verified" }] }));
   const result = await invoke(middleware, token("aal1", "user-1"));
   assert.equal(result.next, false);
   assert.equal(result.res.statusCode, 401);
