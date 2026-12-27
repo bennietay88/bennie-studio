@@ -94,8 +94,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ]);
           if (assuranceError) throw assuranceError;
           if (factorsError) throw factorsError;
-          if (!Array.isArray(factors.totp)) throw new Error("Account security status could not be verified.");
+          if (!Array.isArray(factors.all) || !Array.isArray(factors.totp)) throw new Error("Account security status could not be verified.");
+          const verifiedFactors = factors.all.filter((factor) => factor.status === "verified");
           const verifiedTotp = factors.totp.find((factor) => factor.status === "verified");
+          if (verifiedFactors.length > 0 && !verifiedTotp) throw new Error("This account has a verified MFA method that is not supported by this sign-in screen. Contact Bennie Studio support.");
           if (verifiedTotp && assurance.currentLevel !== "aal2") {
             setMfaFactorId(verifiedTotp.id);
             setMfaRequired(true);
