@@ -103,3 +103,30 @@ test('launcher, worker and API wiring support one-click recovery and orderly han
  assert.match(start,/child\.once\("exit"/);assert.match(launcher,/start-local-outreach/);assert.match(server,/listener\.close\(\)/);
  const {localWorkspaceApiAllowed}=await import('../server/localWorkspaceBoundary.ts');assert.equal(localWorkspaceApiAllowed('GET','/api/local-workspace/instance'),true);assert.equal(localWorkspaceApiAllowed('POST','/api/local-workspace/instance'),false);assert.equal(localWorkspaceApiAllowed('GET','/api/local-workspace/instance/extra'),false);
 });
+
+
+test('macOS login startup consolidates old and new LaunchAgent identifiers',()=>{
+ const source=readFileSync('scripts/macos-login-startup.mjs','utf8');
+ assert.match(source,/const label="com\\.bennie\\.studio\\.localops"/);
+ assert.match(source,/const legacyLabel="com\\.benniestudio\\.localoutreach"/);
+ assert.match(source,/removeAgent\\(legacyLabel\\)/);
+ assert.ok(source.indexOf('if(action==="remove")')<source.indexOf('process.versions.node'));
+ assert.match(source,/removeAgent\\(legacyLabel\\);\\s*removeAgent\\(label\\);\\s*writeFileSync\\(plist/);
+});
+test('legacy login commands delegate to the canonical installer',()=>{
+ const adapter=readFileSync('scripts/local-outreach-login.mjs','utf8');
+ assert.match(adapter,/action==="enable"\?"install":action==="disable"\?"remove"/);
+ assert.match(adapter,/macos-login-startup\\.mjs/);
+ for(const path of ['Enable Bennie Outreach Login.command','Remove Bennie Outreach Login.command']){
+  const command=readFileSync(path,'utf8');
+  assert.match(command,/scripts\\/macos-login-startup\\.mjs/);
+  assert.doesNotMatch(command,/scripts\\/local-outreach-login\\.mjs/);
+ }
+});
+test('primary login startup removal does not force a Node 26 installation',()=>{
+ const command=readFileSync('Configure Login Startup.command','utf8');
+ assert.match(command,/scripts\\/select-local-node\\.sh/);
+ const removeBranch=command.slice(command.indexOf('REMOVE)'));
+ assert.doesNotMatch(removeBranch,/select_local_node/);
+ assert.match(removeBranch,/command -v node/);
+});
