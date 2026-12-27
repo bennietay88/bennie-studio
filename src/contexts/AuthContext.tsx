@@ -300,7 +300,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (challengeError) throw challengeError;
     const { error: verifyError } = await supabase.auth.mfa.verify({ factorId: mfaFactorId, challengeId: challenge.id, code });
     if (verifyError) throw verifyError;
-    await supabase.auth.refreshSession();
     const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (assuranceError) throw assuranceError;
     if (assurance.currentLevel !== "aal2") throw new Error("Authenticator verification did not elevate this session.");
