@@ -1,4 +1,5 @@
 import {isProductionConfigProfile} from "./appConfigProfile.js";
+import {hasAal2Session} from "./authMfa.js";
 import { createCipheriv,createDecipheriv,randomBytes,scrypt } from "node:crypto";
 import type { Application } from "express";
 import { z } from "zod";
@@ -50,9 +51,7 @@ export async function openConfig(envelope:unknown,passphrase:string){
     return validateBackupEntries(payloadSchema.parse(JSON.parse(plaintext.toString("utf8"))).entries);
   }finally{key.fill(0);plaintext?.fill(0);}
 }
-function hasMfa(req:any){
-  try{const token=String(req.headers.authorization).split(" ")[1];const c=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));return c.aal==="aal2"&&c.sub===req.user.id;}catch{return false;}
-}
+
 async function existingKeys(db:Store){
   const results=await Promise.all([db.from("app_ai_secret_registry").select("key"),db.from("app_integration_secret_registry").select("key"),db.from("app_runtime_config").select("key").eq("application","bennie-studio").eq("environment","production")]);
   if(results.some(r=>r.error))throw Error("Inventory unavailable");
@@ -99,7 +98,7 @@ export function deploymentAdoptionPlan(env:NodeJS.ProcessEnv,existing:ReadonlySe
 export function registerPortableConfigRoutes(app:Application,{authenticate,superAdminOnly,supabaseAdmin,rateLimit}:{authenticate:any;superAdminOnly:any;supabaseAdmin:Store;rateLimit:(o:{windowMs:number;max:number;keyPrefix:string})=>any}){
   const prefix="/api/admin/environment-manager/portable";
   const limit=rateLimit({windowMs:60000,max:4,keyPrefix:"portable-config-transfer"});
-  function guard(req:any,res:any,next:any){res.set("Cache-Control","private, no-store");if(!isProductionConfigProfile()||!hasMfa(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});next();}
+  function guard(req:any,res:any,next:any){res.set("Cache-Control","private, no-store");if(!isProductionConfigProfile()||!hasAal2Session(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});next();}
   app.post(prefix+"/adopt-deployment",authenticate,superAdminOnly,limit,guard,async(req:any,res:any)=>{
     const body=z.object({mode:z.enum(["preview","stage"]),confirm:z.string().max(64).optional()}).strict().safeParse(req.body);
     if(!body.success||(body.data.mode==="stage"&&body.data.confirm!=="ADOPT DEPLOYMENT CONFIG"))return res.status(400).json({error:"Choose preview or explicitly confirm adoption."});
