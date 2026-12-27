@@ -392,7 +392,7 @@ BEGIN
   RETURN jsonb_build_object('status',200,'body',jsonb_build_object('ok',true,'id',v_id));
  ELSIF a='record_competitor_observation' THEN
   IF length(btrim(coalesce(p_action->>'summary','')))=0 OR length(coalesce(p_action->>'summary',''))>3000
-    OR coalesce(p_action->>'sourceUrl','') !~* '^https?://[^/@[:space:]]+([/:?#].*)?$' THEN
+    OR coalesce(p_action->>'sourceUrl','') !~* '^https://[^/@[:space:]]+([/:?#].*)?$' THEN
    RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','A source-linked observation is required.'));
   END IF;
   INSERT INTO businessos.competitor_observations(watchlist_id,observation_type,summary,source_url,confidence,recommended_opportunity)
@@ -1010,7 +1010,7 @@ GRANT EXECUTE ON FUNCTION public.studio_businessos_record_competitor_scan(uuid,t
   RETURN jsonb_build_object('status',200,'body',jsonb_build_object('ok',true,'id',v_id));
  ELSIF a='record_competitor_observation' THEN
   IF length(btrim(coalesce(p_action->>'summary','')))=0 OR length(coalesce(p_action->>'summary',''))>3000
-    OR coalesce(p_action->>'sourceUrl','') !~* '^https?://[^/@[:space:]]+([/:?#].*)?$' THEN
+    OR coalesce(p_action->>'sourceUrl','') !~* '^https://[^/@[:space:]]+([/:?#].*)?$' THEN
    RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','A source-linked observation is required.'));
   END IF;
   INSERT INTO businessos.competitor_observations(watchlist_id,observation_type,summary,source_url,confidence,recommended_opportunity)
