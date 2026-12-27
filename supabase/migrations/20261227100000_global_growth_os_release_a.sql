@@ -956,36 +956,9 @@ END $$;
 REVOKE ALL ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) TO service_role;
- OR length(p_action->>'websiteUrl')>1000 THEN
-   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Enter a valid public HTTP(S) website URL.'));
-  END IF;
-  INSERT INTO businessos.competitor_watchlists(business_id,competitor_name,website_url,market_code)
-  VALUES(bid,left(btrim(p_action->>'name'),200),p_action->>'websiteUrl',p_action->>'marketCode')
-  ON CONFLICT (business_id,market_code,website_url) DO UPDATE SET competitor_name=excluded.competitor_name,status='active',updated_at=now()
-  RETURNING id INTO v_id;
-  RETURN jsonb_build_object('status',200,'body',jsonb_build_object('ok',true,'id',v_id));
- ELSIF a='record_competitor_observation' THEN
-  IF length(btrim(coalesce(p_action->>'summary','')))=0 OR length(coalesce(p_action->>'summary',''))>3000
-    OR coalesce(p_action->>'sourceUrl','') !~* '^https://[^/@[:space:]]+([/:?#].*)?$' THEN
-   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','A source-linked observation is required.'));
-  END IF;
-  INSERT INTO businessos.competitor_observations(watchlist_id,observation_type,summary,source_url,confidence,recommended_opportunity)
-  SELECT w.id,coalesce(nullif(p_action->>'observationType',''),'other'),p_action->>'summary',p_action->>'sourceUrl',
-    coalesce(nullif(p_action->>'confidence',''),'medium'),nullif(p_action->>'recommendedOpportunity','')
-  FROM businessos.competitor_watchlists w WHERE w.id=(p_action->>'watchlistId')::uuid AND w.business_id=bid;
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  RETURN jsonb_build_object('status',CASE WHEN v_count=0 THEN 404 ELSE 200 END,'body',jsonb_build_object('ok',v_count=1));
- ELSE
-  RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Unsupported action.'));
- END IF;
-END $$;
-
-REVOKE ALL ON FUNCTION public.studio_businessos_intelligence_action(uuid,jsonb) FROM PUBLIC,anon,authenticated;
-
-GRANT EXECUTE ON FUNCTION public.studio_businessos_intelligence_action(uuid,jsonb) TO service_role;
 
 -- Durable domain-event queue. Triggers capture business changes; the worker
--- converts matching enabled rules into idempotent proposed runs.
+-- converts matching enabled rules into idempotent proposed runs.led rules into idempotent proposed runs.
 CREATE TABLE IF NOT EXISTS businessos.domain_events (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  business_id uuid NOT NULL REFERENCES businessos.businesses(id) ON DELETE CASCADE,
