@@ -17,6 +17,7 @@ export function AccountSecurity() {
   const [factors, setFactors] = useState<TotpFactor[]>([]);
   const [aal, setAal] = useState<string>("aal1");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [working, setWorking] = useState(false);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [code, setCode] = useState("");
@@ -26,6 +27,7 @@ export function AccountSecurity() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const [{ data: factorData, error: factorError }, { data: levelData, error: levelError }] = await Promise.all([
         supabase.auth.mfa.listFactors(),
@@ -37,6 +39,9 @@ export function AccountSecurity() {
       setFactors(factorData.totp as TotpFactor[]);
       setAal(levelData.currentLevel || "aal1");
     } catch (error: any) {
+      setFactors([]);
+      setAal("unknown");
+      setLoadError(error?.message || "Unable to load account security settings.");
       toast.error(error?.message || "Unable to load account security settings.");
     } finally {
       setLoading(false);
@@ -126,7 +131,7 @@ export function AccountSecurity() {
           <CardDescription>Signed in as {user?.email || "your account"}. Current session assurance: {aal.toUpperCase()}.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {loading ? <div className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />Loading security settings…</div> : (
+          {loading ? <div className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />Loading security settings…</div> : loadError ? <div role="alert" className="space-y-3 text-sm"><p>{loadError} Your authenticator settings are locked until this can be verified.</p><Button variant="outline" onClick={() => void refresh()}>Retry</Button></div> : (
             <>
               {verifiedFactors.length > 0 ? verifiedFactors.map((factor) => (
                 <div key={factor.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
