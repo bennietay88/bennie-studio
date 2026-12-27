@@ -192,6 +192,13 @@ BEGIN
     RAISE EXCEPTION 'Inbound WhatsApp must open a service window but must not imply marketing opt-in';
   END IF;
 
+  -- now() is transaction-stable; set a shorter expiry to prove a duplicate does not extend it.
+  UPDATE businessos.messaging_conversations
+  SET service_window_expires_at=now()+interval '23 hours'
+  WHERE id=v_conversation;
+  SELECT service_window_expires_at INTO v_expiry
+  FROM businessos.messaging_conversations WHERE id=v_conversation;
+
   v_result := public.studio_businessos_ingest_whatsapp('wa-fixture-phone',v_payload);
   SELECT service_window_expires_at INTO v_after_expiry
   FROM businessos.messaging_conversations WHERE id=v_conversation;

@@ -120,6 +120,7 @@ test("Global Growth migration is a single clean SQL section with safe webhook an
  assert.equal(occurrences("CREATE OR REPLACE FUNCTION public.studio_businessos_ingest_whatsapp"),1);
  assert.equal(occurrences("CREATE OR REPLACE FUNCTION public.studio_businessos_messaging_action"),1);
  assert.ok(sql.includes("!~* '^https://[^/@[:space:]]+([/:?#].*)?$' OR length(coalesce(p_action->>'websiteUrl',''))>1000 THEN"));
+ assert.ok(sql.includes("Enter a valid public HTTPS website URL."));
  assert.ok(sql.includes("service_window_expires_at=now()+interval '24 hours'"));
  assert.ok(sql.includes("SELECT w.business_id INTO v_business"));
  assert.ok(sql.includes("v_payload->>'watchlist_id'"));
