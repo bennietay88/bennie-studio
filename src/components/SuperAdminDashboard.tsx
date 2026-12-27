@@ -990,7 +990,11 @@ export default function SuperAdminDashboard() {
         const partnersRes = readSettled<any>(9, "affiliate partners", { data: [] });
         const projectsRes = readSettled<any>(10, "projects", { data: [] });
         const planTableRes = readSettled<any>(11, "plan table", { data: [] });
-        const internalNotesRes = readSettled<any>(12, "internal business notes", { notesByBusinessId: {} });
+        const internalNotesResult = settled[12];
+        if (internalNotesResult.status === "rejected") {
+          throw new Error("Internal business notes could not be loaded. Business editing is disabled until secure notes access is available.");
+        }
+        const internalNotesRes = internalNotesResult.value as any;
         const notesByBusinessId = internalNotesRes.notesByBusinessId || {};
 
         if (bizRes.data) setBusinesses(bizRes.data.map((business: any) => ({
