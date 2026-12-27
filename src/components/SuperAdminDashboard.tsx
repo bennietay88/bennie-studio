@@ -967,6 +967,7 @@ export default function SuperAdminDashboard() {
             .select("*")
             .eq("is_active", true)
             .order("sort_order", { ascending: true }),
+          adminUserRequest("/api/admin/businesses/internal-notes", { method: "GET" }),
         ]);
 
         if (!active) return;
@@ -989,8 +990,13 @@ export default function SuperAdminDashboard() {
         const partnersRes = readSettled<any>(9, "affiliate partners", { data: [] });
         const projectsRes = readSettled<any>(10, "projects", { data: [] });
         const planTableRes = readSettled<any>(11, "plan table", { data: [] });
+        const internalNotesRes = readSettled<any>(12, "internal business notes", { notesByBusinessId: {} });
+        const notesByBusinessId = internalNotesRes.notesByBusinessId || {};
 
-        if (bizRes.data) setBusinesses(bizRes.data);
+        if (bizRes.data) setBusinesses(bizRes.data.map((business: any) => ({
+          ...business,
+          admin_notes: notesByBusinessId[business.id] || "",
+        })));
         if (userRes.data) setUsers(userRes.data);
         if (projectsRes.data) setProjects(projectsRes.data);
         if (apptRes.data) setAppointments(apptRes.data);
@@ -1317,15 +1323,11 @@ export default function SuperAdminDashboard() {
         );
       }
 
-      // 3. Save internal notes independently. Historical AI-credit data is left untouched.
-      const adminResult = await updateBusinessStep("Admin fields", {
-        admin_notes: editingBusiness.admin_notes,
+      // 3. Internal notes are written through the Super Admin-only server boundary.
+      await adminUserRequest(`/api/admin/businesses/${encodeURIComponent(editingBusiness.id)}/internal-notes`, {
+        method: "PUT",
+        body: JSON.stringify({ note: editingBusiness.admin_notes || "" }),
       });
-      if (adminResult.removedColumns.length > 0) {
-        updateWarnings.push(
-          `Skipped missing admin fields: ${adminResult.removedColumns.join(", ")}.`,
-        );
-      }
 
       // 4. Save dashboard visibility independently.
       const visibilityResult = await updateBusinessStep("Dashboard visibility", {
@@ -1367,8 +1369,9 @@ export default function SuperAdminDashboard() {
         .single();
 
       if (freshBiz) {
+        const freshBusinessWithNotes = { ...freshBiz, admin_notes: editingBusiness.admin_notes || "" };
         setBusinesses((prev) =>
-          prev.map((b) => (b.id === editingBusiness.id ? freshBiz : b)),
+          prev.map((b) => (b.id === editingBusiness.id ? freshBusinessWithNotes : b)),
         );
       }
 
