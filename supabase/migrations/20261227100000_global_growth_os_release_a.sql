@@ -329,7 +329,7 @@ REVOKE ALL ON FUNCTION public.studio_businessos_intelligence(uuid) FROM PUBLIC,a
 GRANT EXECUTE ON FUNCTION public.studio_businessos_intelligence(uuid) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.studio_businessos_intelligence_action(p_owner uuid,p_action jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE a text:=p_action->>'action'; bid uuid; v_id uuid; v_count integer:=0; v_market text; v_currency text; v_tz text; v_locale text; v_lang text;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=p_owner AND role='super_admin' AND lower(status::text)='active') THEN
