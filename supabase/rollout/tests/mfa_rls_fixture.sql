@@ -1,9 +1,25 @@
 create schema auth;
 create schema storage;
 
-create role authenticated nologin;
-create role anon nologin;
-create role service_role nologin bypassrls;
+do $
+begin
+  create role authenticated nologin;
+exception when duplicate_object then null;
+end
+$;
+do $
+begin
+  create role anon nologin;
+exception when duplicate_object then null;
+end
+$;
+do $
+begin
+  create role service_role nologin bypassrls;
+exception when duplicate_object then null;
+end
+$;
+alter role service_role bypassrls;
 
 create function auth.jwt()
 returns jsonb
