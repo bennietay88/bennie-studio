@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import {customerLifecycle} from "./customerLifecycle.js";
 type Dependencies = {
   app: any;
