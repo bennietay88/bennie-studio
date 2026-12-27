@@ -398,3 +398,109 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.studio_businessos_intelligence_action(uuid,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.studio_businessos_intelligence_action(uuid,jsonb) TO service_role;
+
+
+-- Durable domain-event queue. Triggers capture business changes; the worker
+-- converts matching enabled rules into idempotent proposed runs.
+CREATE TABLE IF NOT EXISTS businessos.domain_events (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ business_id uuid NOT NULL REFERENCES businessos.businesses(id) ON DELETE CASCADE,
+ event_type text NOT NULL,
+ entity_type text NOT NULL,
+ entity_id uuid NOT NULL,
+ idempotency_key text NOT NULL UNIQUE,
+ payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+ status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','processed','failed')),
+ processed_at timestamptz,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bos_domain_events_queue_idx
+ ON businessos.domain_events(status,created_at) WHERE status='queued';
+REVOKE ALL ON TABLE businessos.domain_events FROM PUBLIC,anon,authenticated;
+GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE businessos.domain_events TO service_role;
+
+CREATE OR REPLACE FUNCTION businessos.capture_growth_event()
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE v_event text; v_business uuid; v_entity uuid; v_payload jsonb; v_stamp text;
+BEGIN
+ v_business:=NEW.business_id;
+ v_entity:=NEW.id;
+ v_payload:=to_jsonb(NEW);
+ v_stamp:=coalesce(v_payload->>'updated_at',v_payload->>'created_at',clock_timestamp()::text);
+ IF TG_TABLE_NAME='conversion_events' THEN
+  v_event:=CASE NEW.event_type WHEN 'lead' THEN 'lead_created' WHEN 'proposal' THEN 'proposal_stale' ELSE 'customer_inactive' END;
+ ELSIF TG_TABLE_NAME='execution_items' THEN
+  IF NEW.due_on IS NULL OR NEW.due_on >= (now() at time zone 'UTC')::date OR NEW.stage IN ('done','archived') THEN RETURN NEW; END IF;
+  v_event:='task_overdue';
+ ELSIF TG_TABLE_NAME='performance_observations' THEN
+  IF NEW.metric NOT IN ('visits','leads','orders','spend') THEN RETURN NEW; END IF;
+  v_event:=CASE WHEN NEW.metric='spend' THEN 'spend_without_conversion' ELSE 'traffic_without_leads' END;
+ ELSIF TG_TABLE_NAME='competitor_observations' THEN
+  v_event:='competitor_change';
+ ELSE
+  RETURN NEW;
+ END IF;
+ INSERT INTO businessos.domain_events(business_id,event_type,entity_type,entity_id,idempotency_key,payload)
+ VALUES(v_business,v_event,TG_TABLE_NAME,v_entity,TG_TABLE_NAME||':'||v_entity::text||':'||TG_OP||':'||v_stamp,
+        jsonb_strip_nulls(v_payload-'created_by'))
+ ON CONFLICT(idempotency_key) DO NOTHING;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION businessos.capture_growth_event() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS bos_growth_conversion_event ON businessos.conversion_events;
+CREATE TRIGGER bos_growth_conversion_event AFTER INSERT ON businessos.conversion_events FOR EACH ROW EXECUTE FUNCTION businessos.capture_growth_event();
+DROP TRIGGER IF EXISTS bos_growth_execution_event ON businessos.execution_items;
+CREATE TRIGGER bos_growth_execution_event AFTER INSERT OR UPDATE ON businessos.execution_items FOR EACH ROW EXECUTE FUNCTION businessos.capture_growth_event();
+DROP TRIGGER IF EXISTS bos_growth_metric_event ON businessos.performance_observations;
+CREATE TRIGGER bos_growth_metric_event AFTER INSERT ON businessos.performance_observations FOR EACH ROW EXECUTE FUNCTION businessos.capture_growth_event();
+DROP TRIGGER IF EXISTS bos_growth_competitor_event ON businessos.competitor_observations;
+CREATE TRIGGER bos_growth_competitor_event AFTER INSERT ON businessos.competitor_observations FOR EACH ROW EXECUTE FUNCTION businessos.capture_growth_event();
+
+CREATE OR REPLACE FUNCTION public.studio_businessos_process_events(p_owner uuid,p_limit integer DEFAULT 50)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE ev record; rule record; v_processed integer:=0; v_proposed integer:=0; v_run uuid; v_valid boolean;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=p_owner AND role='super_admin' AND lower(status::text)='active') THEN
+  RETURN jsonb_build_object('error','Owner access required.');
+ END IF;
+ FOR ev IN SELECT * FROM businessos.domain_events WHERE status='queued'
+  ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT least(greatest(coalesce(p_limit,50),1),100)
+ LOOP
+  FOR rule IN SELECT * FROM businessos.automation_rules
+    WHERE business_id=ev.business_id AND enabled AND trigger_type=ev.event_type
+  LOOP
+   v_valid:=true;
+   IF ev.event_type='traffic_without_leads' THEN
+    v_valid:=EXISTS(SELECT 1 FROM businessos.performance_observations
+      WHERE business_id=ev.business_id AND metric='visits' AND report_on >= (now() at time zone 'UTC')::date-30)
+      AND NOT EXISTS(SELECT 1 FROM businessos.performance_observations
+      WHERE business_id=ev.business_id AND metric='leads' AND report_on >= (now() at time zone 'UTC')::date-30 AND value>0);
+   ELSIF ev.event_type='spend_without_conversion' THEN
+    v_valid:=EXISTS(SELECT 1 FROM businessos.performance_observations
+      WHERE business_id=ev.business_id AND metric='spend' AND report_on >= (now() at time zone 'UTC')::date-30 AND value>0)
+      AND NOT EXISTS(SELECT 1 FROM businessos.performance_observations
+      WHERE business_id=ev.business_id AND metric='orders' AND report_on >= (now() at time zone 'UTC')::date-30 AND value>0);
+   ELSIF ev.event_type='task_overdue' THEN
+    v_valid:=EXISTS(SELECT 1 FROM businessos.execution_items WHERE id=ev.entity_id AND stage NOT IN ('done','archived') AND due_on < (now() at time zone 'UTC')::date);
+   END IF;
+   IF v_valid THEN
+    INSERT INTO businessos.automation_runs(business_id,rule_id,idempotency_key,trigger_type,status,proposed_action)
+    VALUES(ev.business_id,rule.id,'event:'||ev.id::text||':rule:'||rule.id::text,ev.event_type,
+      CASE WHEN rule.approval_mode='owner_approval' THEN 'awaiting_approval' ELSE 'proposed' END,
+      jsonb_build_object('actionType',rule.action_type,'ruleName',rule.name,'eventId',ev.id,'entityType',ev.entity_type,'entityId',ev.entity_id,'evidence',ev.payload,'settings',rule.settings))
+    ON CONFLICT(business_id,idempotency_key) DO NOTHING RETURNING id INTO v_run;
+    IF v_run IS NOT NULL THEN
+     INSERT INTO businessos.automation_events(run_id,event_type,status,message,metadata)
+     VALUES(v_run,'rule_matched','proposed','A matching rule created a reviewable proposal.',jsonb_build_object('ruleKey',rule.rule_key,'eventId',ev.id));
+     v_proposed:=v_proposed+1;
+    END IF;
+    v_run:=NULL;
+   END IF;
+  END LOOP;
+  UPDATE businessos.domain_events SET status='processed',processed_at=now() WHERE id=ev.id;
+  v_processed:=v_processed+1;
+ END LOOP;
+ RETURN jsonb_build_object('processedEvents',v_processed,'proposedRuns',v_proposed,'externalActionsExecuted',0);
+END $$;
+REVOKE ALL ON FUNCTION public.studio_businessos_process_events(uuid,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.studio_businessos_process_events(uuid,integer) TO service_role;
