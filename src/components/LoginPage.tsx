@@ -32,8 +32,6 @@ export default function LoginPage({
   const [password, setPassword] = React.useState("");
   const [agreedToTerms, setAgreedToTerms] = React.useState(false);
 
-  if (user && (mfaRequired || mfaError)) return <MfaChallenge />;
-
   React.useEffect(() => {
     if (user && profile) {
       const params = new URLSearchParams(location.search);
@@ -53,6 +51,8 @@ export default function LoginPage({
       navigate(target, { replace: true });
     }
   }, [user, profile?.role, navigate, location.search, location.state]);
+
+  if (user && (mfaRequired || mfaError)) return <MfaChallenge />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
