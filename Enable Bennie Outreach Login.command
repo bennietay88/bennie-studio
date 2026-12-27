@@ -1,8 +1,13 @@
 #!/bin/bash
-cd "$(dirname "$0")" || exit 1
-export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
-echo "Configure Bennie Outreach to start when you next sign in to this Mac. If automation is already active, eligible follow-ups may run. This does not enable a campaign."
+set -eu
+cd "$(dirname "$0")"
+. scripts/select-local-node.sh
+if ! select_local_node; then
+  read -r -p "Press Return to close. " _
+  exit 1
+fi
+echo "Compatibility shortcut: configure the single Bennie Business OS login startup item."
 read -r -p "Type ENABLE LOGIN STARTUP to confirm: " answer
 [ "$answer" = "ENABLE LOGIN STARTUP" ] || exit 1
-node scripts/local-outreach-login.mjs enable --confirm
+"$NODE" scripts/macos-login-startup.mjs install
 read -r -p "Press Return to close. " _

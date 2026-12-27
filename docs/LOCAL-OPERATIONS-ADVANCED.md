@@ -4,7 +4,7 @@
 - macOS or another supported Node 26 desktop. Existing private worker.env is reused; keys are never included in the release archive.
 - Open Start Bennie Outreach.command. First start installs locked npm dependencies. Choose the Operations Center to inspect and enable internal routing. Existing enabled/paused preference persists.
 - Optional: Install Local Browser.command installs Chromium for PNG captures and local PDF documents. Captures are static, scripts disabled and same-origin assets only; results can differ from live dynamic pages.
-- Optional: Configure Login Startup.command installs/removes a user-owned macOS LaunchAgent. Close the existing running workspace before installing and retain the app folder. The login worker respects existing settings and campaign policy.
+- Optional: Configure Login Startup.command installs/removes the single user-owned macOS LaunchAgent. Close the existing running workspace before installing and retain the app folder. The installer also removes the older Bennie Outreach LaunchAgent identifier to prevent duplicate login starts. The login worker respects existing settings and campaign policy.
 - Optional: install Ollama and a genuinely local model, then use Detect installed models in Research, documents & finance. Cloud-tagged/remote model entries are excluded. Drafts are editable and never auto-published.
 - Optional: Backup Database.command uses a compatible pg_dump/pg_restore client with a password prompt; verified private public-schema archive, not a complete disaster-recovery backup. Auth, Vault, storage objects, roles and external provider data are excluded. Use encrypted disk storage.
 
