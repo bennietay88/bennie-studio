@@ -831,9 +831,6 @@ REVOKE ALL ON FUNCTION public.studio_businessos_ingest_whatsapp(text,jsonb) FROM
 
 GRANT EXECUTE ON FUNCTION public.studio_businessos_ingest_whatsapp(text,jsonb) TO service_role;
 
-)
-);
-
 ALTER TABLE businessos.competitor_watchlists
  ADD COLUMN IF NOT EXISTS last_content_hash text,
  ADD COLUMN IF NOT EXISTS last_checked_at timestamptz,
