@@ -1,3 +1,4 @@
+import { isBusinessReadyForPaidPreviewCheckoutClaim } from "../src/lib/previewCheckoutActivation.js";
 import type { Express, RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { collectedCheckout } from "./commercialProposal.js";
@@ -584,6 +585,26 @@ export function registerPublicCheckoutRoutes({app,supabaseAdmin,authenticate,UUI
         if (!EMAIL_SCHEMA.safeParse(email).success || !UUID_SCHEMA.safeParse(businessId).success) {
           return res.status(409).json({ error: "Checkout completed but account activation details are incomplete." });
         }
+
+        // Stripe can redirect the customer before checkout.session.completed has
+        // finished activating the business. Do not issue a claim token until the
+        // webhook has persisted the matching customer/subscription references.
+        const { data: business, error: businessError } = await supabaseAdmin
+          .from("businesses")
+          .select("status,subscription_status,stripe_customer_id,stripe_subscription_id")
+          .eq("id", businessId)
+          .maybeSingle();
+        if (businessError) throw businessError;
+        if (!isBusinessReadyForPaidPreviewCheckoutClaim(business, session)) {
+          return res.json({
+            status: "processing",
+            paymentStatus: session.payment_status,
+            complete: false,
+            activationPending: true,
+            message: "Payment received. Your account activation is still processing.",
+          });
+        }
+
         const claimToken = createPreviewClaimToken({
           businessId,
           email,
@@ -640,10 +661,16 @@ export function registerPublicCheckoutRoutes({app,supabaseAdmin,authenticate,UUI
 
         const { data: business, error: businessError } = await supabaseAdmin
           .from("businesses")
-          .select("id,owner_id,plan,commercial_product_slug,commercial_market,commercial_term_months,stripe_customer_id,stripe_subscription_id,status")
+          .select("id,owner_id,plan,commercial_product_slug,commercial_market,commercial_term_months,stripe_customer_id,stripe_subscription_id,status,subscription_status")
           .eq("id", claim.businessId)
           .maybeSingle();
         if (businessError || !business) return res.status(404).json({ error: "Paid website order not found." });
+        if (!isBusinessReadyForPaidPreviewCheckoutClaim(business, session)) {
+          return res.status(409).json({
+            code: "CHECKOUT_ACTIVATION_PENDING",
+            error: "Payment is confirmed. Account activation is still processing; refresh this page shortly. Do not pay again.",
+          });
+        }
         if (business.owner_id && business.owner_id !== req.user.id) {
           return res.status(409).json({ error: "This paid website has already been activated by another account." });
         }
