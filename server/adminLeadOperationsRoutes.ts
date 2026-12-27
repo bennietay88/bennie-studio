@@ -150,8 +150,7 @@ export function registerAdminLeadMutationRoutes({
         }
 
         const { data: existingLead, error: existingLeadError } = body.channel || body.lossReason
-          ? await supabaseAdmin.from("leads").select("first_response_at,raw_fields").eq("id", req.params.leadId)
-              .is("business_id", null).is("raw_fields->adminArchive->>archivedAt", null).maybeSingle()
+          ? await supabaseAdmin.from("leads").select("first_response_at,raw_fields").eq("id", req.params.leadId).maybeSingle()
           : { data: null, error: null };
         if (existingLeadError) throw existingLeadError;
         const updatePayload: Record<string, any> = {};
@@ -171,8 +170,6 @@ export function registerAdminLeadMutationRoutes({
           .from("leads")
           .update(updatePayload)
           .eq("id", req.params.leadId)
-          .is("business_id", null)
-          .is("raw_fields->adminArchive->>archivedAt", null)
           .select("*")
           .maybeSingle();
 
