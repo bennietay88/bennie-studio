@@ -38,7 +38,7 @@ export function MfaChallenge() {
     <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl border bg-white p-7 shadow-sm dark:bg-slate-900">
       <div className="flex items-center gap-3"><Shield className="h-7 w-7 text-indigo-600" /><div><h1 className="text-xl font-semibold">Verify it’s you</h1><p className="text-sm text-slate-500">Your account has an authenticator enabled. Enter its current code to continue.</p></div></div>
       <label htmlFor="signin-mfa-code" className="block text-sm font-medium">Authenticator code</label>
-      <input id="signin-mfa-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*" maxLength={8} value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} className="w-full rounded-lg border bg-transparent px-3 py-3 text-center text-xl tracking-[0.35em]" placeholder="123456" required />
+      <input id="signin-mfa-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*" maxLength={8} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} className="w-full rounded-lg border bg-transparent px-3 py-3 text-center text-xl tracking-[0.35em]" placeholder="123456" required />
       {challengeError && <p role="alert" className="text-sm text-red-600">{challengeError}</p>}
       <Button type="submit" disabled={working || code.length < 6} className="w-full">{working ? "Verifying…" : "Verify and continue"}</Button>
       <p className="text-xs text-slate-500">Lost access to your authenticator? Contact Bennie Studio support for identity-verified account recovery. Do not share setup keys or verification codes.</p>
