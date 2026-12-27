@@ -132,6 +132,21 @@ test("local admin workspace can still update a tenant-owned lead status", async 
   assert.equal(db.tables.leads[0].status, "contacted");
 });
 
+test("archived platform enquiries cannot be reopened through the shared status route", async () => {
+  const leadId = "10000000-0000-4000-8000-000000000013";
+  const db = memorySupabase({
+    leads: [{ id: leadId, business_id: null, status: "closed",
+      raw_fields: { adminArchive: { archivedAt: "2026-12-27T10:00:00.000Z", archivedBy: "admin-1" } } }],
+    outreach_enrollments: [], sales_messages: [], sales_tasks: [], sales_email_provider_events: [],
+  });
+  const context = setup(true, db);
+  const result = await invoke(context.routes.get("PATCH /api/admin/leads/:leadId/status")!, {
+    user: { id: "admin-1" }, params: { leadId }, body: { status: "new" },
+  });
+  assert.equal(result.status, 404);
+  assert.equal(db.tables.leads[0].status, "closed");
+});
+
 test("platform inbox refuses to archive a tenant-owned lead", async () => {
   const leadId = "10000000-0000-4000-8000-000000000011";
   const db = memorySupabase({
