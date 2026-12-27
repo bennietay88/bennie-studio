@@ -22,8 +22,9 @@ const tabs:{id:Tab;label:string;desc:string}[]=[
 ];
 const campaignStates=["planned","active","paused","completed","archived"];
 const itemStates=["draft","review","ready","done","archived"];
-function localDate(){
- const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kuala_Lumpur",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+function localDate(currency:Business["currency"]="MYR"){
+ const timeZone=currency==="MYR"?"Asia/Kuala_Lumpur":currency==="SGD"?"Asia/Singapore":currency==="GBP"?"Europe/London":"UTC";
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
  const part=(k:string)=>parts.find(p=>p.type===k)?.value||"";
  return part("year")+"-"+part("month")+"-"+part("day");
 }
