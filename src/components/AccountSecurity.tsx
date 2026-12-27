@@ -83,7 +83,6 @@ export function AccountSecurity() {
       if (error) throw error;
       setEnrollment(null);
       setCode("");
-      await supabase.auth.refreshSession();
       await refresh();
       toast.success("Authenticator app enabled for your account.");
     } catch (error: any) {
@@ -171,7 +170,6 @@ export function AccountSecurity() {
                 try {
                   const { error } = await supabase.auth.mfa.verify({ factorId: challenge.factorId, challengeId: challenge.challengeId, code: challengeCode });
                   if (error) throw error;
-                  await supabase.auth.refreshSession();
                   setChallenge(null); setChallengeCode(""); await refresh();
                   toast.success("This session is now verified.");
                 } catch (error: any) { toast.error(error?.message || "Code verification failed."); }
