@@ -31,7 +31,8 @@ async function fetchHtml(urlValue:string){
  const pinned=await pinnedAddress(url.hostname);
  return await new Promise<string>((resolve,reject)=>{
   const req=https.request({protocol:"https:",hostname:url.hostname,port:443,path:url.pathname+url.search,method:"GET",headers:{"User-Agent":"BennieGrowthRadar/1.0 (+https://bennietay.com)","Accept":"text/html,application/xhtml+xml","Accept-Encoding":"identity"},timeout:8000,lookup:(_host,_opts,callback)=>callback(null,pinned.address,pinned.family)},res=>{
-   // Redirects are intentionally rejected so every destination is independently validated.\n   if(res.statusCode!==200){res.resume();reject(Error("COMPETITOR_HTTP_STATUS"));return;}
+   // Redirects are intentionally rejected so every destination is independently validated.
+   if(res.statusCode!==200){res.resume();reject(Error("COMPETITOR_HTTP_STATUS"));return;}
    const type=String(res.headers["content-type"]||"").toLowerCase();
    if(!type.includes("text/html")&&!type.includes("application/xhtml+xml")){res.resume();reject(Error("COMPETITOR_NOT_HTML"));return;}
    const chunks:Buffer[]=[];let size=0;
