@@ -22,16 +22,16 @@ The market profiles are operational configuration aids, not legal advice. Before
 
 - Adds consent-aware messaging contacts, conversations, templates and message records.
 - Adds WhatsApp Cloud API webhook verification using the raw request body and `X-Hub-Signature-256`.
-- Inbound WhatsApp messages are deduplicated and recorded with unknown consent by default. An inbound message is not automatically treated as marketing opt-in.
+- Inbound WhatsApp messages are deduplicated and shown in a Business OS inbox with unknown consent by default. An inbound message is not automatically treated as marketing opt-in. The inbox supports evidence-backed opt-in records, opt-out and reply drafts.
 - Outbound messages are blocked by the database guard unless recipient consent is recorded and the exact message has approval.
-- Adds local-search profile and review data structures for Google Business Profile.
+- Adds local-search profile and review data structures for Google Business Profile. Business OS also provides a live, online-only read-only Google Profile reader using the existing browser OAuth flow; tokens stay in browser memory.
 - Adds integration status records without placing provider secrets in ordinary Business OS tables.
 
 ### External setup still required before live channel operation
 
 - Configure `META_APP_SECRET` and `WHATSAPP_META_VERIFY_TOKEN` as server-side secrets; configure the Meta App webhook callback at `/api/businessos/webhooks/whatsapp`.
 - Complete Meta Business verification/app review and connect each WhatsApp Business phone-number ID to its business integration. This release handles signed inbound webhook ingestion; outbound Cloud API delivery and per-business token-vault/OAuth setup remain gated.
-- Complete Google OAuth client configuration, Business Profile API access/approval, account/location selection and live sync/reply verification. The current release adds the local data model and setup state, not a verified live GBP sync.
+- Complete Google OAuth client configuration, Business Profile API access/approval and account/location selection. The current release supports manual read-only account/location/review retrieval; background sync, persistent reporting, profile editing and review replies remain gated.
 
 ## Release C — P2 market and competitor intelligence
 
