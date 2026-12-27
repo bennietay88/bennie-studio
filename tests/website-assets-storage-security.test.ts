@@ -25,7 +25,7 @@ test("browser website-assets uploads use signed upload tokens instead of direct 
   const signedBranch = uploader.split('if (bucket === "website-assets") {')[1]?.split("} else {")[0] || "";
   assert.ok(signedBranch.includes("/api/admin/assets/upload"));
   assert.ok(signedBranch.includes("uploadToSignedUrl"));
-  assert.doesNotMatch(signedBranch, /\\.upload\\(/);
+  assert.equal(signedBranch.includes(".upload("), false);
 });
 
 test("internal note fetch failures fail closed rather than silently blanking notes", () => {
