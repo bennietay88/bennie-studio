@@ -27,30 +27,32 @@ export function createAuthenticateRequest(supabase: AuthClient) {
         return res.status(401).json({ error: "Unauthorized: Invalid or expired token" });
       }
 
-      const claims = (() => {
-        try {
-          const parts = token.split(".");
-          if (parts.length !== 3) return null;
-          return JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
-        } catch { return null; }
-      })();
-      if (!claims || claims.sub !== user.id) {
-        return res.status(401).json({ error: "Unauthorized: Invalid token claims" });
+      const factors = user.factors ?? [];
+      if (!Array.isArray(factors)) {
+        return res.status(503).json({ error: "Account security verification is temporarily unavailable." });
       }
+      const enrolled = factors.some((factor: any) => factor?.status === "verified");
 
-      // Supabase has verified this JWT; unknown assurance claims are never trusted.
-      const assuranceLevel = claims.aal ?? "aal1";
-      if (assuranceLevel !== "aal1" && assuranceLevel !== "aal2") {
-        return res.status(401).json({ error: "Unauthorized: Invalid assurance level" });
-      }
-      // AAL2 proves the factor challenge succeeded.
-      if (assuranceLevel !== "aal2") {
-        const factors = user.factors ?? [];
-        if (!Array.isArray(factors)) {
-          return res.status(503).json({ error: "Account security verification is temporarily unavailable." });
+      // Unenrolled accounts need no additional assurance claim inspection: Supabase
+      // has already validated their access token with getUser(token).
+      if (enrolled) {
+        const claims = (() => {
+          try {
+            const parts = token.split(".");
+            if (parts.length !== 3) return null;
+            return JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+          } catch { return null; }
+        })();
+        if (!claims || claims.sub !== user.id) {
+          return res.status(401).json({ error: "Unauthorized: Invalid token claims" });
         }
-        const enrolled = factors.some((factor: any) => factor?.status === "verified");
-        if (enrolled) {
+
+        // Supabase has verified this JWT; unknown assurance claims are never trusted.
+        const assuranceLevel = claims.aal ?? "aal1";
+        if (assuranceLevel !== "aal1" && assuranceLevel !== "aal2") {
+          return res.status(401).json({ error: "Unauthorized: Invalid assurance level" });
+        }
+        if (assuranceLevel !== "aal2") {
           return res.status(403).json({ error: "MFA_REQUIRED", code: "MFA_REQUIRED" });
         }
       }
