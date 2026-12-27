@@ -1,4 +1,5 @@
 import {isProductionConfigProfile} from "./appConfigProfile.js";
+import {hasAal2Session} from "./authMfa.js";
 import type { Application } from "express";
 
 export const integrationKeys=["STRIPE_SECRET_KEY","STRIPE_WEBHOOK_SECRET","RESEND_WEBHOOK_SECRET","HOSTINGER_MAIL_WEBHOOK_SECRET","HOSTINGER_MAIL_API_TOKEN","RESEND_RECEIVING_API_KEY"] as const;
@@ -29,9 +30,7 @@ async function stripeAccount(key:string){
   if(account.object!=="account"||typeof account.id!=="string"||!/^acct_[A-Za-z0-9]+$/.test(account.id))throw Error("Stripe account identity unavailable");
   return account.id;
 }
-function hasMfa(req:any){
-  try{const token=String(req.headers.authorization).split(" ")[1];const c=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));return c.aal==="aal2"&&c.sub===req.user.id;}catch{return false;}
-}
+
 export function registerIntegrationSecretRoutes(app:Application,{authenticate,superAdminOnly,supabaseAdmin,rateLimit}:{authenticate:any;superAdminOnly:any;supabaseAdmin:Store;rateLimit:(o:{windowMs:number;max:number;keyPrefix:string})=>any}){
   const prefix="/api/admin/environment-manager/integrations";
   app.get(prefix,authenticate,superAdminOnly,async(_req:any,res:any)=>{
@@ -45,7 +44,7 @@ export function registerIntegrationSecretRoutes(app:Application,{authenticate,su
   });
   app.put(prefix+"/:key",authenticate,superAdminOnly,rateLimit({windowMs:60000,max:6,keyPrefix:"integration-credential-write"}),async(req:any,res:any)=>{
     res.set("Cache-Control","private, no-store");
-    if(!isProductionConfigProfile()||!hasMfa(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});
+    if(!isProductionConfigProfile()||!hasAal2Session(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});
     const key=String(req.params.key) as IntegrationKey;
     if(!integrationKeys.includes(key)||req.body?.confirmKey!==key)return res.status(400).json({error:"Confirm the exact credential name."});
     const action=req.body?.action;

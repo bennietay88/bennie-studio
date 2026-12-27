@@ -44,3 +44,21 @@ test("local frontend reuses canonical editor and imports without embedding servi
  assert.match(vite,/outDir:"dist-local-outreach"/);
  assert.match(launcher,/env:browserEnv,stdio:"inherit"/);
 });
+
+
+test("local workspace lazy-loads route panels and gates private UI on MFA",()=>{
+ const ui=readFileSync("src/localOutreachMain.tsx","utf8");
+ for(const name of ["LocalCommandCenter","LocalCustomerInbox","LocalAdvancedStudio","LocalReportingTools","LocalOperationsCenter","LocalCampaignPerformancePanel","LocalCampaignAutomationPanel"]){
+  assert.ok(ui.includes('React.lazy(()=>import("./components/SuperAdmin/'+name+'")'),name+" should be route-split");
+ }
+ assert.match(ui,/auth\.user && \(auth\.mfaRequired \|\| auth\.mfaError\)/);
+ assert.match(ui,/MfaChallenge/);
+ assert.ok(ui.indexOf("auth.mfaRequired")<ui.indexOf("if(!auth.user)"));
+ assert.match(ui,/Suspense/);
+});
+test("architecture inventory starts from both hosted and local application entry points",()=>{
+ const graph=readFileSync("scripts/architecture-graph.mjs","utf8");
+ for(const entry of ["src/main.tsx","api/index.ts","middleware.ts","src/localOutreachMain.tsx","vite.local-outreach.config.ts","src/lib/managedHelmet.tsx","scripts/portable-outreach.mjs","scripts/start-local-outreach.mjs","scripts/diagnose-local-outreach.mjs","scripts/local-outreach-server.ts","scripts/local-outreach-worker.ts"]){
+  assert.ok(graph.includes(entry),entry+" must be an inventory root");
+ }
+});

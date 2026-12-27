@@ -1,4 +1,5 @@
 import type { Application } from "express";
+import {hasAal2Session} from "./authMfa.js";
 import { z } from "zod";
 import { parse } from "dotenv";
 import { structuredLog } from "./observability.js";
@@ -81,14 +82,7 @@ async function loadManifest(connection:Connection) {
   const response=await callVercel(connection,"v9","",{decrypt:"false"});
   return safeManifest(await response.json());
 }
-function hasMfa(req:any) {
-  // authenticate has already verified this exact bearer token with Supabase.
-  try {
-    const token=String(req.headers.authorization).split(" ")[1];
-    const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
-    return claims.aal==="aal2"&&claims.sub===req.user.id;
-  } catch {return false;}
-}
+
 type Dependencies={authenticate:any;superAdminOnly:any;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string})=>any};
 export function registerVercelEnvironmentRoutes(app:Application,{authenticate,superAdminOnly,rateLimit}:Dependencies) {
   const prefix="/api/admin/environment-manager/vercel";
@@ -102,7 +96,7 @@ export function registerVercelEnvironmentRoutes(app:Application,{authenticate,su
   });
   app.post(prefix+"/import",authenticate,superAdminOnly,guard,async(req:any,res:any)=>{
     res.set("Cache-Control","private, no-store");
-    if(process.env.VERCEL_ENV!=="production"||!hasMfa(req))return res.status(403).json({error:"A production super-admin session with MFA (AAL2) is required to write Vercel variables."});
+    if(process.env.VERCEL_ENV!=="production"||!hasAal2Session(req))return res.status(403).json({error:"A production super-admin session with MFA (AAL2) is required to write Vercel variables."});
     const schema=z.object({connection:connectionSchema,target:targetSchema,secretText:z.string().min(1).max(60000),protect:z.boolean(),confirmProject:identifier});
     const body=schema.safeParse(req.body);
     if(!body.success||body.data.confirmProject!==body.data.connection.projectId)return res.status(400).json({error:"Check the import and explicitly confirm the destination project ID."});
@@ -130,7 +124,7 @@ export function registerVercelEnvironmentRoutes(app:Application,{authenticate,su
   });
   app.post(prefix+"/replace",authenticate,superAdminOnly,guard,async(req:any,res:any)=>{
     res.set("Cache-Control","private, no-store");
-    if(process.env.VERCEL_ENV!=="production"||!hasMfa(req))return res.status(403).json({error:"A production super-admin session with MFA (AAL2) is required to replace Vercel variables."});
+    if(process.env.VERCEL_ENV!=="production"||!hasAal2Session(req))return res.status(403).json({error:"A production super-admin session with MFA (AAL2) is required to replace Vercel variables."});
     const schema=z.object({connection:connectionSchema,key:z.string().regex(validKey),targets:z.array(targetSchema).min(1).max(3),secretValue:z.string().min(1).max(24000),confirmProject:identifier,confirmKey:z.string().regex(validKey)});
     const body=schema.safeParse(req.body);
     if(!body.success||body.data.confirmProject!==body.data.connection.projectId||body.data.confirmKey!==body.data.key)return res.status(400).json({error:"Explicitly confirm both the project ID and variable name."});
