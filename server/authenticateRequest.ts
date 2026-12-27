@@ -39,6 +39,12 @@ export function createAuthenticateRequest(supabase: AuthClient, listFactors?: Fa
         if (!claims || claims.sub !== user.id) {
           return res.status(401).json({ error: "Unauthorized: Invalid token claims" });
         }
+        // Supabase has already verified this JWT; AAL2 proves the factor challenge
+        // succeeded, so avoid an extra Auth API factor lookup on elevated sessions.
+        if (claims.aal === "aal2") {
+          req.user = user;
+          return next();
+        }
         let factorResult: Awaited<ReturnType<FactorLookup>>;
         try { factorResult = await listFactors(token); } catch { return res.status(503).json({ error: "Account security verification is temporarily unavailable." }); }
         const { data: factors, error: factorError } = factorResult;
