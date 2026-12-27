@@ -8,9 +8,9 @@ const uploader = readFileSync(new URL("../src/components/ImageUpload.tsx", impor
 const dashboard = readFileSync(new URL("../src/components/SuperAdminDashboard.tsx", import.meta.url), "utf8");
 
 test("raw client writes to the public website-assets bucket are blocked while public reads remain unaffected", () => {
-  assert.match(migration, /AS RESTRICTIVE[\\s\\S]*FOR INSERT[\\s\\S]*bucket_id <> 'website-assets'/);
-  assert.match(migration, /FOR UPDATE[\\s\\S]*bucket_id <> 'website-assets'/);
-  assert.match(migration, /FOR DELETE[\\s\\S]*bucket_id <> 'website-assets'/);
+  assert.match(migration, /AS RESTRICTIVE[\s\S]*FOR INSERT[\s\S]*bucket_id <> 'website-assets'/);
+  assert.match(migration, /FOR UPDATE[\s\S]*bucket_id <> 'website-assets'/);
+  assert.match(migration, /FOR DELETE[\s\S]*bucket_id <> 'website-assets'/);
   assert.doesNotMatch(migration, /FOR SELECT/);
 });
 
