@@ -74,3 +74,14 @@ test("WhatsApp ingestion verifies consent state and blocks outbound sends withou
  assert.match(webhook,/META_APP_SECRET/);
  assert.doesNotMatch(webhook,/sendMessage|messages\.create/);
 });
+
+
+test("competitor radar pins DNS, restricts HTTPS, caps responses and never follows redirects",()=>{
+ const monitor=read("server/businessos/competitorMonitor.ts");
+ assert.match(monitor,/lookup\(host,\{all:true,verbatim:true\}\)/);
+ assert.match(monitor,/records\.some\(r=>!publicIp\(r\.address\)\)/);
+ assert.match(monitor,/url\.protocol!=="https:"/);
+ assert.match(monitor,/512\*1024/);
+ assert.match(monitor,/res\.statusCode!==200/);
+ assert.match(monitor,/redirect/);
+});
