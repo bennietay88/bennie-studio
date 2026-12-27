@@ -1,10 +1,18 @@
+import { createHmac } from "node:crypto";
 import { expect, Page, Route, test } from "@playwright/test";
 import { COMMERCIAL_FALLBACK_PRODUCTS, getCommercialPrice } from "../src/lib/commercialPricing";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 const businessId = "00000000-0000-4000-8000-000000000101";
 const websiteId = "00000000-0000-4000-8000-000000000201";
-const accessToken = "e2e-access-token";
+const accessToken = (() => {
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const header = encode({ alg: "HS256", typ: "JWT" });
+  const payload = encode({ sub: userId, email: "owner@example.test", role: "authenticated", aud: "authenticated", iat: now, exp: now + 3600 });
+  const signature = createHmac("sha256", "bennie-studio-local-e2e-only-signing-key-v1").update(`${header}.${payload}`).digest("base64url");
+  return `${header}.${payload}.${signature}`;
+})();
 const appOrigin = `http://127.0.0.1:${process.env.E2E_PORT || 4173}`;
 
 const corsHeaders = {
@@ -254,6 +262,14 @@ async function mockSupabaseAndStripe(page: Page) {
     }
     if (url.pathname.includes("/auth/v1/user")) {
       await json(route, { user: e2eUser });
+      return;
+    }
+    if (url.pathname.endsWith("/auth/v1/factors")) {
+      await json(route, { all: [], totp: [], phone: [] });
+      return;
+    }
+    if (url.pathname.endsWith("/auth/v1/aal")) {
+      await json(route, { currentLevel: "aal1", nextLevel: "aal1" });
       return;
     }
 
