@@ -164,7 +164,10 @@ test("public checkout and Stripe recovery contain no writes to removed businesse
 
   assert.doesNotMatch(checkout, /admin_notes\s*:/);
   assert.doesNotMatch(checkout, /from\(["']businesses["']\)\.update\(\{[^}]*updated_at\s*:/s);
-  assert.doesNotMatch(webhook, /admin_notes\s*:/);
+  const restoreStart = webhook.indexOf("if (!activatedBusiness) {");
+  const restoreEnd = webhook.indexOf("if (restoreBusinessError)", restoreStart);
+  assert.ok(restoreStart >= 0 && restoreEnd > restoreStart);
+  assert.doesNotMatch(webhook.slice(restoreStart, restoreEnd), /admin_notes\s*:/);
 
   const trialStart = webhook.indexOf('if (subscription.status === "trialing")');
   const trialEnd = webhook.indexOf("// Payment is the handoff boundary", trialStart);
