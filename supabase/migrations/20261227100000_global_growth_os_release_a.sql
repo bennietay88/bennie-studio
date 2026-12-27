@@ -709,7 +709,9 @@ BEGIN
    IF v_value->'metadata'->>'phone_number_id' IS DISTINCT FROM p_phone_number_id THEN CONTINUE; END IF;
    SELECT business_id INTO v_business FROM businessos.channel_integrations
     WHERE provider='whatsapp_business' AND external_location_id=p_phone_number_id AND status IN ('connected','pending_setup') LIMIT 1;
-   IF v_business IS NULL THEN CONTINUE; END IF;\n   UPDATE businessos.channel_integrations SET status='connected',last_synced_at=now(),last_error_code=NULL,updated_at=now() WHERE provider='whatsapp_business' AND business_id=v_business AND external_location_id=p_phone_number_id;\n   FOR msg IN SELECT value FROM jsonb_array_elements(coalesce(v_value->'messages','[]'::jsonb)) AS x(value)
+   IF v_business IS NULL THEN CONTINUE; END IF;
+   UPDATE businessos.channel_integrations SET status='connected',last_synced_at=now(),last_error_code=NULL,updated_at=now() WHERE provider='whatsapp_business' AND business_id=v_business AND external_location_id=p_phone_number_id;
+   FOR msg IN SELECT value FROM jsonb_array_elements(coalesce(v_value->'messages','[]'::jsonb)) AS x(value)
    LOOP
     v_from:=msg.value->>'from'; v_message_id:=msg.value->>'id';
     IF v_from IS NULL OR v_message_id IS NULL OR v_from !~ '^[1-9][0-9]{7,14}$' THEN CONTINUE; END IF;
