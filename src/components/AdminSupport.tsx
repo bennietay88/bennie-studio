@@ -23,7 +23,7 @@ import {
   ArrowLeft,
   MoreVertical,
   ArrowUpDown,
-  Trash2,
+  Archive,
   Flag,
 } from "lucide-react";
 import { cn } from "@/src/lib/utils";
@@ -207,29 +207,24 @@ export function AdminSupport() {
     }
   };
 
-  const deleteTicket = async () => {
+  const closeTicket = async () => {
     if (!selectedTicket) return;
-    if (
-      !window.confirm(
-        "Are you sure you want to delete this ticket? This action cannot be undone.",
-      )
-    )
-      return;
+    if (!window.confirm("Close this ticket? The conversation will be retained for audit history.")) return;
 
     try {
       const { error } = await supabase
         .from("support_tickets")
-        .delete()
+        .update({ status: "closed", updated_at: new Date().toISOString() })
         .eq("id", selectedTicket.id);
 
       if (error) throw error;
 
-      toast.success("Ticket deleted successfully");
-      setSelectedTicket(null);
+      setSelectedTicket((previous) => previous ? { ...previous, status: "closed" } : null);
+      toast.success("Ticket closed. Conversation history retained.");
       fetchTickets();
     } catch (error) {
-      console.error("Error deleting ticket:", error);
-      toast.error("Failed to delete ticket");
+      console.error("Error closing ticket:", error);
+      toast.error("Failed to close ticket");
     }
   };
 
@@ -481,11 +476,11 @@ export function AdminSupport() {
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                          onClick={deleteTicket}
+                          onClick={closeTicket}
                           className="text-red-600 focus:text-red-600 focus:bg-red-50"
                         >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          <span>Delete Ticket</span>
+                          <Archive className="mr-2 h-4 w-4" />
+                          <span>Close Ticket</span>
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
