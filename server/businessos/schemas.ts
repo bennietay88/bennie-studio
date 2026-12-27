@@ -95,3 +95,10 @@ export const intelligenceInput=z.discriminatedUnion("action",[
  z.object({action:z.literal("add_competitor"),businessId:z.string().uuid(),name:z.string().trim().min(1).max(200),websiteUrl:z.string().url().max(1000).refine(v=>v.startsWith("https://")),marketCode:z.enum(["MY","SG","GB"])}),
  z.object({action:z.literal("record_competitor_observation"),businessId:z.string().uuid(),watchlistId:z.string().uuid(),observationType:z.enum(["offer_change","service_change","content_change","pricing_change","local_visibility","review_signal","other"]),summary:z.string().trim().min(1).max(3000),sourceUrl:z.string().url().max(1000).refine(v=>/^https?:\\/\\//i.test(v)),confidence:z.enum(["low","medium","high"]),recommendedOpportunity:z.string().trim().max(1000).optional()})
 ]);
+
+
+export const messagingInput=z.discriminatedUnion("action",[
+ z.object({action:z.literal("record_consent"),businessId:z.string().uuid(),contactId:z.string().uuid(),consentSource:z.string().trim().min(8).max(500),consentAt:z.string().datetime({offset:true})}),
+ z.object({action:z.literal("opt_out"),businessId:z.string().uuid(),contactId:z.string().uuid()}),
+ z.object({action:z.literal("draft_reply"),businessId:z.string().uuid(),contactId:z.string().uuid(),conversationId:z.string().uuid(),body:z.string().trim().min(1).max(4000)})
+]);
