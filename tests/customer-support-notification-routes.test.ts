@@ -14,6 +14,7 @@ function setup(options: { ownerId?: string; message?: string | null; emailResult
       subject: "Website launch needs attention", priority: "high", created_at: "2026-12-27T10:00:00.000Z",
     },
     support_messages: options.message === null ? null : {
+      ticket_id: TICKET_ID,
       content: options.message ?? "The contact form does not submit.",
       created_at: "2026-12-27T10:01:00.000Z",
       sender_id: USER_ID,
