@@ -49,3 +49,28 @@ test("financial operations accept local market currencies without combining them
  assert.match(schemas,/currency:z\.enum\(\["MYR","SGD","GBP","USD","EUR"\]\)/);
  for(const c of ["MYR","SGD","GBP"])assert.ok(ui.includes("<option>"+c+"</option>"));
 });
+
+
+test("automation events are durable, idempotent and approval-first",()=>{
+ const sql=read("supabase/migrations/20261227100000_global_growth_os_release_a.sql");
+ assert.match(sql,/CREATE TABLE IF NOT EXISTS businessos\.domain_events/);
+ assert.match(sql,/idempotency_key text NOT NULL UNIQUE/);
+ assert.match(sql,/studio_businessos_process_events/);
+ assert.match(sql,/externalActionsExecuted',0/);
+ assert.match(sql,/approval_mode='owner_approval'/);
+ assert.match(sql,/ON CONFLICT\(business_id,idempotency_key\) DO NOTHING/);
+});
+
+test("WhatsApp ingestion verifies consent state and blocks outbound sends without approval",()=>{
+ const sql=read("supabase/migrations/20261227100000_global_growth_os_release_a.sql");
+ const webhook=read("server/businessos/whatsappWebhook.ts");
+ assert.match(sql,/consent_status text NOT NULL DEFAULT 'unknown'/);
+ assert.match(sql,/RECIPIENT_CONSENT_REQUIRED/);
+ assert.match(sql,/MESSAGE_APPROVAL_REQUIRED/);
+ assert.match(sql,/studio_businessos_ingest_whatsapp/);
+ assert.match(webhook,/x-hub-signature-256/);
+ assert.match(webhook,/createHmac\("sha256"/);
+ assert.match(webhook,/WHATSAPP_META_VERIFY_TOKEN/);
+ assert.match(webhook,/META_APP_SECRET/);
+ assert.doesNotMatch(webhook,/sendMessage|messages\.create/);
+});
