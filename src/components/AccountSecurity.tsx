@@ -9,7 +9,7 @@ import { Badge } from "./ui/badge";
 import { toast } from "sonner";
 import { Loader2, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
 
-type TotpFactor = { id: string; friendly_name?: string | null; status: "verified" | "unverified"; created_at?: string };
+type TotpFactor = { id: string; friendly_name?: string | null; factor_type?: string; status: "verified" | "unverified"; created_at?: string };
 type Enrollment = { id: string; qr_code: string; secret: string; uri: string };
 
 export function AccountSecurity() {
@@ -35,7 +35,8 @@ export function AccountSecurity() {
       ]);
       if (factorError) throw factorError;
       if (levelError) throw levelError;
-      if (!Array.isArray(factorData.totp)) throw new Error("Account security status could not be verified.");
+      if (!Array.isArray(factorData.all) || !Array.isArray(factorData.totp)) throw new Error("Account security status could not be verified.");
+      if (factorData.all.some((factor) => factor.status === "verified" && factor.factor_type !== "totp")) throw new Error("A verified MFA method other than Google Authenticator TOTP is active. Contact support to manage it safely.");
       setFactors(factorData.totp as TotpFactor[]);
       setAal(levelData.currentLevel || "aal1");
     } catch (error: any) {
