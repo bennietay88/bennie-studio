@@ -152,7 +152,7 @@ export function AccountSecurity() {
       {enrollment && <Card>
         <CardHeader><CardTitle>Connect your authenticator app</CardTitle><CardDescription>In Google Authenticator, choose Add account and scan this QR code. If scanning is unavailable, enter the setup key manually.</CardDescription></CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex justify-center rounded-lg bg-white p-4"><img className="h-52 w-52" alt="Authenticator setup QR code" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(enrollment.qr_code)}`} /></div>
+          <div className="flex justify-center rounded-lg bg-white p-4"><img className="h-52 w-52" alt="Authenticator setup QR code" src={enrollment.qr_code} /></div>
           <div className="space-y-2"><Label>Manual setup key</Label><div className="break-all rounded-md border bg-muted p-3 font-mono text-sm">{enrollment.secret}</div><p className="text-xs text-muted-foreground">Keep this key private. Anyone with it can generate codes for your account.</p></div>
           <div className="space-y-2"><Label htmlFor="mfa-code">6-digit authenticator code</Label><Input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="123456" /></div>
           <div className="flex flex-wrap gap-2"><Button onClick={() => void verifyEnrollment()} disabled={working || code.length < 6}>{working && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Verify and enable</Button><Button variant="outline" onClick={() => { setEnrollment(null); setCode(""); }}>Cancel</Button></div>
