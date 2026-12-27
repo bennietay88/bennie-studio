@@ -1,22 +1,25 @@
 import "./lib/zodRuntime";
-import {LocalCommandCenter} from "./components/SuperAdmin/LocalCommandCenter";
-import {LocalCustomerInbox} from "./components/SuperAdmin/LocalCustomerInbox";
 import {LayoutDashboard,ClipboardCheck,Inbox,Users,Mail,Search,CalendarClock,FileText,BarChart3,Monitor,Workflow,History,Settings,ExternalLink,LogOut,PanelLeftClose,PanelLeftOpen} from "lucide-react";
-import {LocalAdvancedStudio} from "./components/SuperAdmin/LocalAdvancedStudio";
-import {LocalReportingTools} from "./components/SuperAdmin/LocalReportingTools";
-import {LocalOperationsCenter} from "./components/SuperAdmin/LocalOperationsCenter";
-import {LocalCampaignPerformancePanel} from "./components/SuperAdmin/LocalCampaignPerformancePanel";
-import {LocalCampaignAutomationPanel} from "./components/SuperAdmin/LocalCampaignAutomationPanel";
 import React,{Suspense,useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {BrowserRouter,Link,Route,Routes,Navigate,useLocation} from "react-router-dom";
 import {Toaster} from "sonner";
 import {AuthProvider,useAuth} from "./contexts/AuthContext";
 import {ErrorBoundary} from "./components/ErrorBoundary";
+import {MfaChallenge} from "./components/MfaChallenge";
 import {supabase} from "./lib/supabase";
 import {Button} from "./components/ui/button";
 import "./index.css";
 import {normalizeLocalRecords,type LocalRecord,type LocalRecordKind} from "./lib/localOutreachRecords";
+
+
+const LocalCommandCenter=React.lazy(()=>import("./components/SuperAdmin/LocalCommandCenter").then(m=>({default:m.LocalCommandCenter})));
+const LocalCustomerInbox=React.lazy(()=>import("./components/SuperAdmin/LocalCustomerInbox").then(m=>({default:m.LocalCustomerInbox})));
+const LocalAdvancedStudio=React.lazy(()=>import("./components/SuperAdmin/LocalAdvancedStudio").then(m=>({default:m.LocalAdvancedStudio})));
+const LocalReportingTools=React.lazy(()=>import("./components/SuperAdmin/LocalReportingTools").then(m=>({default:m.LocalReportingTools})));
+const LocalOperationsCenter=React.lazy(()=>import("./components/SuperAdmin/LocalOperationsCenter").then(m=>({default:m.LocalOperationsCenter})));
+const LocalCampaignPerformancePanel=React.lazy(()=>import("./components/SuperAdmin/LocalCampaignPerformancePanel").then(m=>({default:m.LocalCampaignPerformancePanel})));
+const LocalCampaignAutomationPanel=React.lazy(()=>import("./components/SuperAdmin/LocalCampaignAutomationPanel").then(m=>({default:m.LocalCampaignAutomationPanel})));
 
 const Prospects=React.lazy(()=>import("./components/SuperAdmin/ProspectExplorer").then(m=>({default:m.ProspectExplorer})));
 const Templates=React.lazy(()=>import("./components/SuperAdmin/ProspectEmailTemplateEditor").then(m=>({default:m.ProspectEmailTemplateEditor})));
@@ -75,6 +78,7 @@ function RecordList({kind}:{kind:LocalRecordKind}){
 function Workspace(){
  const auth=useAuth(),location=useLocation();const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[navOpen,setNavOpen]=useState(false);
  if(auth.loading||!auth.isAuthReady)return <main className="p-8">Checking session…</main>;
+ if(auth.user && (auth.mfaRequired || auth.mfaError))return <MfaChallenge/>;
  if(!auth.user)return <main className="mx-auto max-w-md space-y-4 p-8"><h1 className="text-3xl font-bold">Bennie Outreach Workspace</h1><p className="text-sm text-muted-foreground">Sign in with your existing active owner account. No new account or database.</p><form className="space-y-3" onSubmit={e=>{e.preventDefault();void auth.signInWithEmail(email,password);setPassword("");}}><label className="block text-sm">Email<input className="mt-1 block w-full rounded-md border bg-background p-2" autoComplete="username" type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="block text-sm">Password<input className="mt-1 block w-full rounded-md border bg-background p-2" autoComplete="current-password" type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>{auth.error&&<p role="alert" className="text-sm text-red-600">{auth.error}</p>}<Button disabled={auth.isSigningIn} type="submit">Sign in</Button></form></main>;
  if(auth.profile?.role!=="super_admin"||auth.profile?.status!=="active")return <main className="p-8"><p>Active owner account required.</p><Button onClick={()=>void auth.logout()}>Sign out</Button></main>;
  const current=navGroups.flatMap(g=>g.items).find(i=>i.to===location.pathname);
