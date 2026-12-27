@@ -951,3 +951,52 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.studio_businessos_ingest_whatsapp(text,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.studio_businessos_ingest_whatsapp(text,jsonb) TO service_role;
+
+
+ALTER TABLE businessos.competitor_watchlists
+ ADD COLUMN IF NOT EXISTS last_content_hash text,
+ ADD COLUMN IF NOT EXISTS last_checked_at timestamptz,
+ ADD COLUMN IF NOT EXISTS last_scan_status text NOT NULL DEFAULT 'never'
+ CHECK (last_scan_status IN ('never','ok','changed','blocked','failed'));
+
+CREATE OR REPLACE FUNCTION public.studio_businessos_competitor_watchlists()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',w.id,'business_id',w.business_id,'competitor_name',w.competitor_name,
+   'website_url',w.website_url,'market_code',w.market_code,'last_content_hash',w.last_content_hash,
+   'last_checked_at',w.last_checked_at,'last_scan_status',w.last_scan_status)
+   ORDER BY w.last_checked_at NULLS FIRST,w.created_at),'[]'::jsonb)
+ FROM businessos.competitor_watchlists w
+ JOIN businessos.businesses b ON b.id=w.business_id
+ WHERE b.enabled AND w.status='active'
+ AND (w.last_checked_at IS NULL OR w.last_checked_at<now()-interval '20 hours')
+ LIMIT 30;
+$$;
+REVOKE ALL ON FUNCTION public.studio_businessos_competitor_watchlists() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.studio_businessos_competitor_watchlists() TO service_role;
+
+CREATE OR REPLACE FUNCTION public.studio_businessos_record_competitor_scan(p_watchlist_id uuid,p_hash text,p_summary text,p_source_url text,p_status text DEFAULT 'ok')
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE w businessos.competitor_watchlists%ROWTYPE; v_changed boolean:=false; v_id uuid;
+BEGIN
+ IF p_hash !~ '^[a-f0-9]{64}$' OR p_status NOT IN ('ok','blocked','failed') THEN
+  RETURN jsonb_build_object('error','Invalid scan result.');
+ END IF;
+ SELECT * INTO w FROM businessos.competitor_watchlists WHERE id=p_watchlist_id AND status='active' FOR UPDATE;
+ IF w.id IS NULL THEN RETURN jsonb_build_object('error','Watchlist unavailable.'); END IF;
+ IF p_status='ok' AND w.last_content_hash IS NOT NULL AND w.last_content_hash<>p_hash THEN
+  IF length(btrim(coalesce(p_summary,'')))=0 OR p_source_url !~* '^https://[^/@[:space:]]+([/:?#].*)?$' THEN
+   RETURN jsonb_build_object('error','Evidence summary and HTTPS source are required.');
+  END IF;
+  INSERT INTO businessos.competitor_observations(watchlist_id,observation_type,summary,source_url,evidence_hash,confidence,recommended_opportunity)
+  VALUES(w.id,'content_change',left(p_summary,3000),p_source_url,p_hash,'medium',
+    'Review the verified change and decide whether it reveals a customer need or positioning opportunity.')
+  RETURNING id INTO v_id;
+  v_changed:=true;
+ END IF;
+ UPDATE businessos.competitor_watchlists SET last_content_hash=CASE WHEN p_status='ok' THEN p_hash ELSE last_content_hash END,
+  last_checked_at=now(),last_scan_status=CASE WHEN v_changed THEN 'changed' ELSE p_status END,updated_at=now()
+ WHERE id=w.id;
+ RETURN jsonb_build_object('ok',true,'changed',v_changed,'observationId',v_id);
+END $$;
+REVOKE ALL ON FUNCTION public.studio_businessos_record_competitor_scan(uuid,text,text,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.studio_businessos_record_competitor_scan(uuid,text,text,text,text) TO service_role;
