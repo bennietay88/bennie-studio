@@ -84,6 +84,19 @@ BEGIN
   END IF;
 
   v_result := public.studio_businessos_intelligence_action(
+    v_owner,jsonb_build_object('action','update_market','businessId',v_business,'marketCode','GLOBAL')
+  );
+  IF v_result->>'status' <> '200'
+     OR (SELECT currency FROM businessos.businesses WHERE id=v_business) <> 'USD'
+     OR (SELECT country_code FROM businessos.businesses WHERE id=v_business) <> 'OTHER'
+     OR (SELECT time_zone FROM businessos.businesses WHERE id=v_business) <> 'UTC'
+     OR (SELECT locale FROM businessos.businesses WHERE id=v_business) <> 'en'
+     OR (SELECT language_code FROM businessos.businesses WHERE id=v_business) <> 'en'
+     OR (SELECT currency FROM businessos.money_records WHERE business_id=v_business AND external_ref='currency-stays-original') <> 'MYR' THEN
+    RAISE EXCEPTION 'Global / other must use USD defaults without converting recorded transactions: %',v_result;
+  END IF;
+
+  v_result := public.studio_businessos_intelligence_action(
     v_owner,jsonb_build_object(
       'action','add_competitor','businessId',v_business,'marketCode','SG',
       'name','CI competitor','websiteUrl','http://127.0.0.1'

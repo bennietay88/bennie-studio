@@ -89,7 +89,7 @@ export const workerInput=workerSchema;
 
 
 export const intelligenceInput=z.discriminatedUnion("action",[
- z.object({action:z.literal("update_market"),businessId:z.string().uuid(),marketCode:z.enum(["MY","SG","GB"])}),
+ z.object({action:z.literal("update_market"),businessId:z.string().uuid(),marketCode:z.enum(["MY","SG","GB","GLOBAL"])}),
  z.object({action:z.literal("queue_recommendation"),businessId:z.string().uuid(),title:z.string().trim().min(1).max(200),brief:z.string().trim().min(1).max(4000),automationKey:z.string().trim().min(1).max(180)}),
  z.object({action:z.literal("start_integration_setup"),businessId:z.string().uuid(),provider:z.enum(["whatsapp_business","google_business_profile"])}),
  z.object({action:z.literal("configure_whatsapp"),businessId:z.string().uuid(),phoneNumberId:z.string().regex(/^[0-9]{5,40}$/),whatsappBusinessAccountId:z.string().regex(/^[0-9]{5,40}$/),displayName:z.string().trim().max(200).optional()}),
