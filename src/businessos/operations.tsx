@@ -4,14 +4,14 @@ import {ArrowLeft,Plus,RefreshCw,Sparkles} from "lucide-react";
 
 type Kind="content"|"social"|"marketplace"|"sales";
 type Tab="campaigns"|Kind|"revenue";
-type Business={id:string;name:string;currency:"MYR"|"USD"};
+type Business={id:string;name:string;currency:"MYR"|"SGD"|"GBP"|"USD"|"EUR";time_zone?:string};
 type Campaign={id:string;business_id:string;business_name:string;name:string;channel:string;objective:string;success_metric:string;status:string};
 type Item={id:string;business_id:string;business_name:string;campaign_id:string|null;campaign_name:string|null;kind:Kind;title:string;channel:string;brief:string;due_on:string|null;stage:string;outcome:string;task_id:string|null;task_status:string|null};
 type Money={id:string;business_id:string;business_name:string;campaign_name:string|null;kind:string;amount:string;currency:string;occurred_on:string;source:string;external_ref:string;note:string;voided_at:string|null;void_reason:string|null};
 type Total={currency:string;revenue:string;refunds:string;expenses:string;net:string;records:number};
 type Attribution=Total&{business_id:string;business_name:string;campaign_id:string|null;campaign_name:string|null};
 type Snapshot={businesses:Business[];campaigns:Campaign[];items:Item[];money:Money[];totals:Total[];attribution:Attribution[];month:string;limit:number};
-type Draft={businessId:string;campaignId:string;title:string;channel:string;brief:string;dueOn:string;outcome:string;successMetric:string;kind:Kind;moneyKind:"revenue"|"refund"|"expense";amount:string;currency:"MYR"|"USD";source:string;externalRef:string};
+type Draft={businessId:string;campaignId:string;title:string;channel:string;brief:string;dueOn:string;outcome:string;successMetric:string;kind:Kind;moneyKind:"revenue"|"refund"|"expense";amount:string;currency:"MYR"|"SGD"|"GBP"|"USD"|"EUR";source:string;externalRef:string};
 const tabs:{id:Tab;label:string;desc:string}[]=[
  {id:"campaigns",label:"Campaigns",desc:"Coordinate acquisition initiatives and link work to measurable objectives."},
  {id:"content",label:"Content studio",desc:"Plan articles, email copy, scripts and creative assets; review draft AI outputs before use."},
@@ -22,13 +22,14 @@ const tabs:{id:Tab;label:string;desc:string}[]=[
 ];
 const campaignStates=["planned","active","paused","completed","archived"];
 const itemStates=["draft","review","ready","done","archived"];
-function localDate(){
- const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kuala_Lumpur",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+function localDate(currency:Business["currency"]="MYR"){
+ const timeZone=currency==="MYR"?"Asia/Kuala_Lumpur":currency==="SGD"?"Asia/Singapore":currency==="GBP"?"Europe/London":"UTC";
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
  const part=(k:string)=>parts.find(p=>p.type===k)?.value||"";
  return part("year")+"-"+part("month")+"-"+part("day");
 }
 const day=(v:string|null)=>v?.slice(0,10)||"";
-const blank=(kind:Kind,business?:Business):Draft=>({businessId:business?.id||"",campaignId:"",title:"",channel:"",brief:"",dueOn:localDate(),outcome:"",successMetric:"",kind,moneyKind:"revenue",amount:"",currency:business?.currency||"MYR",source:"",externalRef:""});
+const blank=(kind:Kind,business?:Business):Draft=>({businessId:business?.id||"",campaignId:"",title:"",channel:"",brief:"",dueOn:localDate(business?.currency||"USD"),outcome:"",successMetric:"",kind,moneyKind:"revenue",amount:"",currency:business?.currency||"MYR",source:"",externalRef:""});
 const money=(v:string)=>Number(v).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2});
 export default function OperationsWorkspace(){
  const [tab,setTab]=useState<Tab>("campaigns");
@@ -100,7 +101,7 @@ export default function OperationsWorkspace(){
    {tab==="revenue"?<>
     <label htmlFor="ops-type">Transaction type</label><select id="ops-type" value={draft.moneyKind} onChange={e=>setDraft({...draft,moneyKind:e.target.value as Draft["moneyKind"]})}><option value="revenue">Revenue</option><option value="refund">Refund</option><option value="expense">Expense</option></select>
     <label htmlFor="ops-amount">Actual amount (major currency units)</label><input id="ops-amount" type="number" min=".01" max="9999999999.99" step=".01" required value={draft.amount} onChange={e=>setDraft({...draft,amount:e.target.value})}/>
-    <label htmlFor="ops-currency">Currency</label><select id="ops-currency" value={draft.currency} onChange={e=>setDraft({...draft,currency:e.target.value as Draft["currency"]})}><option>MYR</option><option>USD</option></select>
+    <label htmlFor="ops-currency">Currency</label><select id="ops-currency" value={draft.currency} onChange={e=>setDraft({...draft,currency:e.target.value as Draft["currency"]})}><option>MYR</option><option>SGD</option><option>GBP</option><option>USD</option><option>EUR</option></select>
     <label htmlFor="ops-source">Source report / platform</label><input id="ops-source" required maxLength={100} value={draft.source} onChange={e=>setDraft({...draft,source:e.target.value})}/>
     <label htmlFor="ops-reference">Unique transaction or report reference</label><input id="ops-reference" required maxLength={200} value={draft.externalRef} onChange={e=>setDraft({...draft,externalRef:e.target.value})}/>
    </>:<>

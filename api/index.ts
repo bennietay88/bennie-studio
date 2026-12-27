@@ -51,6 +51,7 @@ import { registerPlatformSiteCmsRoutes } from "../server/platformSiteCmsRoutes.j
 import { registerPortfolioCmsRoutes } from "../server/portfolioCms/routes.js";
 import { registerUnifiedCrmRoutes } from "../server/unifiedCrmRoutes.js";
 import { registerBusinessOSRoutes } from "../server/businessos/routes.js";
+import { registerWhatsAppWebhookRoutes } from "../server/businessos/whatsappWebhook.js";
 import { registerStudioShowcaseRoutes } from "../server/studioShowcaseRoutes.js";
 import { registerPublicSiteConfigRoutes } from "../server/publicSiteConfigRoutes.js";
 import { registerPublicCommercialRoutes } from "../server/publicCommercialRoutes.js";
@@ -914,7 +915,8 @@ async function startServer() {
     }
   };
 
-  registerBusinessOSRoutes(app,{authenticate,superAdminOnly,supabaseAdmin});
+  registerBusinessOSRoutes(app,{authenticate,superAdminOnly,supabaseAdmin} );
+  registerWhatsAppWebhookRoutes(app,supabaseAdmin);
   registerUnifiedCrmRoutes(app,{authenticate,superAdminOnly,supabaseAdmin});
   registerEnvironmentManagerRoutes(app, { authenticate, superAdminOnly, supabaseAdmin });
   registerVercelEnvironmentRoutes(app, { authenticate, superAdminOnly, rateLimit });

@@ -9,7 +9,7 @@ test("one canonical portfolio site schema serves CMS and native demos",()=>{
 });
 test("retired direct Neon adapters and standalone Growth OS sidebar do not return",()=>{
  const dir=new URL("../server/businessos/",import.meta.url);
- assert.deepEqual(readdirSync(dir).filter(f=>f.endsWith(".ts")).sort(),["access.ts","routes.ts","schemas.ts"]);
+ assert.deepEqual(readdirSync(dir).filter(f=>f.endsWith(".ts")).sort(),["access.ts","competitorMonitor.ts","routes.ts","schemas.ts","whatsappWebhook.ts"]);
  assert.equal("postgres" in JSON.parse(read("package.json")).dependencies,false);
  assert.doesNotMatch(read("src/businessos/businessos.css"),/\.bos-(?:sidebar(?:-bottom)?|brand|mark|policy|menu|mobile-close|backdrop|nav-label|nav-link|active|open)\b/);
  assert.match(read("src/components/PrivateDashboardRoutes.tsx"),/<DashboardLayout[^>]*><BusinessOSRoutes/);
