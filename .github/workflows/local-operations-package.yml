@@ -1,5 +1,7 @@
 name: Local Operations verified source package
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
     paths:
@@ -31,7 +33,7 @@ jobs:
           find . -type f \( -name '.env' -o -name '.env.*' -o -name 'worker.env' -o -name '*.pem' -o -name '*.key' -o -name '*.dump' -o -name '*.p12' \) -delete
           rm -rf .github
           chmod +x 'Start Bennie Outreach.command' 'Start Bennie Outreach.sh' 'Configure Login Startup.command' 'Install Local Browser.command' 'Backup Database.command'
-          printf '%s\n' "$release" > RELEASE-COMMIT.txt
+          printf '%s\\n' "$release" > RELEASE-COMMIT.txt
           test -f package-lock.json
           test -f scripts/local-outreach-server.ts
           test -f server/localAdvancedTools.ts
@@ -53,4 +55,4 @@ jobs:
           name: Bennie-Studio-Local-Advanced
           path: Bennie-Studio-Local-Advanced.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
