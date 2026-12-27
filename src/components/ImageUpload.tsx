@@ -36,12 +36,13 @@ export function ImageUpload({
         return;
       }
 
-      if (
-        !["image/jpeg", "image/png", "image/webp", "image/svg+xml"].includes(
-          file.type,
-        )
-      ) {
-        toast.error("Only image files are allowed (JPG, PNG, WebP, SVG)");
+      const allowedTypes = bucket === "website-assets"
+        ? ["image/jpeg", "image/png", "image/webp"]
+        : ["image/jpeg", "image/png", "image/webp", "image/svg+xml"];
+      if (!allowedTypes.includes(file.type)) {
+        toast.error(bucket === "website-assets"
+          ? "Only JPG, PNG and WebP images are allowed."
+          : "Only supported image files are allowed.");
         return;
       }
 
@@ -53,36 +54,28 @@ export function ImageUpload({
         if(error)throw error;
         onUpload(result.publicUrl);toast.success("Image uploaded successfully");return;
       }
-      const fileExt = file.name.split(".").pop();
-      const fileName = `${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
-      const filePath = `uploads/${fileName}`;
-
-      // Upload to Supabase
-      const { error: uploadError, data } = await supabase.storage
-        .from(bucket)
-        .upload(filePath, file);
-
-      if (uploadError) {
-        if (
-          uploadError.message?.includes("bucket not found") ||
-          uploadError.message?.includes("Bucket not found")
-        ) {
-          toast.error(
-            `Bucket "${bucket}" not found. Please create it in your Supabase storage dashboard.`,
-          );
-        } else {
-          throw uploadError;
-        }
-        return;
+      if (bucket === "website-assets") {
+        // Public website assets are writable only through a server-issued, one-use upload token.
+        const result = await portfolioRequest<{ bucket: string; path: string; token: string; publicUrl: string }>(
+          "/api/admin/assets/upload",
+          { method: "POST", body: JSON.stringify({ mimeType: file.type, size: file.size }) },
+        );
+        const { error } = await supabase.storage.from(result.bucket).uploadToSignedUrl(
+          result.path, result.token, file, { contentType: file.type, upsert: false },
+        );
+        if (error) throw error;
+        onUpload(result.publicUrl);
+        toast.success("Image uploaded successfully");
+      } else {
+        const fileExt = file.name.split(".").pop();
+        const fileName = `${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
+        const filePath = `uploads/${fileName}`;
+        const { error: uploadError } = await supabase.storage.from(bucket).upload(filePath, file);
+        if (uploadError) throw uploadError;
+        const { data: { publicUrl } } = supabase.storage.from(bucket).getPublicUrl(filePath);
+        onUpload(publicUrl);
+        toast.success("Image uploaded successfully");
       }
-
-      // Get public URL
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from(bucket).getPublicUrl(filePath);
-
-      onUpload(publicUrl);
-      toast.success("Image uploaded successfully");
     } catch (error: any) {
       console.error("Upload error:", error);
       toast.error(
