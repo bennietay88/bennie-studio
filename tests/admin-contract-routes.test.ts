@@ -9,6 +9,8 @@ function setup() {
   const reads: string[] = [];
   const app: any = {
     get(path: string, ...handlers: ((...args: any[]) => unknown)[]) { routes.set(`GET ${path}`, handlers); },
+    post(path: string, ...handlers: ((...args: any[]) => unknown)[]) { routes.set(`POST ${path}`, handlers); },
+    put(path: string, ...handlers: ((...args: any[]) => unknown)[]) { routes.set(`PUT ${path}`, handlers); },
     patch(path: string, ...handlers: ((...args: any[]) => unknown)[]) { routes.set(`PATCH ${path}`, handlers); },
   };
   registerAdminContractRoutes({
