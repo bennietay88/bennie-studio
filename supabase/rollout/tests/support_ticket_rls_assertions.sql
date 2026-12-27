@@ -92,7 +92,7 @@ BEGIN
   IF (SELECT count(*) FROM public.support_tickets) <> 2 THEN
     RAISE EXCEPTION 'customer-health staff could not read all tickets';
   END IF;
-  IF (SELECT count(*) FROM public.support_messages) <> 3 THEN
+  IF (SELECT count(*) FROM public.support_messages) <> 4 THEN
     RAISE EXCEPTION 'customer-health staff could not read ticket conversations';
   END IF;
   BEGIN
