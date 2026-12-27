@@ -262,3 +262,141 @@ COMMENT ON TABLE businessos.conversion_events IS 'Deduplicated conversion eviden
 COMMENT ON TABLE businessos.automation_rules IS 'Business-scoped automation definitions. Disabled by default; external actions require owner approval.';
 COMMENT ON TABLE businessos.channel_integrations IS 'Provider connection metadata only. Never store access tokens or secrets in this table.';
 COMMENT ON TABLE businessos.competitor_observations IS 'Source-linked competitor observations; owner review required before action.';
+
+
+ALTER TABLE businessos.execution_items ADD COLUMN IF NOT EXISTS automation_key text;
+CREATE UNIQUE INDEX IF NOT EXISTS bos_execution_automation_key_unique
+ ON businessos.execution_items(business_id,automation_key) WHERE automation_key IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.studio_businessos_intelligence(p_owner uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_businesses jsonb; v_markets jsonb; v_integrations jsonb; v_watchlists jsonb; v_leaks jsonb;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=p_owner AND role='super_admin' AND lower(status::text)='active') THEN
+  RETURN jsonb_build_object('error','Owner access required.');
+ END IF;
+ SELECT coalesce(jsonb_agg(to_jsonb(b) ORDER BY b.name),'[]'::jsonb) INTO v_businesses
+ FROM (SELECT id,name,kind,objective,currency,market_code,country_code,time_zone,locale,language_code,monthly_target
+       FROM businessos.businesses WHERE enabled) b;
+ SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY m.market_code),'[]'::jsonb) INTO v_markets
+ FROM businessos.market_profiles m WHERE enabled;
+ SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY i.provider,i.business_id),'[]'::jsonb) INTO v_integrations
+ FROM (SELECT id,business_id,provider,status,external_account_id,external_location_id,display_name,scopes,last_synced_at,last_error_code,updated_at
+       FROM businessos.channel_integrations) i;
+ SELECT coalesce(jsonb_agg(to_jsonb(w) ORDER BY w.market_code,w.competitor_name),'[]'::jsonb) INTO v_watchlists
+ FROM (SELECT w.*,b.name AS business_name,
+       (SELECT count(*)::int FROM businessos.competitor_observations o WHERE o.watchlist_id=w.id) AS observation_count
+       FROM businessos.competitor_watchlists w JOIN businessos.businesses b ON b.id=w.business_id
+       WHERE b.enabled AND w.status<>'archived') w;
+ WITH obs AS (
+  SELECT business_id,
+   coalesce(sum(value) FILTER(WHERE metric='visits'),0) AS visits,
+   coalesce(sum(value) FILTER(WHERE metric='leads'),0) AS leads,
+   coalesce(sum(value) FILTER(WHERE metric='orders'),0) AS orders
+  FROM businessos.performance_observations
+  WHERE report_on >= (now() at time zone 'UTC')::date-30
+  GROUP BY business_id
+ ), leaks AS (
+  SELECT b.id AS business_id,b.name AS business_name,'traffic_no_leads'::text AS signal_type,'high'::text AS severity,
+   'Recorded traffic has not produced recorded leads'::text AS title,
+   jsonb_build_object('visits',o.visits,'leads',o.leads,'window_days',30) AS evidence,
+   'Review landing-page offer, mobile experience, contact path and lead-event tracking.'::text AS recommended_action
+  FROM obs o JOIN businessos.businesses b ON b.id=o.business_id WHERE o.visits>0 AND o.leads=0
+  UNION ALL
+  SELECT b.id,b.name,'leads_no_orders','medium','Recorded leads have not produced recorded orders',
+   jsonb_build_object('leads',o.leads,'orders',o.orders,'window_days',30),
+   'Review response time, qualification, proposal follow-up and checkout friction.'
+  FROM obs o JOIN businessos.businesses b ON b.id=o.business_id WHERE o.leads>0 AND o.orders=0
+  UNION ALL
+  SELECT b.id,b.name,'overdue_delivery','medium','Execution items are overdue',
+   jsonb_build_object('overdue_items',count(*)::int,'oldest_due_on',min(e.due_on)),
+   'Review blocked work, confirm dependencies and reschedule or complete the next action.'
+  FROM businessos.execution_items e JOIN businessos.businesses b ON b.id=e.business_id
+  WHERE e.due_on < (now() at time zone 'UTC')::date AND e.stage NOT IN ('done','archived')
+  GROUP BY b.id,b.name
+  UNION ALL
+  SELECT b.id,b.name,'unattributed_conversion','low','Recorded conversions have no linked acquisition touchpoint',
+   jsonb_build_object('unattributed_conversions',count(*)::int),
+   'Capture first-touch and last-touch source evidence at the enquiry or order event.'
+  FROM businessos.conversion_events c JOIN businessos.businesses b ON b.id=c.business_id
+  WHERE c.touchpoint_id IS NULL AND c.occurred_at>=now()-interval '30 days'
+  GROUP BY b.id,b.name
+ )
+ SELECT coalesce(jsonb_agg(to_jsonb(l) ORDER BY CASE l.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,l.business_name,l.signal_type),'[]'::jsonb)
+ INTO v_leaks FROM leaks l;
+ RETURN jsonb_build_object(
+  'generatedAt',now(),'windowDays',30,'businesses',v_businesses,'markets',v_markets,
+  'integrations',v_integrations,'competitors',v_watchlists,'revenueLeaks',v_leaks,
+  'notes',jsonb_build_array('Missing connector data is unknown, not zero.','Amounts are never added across currencies.','Recorded visits, leads and orders are operational counts, not verified unique people or revenue.','Recommendations are drafts; external messages, publishing and spend require owner approval.')
+ );
+END $$;
+REVOKE ALL ON FUNCTION public.studio_businessos_intelligence(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.studio_businessos_intelligence(uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.studio_businessos_intelligence_action(p_owner uuid,p_action jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE a text:=p_action->>'action'; bid uuid; v_id uuid; v_market text; v_currency text; v_tz text; v_locale text; v_lang text;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=p_owner AND role='super_admin' AND lower(status::text)='active') THEN
+  RETURN jsonb_build_object('status',403,'body',jsonb_build_object('error','Owner access required.'));
+ END IF;
+ bid:=nullif(p_action->>'businessId','')::uuid;
+ IF bid IS NOT NULL AND NOT EXISTS(SELECT 1 FROM businessos.businesses WHERE id=bid AND enabled) THEN
+  RETURN jsonb_build_object('status',404,'body',jsonb_build_object('error','Business unavailable.'));
+ END IF;
+ IF a='update_market' THEN
+  v_market:=p_action->>'marketCode';
+  IF v_market NOT IN ('MY','SG','GB') OR bid IS NULL THEN RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Choose a supported market and business.')); END IF;
+  SELECT currency,time_zone,locale,language_codes[1] INTO v_currency,v_tz,v_locale,v_lang
+  FROM businessos.market_profiles WHERE market_code=v_market AND enabled;
+  UPDATE businessos.businesses SET market_code=v_market,country_code=v_market,currency=v_currency,time_zone=v_tz,locale=v_locale,language_code=v_lang
+  WHERE id=bid;
+  RETURN jsonb_build_object('status',200,'body',jsonb_build_object('ok',true,'currencyChanged',true,'note','Existing financial records were not converted or changed.'));
+ ELSIF a='queue_recommendation' THEN
+  IF bid IS NULL OR length(btrim(coalesce(p_action->>'title','')))=0 OR length(coalesce(p_action->>'brief',''))>4000 THEN
+   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','A business, title and bounded brief are required.'));
+  END IF;
+  INSERT INTO businessos.execution_items(business_id,kind,title,channel,brief,stage,created_by,automation_key)
+  VALUES(bid,'sales',left(btrim(p_action->>'title'),200),'internal',p_action->>'brief','review',p_owner,
+   left(coalesce(p_action->>'automationKey','recommendation:'||md5(p_action->>'title')),180))
+  ON CONFLICT (business_id,automation_key) WHERE automation_key IS NOT NULL DO NOTHING
+  RETURNING id INTO v_id;
+  RETURN jsonb_build_object('status',200,'body',jsonb_build_object('ok',true,'created',v_id IS NOT NULL,'id',v_id));
+ ELSIF a='start_integration_setup' THEN
+  IF bid IS NULL OR p_action->>'provider' NOT IN ('whatsapp_business','google_business_profile') THEN
+   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Unsupported integration.'));
+  END IF;
+  INSERT INTO businessos.channel_integrations(business_id,provider,status)
+  VALUES(bid,p_action->>'provider','pending_setup')
+  ON CONFLICT (business_id,provider) DO UPDATE SET status=CASE WHEN businessos.channel_integrations.status='connected' THEN 'connected' ELSE 'pending_setup' END,updated_at=now()
+  RETURNING id INTO v_id;
+  RETURN jsonb_build_object('status',200,'body',jsonb_build_object('ok',true,'id',v_id,'status','pending_setup','note','Connection is not verified until provider authentication and webhook checks pass.'));
+ ELSIF a='add_competitor' THEN
+  IF bid IS NULL OR p_action->>'marketCode' NOT IN ('MY','SG','GB') OR length(btrim(coalesce(p_action->>'name','')))=0 THEN
+   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','A competitor name, business and supported market are required.'));
+  END IF;
+  IF coalesce(p_action->>'websiteUrl','') !~* '^https?://[^/@[:space:]]+([/:?#].*)?$' OR length(p_action->>'websiteUrl')>1000 THEN
+   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Enter a valid public HTTP(S) website URL.'));
+  END IF;
+  INSERT INTO businessos.competitor_watchlists(business_id,competitor_name,website_url,market_code)
+  VALUES(bid,left(btrim(p_action->>'name'),200),p_action->>'websiteUrl',p_action->>'marketCode')
+  ON CONFLICT (business_id,market_code,website_url) DO UPDATE SET competitor_name=excluded.competitor_name,status='active',updated_at=now()
+  RETURNING id INTO v_id;
+  RETURN jsonb_build_object('status',200,'body',jsonb_build_object('ok',true,'id',v_id));
+ ELSIF a='record_competitor_observation' THEN
+  IF length(btrim(coalesce(p_action->>'summary','')))=0 OR length(coalesce(p_action->>'summary',''))>3000
+    OR coalesce(p_action->>'sourceUrl','') !~* '^https?://[^/@[:space:]]+([/:?#].*)?$' THEN
+   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','A source-linked observation is required.'));
+  END IF;
+  INSERT INTO businessos.competitor_observations(watchlist_id,observation_type,summary,source_url,confidence,recommended_opportunity)
+  SELECT w.id,coalesce(nullif(p_action->>'observationType',''),'other'),p_action->>'summary',p_action->>'sourceUrl',
+    coalesce(nullif(p_action->>'confidence',''),'medium'),nullif(p_action->>'recommendedOpportunity','')
+  FROM businessos.competitor_watchlists w WHERE w.id=(p_action->>'watchlistId')::uuid AND w.business_id=bid;
+  GET DIAGNOSTICS v_id = ROW_COUNT;
+  RETURN jsonb_build_object('status',CASE WHEN v_id IS NULL THEN 404 ELSE 200 END,'body',jsonb_build_object('ok',true));
+ ELSE
+  RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Unsupported action.'));
+ END IF;
+END $$;
+REVOKE ALL ON FUNCTION public.studio_businessos_intelligence_action(uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.studio_businessos_intelligence_action(uuid,jsonb) TO service_role;
