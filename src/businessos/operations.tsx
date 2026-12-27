@@ -22,14 +22,14 @@ const tabs:{id:Tab;label:string;desc:string}[]=[
 ];
 const campaignStates=["planned","active","paused","completed","archived"];
 const itemStates=["draft","review","ready","done","archived"];
-function localDate(currency:Business["currency"]="MYR"){
+function localDate(currency:Business["currency"]="USD"){
  const timeZone=currency==="MYR"?"Asia/Kuala_Lumpur":currency==="SGD"?"Asia/Singapore":currency==="GBP"?"Europe/London":"UTC";
  const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
  const part=(k:string)=>parts.find(p=>p.type===k)?.value||"";
  return part("year")+"-"+part("month")+"-"+part("day");
 }
 const day=(v:string|null)=>v?.slice(0,10)||"";
-const blank=(kind:Kind,business?:Business):Draft=>({businessId:business?.id||"",campaignId:"",title:"",channel:"",brief:"",dueOn:localDate(business?.currency||"USD"),outcome:"",successMetric:"",kind,moneyKind:"revenue",amount:"",currency:business?.currency||"MYR",source:"",externalRef:""});
+const blank=(kind:Kind,business?:Business):Draft=>({businessId:business?.id||"",campaignId:"",title:"",channel:"",brief:"",dueOn:localDate(business?.currency||"USD"),outcome:"",successMetric:"",kind,moneyKind:"revenue",amount:"",currency:business?.currency||"USD",source:"",externalRef:""});
 const money=(v:string)=>Number(v).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2});
 export default function OperationsWorkspace(){
  const [tab,setTab]=useState<Tab>("campaigns");
@@ -96,7 +96,7 @@ export default function OperationsWorkspace(){
   <section className="bos-card"><h2>{active.label}</h2><p>{active.desc}</p><p>External publishing, messaging, marketplace updates and payment actions are not automated. AI is draft-only.</p></section>
   {draft&&<form className="bos-card bos-form" onSubmit={save}>
    <h2>{editId?"Edit record":"Create "+active.label.toLowerCase()+" record"}</h2>
-   <label htmlFor="ops-business">Business</label><select id="ops-business" required disabled={!!editId} value={draft.businessId} onChange={e=>{const b=current?.businesses.find(v=>v.id===e.target.value);setDraft({...draft,businessId:e.target.value,campaignId:"",currency:b?.currency||"MYR"});}}><option value="">Choose business</option>{current?.businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
+   <label htmlFor="ops-business">Business</label><select id="ops-business" required disabled={!!editId} value={draft.businessId} onChange={e=>{const b=current?.businesses.find(v=>v.id===e.target.value);setDraft({...draft,businessId:e.target.value,campaignId:"",currency:b?.currency||"USD"});}}><option value="">Choose business</option>{current?.businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
    {tab!=="campaigns"&&<><label htmlFor="ops-campaign">Campaign (optional)</label><select id="ops-campaign" value={draft.campaignId} onChange={e=>setDraft({...draft,campaignId:e.target.value})}><option value="">Unattributed</option>{current?.campaigns.filter(c=>c.business_id===draft.businessId).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></>}
    {tab==="revenue"?<>
     <label htmlFor="ops-type">Transaction type</label><select id="ops-type" value={draft.moneyKind} onChange={e=>setDraft({...draft,moneyKind:e.target.value as Draft["moneyKind"]})}><option value="revenue">Revenue</option><option value="refund">Refund</option><option value="expense">Expense</option></select>
