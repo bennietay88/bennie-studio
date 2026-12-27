@@ -20,6 +20,22 @@ export function registerAdminContractRoutes(deps: Dependencies) {
   });
 
 
+
+  app.post("/api/admin/assets/upload", authenticate, superAdminOnly, async (req: any, res: any) => {
+    res.set("Cache-Control", "private, no-store");
+    const body = validateBody(z.object({
+      mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+      size: z.number().int().positive().max(5 * 1024 * 1024),
+    }).strict(), req, res);
+    if (!body) return;
+    const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[body.mimeType];
+    const path = "uploads/" + String(req.user.id) + "/" + crypto.randomUUID() + "." + extension;
+    const { data, error } = await supabaseAdmin.storage.from("website-assets").createSignedUploadUrl(path);
+    if (error || !data?.token) return res.status(503).json({ error: "Asset upload could not be prepared." });
+    const publicUrl = supabaseAdmin.storage.from("website-assets").getPublicUrl(path).data.publicUrl;
+    return res.json({ bucket: "website-assets", path, token: data.token, publicUrl });
+  });
+
   // Internal customer notes are stored outside the tenant-readable businesses table.
   // Only the server-side service-role client can call these RPCs; the route itself
   // additionally requires an authenticated Super Admin.
