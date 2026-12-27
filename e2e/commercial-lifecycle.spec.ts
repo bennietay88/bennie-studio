@@ -159,6 +159,7 @@ async function installPersona(page: Page, role: "super_admin" | "business_admin"
     }
     if (url.pathname.includes("/auth/v1/token")) return json(route, session);
     if (url.pathname.endsWith("/auth/v1/factors")) return json(route, { all: [], totp: [], phone: [] });
+    if (url.pathname.endsWith("/auth/v1/aal")) return json(route, { currentLevel: "aal1", nextLevel: "aal1" });
     if (url.pathname.includes("/auth/v1/user")) return json(route, user);
     if (url.pathname.includes("/auth/v1/signup")) return json(route, { user, session });
 
@@ -199,6 +200,12 @@ async function signIn(page: Page, role: "super_admin" | "business_admin" | "staf
 test("enrolled accounts must verify TOTP before protected dashboard content renders", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium-desktop", "Run the MFA sign-in flow once in Chromium.");
   await installPersona(page, "client");
+  await page.route("**/auth/v1/factors", async (route) => json(route, {
+    all: [{ id: "mfa-factor-1", factor_type: "totp", status: "verified", friendly_name: "Google Authenticator" }],
+    totp: [{ id: "mfa-factor-1", factor_type: "totp", status: "verified", friendly_name: "Google Authenticator" }],
+    phone: [],
+  }));
+  await page.route("**/auth/v1/aal", async (route) => json(route, { currentLevel: "aal1", nextLevel: "aal2" }));
   await page.route("**/auth/v1/user", async (route) => json(route, {
     id: clientId,
     aud: "authenticated",
