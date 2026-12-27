@@ -345,6 +345,61 @@ test("cold prospect sequence fails closed without documented recipient permissio
   assert.equal(db.tables.sales_messages[0].status, "draft");
 });
 
+test("database eligibility rejections retire one stale prospect and do not stop later sales messages", async () => {
+  const db = new MemoryDb({
+    prospects: [
+      { id: "p1", name: "Stale Prospect", status: "qualified", outreach_status: "queued",
+        contact_email: null, marketing_consent: false, consent_timestamp: null, notes: "" },
+      { id: "p2", name: "Verified Prospect", status: "qualified", outreach_status: "queued",
+        contact_email: "verified@example.com", ...permissioned, consent_email: "verified@example.com",
+        notes: "" },
+    ],
+    sales_messages: [
+      { id: "stale-message", enrollment_id: null, prospect_id: "p1", recipient: "stale@example.com",
+        status: "queued", direction: "outbound", channel: "email", scheduled_at: "2026-08-30T10:00:00.000Z",
+        subject: "Stale", body_text: "This message must not be sent.", provider_payload: {} },
+      { id: "valid-message", enrollment_id: null, prospect_id: "p2", recipient: "verified@example.com",
+        status: "queued", direction: "outbound", channel: "email", scheduled_at: "2026-08-30T11:00:00.000Z",
+        subject: "Verified", body_text: "This permitted message can be sent.", provider_payload: {} },
+    ],
+  });
+  const originalFrom = db.from.bind(db);
+  let rejectedClaim = false;
+  db.from = (table: string) => {
+    const query = originalFrom(table);
+    const originalUpdate = query.update.bind(query);
+    query.update = (values: Row) => {
+      originalUpdate(values);
+      if (table === "sales_messages" && values.status === "sending") {
+        const originalThen = query.then.bind(query);
+        query.then = (resolve: any, reject: any) => {
+          if (!rejectedClaim) {
+            rejectedClaim = true;
+            const error = Object.assign(new Error("prospect is not eligible for outreach"), { code: "P0001" });
+            return Promise.resolve({ data: null, error }).then(resolve, reject);
+          }
+          return originalThen(resolve, reject);
+        };
+      }
+      return query;
+    };
+    return query;
+  };
+  const sent: string[] = [];
+  const outcome = await run(db, async (message) => {
+    sent.push(message.id);
+    return { id: "receipt-" + message.id };
+  });
+
+  assert.equal(rejectedClaim, true);
+  assert.equal(db.tables.sales_messages[0].status, "draft");
+  assert.match(db.tables.sales_messages[0].error, /no longer eligible/i);
+  assert.deepEqual(sent, ["valid-message"]);
+  assert.equal(db.tables.sales_messages[1].status, "sent");
+  assert.equal(outcome.deliveryBlocked, 1);
+  assert.equal(outcome.sent, 1);
+});
+
 test("two concurrent workers claim and send the message once", async () => {
   const db = fixture(); let sent = 0;
   const send = async () => { sent++; return { id: "receipt" }; };
