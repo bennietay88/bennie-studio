@@ -475,10 +475,17 @@ CREATE OR REPLACE FUNCTION businessos.capture_growth_event()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE v_event text; v_business uuid; v_entity uuid; v_payload jsonb; v_stamp text;
 BEGIN
- v_business:=NEW.business_id;
  v_entity:=NEW.id;
  v_payload:=to_jsonb(NEW);
  v_stamp:=coalesce(v_payload->>'updated_at',v_payload->>'created_at',clock_timestamp()::text);
+ IF TG_TABLE_NAME='competitor_observations' THEN
+  SELECT w.business_id INTO v_business
+  FROM businessos.competitor_watchlists w
+  WHERE w.id=(v_payload->>'watchlist_id')::uuid;
+ ELSE
+  v_business:=NEW.business_id;
+ END IF;
+ IF v_business IS NULL THEN RETURN NEW; END IF;
  IF TG_TABLE_NAME='conversion_events' THEN
   v_event:=CASE NEW.event_type WHEN 'lead' THEN 'lead_created' WHEN 'proposal' THEN 'conversion_recorded' ELSE 'conversion_recorded' END;
  ELSIF TG_TABLE_NAME='execution_items' THEN
