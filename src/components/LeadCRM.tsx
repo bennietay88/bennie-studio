@@ -156,6 +156,7 @@ export function LeadCRM() {
             .from("leads")
             .select("*")
             .eq("business_id", profile.businessId)
+            .is("raw_fields->adminArchive->>archivedAt", null)
             .order("created_at", { ascending: false })
             .order("id", { ascending: true }),
         );
