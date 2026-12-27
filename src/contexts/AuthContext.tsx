@@ -296,7 +296,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const verifyMfa = async (code: string) => {
-    if (!mfaFactorId || !/^\\d{6,8}$/.test(code)) throw new Error("Enter a valid authenticator code.");
+    if (!mfaFactorId || !/^\d{6,8}$/.test(code)) throw new Error("Enter a valid authenticator code.");
     const supabase = await loadSupabase();
     const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
     if (challengeError) throw challengeError;
