@@ -19,6 +19,7 @@ create policy "Support staff can update tickets"
   with check (public.has_platform_permission('support'));
 
 drop policy if exists "Users can manage messages for own tickets" on public.support_messages;
+drop policy if exists "Super Admins can manage all messages" on public.support_messages;
 create policy "Users can view messages for own tickets"
   on public.support_messages for select to authenticated
   using (
