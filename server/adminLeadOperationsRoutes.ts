@@ -170,6 +170,7 @@ export function registerAdminLeadMutationRoutes({
           .from("leads")
           .update(updatePayload)
           .eq("id", req.params.leadId)
+          .is("raw_fields->adminArchive->>archivedAt", null)
           .select("*")
           .maybeSingle();
 
