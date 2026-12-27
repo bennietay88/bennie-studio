@@ -120,6 +120,8 @@ BEGIN
   IF FOUND THEN RAISE EXCEPTION 'super admin was able to delete immutable support history'; END IF;
   INSERT INTO public.support_messages(ticket_id,sender_id,content)
     VALUES ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000005','Super admin support reply');
+  DELETE FROM public.support_tickets WHERE id='20000000-0000-4000-8000-000000000001';
+  IF FOUND THEN RAISE EXCEPTION 'super admin was able to delete an immutable support ticket'; END IF;
 END
 $$;
 RESET ROLE;
