@@ -111,3 +111,18 @@ test("Google Business Profile access remains online-only and token memory-only",
  assert.doesNotMatch(ui,/localStorage|sessionStorage/);
  assert.match(client,/business\.manage/);
 });
+
+
+test("Global Growth migration is a single clean SQL section with safe webhook and competitor guards",()=>{
+ const sql=read("supabase/migrations/20261227100000_global_growth_os_release_a.sql");
+ const occurrences=(needle:string)=>sql.split(needle).length-1;
+ assert.equal(occurrences("CREATE TABLE IF NOT EXISTS businessos.domain_events"),1);
+ assert.equal(occurrences("CREATE OR REPLACE FUNCTION businessos.capture_growth_event"),1);
+ assert.equal(occurrences("CREATE OR REPLACE FUNCTION public.studio_businessos_ingest_whatsapp"),1);
+ assert.equal(occurrences("CREATE OR REPLACE FUNCTION public.studio_businessos_messaging_action"),1);
+ assert.ok(sql.includes("!~* '^https://[^/@[:space:]]+([/:?#].*)?$' OR length(coalesce(p_action->>'websiteUrl',''))>1000 THEN"));
+ assert.match(sql,/IF FOUND THEN\\s+UPDATE businessos\\.messaging_conversations[\\s\\S]{0,300}service_window_expires_at=now\\(\\)\\+interval '24 hours'/);
+ assert.match(sql,/SELECT w\\.business_id INTO v_business[\\s\\S]{0,180}v_payload->>'watchlist_id'/);
+ assert.ok(sql.trimEnd().endsWith("GRANT EXECUTE ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) TO service_role;"));
+ assert.match(read(".github/workflows/ci.yml"),/global_growth_os_assertions\\.sql/);
+});

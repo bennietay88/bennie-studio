@@ -398,6 +398,11 @@ jobs:
             psql -h 127.0.0.1 -U postgres -d studio_monetisation_test -v ON_ERROR_STOP=1 -f "$file"
           done
 
+          createdb -h 127.0.0.1 -U postgres global_growth_os_test
+          for file in supabase/rollout/tests/global_growth_os_fixture.sql supabase/migrations/20261214072400_unified_businessos_foundation.sql supabase/migrations/20261227100000_global_growth_os_release_a.sql supabase/rollout/tests/global_growth_os_assertions.sql; do
+            psql -h 127.0.0.1 -U postgres -d global_growth_os_test -v ON_ERROR_STOP=1 -f "$file"
+          done
+
   production-access-smoke:
     # Read-only production access check after full CI, with no credentials.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.scope.outputs.code_changed == 'true'
