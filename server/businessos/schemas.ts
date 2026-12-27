@@ -91,7 +91,7 @@ export const workerInput=workerSchema;
 export const intelligenceInput=z.discriminatedUnion("action",[
  z.object({action:z.literal("update_market"),businessId:z.string().uuid(),marketCode:z.enum(["MY","SG","GB"])}),
  z.object({action:z.literal("queue_recommendation"),businessId:z.string().uuid(),title:z.string().trim().min(1).max(200),brief:z.string().trim().min(1).max(4000),automationKey:z.string().trim().min(1).max(180)}),
- z.object({action:z.literal("start_integration_setup"),businessId:z.string().uuid(),provider:z.enum(["whatsapp_business","google_business_profile"])}),
+ z.object({action:z.literal("start_integration_setup"),businessId:z.string().uuid(),provider:z.enum(["whatsapp_business","google_business_profile"])}),\n z.object({action:z.literal("set_automation_rule"),businessId:z.string().uuid(),ruleKey:z.enum(["lead.created","traffic.no_leads","spend.no_conversion","task.overdue","competitor.change"]),enabled:z.boolean()}),\n z.object({action:z.literal("process_events")}),
  z.object({action:z.literal("add_competitor"),businessId:z.string().uuid(),name:z.string().trim().min(1).max(200),websiteUrl:z.string().url().max(1000).refine(v=>v.startsWith("https://")||v.startsWith("http://")),marketCode:z.enum(["MY","SG","GB"])}),
  z.object({action:z.literal("record_competitor_observation"),businessId:z.string().uuid(),watchlistId:z.string().uuid(),observationType:z.enum(["offer_change","service_change","content_change","pricing_change","local_visibility","review_signal","other"]),summary:z.string().trim().min(1).max(3000),sourceUrl:z.string().url().max(1000).refine(v=>/^https?:\\/\\//i.test(v)),confidence:z.enum(["low","medium","high"]),recommendedOpportunity:z.string().trim().max(1000).optional()})
 ]);
