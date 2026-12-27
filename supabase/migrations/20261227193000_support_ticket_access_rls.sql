@@ -2,6 +2,7 @@
 -- customer ownership, message authorship, and append-only conversation history.
 
 drop policy if exists "Users can manage own tickets" on public.support_tickets;
+drop policy if exists "Super Admins can manage all tickets" on public.support_tickets;
 create policy "Users can view own support tickets"
   on public.support_tickets for select to authenticated
   using (user_id = (select auth.uid()));
