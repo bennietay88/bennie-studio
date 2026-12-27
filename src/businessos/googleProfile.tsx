@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {ExternalLink,RefreshCw,Star} from "lucide-react";
+import {ExternalLink,RefreshCw} from "lucide-react";
 import {requestGoogleBusinessProfileAccessToken,listGoogleBusinessAccounts,listGoogleBusinessLocations,listGoogleBusinessReviews,getGoogleBusinessReviewSummary,isGoogleBusinessProfileTokenActive,type GoogleBusinessProfileLocation} from "../modules/seo/googleBusinessProfileClient";
 
 export default function GoogleBusinessProfileWorkspace(){
