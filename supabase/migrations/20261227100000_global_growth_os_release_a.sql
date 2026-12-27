@@ -1625,3 +1625,72 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.studio_businessos_record_competitor_scan(uuid,text,text,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.studio_businessos_record_competitor_scan(uuid,text,text,text,text) TO service_role;
+
+
+CREATE OR REPLACE FUNCTION public.studio_businessos_messaging_inbox(p_owner uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=p_owner AND role='super_admin' AND lower(status::text)='active') THEN
+  RETURN jsonb_build_object('error','Owner access required.');
+ END IF;
+ RETURN jsonb_build_object('conversations',coalesce((
+  SELECT jsonb_agg(jsonb_build_object(
+   'id',cv.id,'business_id',cv.business_id,'business_name',b.name,'contact_id',ct.id,
+   'contact_address',ct.contact_address,'display_name',ct.display_name,'consent_status',ct.consent_status,
+   'opted_out_at',ct.opted_out_at,'service_window_expires_at',cv.service_window_expires_at,
+   'last_message_at',cv.last_message_at,'status',cv.status,
+   'messages',coalesce((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.created_at DESC)
+    FROM (SELECT id,direction,message_type,body_text,status,approval_status,created_at,provider_message_id
+          FROM businessos.messaging_messages WHERE conversation_id=cv.id ORDER BY created_at DESC LIMIT 12) m),'[]'::jsonb)
+  ) ORDER BY cv.last_message_at DESC NULLS LAST)
+  FROM businessos.messaging_conversations cv
+  JOIN businessos.businesses b ON b.id=cv.business_id
+  JOIN businessos.messaging_contacts ct ON ct.id=cv.contact_id
+  WHERE b.enabled
+  AND cv.last_message_at>=now()-interval '90 days'
+ ),'[]'::jsonb));
+END $$;
+REVOKE ALL ON FUNCTION public.studio_businessos_messaging_inbox(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.studio_businessos_messaging_inbox(uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.studio_businessos_messaging_action(p_owner uuid,p_action jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE a text:=p_action->>'action'; bid uuid:=nullif(p_action->>'businessId','')::uuid;
+ v_contact uuid:=nullif(p_action->>'contactId','')::uuid; v_conversation uuid:=nullif(p_action->>'conversationId','')::uuid;
+ v_id uuid; v_source text; v_at timestamptz;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=p_owner AND role='super_admin' AND lower(status::text)='active') THEN
+  RETURN jsonb_build_object('status',403,'body',jsonb_build_object('error','Owner access required.'));
+ END IF;
+ IF bid IS NULL OR NOT EXISTS(SELECT 1 FROM businessos.businesses WHERE id=bid AND enabled) THEN
+  RETURN jsonb_build_object('status',404,'body',jsonb_build_object('error','Business unavailable.'));
+ END IF;
+ IF a='record_consent' THEN
+  v_source:=btrim(coalesce(p_action->>'consentSource',''));
+  BEGIN v_at:=(p_action->>'consentAt')::timestamptz; EXCEPTION WHEN OTHERS THEN v_at:=NULL; END;
+  IF v_contact IS NULL OR length(v_source)<8 OR v_at IS NULL OR v_at>now() THEN
+   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Record the original opt-in timestamp and evidence source.'));
+  END IF;
+  UPDATE businessos.messaging_contacts SET consent_status='granted',consent_recorded_at=v_at,consent_source=left(v_source,500),opted_out_at=NULL,updated_at=now()
+  WHERE id=v_contact AND business_id=bid RETURNING id INTO v_id;
+  RETURN jsonb_build_object('status',CASE WHEN v_id IS NULL THEN 404 ELSE 200 END,'body',jsonb_build_object('ok',v_id IS NOT NULL));
+ ELSIF a='opt_out' THEN
+  UPDATE businessos.messaging_contacts SET consent_status='denied',opted_out_at=now(),updated_at=now()
+  WHERE id=v_contact AND business_id=bid RETURNING id INTO v_id;
+  RETURN jsonb_build_object('status',CASE WHEN v_id IS NULL THEN 404 ELSE 200 END,'body',jsonb_build_object('ok',v_id IS NOT NULL));
+ ELSIF a='draft_reply' THEN
+  IF v_contact IS NULL OR v_conversation IS NULL OR length(btrim(coalesce(p_action->>'body','')))=0 OR length(p_action->>'body')>4000 THEN
+   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','A conversation and bounded reply draft are required.'));
+  END IF;
+  INSERT INTO businessos.messaging_messages(business_id,conversation_id,contact_id,direction,message_type,body_text,status,approval_status,idempotency_key)
+  SELECT bid,v_conversation,v_contact,'outbound','text',p_action->>'body','draft','pending','draft:'||gen_random_uuid()::text
+  WHERE EXISTS(SELECT 1 FROM businessos.messaging_conversations WHERE id=v_conversation AND business_id=bid AND contact_id=v_contact)
+    AND EXISTS(SELECT 1 FROM businessos.messaging_contacts WHERE id=v_contact AND business_id=bid)
+  RETURNING id INTO v_id;
+  RETURN jsonb_build_object('status',CASE WHEN v_id IS NULL THEN 404 ELSE 200 END,'body',jsonb_build_object('ok',v_id IS NOT NULL,'id',v_id,'note','Draft only. Sending is not enabled in this release.'));
+ ELSE
+  RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Unsupported messaging action.'));
+ END IF;
+END $$;
+REVOKE ALL ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) TO service_role;
