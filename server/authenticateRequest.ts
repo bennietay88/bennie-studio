@@ -38,8 +38,13 @@ export function createAuthenticateRequest(supabase: AuthClient) {
         return res.status(401).json({ error: "Unauthorized: Invalid token claims" });
       }
 
-      // Supabase has verified this JWT; AAL2 proves the factor challenge succeeded.
-      if (claims.aal !== "aal2") {
+      // Supabase has verified this JWT; unknown assurance claims are never trusted.
+      const assuranceLevel = claims.aal ?? "aal1";
+      if (assuranceLevel !== "aal1" && assuranceLevel !== "aal2") {
+        return res.status(401).json({ error: "Unauthorized: Invalid assurance level" });
+      }
+      // AAL2 proves the factor challenge succeeded.
+      if (assuranceLevel !== "aal2") {
         const factors = user.factors ?? [];
         if (!Array.isArray(factors)) {
           return res.status(503).json({ error: "Account security verification is temporarily unavailable." });
