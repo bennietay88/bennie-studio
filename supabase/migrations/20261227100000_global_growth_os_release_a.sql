@@ -954,5 +954,4 @@ END $$;
 
 REVOKE ALL ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) FROM PUBLIC,anon,authenticated;
 
-GRANT EXECUTE ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) TO service_role; OR length(coalesce(p_action->>'websiteUrl',''))>1000 THEN
-   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Enter a valid public HTTP(S) website URL.'));
+GRANT EXECUTE ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) TO service_role;
