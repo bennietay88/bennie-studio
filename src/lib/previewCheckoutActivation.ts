@@ -9,9 +9,14 @@ function stripeReference(value: unknown): string {
  * the webhook must also have linked the same customer and subscription to
  * the pending business and activated its subscription record.
  */
+type CheckoutSessionReferences = {
+  customer?: unknown;
+  subscription?: unknown;
+};
+
 export function isBusinessReadyForPaidPreviewCheckoutClaim(
   business: Record<string, unknown> | null | undefined,
-  session: Record<string, unknown> | null | undefined,
+  session: CheckoutSessionReferences | null | undefined,
 ): boolean {
   if (!business || !session) return false;
   const status = String(business.subscription_status || "").toLowerCase();
