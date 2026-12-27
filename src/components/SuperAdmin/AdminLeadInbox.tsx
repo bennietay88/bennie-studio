@@ -66,7 +66,7 @@ export function AdminLeadInbox() {
   const [status, setStatus] = useState(() => ["overdue","reviews"].includes(new URLSearchParams(window.location.search).get("filter")||"") ? new URLSearchParams(window.location.search).get("filter")! : "all");
   const focusedLeadId = new URLSearchParams(window.location.search).get("lead");
   const [savingLeadId, setSavingLeadId] = useState("");
-  const [deletingLeadId, setDeletingLeadId] = useState("");
+  const [archivingLeadId, setDeletingLeadId] = useState("");
   const [pendingResponse, setPendingResponse] = useState<{ id: string; channel: "email" | "phone" | "whatsapp" } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, { nextAction: string; nextFollowUpAt: string }>>({});
 
@@ -105,13 +105,13 @@ export function AdminLeadInbox() {
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return leads.filter((lead) => {
-      const matchesStatus = status === "reviews" ? lead.isReviewRequest : status === "all" || (status === "overdue" ? Boolean(lead.nextFollowUpAt && new Date(lead.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost"].includes(lead.status)) : lead.status === status);
+      const matchesStatus = status === "reviews" ? lead.isReviewRequest : status === "all" || (status === "overdue" ? Boolean(lead.nextFollowUpAt && new Date(lead.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost", "closed"].includes(lead.status)) : lead.status === status);
       const matchesSearch = !query || [lead.name, lead.email, lead.phone, lead.businessName, lead.websiteUrl]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
       return matchesStatus && matchesSearch && (!focusedLeadId || lead.id === focusedLeadId);
     }).sort((a, b) => {
-      const risk = (item: AdminLead) => item.isReviewRequest && item.reviewDelivery!=="sent" ? 4 : item.isReviewRequest && !item.firstResponseAt ? 3 : item.nextFollowUpAt && new Date(item.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost"].includes(item.status) ? 2 : item.status === "new" ? 1 : 0;
+      const risk = (item: AdminLead) => item.isReviewRequest && item.reviewDelivery!=="sent" ? 4 : item.isReviewRequest && !item.firstResponseAt ? 3 : item.nextFollowUpAt && new Date(item.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost", "closed"].includes(item.status) ? 2 : item.status === "new" ? 1 : 0;
       return risk(b) - risk(a) || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     });
   }, [leads, search, status, focusedLeadId]);
@@ -292,7 +292,7 @@ export function AdminLeadInbox() {
                       {lead.email && <Button type="button" variant="outline" onClick={()=>setSelectedLeadId(lead.id)} aria-label={`Reply to ${lead.name}`} className="rounded-xl"><Mail className="mr-1 h-4 w-4"/> Reply</Button>}
                       {lead.phone && <a onClick={() => logContact(lead, "phone")} aria-label={`Call ${lead.name}`} href={`tel:${lead.phone}`} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:border-indigo-200 hover:text-indigo-600"><Phone className="h-4 w-4" /></a>}
                       {whatsapp && <a onClick={() => logContact(lead, "whatsapp")} aria-label={`WhatsApp ${lead.name}`} href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:border-emerald-200 hover:text-emerald-600"><MessageSquare className="h-4 w-4" /></a>}
-                      <Button type="button" size="icon" variant="outline" disabled={deletingLeadId === lead.id} onClick={() => void archiveLead(lead)} className="h-10 w-10 rounded-xl border-slate-200 text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700" aria-label={`Archive enquiry from ${lead.name}`} title="Archive enquiry">{deletingLeadId === lead.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />}</Button>
+                      <Button type="button" size="icon" variant="outline" disabled={archivingLeadId === lead.id} onClick={() => void archiveLead(lead)} className="h-10 w-10 rounded-xl border-slate-200 text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700" aria-label={`Archive enquiry from ${lead.name}`} title="Archive enquiry">{archivingLeadId === lead.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />}</Button>
                       <select aria-label={`Status for ${lead.name}`} value={lead.status} onChange={(event) => void changeStatus(lead, event.target.value)} className="h-10 min-w-32 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold capitalize text-slate-700 dark:bg-slate-900 dark:text-slate-200">
                         {LEAD_STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
                       </select>
