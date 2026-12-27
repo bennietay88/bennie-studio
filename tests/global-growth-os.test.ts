@@ -85,3 +85,29 @@ test("competitor radar pins DNS, restricts HTTPS, caps responses and never follo
  assert.match(monitor,/res\.statusCode!==200/);
  assert.match(monitor,/redirect/);
 });
+
+
+test("WhatsApp inbox uses an expiring service window and records marketing opt-in separately",()=>{
+ const sql=read("supabase/migrations/20261227100000_global_growth_os_release_a.sql");
+ const inbox=read("src/businessos/whatsappInbox.tsx");
+ assert.match(sql,/service_window_expires_at/);
+ assert.match(sql,/now\(\)\+interval '24 hours'/);
+ assert.match(sql,/WHATSAPP_SERVICE_WINDOW_OR_OPT_IN_REQUIRED/);
+ assert.match(sql,/studio_businessos_messaging_inbox/);
+ assert.match(sql,/studio_businessos_messaging_action/);
+ assert.match(inbox,/record_consent/);
+ assert.match(inbox,/opt_out/);
+ assert.match(inbox,/draft_reply/);
+ assert.doesNotMatch(inbox,/sendMessage|messages\.create/);
+});
+
+test("Google Business Profile access remains online-only and token memory-only",()=>{
+ const ui=read("src/businessos/googleProfile.tsx");
+ const client=read("src/modules/seo/googleBusinessProfileClient.ts");
+ assert.match(ui,/requestGoogleBusinessProfileAccessToken/);
+ assert.match(ui,/listGoogleBusinessReviews/);
+ assert.match(ui,/setToken\(""/);
+ assert.match(ui,/Disconnect session/);
+ assert.doesNotMatch(ui,/localStorage|sessionStorage/);
+ assert.match(client,/business\.manage/);
+});
