@@ -29,6 +29,9 @@ interface AuthContextType {
   isAuthReady: boolean;
   clearError: () => void;
   isSigningIn: boolean;
+  mfaRequired: boolean;
+  mfaError: string | null;
+  verifyMfa: (code: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -46,6 +49,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaError, setMfaError] = useState<string | null>(null);
   const profileGeneration = useRef(0);
 
   useEffect(() => {
@@ -64,27 +70,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (cancelled) return;
       const { data: { session } } = await supabase.auth.getSession();
       if (cancelled) return;
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        void fetchProfile(session.user.id, supabase);
-      } else {
-        setLoading(false);
-        setIsAuthReady(true);
-      }
-
-      const authState = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      const authorizeSession = async (nextSession: typeof session) => {
         if (cancelled) return;
         const currentUser = nextSession?.user ?? null;
+        profileGeneration.current++;
         setUser(currentUser);
-        if (currentUser) {
-          void fetchProfile(currentUser.id, supabase);
-        } else {
-          profileGeneration.current++;
+        setProfile(null);
+        setBusiness(null);
+        setMfaRequired(false);
+        setMfaFactorId(null);
+        setMfaError(null);
+        if (!currentUser) {
+          setLoading(false);
+          setIsAuthReady(true);
+          return;
+        }
+        setLoading(true);
+        setIsAuthReady(false);
+        try {
+          const [{ data: assurance, error: assuranceError }, { data: factors, error: factorsError }] = await Promise.all([
+            supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+            supabase.auth.mfa.listFactors(),
+          ]);
+          if (assuranceError) throw assuranceError;
+          if (factorsError) throw factorsError;
+          if (!Array.isArray(factors.all) || !Array.isArray(factors.totp)) throw new Error("Account security status could not be verified.");
+          const verifiedFactors = factors.all.filter((factor) => factor.status === "verified");
+          const verifiedTotp = factors.totp.find((factor) => factor.status === "verified");
+          if (verifiedFactors.length > 0 && !verifiedTotp) throw new Error("This account has a verified MFA method that is not supported by this sign-in screen. Contact Bennie Studio support.");
+          if (verifiedTotp && assurance.currentLevel !== "aal2") {
+            setMfaFactorId(verifiedTotp.id);
+            setMfaRequired(true);
+            setLoading(false);
+            setIsAuthReady(true);
+            return;
+          }
+          setMfaRequired(false);
+          await fetchProfile(currentUser.id, supabase);
+        } catch (cause: any) {
           setProfile(null);
           setBusiness(null);
+          setMfaError(cause?.message || "Unable to verify account security.");
           setLoading(false);
           setIsAuthReady(true);
         }
+      };
+      await authorizeSession(session);
+
+      const authState = supabase.auth.onAuthStateChange((_event, nextSession) => {
+        if (cancelled) return;
+        // Defer Supabase calls outside its auth-state callback to avoid lock contention.
+        void Promise.resolve().then(() => authorizeSession(nextSession));
       });
       subscription = authState.data.subscription;
     }).catch((err) => {
@@ -259,6 +295,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const verifyMfa = async (code: string) => {
+    if (!mfaFactorId || !/^\d{6,8}$/.test(code)) throw new Error("Enter a valid authenticator code.");
+    const supabase = await loadSupabase();
+    const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
+    if (challengeError) throw challengeError;
+    const { error: verifyError } = await supabase.auth.mfa.verify({ factorId: mfaFactorId, challengeId: challenge.id, code });
+    if (verifyError) throw verifyError;
+    const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError) throw assuranceError;
+    if (assurance.currentLevel !== "aal2") throw new Error("Authenticator verification did not elevate this session.");
+    setMfaRequired(false);
+    setMfaFactorId(null);
+    setMfaError(null);
+    if (user) await fetchProfile(user.id, supabase);
+  };
+
   const clearError = () => setError(null);
 
   const logout = async () => {
@@ -344,6 +396,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthReady,
         clearError,
         isSigningIn,
+        mfaRequired,
+        mfaError,
+        verifyMfa,
       }}
     >
       {children}

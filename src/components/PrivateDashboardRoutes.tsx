@@ -6,6 +6,9 @@ import { lazy } from "../lib/lazyRoute";
 const Profile = lazy(() =>
   import("./Profile").then((m) => ({ default: m.Profile })),
 );
+const AccountSecurity = lazy(() =>
+  import("./AccountSecurity").then((m) => ({ default: m.AccountSecurity })),
+);
 const DashboardOverview = lazy(() => import("./DashboardOverview"));
 const SuperAdminDashboard = lazy(
   () => import("./SuperAdminDashboard"),
@@ -400,6 +403,7 @@ export function CustomerDashboardRoute(){
                               }
                             />
                             <Route path="profile" element={<Profile />} />
+                            <Route path="security" element={<AccountSecurity />} />
                             <Route path="support" element={<Support />} />
                             <Route
                               path="*"
@@ -416,6 +420,7 @@ export function AdminDashboardRoute(){
   return (<ProtectedRoute allowedRoles={["super_admin", "platform_staff"]}>
                     <DashboardLayout role={profile?.role as any} onLogout={logout}>
                       <Routes>
+                        <Route path="security" element={<AccountSecurity />} />
                         <Route path="/*" element={<SuperAdminDashboard />} />
                       </Routes>
                     </DashboardLayout>

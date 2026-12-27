@@ -7,6 +7,7 @@ import { ArrowRight, X, AlertTriangle } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { toast } from "sonner";
+import { MfaChallenge } from "./MfaChallenge";
 
 export default function LoginPage({
   initialSignUp = false,
@@ -21,6 +22,8 @@ export default function LoginPage({
     clearError,
     isSigningIn,
     profile,
+    mfaRequired,
+    mfaError,
   } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -48,6 +51,8 @@ export default function LoginPage({
       navigate(target, { replace: true });
     }
   }, [user, profile?.role, navigate, location.search, location.state]);
+
+  if (user && (mfaRequired || mfaError)) return <MfaChallenge />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

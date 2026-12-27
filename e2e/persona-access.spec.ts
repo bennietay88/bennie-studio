@@ -1,7 +1,17 @@
+import { createHmac } from "node:crypto";
 import { expect, Page, Route, test } from "@playwright/test";
 import { testPersonas } from "./fixtures/personas";
 
 const businessId = "00000000-0000-4000-8000-000000000101";
+const E2E_AUTH_SECRET = "bennie-studio-local-e2e-only-signing-key-v1";
+const fixtureToken = (userId: string, email: string) => {
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const header = encode({ alg: "HS256", typ: "JWT" });
+  const payload = encode({ sub: userId, email, role: "authenticated", aud: "authenticated", iat: now, exp: now + 3600 });
+  const signature = createHmac("sha256", E2E_AUTH_SECRET).update(`${header}.${payload}`).digest("base64url");
+  return `${header}.${payload}.${signature}`;
+};
 const appOrigin = `http://127.0.0.1:${process.env.E2E_PORT || 4173}`;
 
 const corsHeaders = {
@@ -63,7 +73,7 @@ async function installPersonaMocks(
     created_at: new Date().toISOString(),
   };
   const session = {
-    access_token: `e2e-${persona.role}-token`,
+    access_token: fixtureToken(persona.id, persona.email),
     refresh_token: `e2e-${persona.role}-refresh`,
     expires_in: 3600,
     expires_at: Math.floor(Date.now() / 1000) + 3600,
@@ -128,6 +138,14 @@ async function installPersonaMocks(
     }
     if (url.pathname.includes("/auth/v1/user")) {
       await json(route, user);
+      return;
+    }
+    if (url.pathname.endsWith("/auth/v1/factors")) {
+      await json(route, { all: [], totp: [], phone: [] });
+      return;
+    }
+    if (url.pathname.endsWith("/auth/v1/aal")) {
+      await json(route, { currentLevel: "aal1", nextLevel: "aal1" });
       return;
     }
     if (url.pathname.endsWith("/rpc/get_monthly_update_allowance")) {

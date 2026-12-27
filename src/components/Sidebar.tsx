@@ -229,6 +229,7 @@ export function Sidebar({
             { to: "/admin/status", icon: Shield, label: "System Status" },
             { to: "/admin/ecosystem_architect", icon: ShieldCheck, label: "Ecosystem Architect", moduleId: "ecosystem_architect" },
             { to: "/admin/settings", icon: Settings, label: "Platform Settings" },
+            { to: "/admin/security", icon: ShieldCheck, label: "Security & MFA" },
           ]
         }
       ];
@@ -267,6 +268,9 @@ export function Sidebar({
             { to: "/admin/status", icon: Shield, label: "System Status", permission: "customer_health" },
           ],
         },
+        { label: "Account", items: [
+          { to: "/admin/security", icon: ShieldCheck, label: "Security & MFA" },
+        ]},
       ];
     }
 
@@ -281,6 +285,7 @@ export function Sidebar({
           { to: "/dashboard/approvals", icon: ShieldCheck, label: "Review & Approvals" },
           { to: "/dashboard/update-requests", icon: FileText, label: "Update Requests" },
           { to: "/dashboard/support", icon: Headphones, label: "Support" },
+          { to: "/dashboard/security", icon: ShieldCheck, label: "Security & MFA" },
         ]},
       ];
     }
@@ -317,6 +322,7 @@ export function Sidebar({
           { to: "/dashboard/team", icon: Users, label: "Team & Access" },
           { to: "/dashboard/settings", icon: Settings, label: "Business Settings" },
           { to: "/dashboard/profile", icon: User, label: "Account & Export" },
+          { to: "/dashboard/security", icon: ShieldCheck, label: "Security & MFA" },
         ]},
       ];
     }
@@ -325,6 +331,7 @@ export function Sidebar({
       return [{ label: "Affiliate", items: [
         { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
         { to: "/dashboard/profile", icon: User, label: "Profile" },
+        { to: "/dashboard/security", icon: ShieldCheck, label: "Security & MFA" },
         { to: "/dashboard/support", icon: Headphones, label: "Support" },
       ] }];
     }

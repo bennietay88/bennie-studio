@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { Loader2, Shield, Zap } from "lucide-react";
 import { Button } from "./ui/button";
 import { hasSubscriptionAccess } from "../lib/permissions";
+import { MfaChallenge } from "./MfaChallenge";
 
 export const ProtectedRoute = ({
   children,
@@ -12,7 +13,7 @@ export const ProtectedRoute = ({
   children: React.ReactNode;
   allowedRoles?: string[];
 }) => {
-  const { user, profile, business, loading } = useAuth();
+  const { user, profile, business, loading, mfaRequired, mfaError } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -41,6 +42,7 @@ export const ProtectedRoute = ({
     );
   }
 
+  if (mfaRequired || mfaError) return <MfaChallenge />;
   if (!profile || profile.uid !== user.id) return <div role="alert" className="p-6 text-center"><p>Unable to verify account access.</p><Button variant="outline" onClick={() => window.location.reload()}>Retry</Button></div>;
 
   if (profile?.status === "suspended" || profile?.status === "terminated") {
@@ -126,3 +128,4 @@ export const ProtectedRoute = ({
 
   return <>{children}</>;
 };
+
