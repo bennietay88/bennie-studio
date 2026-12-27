@@ -94,7 +94,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ]);
           if (assuranceError) throw assuranceError;
           if (factorsError) throw factorsError;
-          const verifiedTotp = (factors.totp || []).find((factor) => factor.status === "verified");
+          if (!Array.isArray(factors.totp)) throw new Error("Account security status could not be verified.");
+          const verifiedTotp = factors.totp.find((factor) => factor.status === "verified");
           if (verifiedTotp && assurance.currentLevel !== "aal2") {
             setMfaFactorId(verifiedTotp.id);
             setMfaRequired(true);
