@@ -93,7 +93,8 @@ INSERT INTO public.profiles (id, role, status, staff_permissions) VALUES
  ('10000000-0000-4000-8000-000000000002','business_admin','active','{}'),
  ('10000000-0000-4000-8000-000000000003','platform_staff','active',ARRAY['support']),
  ('10000000-0000-4000-8000-000000000004','platform_staff','active',ARRAY['sales']),
- ('10000000-0000-4000-8000-000000000005','super_admin','active','{}');
+ ('10000000-0000-4000-8000-000000000005','super_admin','active','{}'),
+ ('10000000-0000-4000-8000-000000000006','platform_staff','active',ARRAY['customer_health']);
 
 INSERT INTO public.support_tickets (id,user_id,subject) VALUES
  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Customer A ticket'),
