@@ -23,6 +23,7 @@ const rules:[string,RegExp][]=[
  ["GET",/^\/api\/local-workspace\/operating(?:\/(journal|crm))?$/],
  ["POST",/^\/api\/local-workspace\/operating$/],
  ["PATCH",new RegExp("^/api/admin/leads/"+id+"/status$")],
+ ["PATCH",new RegExp("^/api/admin/leads/"+id+"/archive$")],
  ["GET",/^\/api\/local-operations\/models$/],
  ["POST",/^\/api\/local-operations\/(research|discover|draft|finance|screenshot|pdf)$/],
  ["GET",/^\/api\/local-operations\/status$/],

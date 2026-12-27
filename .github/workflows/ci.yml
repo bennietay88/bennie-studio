@@ -360,6 +360,11 @@ jobs:
           for file in supabase/rollout/tests/mfa_rls_fixture.sql supabase/migrations/20261227000100_enforce_opt_in_mfa_rls.sql supabase/rollout/tests/mfa_rls_assertions.sql; do
             psql -h 127.0.0.1 -U postgres -d mfa_rls_test -v ON_ERROR_STOP=1 -f "$file"
           done
+
+          createdb -h 127.0.0.1 -U postgres support_ticket_rls_test
+          for file in supabase/rollout/tests/support_ticket_rls_fixture.sql supabase/migrations/20261227193000_support_ticket_access_rls.sql supabase/rollout/tests/support_ticket_rls_assertions.sql; do
+            psql -h 127.0.0.1 -U postgres -d support_ticket_rls_test -v ON_ERROR_STOP=1 -f "$file"
+          done
           createdb -h 127.0.0.1 -U postgres webhook_idempotency_test
           for file in scripts/migration-smoke/bootstrap.sql supabase/migrations/20261203150000_lead_webhook_idempotency.sql scripts/migration-smoke/lead-webhook-idempotency.sql; do
             psql -h 127.0.0.1 -U postgres -d webhook_idempotency_test -v ON_ERROR_STOP=1 -f "$file"

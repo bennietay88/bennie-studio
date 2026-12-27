@@ -34,6 +34,8 @@ export function registerAdminLeadReadRoutes({
         const { data, error } = await supabaseAdmin
           .from("leads")
           .select("*")
+          .is("business_id", null)
+          .is("raw_fields->adminArchive->>archivedAt", null)
           .order("created_at", { ascending: false })
           .limit(250);
 
@@ -46,7 +48,8 @@ export function registerAdminLeadReadRoutes({
         }
         if (focusedLeadId && !(data || []).some((lead: any) => lead.id === focusedLeadId)) {
           const { data: focused, error: focusedError } = await supabaseAdmin.from("leads")
-            .select("*").eq("id", focusedLeadId).maybeSingle();
+            .select("*").eq("id", focusedLeadId).is("business_id", null)
+            .is("raw_fields->adminArchive->>archivedAt", null).maybeSingle();
           if (focusedError) throw focusedError;
           if (focused) return res.json({ leads: [focused, ...(data || [])] });
         }
@@ -70,6 +73,10 @@ export function registerAdminLeadReadRoutes({
       try{
         if(!canManageLeadInbox(await getProfileForUser(req.user.id)))return res.status(403).json({error:"Forbidden: sales access required"});
         if(!UUID_SCHEMA.safeParse(req.params.leadId).success)return res.status(400).json({error:"Invalid lead ID"});
+        const {data:platformLead,error:platformLeadError}=await supabaseAdmin.from("leads").select("id")
+          .eq("id",req.params.leadId).is("business_id",null).is("raw_fields->adminArchive->>archivedAt",null).maybeSingle();
+        if(platformLeadError)throw platformLeadError;
+        if(!platformLead)return res.status(404).json({error:"No active platform enquiry found"});
         const result=await listCustomerWorkspace(supabaseAdmin,{view:"all",page:1,q:"",lead:req.params.leadId});
         const row=result.rows.find(item=>item.id===req.params.leadId);
         if(!row||!row.review)return res.status(404).json({error:"No linked website review request found"});
@@ -163,6 +170,7 @@ export function registerAdminLeadMutationRoutes({
           .from("leads")
           .update(updatePayload)
           .eq("id", req.params.leadId)
+          .is("raw_fields->adminArchive->>archivedAt", null)
           .select("*")
           .maybeSingle();
 
@@ -215,14 +223,20 @@ export function registerAdminLeadMutationRoutes({
     },
   );
 
-  app.delete(
-    "/api/admin/leads/:leadId",
+  app.patch(
+    "/api/admin/leads/:leadId/archive",
     authenticate,
-    rateLimit({ windowMs: 60 * 1000, max: 30, keyPrefix: "admin-lead-delete", key: (req) => req.user?.id || getClientIp(req) }),
+    rateLimit({ windowMs: 60 * 1000, max: 30, keyPrefix: "admin-lead-archive", key: (req) => req.user?.id || getClientIp(req) }),
     async (req: any, res) => {
       if (!UUID_SCHEMA.safeParse(req.params.leadId).success) {
         return res.status(400).json({ error: "Invalid lead ID" });
       }
+      const body = validateBody(
+        z.object({ reason: z.string().trim().max(500).optional() }).strict(),
+        req,
+        res,
+      );
+      if (!body) return;
 
       try {
         const profile = await getProfileForUser(req.user.id);
@@ -232,21 +246,84 @@ export function registerAdminLeadMutationRoutes({
 
         const { data: existingLead, error: lookupError } = await supabaseAdmin
           .from("leads")
-          .select("id")
+          .select("id,status,raw_fields")
           .eq("id", req.params.leadId)
+          .is("business_id", null)
           .maybeSingle();
         if (lookupError) throw lookupError;
-        if (!existingLead) return res.status(404).json({ error: "Lead not found" });
+        if (!existingLead) return res.status(404).json({ error: "Platform enquiry not found" });
 
-        const { error } = await supabaseAdmin.from("leads").delete().eq("id", req.params.leadId);
-        if (error) throw error;
-        return res.json({ success: true });
+        const priorArchive = existingLead.raw_fields?.adminArchive;
+        if (priorArchive?.archivedAt) {
+          return res.json({ success: true, archived: true, alreadyArchived: true, cleanupPending: false });
+        }
+
+        const archivedAt = new Date().toISOString();
+        const reason = body.reason || "Archived from the platform lead inbox.";
+        const rawFields = {
+          ...(existingLead.raw_fields || {}),
+          adminArchive: {
+            archivedAt,
+            archivedBy: req.user.id,
+            previousStatus: existingLead.status || "new",
+            reason,
+          },
+        };
+        const { data: archivedLead, error: archiveError } = await supabaseAdmin
+          .from("leads")
+          .update({
+            status: "closed",
+            raw_fields: rawFields,
+            next_follow_up_at: null,
+            automation_next_action: null,
+            updated_at: archivedAt,
+          })
+          .eq("id", req.params.leadId)
+          .is("business_id", null)
+          .select("id,status")
+          .maybeSingle();
+        if (archiveError) throw archiveError;
+        if (!archivedLead) return res.status(404).json({ error: "Platform enquiry not found" });
+
+        // Retire pending automation and reminders but never delete the lead,
+        // customer communications, or append-only provider delivery evidence.
+        const cleanup = await Promise.allSettled([
+          supabaseAdmin.from("outreach_enrollments").update({
+            status: "stopped",
+            stop_reason: "Lead archived by platform administrator",
+            next_run_at: null,
+            updated_at: archivedAt,
+          }).eq("lead_id", req.params.leadId).in("status", ["pending", "active", "paused"]),
+          supabaseAdmin.from("sales_messages").update({
+            status: "cancelled",
+            error: "Lead archived by platform administrator; no further outreach will be sent.",
+            updated_at: archivedAt,
+          }).eq("lead_id", req.params.leadId).eq("direction", "outbound").in("status", ["draft", "approved", "queued"]),
+          supabaseAdmin.from("sales_tasks").update({
+            status: "dismissed",
+            updated_at: archivedAt,
+          }).eq("lead_id", req.params.leadId).eq("status", "open"),
+        ]);
+        const cleanupPending = cleanup.some((result: any) =>
+          result.status === "rejected" || Boolean(result.value?.error)
+        );
+        if (cleanupPending) {
+          console.error("Platform lead archived but follow-up cleanup needs review:", {
+            leadId: req.params.leadId,
+            actorId: req.user.id,
+          });
+        }
+        return res.status(cleanupPending ? 202 : 200).json({
+          success: true,
+          archived: true,
+          cleanupPending,
+        });
       } catch (error: any) {
         if (["PROFILE_NOT_FOUND", "ACCOUNT_DISABLED"].includes(error?.message)) {
           return handleAccessError(res, error);
         }
-        console.error("Admin lead deletion failed:", error);
-        return res.status(500).json({ error: "Failed to delete enquiry" });
+        console.error("Admin lead archival failed:", error);
+        return res.status(500).json({ error: "Failed to archive enquiry" });
       }
     },
   );

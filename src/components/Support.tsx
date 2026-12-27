@@ -194,7 +194,26 @@ export function Support() {
 
       if (messageError) throw messageError;
 
-      toast.success("Support ticket created successfully");
+      let notificationSent = false;
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          const notificationResponse = await fetch(`/api/support/tickets/${ticket.id}/notify`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          });
+          notificationSent = notificationResponse.ok;
+          if (!notificationSent) {
+            const notification = await notificationResponse.json().catch(() => ({}));
+            console.warn("Support ticket saved but operator notification was not confirmed:", notification.error || notificationResponse.status);
+          }
+        }
+      } catch (notificationError) {
+        console.warn("Support ticket saved but operator notification failed:", notificationError);
+      }
+      toast.success(notificationSent
+        ? "Support ticket created. The support inbox has been notified."
+        : "Support ticket saved. For urgent billing or launch issues, email support@bennietay.com.");
       setShowNewTicket(false);
       setNewTicketData({
         subject: "",

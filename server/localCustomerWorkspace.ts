@@ -6,6 +6,7 @@ import {auditReportPath,isAuditShareCode} from "./auditShareLinks.js";
 const pageSize=25;
 const reviewFilter="raw_fields->>leadType.eq.website_audit,source_page.ilike.%website-audit%";
 const openStatuses="(won,lost,closed)";
+const activeLeadFilter=(query:any)=>query.is("raw_fields->adminArchive->>archivedAt",null);
 const leadFields="id,business_id,name,email,phone,message,status,created_at,source_platform,source_page,form_name,raw_fields,first_response_at,response_channel,last_follow_up_at,next_follow_up_at,automation_next_action";
 const taskFields="id,lead_id,status,due_at,notes,metadata,updated_at";
 const fields=["businessName","companyName","websiteUrl","industry","country","service","websiteGoal","intent","preferredContactMethod","recommendedPackage","selectedProduct","pageTitle","sourceBrand","campaign"] as const;
@@ -23,11 +24,11 @@ async function count(q:any){const r=await q;return r.error?null:r.count??0;}
 function selectCount(db:SupabaseClient,table:string){return db.from(table).select("id",{head:true,count:"exact"});}
 export async function customerWorkspaceSummary(db:SupabaseClient){
  const [all,awaiting,reviews,pending,followups,replies,reconciliation,unlinked,prospectFollowups,localQueued,localFailed]=await Promise.all([
- count(selectCount(db,"leads")),
- count(selectCount(db,"leads").is("first_response_at",null).not("status","in",openStatuses)),
- count(selectCount(db,"leads").or(reviewFilter)),
+ count(activeLeadFilter(selectCount(db,"leads"))),
+ count(activeLeadFilter(selectCount(db,"leads")).is("first_response_at",null).not("status","in",openStatuses)),
+ count(activeLeadFilter(selectCount(db,"leads")).or(reviewFilter)),
  count(selectCount(db,"sales_tasks").eq("task_type","review_request_delivery").eq("status","open")),
- count(selectCount(db,"leads").not("status","in",openStatuses).lte("next_follow_up_at",new Date().toISOString())),
+ count(activeLeadFilter(selectCount(db,"leads")).not("status","in",openStatuses).lte("next_follow_up_at",new Date().toISOString())),
  count(selectCount(db,"sales_tasks").eq("task_type","reply").eq("status","open")),
  count(selectCount(db,"sales_tasks").eq("task_type","reply_reconciliation").eq("status","open")),
  count(selectCount(db,"funnel_submissions").is("lead_id",null)),
@@ -51,9 +52,9 @@ export async function listCustomerWorkspace(db:SupabaseClient,input:z.infer<type
   const r=await db.from("sales_tasks").select(taskFields,{count:"exact"}).eq("task_type","review_request_delivery").eq("status","open").order("due_at",{ascending:true,nullsFirst:true}).order("id").range(start,end);
   if(r.error)throw r.error;deliveryTasks=r.data||[];total=r.count??0;
   const ids=deliveryTasks.map(t=>t.lead_id).filter(Boolean);
-  if(ids.length){const l=await db.from("leads").select(leadFields).in("id",ids);if(l.error)throw l.error;leads=ids.map(id=>(l.data||[]).find(row=>row.id===id)).filter(Boolean);}
+  if(ids.length){const l=await db.from("leads").select(leadFields).in("id",ids).is("raw_fields->adminArchive->>archivedAt",null);if(l.error)throw l.error;leads=ids.map(id=>(l.data||[]).find(row=>row.id===id)).filter(Boolean);}
  }else{
-  let q=db.from("leads").select(leadFields,{count:"exact"});
+  let q=db.from("leads").select(leadFields,{count:"exact"}).is("raw_fields->adminArchive->>archivedAt",null);
   if(input.lead)q=q.eq("id",input.lead);
   else{
    if(input.view==="reviews")q=q.or(reviewFilter);

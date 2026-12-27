@@ -531,7 +531,6 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
                       commercial_started_at: activatedAt,
                       trial_ends_at: stripeTimestampToIso(subscription.trial_end),
                       ai_credits: plan?.monthly_credit_limit || 300,
-                      admin_notes: `Restored from confirmed Stripe checkout ${session.id}.`,
                     });
                   if (restoreBusinessError) throw restoreBusinessError;
                   console.warn(`Restored missing business ${businessId} from confirmed Stripe checkout`);
@@ -564,7 +563,6 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
                             stripeSubscriptionId: subscription.id,
                           },
                         },
-                        updated_at: activatedAt,
                       })
                       .eq("id", businessId);
                     if (grantUpdateError) throw grantUpdateError;

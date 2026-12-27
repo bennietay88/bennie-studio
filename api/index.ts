@@ -36,6 +36,7 @@ import { registerWebsiteAddonRoutes } from "../server/websiteAddonRoutes.js";
 import { registerInternalRoleTestRoutes } from "../server/internalRoleTestRoutes.js";
 import { registerInternalAiDraftRoutes } from "../server/internalAiDraftRoutes.js";
 import { registerCustomerSubscriptionRoutes } from "../server/customerSubscriptionRoutes.js";
+import { registerCustomerSupportRoutes } from "../server/customerSupportRoutes.js";
 import { registerCustomerAiGenerationRoutes } from "../server/customerAiGenerationRoutes.js";
 import { registerCustomerAiUsageRoutes } from "../server/customerAiUsageRoutes.js";
 import { createAiAccessGuard } from "../server/aiAccessGuard.js";
@@ -1814,6 +1815,14 @@ async function startServer() {
   registerInternalAiDraftRoutes({ app, supabaseAdmin, authenticate, superAdminOnly, rateLimit, getProfileForUser, refreshLaunchFlags, validateBody, uuidSchema: UUID_SCHEMA });
 
   registerCustomerSubscriptionRoutes({ app, supabaseAdmin, authenticate, getStripe, assertBusinessAdminAccess, handleAccessError, insertBillingLifecycleEvent, validateBody, uuidSchema: UUID_SCHEMA });
+  registerCustomerSupportRoutes({
+    app,
+    authenticate,
+    rateLimit,
+    supabaseAdmin,
+    sendConfiguredEmail,
+    supportEmail: () => platformSettings?.supportEmail || "support@bennietay.com",
+  });
 
   // Unified AI Generation Route
   const generateCustomerAi = registerCustomerAiGenerationRoutes({ app, authenticate, aiAccessGuard, rateLimit, getClientIp, validateBody, uuidSchema: UUID_SCHEMA, supabaseAdmin, getProfileForUser, assertBusinessAccess, handleAccessError, getFallbackSynthesis });

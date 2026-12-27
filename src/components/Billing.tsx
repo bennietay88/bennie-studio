@@ -32,6 +32,8 @@ export const Billing = () => {
   const [business, setBusiness] = useState<Business | null>(null);
   const [loading, setLoading] = useState(true);
   const [portalLoading, setPortalLoading] = useState(false);
+  const [cancellationLoading, setCancellationLoading] = useState(false);
+  const [cancellationNotice, setCancellationNotice] = useState("");
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -150,6 +152,48 @@ export const Billing = () => {
       }
     } finally {
       setPortalLoading(false);
+    }
+  };
+
+  const handleCancellationRequest = async () => {
+    if (!business?.id) return;
+    const reason = window.prompt(
+      "Please tell us why you are requesting cancellation:",
+      "I no longer need the service.",
+    );
+    if (reason === null) return;
+    if (reason.trim().length < 3) {
+      toast.error("Please enter a short cancellation reason.");
+      return;
+    }
+    const confirmed = window.confirm(
+      "Submit this cancellation request? For month-to-month subscriptions, cancellation is scheduled for the end of the current billing period. If a minimum term applies, the request will be reviewed against that term. This does not automatically refund previous payments.",
+    );
+    if (!confirmed) return;
+
+    setCancellationLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Please sign in again to manage your subscription.");
+      const response = await fetch("/api/subscription/cancellation-request", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ businessId: business.id, reason: reason.trim() }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Cancellation request could not be submitted.");
+      const notice = payload.message || (payload.beforeMinimumTerm
+        ? "Your request has been recorded for review."
+        : "Your subscription will end at the current billing period.");
+      setCancellationNotice(notice);
+      toast.success(notice);
+    } catch (error: any) {
+      toast.error(error?.message || "Cancellation request could not be submitted. Please contact support@bennietay.com.");
+    } finally {
+      setCancellationLoading(false);
     }
   };
 
@@ -371,6 +415,33 @@ export const Billing = () => {
                 )}
                 Update Payment Method
               </Button>
+            </div>
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Subscription cancellation</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">
+                    Request cancellation securely here. Month-to-month subscriptions are scheduled to end at the current billing-period boundary. Any applicable minimum term is reviewed before the request is confirmed.
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  className="rounded-xl"
+                  onClick={handleCancellationRequest}
+                  disabled={cancellationLoading}
+                >
+                  {cancellationLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Request cancellation
+                </Button>
+              </div>
+              {cancellationNotice ? (
+                <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                  {cancellationNotice}
+                </p>
+              ) : null}
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                Cancellation does not automatically refund previous payments. For billing questions, contact support@bennietay.com.
+              </p>
             </div>
           </CardContent>
         </Card>
