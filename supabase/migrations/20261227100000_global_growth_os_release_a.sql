@@ -422,8 +422,7 @@ BEGIN
   IF bid IS NULL OR p_action->>'marketCode' NOT IN ('MY','SG','GB') OR length(btrim(coalesce(p_action->>'name','')))=0 THEN
    RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','A competitor name, business and supported market are required.'));
   END IF;
-  IF coalesce(p_action->>'websiteUrl','') !~* '^https://[^/@[:space:]]+([/:?#].*)?
-   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Enter a valid public HTTP(S) website URL.'));
+  IF coalesce(p_action->>'websiteUrl','') !~* '^https://[^/@[:space:]]+([/:?#].*)?   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Enter a valid public HTTP(S) website URL.'));
   END IF;
   INSERT INTO businessos.competitor_watchlists(business_id,competitor_name,website_url,market_code)
   VALUES(bid,left(btrim(p_action->>'name'),200),p_action->>'websiteUrl',p_action->>'marketCode')
@@ -955,8 +954,7 @@ END $$;
 
 REVOKE ALL ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) FROM PUBLIC,anon,authenticated;
 
-GRANT EXECUTE ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) TO service_role;
- OR length(p_action->>'websiteUrl')>1000 THEN
+GRANT EXECUTE ON FUNCTION public.studio_businessos_messaging_action(uuid,jsonb) TO service_role; OR length(coalesce(p_action->>'websiteUrl',''))>1000 THEN
    RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Enter a valid public HTTP(S) website URL.'));
   END IF;
   INSERT INTO businessos.competitor_watchlists(business_id,competitor_name,website_url,market_code)
