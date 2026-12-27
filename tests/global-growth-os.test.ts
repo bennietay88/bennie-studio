@@ -10,6 +10,10 @@ test("global market foundation supports Malaysia Singapore and UK without rewrit
  assert.match(sql,/Existing financial records were not converted or changed/);
  assert.match(sql,/SET market_code = CASE currency/);
  assert.doesNotMatch(sql,/UPDATE businessos\.businesses[\s\S]{0,600}SET[\s\S]*?currency = CASE/);
+ const fallback=read("supabase/migrations/20261227133000_global_market_usd_fallback.sql");
+ assert.match(fallback,/ALTER TABLE businessos\.businesses ALTER COLUMN currency SET DEFAULT 'USD'/);
+ assert.match(fallback,/SET currency='USD'[\s\S]*?WHERE market_code NOT IN \('MY','SG','GB'\)/);
+ assert.doesNotMatch(fallback,/UPDATE businessos\.(money_records|performance_observations)/);
 });
 
 test("global growth intelligence is service-role only and owner-scoped",()=>{
@@ -37,7 +41,7 @@ test("Business OS exposes authenticated intelligence routes and global UI",()=>{
  assert.match(routes,/app\.get\("\/api\/businessos\/intelligence",authenticate,superAdminOnly/);
  assert.match(routes,/sameOrigin\(requestFrom\(req\)\)/);
  assert.match(routes,/studio_businessos_intelligence_action/);
- assert.match(schemas,/marketCode:z\.enum\(\["MY","SG","GB"\]\)/);
+ assert.match(schemas,/marketCode:z\.enum\(\["MY","SG","GB","GLOBAL"\]\)/);
  assert.match(ui,/Revenue Leak Detector/);
  assert.match(ui,/Competitor Opportunity Radar/);
  assert.match(ui,/WhatsApp Business/);
@@ -48,6 +52,10 @@ test("financial operations accept local market currencies without combining them
  const schemas=read("server/businessos/schemas.ts"),ui=read("src/businessos/operations.tsx");
  assert.match(schemas,/currency:z\.enum\(\["MYR","SGD","GBP","USD","EUR"\]\)/);
  for(const c of ["MYR","SGD","GBP"])assert.ok(ui.includes("<option>"+c+"</option>"));
+ assert.ok(ui.includes('function localDate(currency:Business["currency"]="USD")'));
+ assert.ok(ui.includes('currency:business?.currency||"USD"'));
+ assert.ok(ui.includes('currency:b?.currency||"USD"'));
+ assert.ok(ui.includes('<option value="GLOBAL">Global / other · USD</option>'));
 });
 
 
