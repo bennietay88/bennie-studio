@@ -791,7 +791,7 @@ BEGIN
     INSERT INTO businessos.messaging_conversations(business_id,contact_id,provider,external_conversation_id,status,last_message_at)
     VALUES(v_business,v_contact_id,'whatsapp_business','wa:'||v_from,'open',now())
     ON CONFLICT(business_id,provider,external_conversation_id) DO UPDATE SET
-      status='open',last_message_at=now(),service_window_expires_at=now()+interval '24 hours',updated_at=now()
+      external_conversation_id=excluded.external_conversation_id
     RETURNING id INTO v_conversation_id;
     v_type:=CASE msg.value->>'type' WHEN 'image' THEN 'image' WHEN 'document' THEN 'document'
       WHEN 'audio' THEN 'audio' WHEN 'video' THEN 'video' WHEN 'interactive' THEN 'interactive' ELSE 'text' END;
@@ -802,6 +802,9 @@ BEGIN
     VALUES(v_business,v_conversation_id,v_contact_id,'inbound',v_type,left(v_body,10000),v_message_id,'received','whatsapp:'||v_message_id)
     ON CONFLICT(idempotency_key) DO NOTHING;
     IF FOUND THEN
+     UPDATE businessos.messaging_conversations
+       SET status='open',last_message_at=now(),service_window_expires_at=now()+interval '24 hours',updated_at=now()
+       WHERE id=v_conversation_id;
      INSERT INTO businessos.domain_events(business_id,event_type,entity_type,entity_id,idempotency_key,payload)
      VALUES(v_business,'inbound_message','messaging_messages',
        (SELECT id FROM businessos.messaging_messages WHERE idempotency_key='whatsapp:'||v_message_id),
