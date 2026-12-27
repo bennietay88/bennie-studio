@@ -19,66 +19,42 @@ async function invoke(authenticate: any, accessToken: string) {
   await authenticate(req, res, () => { next = true; });
   return { req, res, next };
 }
+function authClient(user: any) {
+  return { auth: { getUser: async () => ({ data: { user }, error: null }) } };
+}
 
 test("MFA middleware preserves normal access for accounts without verified factors", async () => {
-  const middleware = createAuthenticateRequest(
-    { auth: { getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }) } },
-    async () => ({ data: { totp: [{ status: "unverified" }] }, error: null }),
-  );
+  const middleware = createAuthenticateRequest(authClient({ id: "user-1", factors: [{ factor_type: "totp", status: "unverified" }] }));
   const result = await invoke(middleware, token("aal1"));
   assert.equal(result.next, true);
   assert.equal(result.res.statusCode, 200);
 });
 
 test("MFA middleware blocks AAL1 for accounts with a verified authenticator", async () => {
-  const middleware = createAuthenticateRequest(
-    { auth: { getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }) } },
-    async () => ({ data: { totp: [{ status: "verified" }] }, error: null }),
-  );
+  const middleware = createAuthenticateRequest(authClient({ id: "user-1", factors: [{ factor_type: "totp", status: "verified" }] }));
   const result = await invoke(middleware, token("aal1"));
   assert.equal(result.next, false);
   assert.equal(result.res.statusCode, 403);
   assert.equal(result.res.body.code, "MFA_REQUIRED");
 });
 
-test("MFA middleware allows Supabase-verified AAL2 without another factor lookup", async () => {
-  let factorLookups = 0;
-  const middleware = createAuthenticateRequest(
-    { auth: { getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }) } },
-    async () => { factorLookups++; return { data: { totp: [{ status: "verified" }] }, error: null }; },
-  );
+test("MFA middleware allows Supabase-verified AAL2 for enrolled accounts", async () => {
+  const middleware = createAuthenticateRequest(authClient({ id: "user-1", factors: [{ factor_type: "totp", status: "verified" }] }));
   const result = await invoke(middleware, token("aal2"));
   assert.equal(result.next, true);
   assert.equal(result.req.user.id, "user-1");
-  assert.equal(factorLookups, 0);
 });
 
-test("MFA middleware fails closed when factor status cannot be verified", async () => {
-  const middleware = createAuthenticateRequest(
-    { auth: { getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }) } },
-    async () => ({ data: null, error: new Error("Auth service unavailable") }),
-  );
+test("MFA middleware fails closed on malformed factor metadata", async () => {
+  const middleware = createAuthenticateRequest(authClient({ id: "user-1", factors: { status: "verified" } }));
   const result = await invoke(middleware, token("aal1"));
   assert.equal(result.next, false);
   assert.equal(result.res.statusCode, 503);
 });
 
 test("MFA middleware rejects a token whose subject does not match the verified user", async () => {
-  const middleware = createAuthenticateRequest(
-    { auth: { getUser: async () => ({ data: { user: { id: "user-2" } }, error: null }) } },
-    async () => ({ data: { totp: [] }, error: null }),
-  );
+  const middleware = createAuthenticateRequest(authClient({ id: "user-2", factors: [] }));
   const result = await invoke(middleware, token("aal1", "user-1"));
   assert.equal(result.next, false);
   assert.equal(result.res.statusCode, 401);
-});
-
-test("MFA middleware fails closed on an unexpected factor response shape", async () => {
-  const middleware = createAuthenticateRequest(
-    { auth: { getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }) } },
-    async () => ({ data: {} as any, error: null }),
-  );
-  const result = await invoke(middleware, token("aal1"));
-  assert.equal(result.next, false);
-  assert.equal(result.res.statusCode, 503);
 });
