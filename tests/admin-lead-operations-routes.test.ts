@@ -116,6 +116,22 @@ test("platform lead archive closes the enquiry, stops pending work and retains p
   assert.equal(db.tables.sales_email_provider_events[0].message_id, "message-1");
 });
 
+test("local admin workspace can still update a tenant-owned lead status", async () => {
+  const leadId = "10000000-0000-4000-8000-000000000012";
+  const db = memorySupabase({
+    leads: [{ id: leadId, business_id: "20000000-0000-4000-8000-000000000001",
+      status: "new", raw_fields: {} }],
+    outreach_enrollments: [], sales_messages: [], sales_tasks: [], sales_email_provider_events: [],
+  });
+  const context = setup(true, db);
+  const result = await invoke(context.routes.get("PATCH /api/admin/leads/:leadId/status")!, {
+    user: { id: "admin-1" }, params: { leadId }, body: { status: "contacted" },
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.payload.lead.status, "contacted");
+  assert.equal(db.tables.leads[0].status, "contacted");
+});
+
 test("platform inbox refuses to archive a tenant-owned lead", async () => {
   const leadId = "10000000-0000-4000-8000-000000000011";
   const db = memorySupabase({
@@ -129,6 +145,14 @@ test("platform inbox refuses to archive a tenant-owned lead", async () => {
   assert.equal(result.status, 404);
   assert.equal(db.tables.leads[0].status, "new");
   assert.equal(db.tables.sales_email_provider_events.length, 0);
+});
+
+test("platform sales inbox is scoped to platform-owned leads and uses archive rather than physical deletion", () => {
+  const routes = readFileSync("server/adminLeadOperationsRoutes.ts", "utf8");
+  assert.match(routes, /\.is\("business_id", null\)/);
+  assert.match(routes, /\.is\("raw_fields->adminArchive->>archivedAt", null\)/);
+  assert.match(routes, /\/api\/admin\/leads\/:leadId\/archive/);
+  assert.doesNotMatch(routes, /app\.delete\(\s*"\/api\/admin\/leads/);
 });
 
 test("API composition root registers both lead operation groups", () => {
