@@ -1,4 +1,5 @@
 import {isProductionConfigProfile} from "./appConfigProfile.js";
+import {hasAal2Session} from "./authMfa.js";
 import type { Application } from "express";
 export const aiSecretKeys=["OPENAI_API_KEY","DEEPSEEK_API_KEY"] as const;
 export type AiSecretKey=typeof aiSecretKeys[number];
@@ -15,10 +16,7 @@ export async function resolveAiSecret(db:Store,key:AiSecretKey,env:NodeJS.Proces
   }catch{/* Preserve deployment fallback. Never log secret material. */}
   return fallback;
 }
-function hasMfa(req:any){
-  // The authenticate middleware verifies the exact bearer token with Supabase.
-  try{const token=String(req.headers.authorization).split(" ")[1];const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));return claims.aal==="aal2"&&claims.sub===req.user.id;}catch{return false;}
-}
+
 export function registerRuntimeAiSecretRoutes(app:Application,deps:{authenticate:any;superAdminOnly:any;supabaseAdmin:Store;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string})=>any}){
   const {authenticate,superAdminOnly,supabaseAdmin,rateLimit}=deps;
   const prefix="/api/admin/environment-manager/ai-secrets";
@@ -36,7 +34,7 @@ export function registerRuntimeAiSecretRoutes(app:Application,deps:{authenticate
   });
   app.put(prefix+"/:key",authenticate,superAdminOnly,rateLimit({windowMs:60_000,max:8,keyPrefix:"runtime-ai-secret-write"}),async(req:any,res:any)=>{
     res.set("Cache-Control","private, no-store");
-    if(!isProductionConfigProfile()||!hasMfa(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) is required."});
+    if(!isProductionConfigProfile()||!hasAal2Session(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) is required."});
     const key=String(req.params.key) as AiSecretKey;
     if(!aiSecretKeys.includes(key)||req.body?.confirmKey!==key)return res.status(400).json({error:"Confirm an approved provider credential name."});
     const action=req.body?.action;
