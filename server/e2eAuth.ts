@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-type E2EUser = { id: string; email?: string; aud: string; role: string };
+type E2EUser = { id: string; email?: string; aud: string; role: string; factors: Array<{ factor_type: string; status: string }> };
 
 /**
  * Local browser-test verifier. It accepts only short-lived HS256 fixture JWTs
@@ -35,15 +35,12 @@ export function createE2EAuthClient(secret: string) {
             claims.exp - claims.iat > 3600
           ) throw new Error("Invalid or expired test token claims");
           return {
-            data: { user: { id: claims.sub, email: claims.email, aud: claims.aud, role: claims.role } },
+            data: { user: { id: claims.sub, email: claims.email, aud: claims.aud, role: claims.role, factors: [] } },
             error: null,
           };
         } catch (error) {
           return { data: { user: null }, error: error instanceof Error ? error : new Error("Invalid test token") };
         }
-      },
-      async listFactors(_token: string) {
-        return { data: { all: [], totp: [], phone: [] }, error: null };
       },
     },
   };
