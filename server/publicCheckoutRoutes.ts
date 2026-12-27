@@ -161,7 +161,6 @@ export function registerPublicCheckoutRoutes({app,supabaseAdmin,authenticate,UUI
             commercial_currency: price.currency || commercialCurrencyForMarket(market),
             commercial_term_months: termMonths,
             referred_by_affiliate_id: affiliateAttribution?.id || null,
-            admin_notes: `Created from public pricing checkout ${checkoutRef}. Awaiting payment/account activation.`,
           })
           .select("id")
           .single();
@@ -211,10 +210,29 @@ export function registerPublicCheckoutRoutes({app,supabaseAdmin,authenticate,UUI
           },
         });
 
-        await supabaseAdmin.from("businesses").update({
-          admin_notes: `Public pricing checkout ${checkoutRef}; Stripe session ${session.id}. Awaiting payment/account activation.`,
-          updated_at: new Date().toISOString(),
-        }).eq("id", business.id);
+        // Record checkout correlation in the analytics ledger; businesses has
+        // no admin_notes/updated_at columns. This write is non-critical because
+        // Stripe metadata remains the authoritative payment/account reference.
+        await supabaseAdmin.from("tracking_events").insert({
+          event_type: "public_checkout_session_created",
+          source_platform: "pricing",
+          source_page: "/pricing",
+          metadata: {
+            businessId: business.id,
+            checkoutReference: checkoutRef,
+            stripeSessionId: session.id,
+            productSlug: product.slug,
+            market,
+            currency: price.currency || commercialCurrencyForMarket(market),
+            setupFee: setup,
+            monthlyPrice: monthly,
+            termMonths,
+            termsVersion: COMMERCIAL_TERMS_VERSION,
+            termsAcceptedAt,
+          },
+        }).then(({ error }) => {
+          if (error) console.warn("Public checkout tracking skipped:", error.message);
+        });
 
         return res.json({
           success: true,
@@ -365,7 +383,6 @@ export function registerPublicCheckoutRoutes({app,supabaseAdmin,authenticate,UUI
               commercial_currency: price.currency || "USD",
               commercial_term_months: termMonths,
               referred_by_affiliate_id: affiliateAttribution?.id || null,
-              admin_notes: `Created from public preview ${body.previewId}. Awaiting payment/account activation.`,
             })
             .select("id")
             .single();
