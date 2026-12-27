@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
 import { PublicSiteHeader, PublicSiteFooter } from "./PublicSiteChrome";
 
-type VerificationState = "checking" | "confirmed" | "failed" | "claiming";
+type VerificationState = "checking" | "confirmed" | "failed" | "claiming" | "processing";
 
 export function CheckoutStatusPage({ status }: { status: "success" | "cancel" }) {
   const location = useLocation();
@@ -54,26 +54,62 @@ export function CheckoutStatusPage({ status }: { status: "success" | "cancel" })
         setMessage("Checkout confirmation reference is missing.");
         return;
       }
-      fetch(`/api/public/preview-checkout/status?session_id=${encodeURIComponent(sessionId)}&preview_id=${encodeURIComponent(previewId)}`, {
-        cache: "no-store",
-      })
-        .then(async (response) => {
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok || payload.complete !== true || !payload.claimToken) {
-            throw new Error(payload.error || "Checkout is not complete yet.");
+      const verifyPaymentAndActivation = async () => {
+        const deadline = Date.now() + 90_000;
+        let attempt = 0;
+        let lastMessage = "Payment is received and account activation is still processing.";
+
+        while (active && Date.now() < deadline) {
+          try {
+            const response = await fetch(`/api/public/preview-checkout/status?session_id=${encodeURIComponent(sessionId)}&preview_id=${encodeURIComponent(previewId)}`, {
+              cache: "no-store",
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            if (response.ok && payload.complete === true && payload.claimToken) {
+              if (!active) return;
+              setClaimToken(payload.claimToken);
+              setCheckoutEmail(payload.email || "");
+              try { sessionStorage.setItem("bt_preview_claim_token", payload.claimToken); } catch { /* optional */ }
+              setVerification("confirmed");
+              return;
+            }
+
+            if (!response.ok && response.status !== 429 && response.status < 500) {
+              throw new Error(payload.error || "This checkout confirmation could not be verified.");
+            }
+
+            if (payload.activationPending || payload.paymentStatus === "unpaid" || payload.status === "open") {
+              lastMessage = payload.message || "Payment is being confirmed. Your account will be activated automatically.";
+              if (active) setMessage(lastMessage);
+            } else if (payload.error) {
+              lastMessage = payload.error;
+              if (active) setMessage(lastMessage);
+            }
+          } catch (error: any) {
+            if (error?.message && !/fetch|network|timeout/i.test(error.message)) {
+              if (active) {
+                setVerification("failed");
+                setMessage(error.message);
+              }
+              return;
+            }
+            lastMessage = "Payment confirmation is temporarily unavailable. We will keep checking; do not pay again.";
+            if (active) setMessage(lastMessage);
           }
-          if (!active) return;
-          setClaimToken(payload.claimToken);
-          setCheckoutEmail(payload.email || "");
-          try { sessionStorage.setItem("bt_preview_claim_token", payload.claimToken); } catch { /* optional */ }
-          setVerification("confirmed");
-        })
-        .catch((error) => {
-          if (active) {
-            setVerification("failed");
-            setMessage(error.message || "Checkout could not be verified.");
-          }
-        });
+
+          const delay = Math.min(6000, 1500 + attempt * 500);
+          attempt++;
+          await new Promise((resolve) => window.setTimeout(resolve, delay));
+        }
+
+        if (active) {
+          setVerification("processing");
+          setMessage("Stripe has received your payment, but the account activation is taking longer than usual. Do not pay again. Refresh this page shortly or email support@bennietay.com and include your checkout reference.");
+        }
+      };
+
+      void verifyPaymentAndActivation();
       return () => { active = false; };
     }
 
@@ -151,7 +187,7 @@ export function CheckoutStatusPage({ status }: { status: "success" | "cancel" })
   return (
     <div className="brand-public min-h-screen bg-[#f8f8f5] text-[#15191f]"><Helmet><title>Checkout status | Bennie Studio</title><meta name="robots" content="noindex,nofollow" /><meta name="referrer" content="no-referrer" /></Helmet><PublicSiteHeader /><main id="main-content" className="brand-shell flex min-h-[65vh] items-center justify-center py-12 sm:py-20">
       <section className="w-full max-w-2xl rounded-2xl border border-[#dbe1ea] bg-white p-6 text-center shadow-[0_20px_60px_-45px_rgba(15,23,42,.3)] sm:p-10">
-        {verification === "checking" || claiming
+        {verification === "checking" || claiming || verification === "processing"
           ? <Loader2 className="mx-auto h-12 w-12 animate-spin text-[#1741ed]" />
           : confirmed
             ? <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
@@ -172,7 +208,9 @@ export function CheckoutStatusPage({ status }: { status: "success" | "cancel" })
             ? "Please wait while the payment is verified securely."
             : claiming
               ? "Your paid website is being connected to your Bennie Studio account."
-              : confirmed && publicOrder
+              : verification === "processing"
+                ? "Your payment has been received. Your account is being activated securely. You do not need to pay again. Refresh this page shortly, or contact support@bennietay.com if activation is still pending."
+                : confirmed && publicOrder
                 ? `Your payment is complete. Activate an account with ${checkoutEmail || "the checkout email"} to continue with onboarding.`
                 : confirmed
                   ? "Your checkout is complete. Continue to onboarding while the payment webhook activates your plan."
@@ -202,6 +240,11 @@ export function CheckoutStatusPage({ status }: { status: "success" | "cancel" })
         ) : null}
 
         <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+          {verification === "processing" && publicOrder ? (
+            <button type="button" onClick={() => window.location.reload()} className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#1741ed] px-5 py-3 text-center text-sm font-bold text-white hover:bg-[#1035c2]">
+              Check activation again
+            </button>
+          ) : null}
           {confirmed && publicOrder && !signedIn ? (
             <>
               <Link className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#1741ed] px-5 py-3 text-center text-sm font-bold text-white hover:bg-[#1035c2]" to={signupHref}>
@@ -226,9 +269,9 @@ export function CheckoutStatusPage({ status }: { status: "success" | "cancel" })
           ) : null}
         </div>
 
-        {successful && verification === "failed" ? (
+        {successful && (verification === "failed" || verification === "processing") ? (
           <p role="alert" className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs font-bold leading-6 text-amber-900">
-            If Stripe charged you, do not pay again. Your payment can be reconciled from the checkout reference.
+            If you have been charged, do not submit another payment. Your payment can be reconciled using this checkout reference.
           </p>
         ) : null}
       </section>
