@@ -1,7 +1,7 @@
 import type {Express,Request as ExpressRequest,RequestHandler} from "express";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {sameOrigin,workerAuthorized} from "./access.js";
-import {homeInput,growthInput,operationsInput,dailyInput,executionInput,workerInput,intelligenceInput} from "./schemas.js";
+import {homeInput,growthInput,operationsInput,dailyInput,executionInput,workerInput,intelligenceInput} from "./schemas.js";\nimport {scanCompetitorWatchlists} from "./competitorMonitor.js";
 type VerifiedRequest=ExpressRequest & {user?:{id?:string}};
 function requestFrom(req:ExpressRequest){
  const origin=process.env.NODE_ENV==="production"?"https://app.bennietay.com":req.protocol+"://"+req.get("host");
@@ -28,7 +28,17 @@ export function registerBusinessOSRoutes(app:Express,{authenticate,superAdminOnl
   if(schema)app.post(route,authenticate,superAdminOnly,handler);
  };
 
- app.get("/api/businessos/intelligence",authenticate,superAdminOnly,async(req:VerifiedRequest,res)=>{
+
+ app.post("/api/businessos/intelligence/scan-competitors",authenticate,superAdminOnly,async(req:VerifiedRequest,res)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  try{
+   if(!req.user?.id)return res.status(403).json({error:"Owner access required."});
+   if(!sameOrigin(requestFrom(req)))return res.status(403).json({error:"Invalid origin."});
+   const result=await scanCompetitorWatchlists(supabaseAdmin,5);
+   return res.json(result);
+  }catch{return res.status(503).json({error:"Competitor monitoring unavailable."});}
+ });
+\n app.get("/api/businessos/intelligence",authenticate,superAdminOnly,async(req:VerifiedRequest,res)=>{
   res.setHeader("Cache-Control","private, no-store");
   try{
    const owner=req.user?.id;if(!owner)return res.status(403).json({error:"Owner access required."});
