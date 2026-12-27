@@ -47,6 +47,10 @@ create policy storage_anon_read
   on storage.objects for select to anon using (true);
 insert into storage.objects values (1, 'public-fixture', 'asset.txt');
 
+grant usage on schema public, storage to authenticated, anon, service_role;
+grant select, insert, update, delete on public.private_rows, storage.objects to authenticated, service_role;
+grant select on public.private_rows, storage.objects to anon;
+
 insert into auth.mfa_factors values (
   '00000000-0000-4000-8000-000000000001',
   '00000000-0000-4000-8000-000000000011',
