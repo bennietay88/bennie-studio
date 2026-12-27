@@ -264,7 +264,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS bos_execution_automation_key_unique
  ON businessos.execution_items(business_id,automation_key) WHERE automation_key IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION public.studio_businessos_intelligence(p_owner uuid)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $
 DECLARE v_businesses jsonb; v_markets jsonb; v_integrations jsonb; v_watchlists jsonb; v_leaks jsonb;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=p_owner AND role='super_admin' AND lower(status::text)='active') THEN
