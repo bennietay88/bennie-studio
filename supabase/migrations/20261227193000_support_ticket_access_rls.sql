@@ -42,7 +42,7 @@ create policy "Users can send messages on own tickets"
 create policy "Support staff can view ticket messages"
   on public.support_messages for select to authenticated
   using (
-    public.has_platform_permission('support')
+    (public.has_platform_permission('support') OR public.has_platform_permission('customer_health'))
     and exists (
       select 1 from public.support_tickets t
       where t.id = support_messages.ticket_id
