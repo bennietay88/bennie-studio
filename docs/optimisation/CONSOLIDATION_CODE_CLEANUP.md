@@ -9,10 +9,19 @@ Baseline: `8760027`, PR #96. Repository recursive tree: 1,446 entries; no trunca
 - Updated the stale sitemap regression: Portfolio is deliberately canonical after consolidation; assert the new offer routes and continue excluding private demo/admin URLs.
 
 ## Retained deliberately
-- `managedHelmet.tsx` and `headMetadataPolicy.ts`: static import graph misses the Vite resolver redirect to managedHelmet; deleting them would break document head/robots handling.
-- `legacyMarketingUrl.ts`: test-only runtime-unreachable compatibility helper; keep until old-domain URL cutover and compatibility policy are settled. Its tests cover 18 historical URLs, not evidence of a runtime caller.
+- `managedHelmet.tsx` and `headMetadataPolicy.ts`: active through the Vite resolver plugin; the architecture inventory now treats `managedHelmet.tsx` as an explicit runtime root. Deleting either would break document head/robots handling.
+- `legacyMarketingUrl.ts`: active Vercel middleware compatibility redirect. Keep until the old-domain URL cutover and compatibility policy are settled.
 - Public legacy image URLs and migration assets, applied SQL migrations, externally accessible endpoints, historical payment/CRM records, and security policy code. Their names do not prove they are unused.
 - No production database or external project was deleted as part of this source cleanup.
 
 ## Verification
 Latest commit requires exact-head CI and outreach gate. No removal based solely on filename or a zero-incoming graph. Re-run `npm run audit:architecture:graph` after full verification and review any remaining candidates before deletion.
+
+
+## 2026-12-27 final-check follow-up
+
+- The architecture inventory now starts from hosted and local runtime entry points: `src/main.tsx`, `api/index.ts`, `middleware.ts`, both Vite configs, `src/localOutreachMain.tsx`, `managedHelmet.tsx`, the portable/startup/diagnostic launchers, and the local server/worker scripts. This avoids misclassifying middleware, Vite-injected metadata handling, and the one-click local runtime as dead code.
+- Local workspace route panels are lazy-loaded, and the owner workspace now uses the existing TOTP/AAL2 challenge before rendering private workspace data.
+- Removed the unreferenced server-side Google Business Profile proxy and its legacy-only test. The active integration remains the browser-only client and its client tests; the setup documentation explicitly states that Google API requests are not proxied through Bennie Studio.
+- Centralized the duplicated AAL2 claim guard in `server/authMfa.ts` for configuration backup, integration secrets, runtime AI secrets, and Vercel environment writes. Regression tests cover AAL2, AAL1, subject mismatch, and malformed claims.
+- No unused runtime dependency was found. Small exact-body duplicates in client/server observability and the two manual prospect flows were retained because they sit in separate runtime/UI boundaries and are not dead code.
