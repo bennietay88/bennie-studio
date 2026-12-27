@@ -242,8 +242,32 @@ export async function runSalesDelivery(input: {
     if(candidate.provider_payload?.localAutoFollowUp===true&&!input.automaticFollowUpGuard)continue;
     if(input.automaticFollowUpGuard&&candidate.provider_payload?.localAutoFollowUp!==true)continue;
     // UPDATE + returned row is the claim. An unsuccessful claim must never send.
-    const { data: message } = checked(await db.from("sales_messages").update({ status: "sending", attempted_at: now, updated_at: now })
-      .eq("id", candidate.id).in("status", ["approved", "queued"]).select("*").maybeSingle());
+    // A database eligibility trigger can reject stale prospect rows before the
+    // normal per-message checks run. Retire only these explicit safety rejections
+    // so one blocked record cannot abort the whole scheduled sales/funnel cron.
+    let message: Row | null = null;
+    try {
+      const claim = checked(await db.from("sales_messages").update({ status: "sending", attempted_at: now, updated_at: now })
+        .eq("id", candidate.id).in("status", ["approved", "queued"]).select("*").maybeSingle());
+      message = claim.data;
+    } catch (error: any) {
+      const code = String(error?.code || "");
+      const reason = String(error?.message || "");
+      if (code === "P0001" && ["prospect is not eligible for outreach", "recipient is suppressed"].includes(reason)) {
+        const suppressed = reason === "recipient is suppressed";
+        checked(await db.from("sales_messages").update({
+          status: suppressed ? "suppressed" : "draft",
+          error: suppressed
+            ? "Recipient is suppressed; delivery skipped."
+            : "Prospect is no longer eligible; review contact details and recipient permission before any further send.",
+          updated_at: now,
+        }).eq("id", candidate.id).in("status", ["approved", "queued"]));
+        if (suppressed) result.suppressed++;
+        else result.deliveryBlocked++;
+        continue;
+      }
+      throw error;
+    }
     if (!message) continue;
     const release = async (updates: Row) => checked(await db.from("sales_messages")
       .update({ ...updates, updated_at: now }).eq("id", message.id).eq("status", "sending"));
