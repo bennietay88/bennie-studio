@@ -369,6 +369,15 @@ BEGIN
   ON CONFLICT (business_id,provider) DO UPDATE SET status=CASE WHEN businessos.channel_integrations.status='connected' THEN 'connected' ELSE 'pending_setup' END,updated_at=now()
   RETURNING id INTO v_id;
   RETURN jsonb_build_object('status',200,'body',jsonb_build_object('ok',true,'id',v_id,'status','pending_setup','note','Connection is not verified until provider authentication and webhook checks pass.'));
+ ELSIF a='set_automation_rule' THEN
+  IF bid IS NULL OR p_action->>'ruleKey' NOT IN ('lead.created','traffic.no_leads','spend.no_conversion','task.overdue','competitor.change') THEN
+   RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','Unsupported automation rule.'));
+  END IF;
+  UPDATE businessos.automation_rules SET enabled=coalesce((p_action->>'enabled')::boolean,false),updated_at=now()
+  WHERE business_id=bid AND rule_key=p_action->>'ruleKey' RETURNING id INTO v_id;
+  RETURN jsonb_build_object('status',CASE WHEN v_id IS NULL THEN 404 ELSE 200 END,'body',jsonb_build_object('ok',v_id IS NOT NULL));
+ ELSIF a='process_events' THEN
+  RETURN jsonb_build_object('status',200,'body',public.studio_businessos_process_events(p_owner,50));
  ELSIF a='add_competitor' THEN
   IF bid IS NULL OR p_action->>'marketCode' NOT IN ('MY','SG','GB') OR length(btrim(coalesce(p_action->>'name','')))=0 THEN
    RETURN jsonb_build_object('status',400,'body',jsonb_build_object('error','A competitor name, business and supported market are required.'));
@@ -504,3 +513,32 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.studio_businessos_process_events(uuid,integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.studio_businessos_process_events(uuid,integer) TO service_role;
+
+
+CREATE OR REPLACE FUNCTION businessos.seed_default_growth_rules()
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+BEGIN
+ INSERT INTO businessos.automation_rules(business_id,rule_key,name,trigger_type,action_type,enabled,approval_mode)
+ VALUES
+  (NEW.id,'lead.created','New lead response task','lead_created','create_internal_task',false,'owner_approval'),
+  (NEW.id,'traffic.no_leads','Traffic without leads','traffic_without_leads','create_internal_task',false,'owner_approval'),
+  (NEW.id,'spend.no_conversion','Spend without orders','spend_without_conversion','create_internal_task',false,'owner_approval'),
+  (NEW.id,'task.overdue','Overdue execution follow-up','task_overdue','create_internal_task',false,'owner_approval'),
+  (NEW.id,'competitor.change','Competitor change review','competitor_change','draft_content',false,'owner_approval')
+ ON CONFLICT(business_id,rule_key) DO NOTHING;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION businessos.seed_default_growth_rules() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS bos_seed_default_growth_rules ON businessos.businesses;
+CREATE TRIGGER bos_seed_default_growth_rules AFTER INSERT ON businessos.businesses FOR EACH ROW EXECUTE FUNCTION businessos.seed_default_growth_rules();
+INSERT INTO businessos.automation_rules(business_id,rule_key,name,trigger_type,action_type,enabled,approval_mode)
+SELECT b.id,r.rule_key,r.name,r.trigger_type,r.action_type,false,'owner_approval'
+FROM businessos.businesses b
+CROSS JOIN (VALUES
+ ('lead.created','New lead response task','lead_created','create_internal_task'),
+ ('traffic.no_leads','Traffic without leads','traffic_without_leads','create_internal_task'),
+ ('spend.no_conversion','Spend without orders','spend_without_conversion','create_internal_task'),
+ ('task.overdue','Overdue execution follow-up','task_overdue','create_internal_task'),
+ ('competitor.change','Competitor change review','competitor_change','draft_content')
+) AS r(rule_key,name,trigger_type,action_type)
+ON CONFLICT(business_id,rule_key) DO NOTHING;
