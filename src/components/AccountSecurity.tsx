@@ -37,7 +37,7 @@ export function AccountSecurity() {
       if (levelError) throw levelError;
       if (!Array.isArray(factorData.all) || !Array.isArray(factorData.totp)) throw new Error("Account security status could not be verified.");
       if (factorData.all.some((factor) => factor.status === "verified" && factor.factor_type !== "totp")) throw new Error("A verified MFA method other than Google Authenticator TOTP is active. Contact support to manage it safely.");
-      setFactors(factorData.totp as TotpFactor[]);
+      setFactors(factorData.all.filter((factor) => factor.factor_type === "totp") as TotpFactor[]);
       setAal(levelData.currentLevel || "aal1");
     } catch (error: any) {
       setFactors([]);
