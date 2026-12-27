@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {readFileSync} from "node:fs";
+const read=(p:string)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+
+test("global market foundation supports Malaysia Singapore and UK without rewriting historical money",()=>{
+ const sql=read("supabase/migrations/20261227100000_global_growth_os_release_a.sql");
+ for(const market of ["'MY'","'SG'","'GB'"])assert.ok(sql.includes(market));
+ for(const currency of ["'MYR'","'SGD'","'GBP'"])assert.ok(sql.includes(currency));
+ assert.match(sql,/Existing financial records were not converted or changed/);
+ assert.match(sql,/SET market_code = CASE currency/);
+ assert.doesNotMatch(sql,/UPDATE businessos\.businesses[\s\S]{0,600}SET[\s\S]*?currency = CASE/);
+});
+
+test("global growth intelligence is service-role only and owner-scoped",()=>{
+ const sql=read("supabase/migrations/20261227100000_global_growth_os_release_a.sql");
+ assert.match(sql,/studio_businessos_intelligence\(p_owner uuid\)/);
+ assert.match(sql,/role='super_admin'/);
+ assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.studio_businessos_intelligence\(uuid\) TO service_role/);
+ assert.match(sql,/REVOKE ALL ON FUNCTION public\.studio_businessos_intelligence\(uuid\) FROM PUBLIC,anon,authenticated/);
+ assert.match(sql,/studio_businessos_intelligence_action\(p_owner uuid,p_action jsonb\)/);
+});
+
+test("external actions remain approval-first and provider secrets are excluded from integration metadata",()=>{
+ const sql=read("supabase/migrations/20261227100000_global_growth_os_release_a.sql");
+ assert.match(sql,/approval_mode text NOT NULL DEFAULT 'owner_approval'/);
+ assert.match(sql,/enabled boolean NOT NULL DEFAULT false/);
+ assert.match(sql,/COMMENT ON TABLE businessos\.channel_integrations IS 'Provider connection metadata only\. Never store access tokens or secrets in this table\.'/);
+ assert.match(sql,/COMMENT ON TABLE businessos\.competitor_observations IS 'Source-linked competitor observations; owner review required before action\.'/);
+});
+
+test("Business OS exposes authenticated intelligence routes and global UI",()=>{
+ const routes=read("server/businessos/routes.ts");
+ const schemas=read("server/businessos/schemas.ts");
+ const ui=read("src/businessos/intelligence.tsx");
+ const nav=read("src/businessos/BusinessOSRoutes.tsx");
+ assert.match(routes,/app\.get\("\/api\/businessos\/intelligence",authenticate,superAdminOnly/);
+ assert.match(routes,/sameOrigin\(requestFrom\(req\)\)/);
+ assert.match(routes,/studio_businessos_intelligence_action/);
+ assert.match(schemas,/marketCode:z\.enum\(\["MY","SG","GB"\]\)/);
+ assert.match(ui,/Revenue Leak Detector/);
+ assert.match(ui,/Competitor Opportunity Radar/);
+ assert.match(ui,/WhatsApp Business/);
+ assert.match(nav,/path="intelligence"/);
+});
+
+test("financial operations accept local market currencies without combining them",()=>{
+ const schemas=read("server/businessos/schemas.ts"),ui=read("src/businessos/operations.tsx");
+ assert.match(schemas,/currency:z\.enum\(\["MYR","SGD","GBP","USD","EUR"\]\)/);
+ for(const c of ["MYR","SGD","GBP"])assert.ok(ui.includes("<option>"+c+"</option>"));
+});
