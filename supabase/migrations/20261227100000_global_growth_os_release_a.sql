@@ -572,6 +572,7 @@ CREATE TABLE IF NOT EXISTS businessos.messaging_conversations (
  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','pending','closed')),
  assigned_to uuid,
  last_message_at timestamptz,
+ service_window_expires_at timestamptz,
  created_at timestamptz NOT NULL DEFAULT now(),
  updated_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE (business_id,provider,external_conversation_id)
@@ -623,10 +624,16 @@ DECLARE c businessos.messaging_contacts%ROWTYPE;
 BEGIN
  IF NEW.direction='outbound' AND NEW.status IN ('queued','sent','delivered','read') THEN
   SELECT * INTO c FROM businessos.messaging_contacts WHERE id=NEW.contact_id AND business_id=NEW.business_id;
-  IF c.id IS NULL OR c.consent_status<>'granted' OR c.opted_out_at IS NOT NULL THEN
+  IF c.id IS NULL OR c.consent_status='denied' OR c.opted_out_at IS NOT NULL THEN
    RAISE EXCEPTION 'RECIPIENT_CONSENT_REQUIRED';
   END IF;
   IF NEW.approval_status<>'approved' THEN RAISE EXCEPTION 'MESSAGE_APPROVAL_REQUIRED'; END IF;
+  IF c.consent_status<>'granted' AND NOT EXISTS(SELECT 1 FROM businessos.messaging_conversations cv WHERE cv.id=NEW.conversation_id AND cv.business_id=NEW.business_id AND cv.service_window_expires_at>now()) THEN
+   RAISE EXCEPTION 'WHATSAPP_SERVICE_WINDOW_OR_OPT_IN_REQUIRED';
+  END IF;
+  IF NEW.template_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM businessos.messaging_templates mt WHERE mt.id=NEW.template_id AND mt.business_id=NEW.business_id AND mt.provider_status='approved' AND (mt.category<>'marketing' OR c.consent_status='granted')) THEN
+   RAISE EXCEPTION 'APPROVED_TEMPLATE_AND_MARKETING_CONSENT_REQUIRED';
+  END IF;
  END IF;
  RETURN NEW;
 END $$;
@@ -718,7 +725,7 @@ BEGIN
     INSERT INTO businessos.messaging_conversations(business_id,contact_id,provider,external_conversation_id,status,last_message_at)
     VALUES(v_business,v_contact_id,'whatsapp_business','wa:'||v_from,'open',now())
     ON CONFLICT(business_id,provider,external_conversation_id) DO UPDATE SET
-      status='open',last_message_at=now(),updated_at=now()
+      status='open',last_message_at=now(),service_window_expires_at=now()+interval '24 hours',updated_at=now()
     RETURNING id INTO v_conversation_id;
     v_type:=CASE msg.value->>'type' WHEN 'image' THEN 'image' WHEN 'document' THEN 'document'
       WHEN 'audio' THEN 'audio' WHEN 'video' THEN 'video' WHEN 'interactive' THEN 'interactive' ELSE 'text' END;
