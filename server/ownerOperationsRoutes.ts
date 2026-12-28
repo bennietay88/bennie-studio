@@ -82,8 +82,8 @@ export async function executeOwnerOperationsJob(db:any,job:any,getStripe?:()=>Pr
     if(writeError||!updated)throw new Error("PRICE_CHANGE_WRITE_FAILED");
     const {error:auditError}=await db.from("admin_action_audit_logs").insert({actor_user_id:job.created_by||null,action_type:"commercial_market_price.approved_change",target_type:"commercial_market_price",target_id:priceId,target_label:updated.market+" "+updated.currency,metadata:{priceDraftRecordId:draft.id,changedFields:Object.keys(changes).sort()}});
     if(auditError)throw new Error("PRICE_CHANGE_AUDIT_WRITE_FAILED");
-    const {error:finishError}=await db.from("owner_workspace_records").update({status:"published",revision:draft.revision+1,updated_at:new Date().toISOString()}).eq("id",draft.id).eq("revision",draft.revision);
-    if(finishError)throw new Error("PRICE_DRAFT_FINALIZE_FAILED");
+    const {data:finished,error:finishError}=await db.from("owner_workspace_records").update({status:"published",revision:draft.revision+1,updated_at:new Date().toISOString()}).eq("id",draft.id).eq("revision",draft.revision).select("id").maybeSingle();
+    if(finishError||!finished)throw new Error("PRICE_DRAFT_FINALIZE_FAILED");
     return {workspace:"studio",target:"commercial_market_prices",price:updated,draftId:draft.id};
   }
   throw new Error("OWNER_JOB_HANDLER_NOT_REGISTERED");
