@@ -90,7 +90,7 @@ test("customer settings never fetch stored Stripe secrets or legacy AI balances"
   assert.doesNotMatch(businessRead, /select\("\*"\)/);
   assert.doesNotMatch(businessRead, /stripe_secret_key|stripe_webhook_secret|ai_credits(?:_used)?/);
   assert.doesNotMatch(businessSettings, /stripeSecretKey:\s*data\.stripe_secret_key|stripeWebhookSecret:\s*data\.stripe_webhook_secret/);
-  assert.match(businessSettings, /Saved secret keys are never shown here/);
+  assert.match(businessSettings, /Secret credentials are write-only and encrypted in secure\s+server storage/);
 
   for (const source of [
     readFileSync("src/hooks/useFeatures.ts", "utf8"),
@@ -99,9 +99,12 @@ test("customer settings never fetch stored Stripe secrets or legacy AI balances"
     assert.doesNotMatch(source, /ai_credits(?:_used)?/);
   }
 
-  const saveBlock = businessSettings.split("const manualStripeCredentials:")[1]?.split("for (const [key, value]")[0] || "";
+  const saveBlock = businessSettings.split("const stripeCredentials: Record<string, string> = {};")[1]?.split("if (Object.keys(stripeCredentials).length > 0)")[0] || "";
   assert.match(saveBlock, /business\.stripeSecretKey/);
-  assert.doesNotMatch(saveBlock, /data\.stripe_secret_key|data\.stripe_webhook_secret/);
+  assert.match(saveBlock, /business\.stripeWebhookSecret/);
+  assert.doesNotMatch(saveBlock, /\.from\(["']businesses["']\)/);
+  assert.match(businessSettings, /fetch\(\`\/api\/businesses\/\$\{encodeURIComponent\(profile\.businessId\)\}\/stripe-credentials\`/);
+  assert.match(businessSettings, /body: JSON\.stringify\(stripeCredentials\)/);
 });
 
 test("shared auth context uses an explicit business projection without payment secrets", () => {

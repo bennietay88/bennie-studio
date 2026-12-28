@@ -22,6 +22,7 @@ import { createAuthenticateRequest } from "../server/authenticateRequest.js";
 import { createE2EAuthClient } from "../server/e2eAuth.js";
 import { getPilotRelease, registerCommercialReleaseRoutes } from "../server/commercialReleaseRoutes.js";
 import { registerStripeConnectRoutes } from "../server/stripeConnectRoutes.js";
+import { registerBusinessStripeCredentialRoutes } from "../server/businessStripeCredentialRoutes.js";
 import { registerOtcWaiverRoutes } from "../server/otcWaiverRoutes.js";
 import { registerAdminContractRoutes } from "../server/adminContractRoutes.js";
 import { proposalExpired, proposalCharge, quoteSignature, approvedPilot, proposalCanShare, proposalPaymentMatches, nextPilotStage } from "../server/commercialProposal.js";
@@ -358,51 +359,62 @@ async function getStripe(merchantBusinessId?: string) {
   let key = configuredPlatformKey;
 
   if (merchantBusinessId) {
-    const cached = merchantStripeCache.get(merchantBusinessId);
-    if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-      cached.timestamp = Date.now(); // Refresh timestamp
-      return cached.instance;
-    }
+    const { data: biz, error: businessError } = await supabaseAdmin
+      .from("businesses")
+      .select("stripe_connected_account_id")
+      .eq("id", merchantBusinessId)
+      .maybeSingle();
+    if (businessError || !biz) throw new Error("STRIPE_BUSINESS_NOT_FOUND");
 
-    // Cleanup cache if it gets too big
+    const { data: storedBusinessKey, error: secretError } = await supabaseAdmin.rpc(
+      "get_business_integration_secret",
+      { p_business_id: merchantBusinessId, p_key: "STRIPE_SECRET_KEY" },
+    );
+    if (secretError) throw new Error("STRIPE_BUSINESS_SECRET_UNAVAILABLE");
+
+    // Resolve business credentials only through the server-only Vault RPC.
+    // Cache entries are fingerprinted so key/account rotation takes effect
+    // immediately instead of leaving a stale credential active for an hour.
+    const merchantKey = typeof storedBusinessKey === "string" ? storedBusinessKey.trim() : "";
+    const connectAccount = typeof biz.stripe_connected_account_id === "string"
+      ? biz.stripe_connected_account_id.trim()
+      : "";
+    const resolvedMerchantKey = merchantKey || (connectAccount ? configuredPlatformKey || "" : "");
+    const cacheFingerprint = crypto.createHash("sha256")
+      .update(`${resolvedMerchantKey}:${connectAccount}`)
+      .digest("hex");
+    const cacheKey = `${merchantBusinessId}:${cacheFingerprint}`;
+    const cached = merchantStripeCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < CACHE_TTL) return cached.instance;
+
+    // Retire stale credential instances for this business as soon as the
+    // stored secret or connected account changes.
+    for (const existingKey of merchantStripeCache.keys()) {
+      if (existingKey.startsWith(`${merchantBusinessId}:`) && existingKey !== cacheKey) {
+        merchantStripeCache.delete(existingKey);
+      }
+    }
     if (merchantStripeCache.size > MAX_CACHE_SIZE) {
       const oldestKey = merchantStripeCache.keys().next().value;
       if (oldestKey) merchantStripeCache.delete(oldestKey);
     }
 
-    const { data: biz } = await supabaseAdmin
-      .from("businesses")
-      .select("stripe_secret_key, stripe_connected_account_id")
-      .eq("id", merchantBusinessId)
-      .single();
-
-    // Case 1: Merchant provided their own Secret Key (legacy/manual)
-    if (biz?.stripe_secret_key && biz.stripe_secret_key.trim() !== "") {
-      key = biz.stripe_secret_key.trim();
-      const merchantStripe = new Stripe(key, {
+    if (merchantKey) {
+      if (!/^(sk|rk)_(live|test)_/.test(merchantKey)) throw new Error("STRIPE_INVALID_BUSINESS_KEY");
+      const merchantStripe = new Stripe(merchantKey, {
         apiVersion: "2025-01-27.acacia" as any,
       });
-      merchantStripeCache.set(merchantBusinessId, {
-        instance: merchantStripe,
-        timestamp: Date.now(),
-      });
+      merchantStripeCache.set(cacheKey, { instance: merchantStripe, timestamp: Date.now() });
       return merchantStripe;
     }
 
-    // Case 2: Merchant used Stripe Connect (Single Click)
-    if (biz?.stripe_connected_account_id) {
-      const platformKey = configuredPlatformKey;
-      if (platformKey && platformKey.startsWith("sk_")) {
-        const merchantStripe = new Stripe(platformKey, {
-          apiVersion: "2025-01-27.acacia" as any,
-          stripeAccount: biz.stripe_connected_account_id,
-        });
-        merchantStripeCache.set(merchantBusinessId, {
-          instance: merchantStripe,
-          timestamp: Date.now(),
-        });
-        return merchantStripe;
-      }
+    if (connectAccount && configuredPlatformKey?.startsWith("sk_")) {
+      const merchantStripe = new Stripe(configuredPlatformKey, {
+        apiVersion: "2025-01-27.acacia" as any,
+        stripeAccount: connectAccount,
+      });
+      merchantStripeCache.set(cacheKey, { instance: merchantStripe, timestamp: Date.now() });
+      return merchantStripe;
     }
   }
 
@@ -2972,6 +2984,18 @@ async function startServer() {
     supabaseAdmin,
     UUID_SCHEMA,
     logFailure: () => structuredLog("error", "stripe_connect_callback_failed"),
+  });
+
+  registerBusinessStripeCredentialRoutes({
+    app,
+    authenticate,
+    rateLimit,
+    supabaseAdmin,
+    assertBusinessAdminAccess,
+    handleAccessError,
+    UUID_SCHEMA,
+    validateBody,
+    getClientIp,
   });
 
   registerLeadWebhookRoutes({ app, rateLimit, validateBody, z, TEXT_SCHEMA, EMAIL_SCHEMA, OPTIONAL_TEXT_SCHEMA, supabaseAdmin });

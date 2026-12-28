@@ -88,7 +88,6 @@ export function registerStripeConnectRoutes(deps: Dependencies) {
 
       const { data: updatedBusiness, error } = await supabaseAdmin.from("businesses").update({
         stripe_connected_account_id: connectedAccountId,
-        stripe_secret_key: null,
         stripe_publishable_key: null,
       }).eq("id", businessId).select("id").maybeSingle();
       if (error || !updatedBusiness) throw error || new Error("Business update did not match a row");
