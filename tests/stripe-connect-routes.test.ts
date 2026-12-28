@@ -98,7 +98,7 @@ test("callback authorizes signed tenant before exchange and persists connected a
   assert.equal(response.redirect, "/dashboard/settings?success=stripe_connected");
   assert.ok(calls.indexOf(`authorize:${userId}:${businessId}`) < calls.indexOf("oauth:oauth-code"));
   assert.ok(calls.some((call) => call.includes('"stripe_connected_account_id":"acct_connected"')));
-  assert.ok(calls.some((call) => call.includes('"stripe_secret_key":null')));
+  assert.equal(calls.some((call) => call.startsWith("update:") && call.includes("stripe_secret_key")), false);
 });
 
 test("callback database failures return a fixed error without leaking provider or database details", async () => {
