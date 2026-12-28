@@ -52,7 +52,7 @@ export async function executeOwnerOperationsJob(db:any,job:any,getStripe?:()=>Pr
     if(draftError||!draft||draft.status!=="approved")throw new Error("PRICE_DRAFT_NOT_APPROVED");
     const changes=draft.data?.changes;const priceId=String(draft.data?.marketPriceId||"");
     const allowed=["monthlyPrice","setupFee","annualPrice","stripeMonthlyPriceId","stripeAnnualPriceId","stripeSetupPriceId","recurringMonthlyPrice","recurringSetupFee","recurringAnnualPrice","minimumTermMonths","recurringStripeMonthlyPriceId","recurringStripeAnnualPriceId","recurringStripeSetupPriceId","recurringConfigStatus","active"];
-    if(draft.record_key!==priceId||!/^\$/.test("")){} // no-op sentinel for tree-shaking-free source compatibility
+    if(draft.record_key!==priceId)throw new Error("PRICE_DRAFT_KEY_MISMATCH");
     if(!/^[0-9a-f-]{36}$/i.test(priceId)||!changes||typeof changes!=="object"||Array.isArray(changes)||!Object.keys(changes).length||Object.keys(changes).some((k)=>!allowed.includes(k)))throw new Error("PRICE_CHANGE_INVALID");
     const {data:current,error:currentError}=await db.from("commercial_market_prices").select("*").eq("id",priceId).maybeSingle();
     if(currentError||!current)throw new Error("PRICE_RECORD_NOT_FOUND");
