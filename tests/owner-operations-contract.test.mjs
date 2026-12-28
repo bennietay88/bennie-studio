@@ -24,6 +24,8 @@ test("owner APIs require the authenticated super-admin route chain and revision 
   assert.match(source, /expectedRevision/);
   assert.match(source, /Record changed in another session/);
   assert.match(source, /onLocalAgentHeartbeat/);
+  const worker = await read("../server/localOwnerOperationsWorker.ts");
+  assert.match(worker, /LOCAL_WORKER_TASK_NOT_ALLOWED/);
   assert.match(source, /CRON_SECRET/);
   assert.match(source, /PRICE_DRAFT_KEY_MISMATCH/);
   assert.match(source, /PRICE_DRAFT_NOT_APPROVED/);
