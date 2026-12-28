@@ -18,6 +18,7 @@ export const ADMIN_MODULES: AdminModuleDefinition[] = [
   { id: "sales_funnels", label: "Sales Funnels", description: "Build and operate custom campaign funnels, automations, attribution, and conversion analytics.", group: "Customers & Delivery", priority: "sell_now" },
   { id: "client_handover", label: "Client Handover", description: "Manage onboarding and launch handover.", group: "Customers & Delivery", priority: "operate_now" },
   { id: "operations_control", label: "Operations Control", description: "Run daily customer delivery, service projects, handover, SEO work, updates, and support from the live operations surface.", group: "Customers & Delivery", priority: "operate_now" },
+  { id: "owner_operations", label: "Owner Operations", description: "Manage shared Studio and Resources records, CMS approvals, price releases and schedules from local or hosted admin.", group: "Customers & Delivery", priority: "operate_now" },
   { id: "seo_management", label: "SEO Operations", description: "Control SEO delivery, customer activation, jobs, and usage.", group: "Customers & Delivery", priority: "operate_now" },
   { id: "update_queue", label: "Update Queue", description: "Manage customer website improvement requests.", group: "Customers & Delivery", priority: "operate_now" },
   { id: "support", label: "Support", description: "Respond to customer support requests.", group: "Customers & Delivery", priority: "operate_now" },

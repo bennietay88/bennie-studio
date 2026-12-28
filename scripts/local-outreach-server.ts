@@ -17,6 +17,11 @@ import {createLocalDocumentTools,LocalScreenshotInput,LocalPdfInput} from "../se
 import {createLocalAdvancedTools,LocalResearchInput,LocalDiscoveryInput,LocalDraftInput,FinanceExportInput} from "../server/localAdvancedTools.js";
 import {createLocalOperationsWorker} from "../server/localOperationsWorker.js";
 import {registerCampaignManagementRoutes} from "../server/campaignManagementRoutes.js";
+import {registerOwnerOperationsRoutes} from "../server/ownerOperationsRoutes.js";
+import {createLocalOwnerOperationsWorker} from "../server/localOwnerOperationsWorker.js";
+import {registerPlatformSiteCmsRoutes} from "../server/platformSiteCmsRoutes.js";
+import {registerPortfolioCmsRoutes} from "../server/portfolioCms/routes.js";
+import {registerAdminCatalogueReadRoutes} from "../server/adminCommercialCatalogueRoutes.js";
 import {registerOutreachCompletionRoutes} from "../server/outreachCompletionRoutes.js";
 import {createLocalCampaignAutomation} from "../server/localCampaignAutomation.js";
 /** Dedicated loopback-only outreach workspace. No cloud cron, payment,
@@ -65,6 +70,7 @@ async function main(){
  const sender=createLocalResendSender(db,publicAppUrl());
  const automation=createLocalCampaignAutomation(db,sender);
  const operations=createLocalOperationsWorker(db,publicAppUrl());
+ const ownerOperations=createLocalOwnerOperationsWorker(db);
  const advanced=createLocalAdvancedTools(db);
  const documents=createLocalDocumentTools(db);
  const authenticateUser=createAuthenticateRequest(browserAuth);
@@ -120,6 +126,12 @@ async function main(){
  registerSalesInboxRoutes({app,authenticate,supabaseAdmin:db,getProfileForUser,canManageSalesOperations,uuidSchema:UUID_SCHEMA});
  registerSalesTaskRoutes({...common,uuidSchema:UUID_SCHEMA});
  registerLocalCustomerWorkspace({app,db,authenticate,rateLimit});
+ const ownerOnly=(_req:any,_res:any,next:any)=>next();
+ registerPlatformSiteCmsRoutes(app,{supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit,validateBody});
+ registerPortfolioCmsRoutes(app,{supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit});
+ registerAdminCatalogueReadRoutes({app,authenticate,superAdminOnly:ownerOnly,supabaseAdmin:db,UUID_SCHEMA,validateBody,z,captureServerError:()=>{}});
+ app.post("/api/owner-operations/agent/unbind",authenticate,rateLimit({windowMs:60_000,max:6,keyPrefix:"local-owner-agent-unbind"}),(req:any,res:any)=>{ownerOperations.clearOwner(req.user.id);return res.json({ok:true});});
+ registerOwnerOperationsRoutes({app,supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit,validateBody,onLocalAgentHeartbeat:(owner)=>ownerOperations.bindOwner(owner)});
  registerLocalSalesSprint({app,db,authenticate,rateLimit});
  registerLocalSprintTasks({app,db,authenticate,rateLimit});
  registerLocalSalesOperating({app,db,authenticate,rateLimit});
@@ -194,10 +206,10 @@ async function main(){
  app.get("*",(_req,res)=>res.sendFile(html));
  app.use((_err:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{res.status(500).json({error:"Local request failed."});});
  let continuity:ReturnType<typeof startLocalSnapshots>|undefined;
- const listener=app.listen(port,"127.0.0.1",()=>{continuity=startLocalSnapshots(path.join(homedir(),'.config','bennie-studio'));automation.start();operations.start();console.log("Bennie Outreach Workspace: "+origin);});
- listener.once('error',(err:NodeJS.ErrnoException)=>{console.error(err.code==='EADDRINUSE'?'LOCAL_PORT_IN_USE: stop the other local server, or configure a different private LOCAL_OUTREACH_PORT.':'LOCAL_WORKSPACE_LISTEN_FAILED');continuity?.stop();automation.close();operations.close();process.exitCode=1;});
+ const listener=app.listen(port,"127.0.0.1",()=>{continuity=startLocalSnapshots(path.join(homedir(),'.config','bennie-studio'));automation.start();operations.start();ownerOperations.start();console.log("Bennie Business OS: "+origin);});
+ listener.once('error',(err:NodeJS.ErrnoException)=>{console.error(err.code==='EADDRINUSE'?'LOCAL_PORT_IN_USE: stop the other local server, or configure a different private LOCAL_OUTREACH_PORT.':'LOCAL_WORKSPACE_LISTEN_FAILED');continuity?.stop();automation.close();operations.close();ownerOperations.close();process.exitCode=1;});
  let shuttingDown=false;
- const stop=()=>{if(shuttingDown)return;shuttingDown=true;continuity?.stop();automation.close();operations.close();listener.close();};
+ const stop=()=>{if(shuttingDown)return;shuttingDown=true;continuity?.stop();automation.close();operations.close();ownerOperations.close();listener.close();};
  for(const signal of ["SIGINT","SIGTERM",...(process.platform==="win32"?[]:["SIGHUP"])])process.on(signal,stop);
 }
 main().catch(e=>{console.error(e instanceof Error&&/^[A-Z0-9_]+$/.test(e.message)?e.message:"LOCAL_WORKSPACE_START_FAILED");process.exitCode=1;});
