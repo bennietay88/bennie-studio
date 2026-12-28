@@ -193,7 +193,8 @@ export function registerOwnerOperationsRoutes({app,supabaseAdmin:db,authenticate
     const {data:enqueued,error:enqueueError}=await db.rpc("enqueue_due_owner_workspace_schedules",{p_now:new Date().toISOString(),p_limit:50});
     if(enqueueError)return err(res,503,"Schedule dispatch failed.");
     const outcomes:Array<{id:string;status:string;error?:string}>=[];
-    for(let i=0;i<10&&outcomes.length<10;i++){
+    const deadline=Date.now()+170_000;
+    for(let i=0;i<10&&outcomes.length<10&&Date.now()<deadline;i++){
       const workerId="cloud-owner-ops-"+randomUUID();
       const {data:claimed,error:claimError}=await db.rpc("claim_owner_workspace_job",{p_plane:"cloud",p_worker_id:workerId,p_now:new Date().toISOString(),p_lease_seconds:240});
       if(claimError)return err(res,503,"Queue claim failed.");const job=Array.isArray(claimed)?claimed[0]:claimed;if(!job)break;
