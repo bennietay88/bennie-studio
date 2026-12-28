@@ -44,7 +44,7 @@ test("Studio price changes require approved drafts and verified Stripe prices", 
   const source = await read("../server/ownerOperationsRoutes.ts");
   assert.match(source, /MATCHING_STRIPE_PRICE_REQUIRED/);
   assert.match(source, /STRIPE_PRICE_DOES_NOT_MATCH/);
-  assert.match(source, /price\.currency!==currency/);
+  assert.match(source, /obj\.currency!==currency/);
   assert.match(source, /commercial_market_price\.approved_change/);
   const legacy = await read("../server/adminCommercialCatalogueRoutes.ts");
   assert.match(legacy, /Live price changes now require an approved Owner Operations price draft/);
@@ -58,6 +58,7 @@ test("Studio CMS releases are validated and executed by the hosted worker", asyn
   const ui = await read("../src/components/SuperAdmin/OwnerOperations.tsx");
   assert.match(ui, /Studio CMS release/);
   assert.match(ui, /Approve and schedule CMS release/);
+  assert.match(ui, /PortfolioCms/);
 });
 
 test("local and hosted admin expose the same OwnerOperations component", async () => {
@@ -76,6 +77,8 @@ test("local server exposes shared read and write routes but not direct live pric
   const server = await read("../scripts/local-outreach-server.ts");
   const boundary = await read("../server/localWorkspaceBoundary.ts");
   assert.match(server, /registerOwnerOperationsRoutes/);
+  assert.match(server, /registerPortfolioCmsRoutes/);
+  assert.match(boundary, /portfolio-cms/);
   assert.match(server, /createLocalOwnerOperationsWorker/);
   assert.match(server, /ownerOperations\.start\(\)/);
   assert.match(boundary, /api\\\/owner-operations\\\/records/);
