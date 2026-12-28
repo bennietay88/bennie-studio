@@ -130,6 +130,7 @@ async function main(){
  registerPlatformSiteCmsRoutes(app,{supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit,validateBody});
  registerPortfolioCmsRoutes(app,{supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit});
  registerAdminCatalogueReadRoutes({app,authenticate,superAdminOnly:ownerOnly,supabaseAdmin:db,UUID_SCHEMA,validateBody,z,captureServerError:()=>{}});
+ app.post("/api/owner-operations/agent/unbind",authenticate,rateLimit({windowMs:60_000,max:6,keyPrefix:"local-owner-agent-unbind"}),(req:any,res:any)=>{ownerOperations.clearOwner(req.user.id);return res.json({ok:true});});
  registerOwnerOperationsRoutes({app,supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit,validateBody,onLocalAgentHeartbeat:(owner)=>ownerOperations.bindOwner(owner)});
  registerLocalSalesSprint({app,db,authenticate,rateLimit});
  registerLocalSprintTasks({app,db,authenticate,rateLimit});
