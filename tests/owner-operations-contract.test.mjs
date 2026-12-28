@@ -94,6 +94,6 @@ test("Vercel Schedules provides protected cloud fallback every 15 minutes", asyn
   assert.equal(schedule.requestMethod, "POST");
   assert.equal(schedule.timezone, "Asia/Kuala_Lumpur");
   const backend = await read("../server/ownerOperationsRoutes.ts");
-  assert.match(backend, /Authorization/);
+  assert.match(backend, /req\.headers\.authorization/);
   assert.match(backend, /Bearer\\s/);
 });
