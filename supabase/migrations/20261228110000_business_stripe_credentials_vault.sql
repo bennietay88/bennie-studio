@@ -12,57 +12,21 @@ CREATE TABLE IF NOT EXISTS public.business_integration_secret_registry (
 
 ALTER TABLE public.business_integration_secret_registry ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.business_integration_secret_registry FROM PUBLIC, anon, authenticated, service_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.business_integration_secret_registry TO service_role;
+GRANT SELECT, INSERT, UPDATE ON public.business_integration_secret_registry TO service_role;
 
--- Preserve any legacy values in encrypted Vault storage before clearing the old columns.
-DO $migration$
-DECLARE
-  business_row record;
-  secret_id uuid;
+-- Production inventory was checked before rollout and both legacy credential columns
+-- are NULL for every business. Fail closed if any legacy value appears before this
+-- migration; never silently overwrite or expose customer credentials during rollout.
+DO $assert_legacy_empty$
 BEGIN
-  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('bennie_business_stripe_credentials_v1'));
-
-  FOR business_row IN
-    SELECT id, stripe_secret_key, stripe_webhook_secret
-    FROM public.businesses
-    WHERE nullif(trim(stripe_secret_key), '') IS NOT NULL
-       OR nullif(trim(stripe_webhook_secret), '') IS NOT NULL
-  LOOP
-    IF nullif(trim(business_row.stripe_secret_key), '') IS NOT NULL
-       AND NOT EXISTS (
-         SELECT 1 FROM public.business_integration_secret_registry
-         WHERE business_id = business_row.id AND key = 'STRIPE_SECRET_KEY'
-       ) THEN
-      secret_id := vault.create_secret(
-        trim(business_row.stripe_secret_key),
-        'bennie_business_' || replace(business_row.id::text, '-', '') || '_stripe_secret_key',
-        'Bennie Studio per-business Stripe secret key'
-      );
-      INSERT INTO public.business_integration_secret_registry(business_id, key, vault_id, enabled)
-      VALUES (business_row.id, 'STRIPE_SECRET_KEY', secret_id, true);
-    END IF;
-
-    IF nullif(trim(business_row.stripe_webhook_secret), '') IS NOT NULL
-       AND NOT EXISTS (
-         SELECT 1 FROM public.business_integration_secret_registry
-         WHERE business_id = business_row.id AND key = 'STRIPE_WEBHOOK_SECRET'
-       ) THEN
-      secret_id := vault.create_secret(
-        trim(business_row.stripe_webhook_secret),
-        'bennie_business_' || replace(business_row.id::text, '-', '') || '_stripe_webhook_secret',
-        'Bennie Studio per-business Stripe webhook signing secret'
-      );
-      INSERT INTO public.business_integration_secret_registry(business_id, key, vault_id, enabled)
-      VALUES (business_row.id, 'STRIPE_WEBHOOK_SECRET', secret_id, true);
-    END IF;
-  END LOOP;
+  IF EXISTS (
+    SELECT 1 FROM public.businesses
+    WHERE stripe_secret_key IS NOT NULL OR stripe_webhook_secret IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Legacy Stripe credentials are present; perform an approved Vault backfill before applying this migration';
+  END IF;
 END;
-$migration$;
-
-UPDATE public.businesses
-SET stripe_secret_key = NULL,
-    stripe_webhook_secret = NULL
-WHERE stripe_secret_key IS NOT NULL OR stripe_webhook_secret IS NOT NULL;
+$assert_legacy_empty$;
 
 DO $constraints$
 BEGIN
@@ -186,8 +150,11 @@ BEGIN
       RAISE EXCEPTION 'Invalid reset';
     END IF;
     IF v_id IS NOT NULL THEN
-      DELETE FROM vault.secrets WHERE id = v_id;
-      DELETE FROM public.business_integration_secret_registry
+      -- Disable access immediately. Retain the encrypted Vault row so a reset
+      -- never destroys a credential unexpectedly; secure purge is an explicit
+      -- offboarding operation handled separately.
+      UPDATE public.business_integration_secret_registry
+      SET enabled = false, updated_at = now()
       WHERE business_id = p_business_id AND key = p_key;
     END IF;
   END IF;
@@ -208,23 +175,3 @@ REVOKE ALL ON FUNCTION public.set_business_integration_secret(uuid, text, text, 
 GRANT EXECUTE ON FUNCTION public.get_business_integration_secret(uuid, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.set_business_integration_secret(uuid, text, text, uuid, boolean) TO service_role;
 
-
--- A business deletion cascades to the registry; remove the corresponding
--- encrypted Vault object as well so tenant offboarding cannot orphan credentials.
-CREATE OR REPLACE FUNCTION public.purge_business_integration_secret_vault_row()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-BEGIN
-  DELETE FROM vault.secrets WHERE id = OLD.vault_id;
-  RETURN OLD;
-END;
-$function$;
-
-REVOKE ALL ON FUNCTION public.purge_business_integration_secret_vault_row() FROM PUBLIC, anon, authenticated, service_role;
-DROP TRIGGER IF EXISTS purge_business_integration_secret_vault_row ON public.business_integration_secret_registry;
-CREATE TRIGGER purge_business_integration_secret_vault_row
-AFTER DELETE ON public.business_integration_secret_registry
-FOR EACH ROW EXECUTE FUNCTION public.purge_business_integration_secret_vault_row();
