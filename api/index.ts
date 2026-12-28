@@ -61,6 +61,7 @@ import { registerPublicWebsiteAuditRoutes } from "../server/publicWebsiteAuditRo
 import { registerGooglePlacesRoutes } from "../server/googlePlacesRoutes.js";
 import { createFinanceTransactionWriter } from "../server/financeTransactionWriter.js";
 import { registerAdminCatalogueReadRoutes, registerAdminCataloguePricingRoutes } from "../server/adminCommercialCatalogueRoutes.js";
+import { registerOwnerOperationsRoutes } from "../server/ownerOperationsRoutes.js";
 import { defaultApiCachePolicy } from "../server/apiCachePolicy.js";
 import { registerWebsitePortfolioRoutes } from "../server/websitePortfolioRoutes.js";
 import { registerPrimaryCustomDomainRoutes } from "../server/primaryCustomDomainRoutes.js";
@@ -2491,6 +2492,7 @@ async function startServer() {
   registerAdminContractRoutes({ app, authenticate, superAdminOnly, supabaseAdmin, UUID_SCHEMA, z, validateBody, getMinimumTermMonths });
 
   registerAdminCataloguePricingRoutes({app,authenticate,superAdminOnly,supabaseAdmin,UUID_SCHEMA,validateBody,z,captureServerError});
+  registerOwnerOperationsRoutes({ app, supabaseAdmin, authenticate, superAdminOnly, rateLimit, validateBody, getStripe: () => getStripe() });
 
   registerStudioShowcaseRoutes(app, { supabaseAdmin, authenticate, superAdminOnly, rateLimit, validateBody });
 
