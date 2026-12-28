@@ -60,13 +60,19 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
       ].filter((secret): secret is string => Boolean(secret));
 
       if (businessIdParam) {
-        const { data: biz } = await supabaseAdmin
-          .from("businesses")
-          .select("stripe_webhook_secret")
-          .eq("id", businessIdParam)
-          .single();
-        if (biz?.stripe_webhook_secret) {
-          webhookSecrets.unshift(biz.stripe_webhook_secret);
+        if (!UUID_SCHEMA.safeParse(businessIdParam).success) {
+          return res.status(400).send("Webhook Error: Invalid business reference");
+        }
+        const { data: businessWebhookSecret, error: businessSecretError } = await supabaseAdmin.rpc(
+          "get_business_integration_secret",
+          { p_business_id: businessIdParam, p_key: "STRIPE_WEBHOOK_SECRET" },
+        );
+        if (businessSecretError) {
+          console.error("[Stripe Webhook] Business webhook credential lookup failed");
+          return res.status(503).send("Webhook credential lookup temporarily unavailable");
+        }
+        if (typeof businessWebhookSecret === "string" && businessWebhookSecret) {
+          webhookSecrets.unshift(businessWebhookSecret);
         }
       }
 

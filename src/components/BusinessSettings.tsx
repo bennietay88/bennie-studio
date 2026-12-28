@@ -314,16 +314,11 @@ export function BusinessSettings() {
           tracking_scripts_footer: business.trackingScriptsFooter,
           ai_model_config: business.aiModelConfig || DEFAULT_MODEL_CONFIG,
       };
-      // Stored secret credentials are never fetched. Blank fields preserve the
-      // saved values; only explicitly entered replacements are written.
-      const manualStripeCredentials: Record<string, string | undefined> = {
-        stripe_secret_key: business.stripeSecretKey?.trim(),
-        stripe_publishable_key: business.stripePublishableKey?.trim(),
-        stripe_webhook_secret: business.stripeWebhookSecret?.trim(),
-      };
-      for (const [key, value] of Object.entries(manualStripeCredentials)) {
-        if (value) update[key] = value;
-      }
+      // Publishable keys are not secrets and remain ordinary business settings.
+      // Secret credentials are write-only: send replacements to the authenticated
+      // server route, which stores them in Supabase Vault and never echoes them.
+      const publishableKey = business.stripePublishableKey?.trim();
+      if (publishableKey) update.stripe_publishable_key = publishableKey;
 
       const { error } = await supabase
         .from("businesses")
@@ -331,7 +326,30 @@ export function BusinessSettings() {
         .eq("id", profile.businessId);
 
       if (error) throw error;
-      setBusiness((current) => current ? { ...current, stripeSecretKey: undefined, stripeWebhookSecret: undefined } : current);
+
+      const stripeCredentials: Record<string, string> = {};
+      if (business.stripeSecretKey?.trim()) stripeCredentials.stripeSecretKey = business.stripeSecretKey.trim();
+      if (business.stripeWebhookSecret?.trim()) stripeCredentials.stripeWebhookSecret = business.stripeWebhookSecret.trim();
+      if (Object.keys(stripeCredentials).length > 0) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token) throw new Error("Please log in again before saving Stripe credentials.");
+        const response = await fetch(`/api/businesses/${encodeURIComponent(profile.businessId)}/stripe-credentials`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify(stripeCredentials),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "Stripe credentials could not be saved securely.");
+      }
+
+      setBusiness((current) => current ? {
+        ...current,
+        stripeSecretKey: undefined,
+        stripeWebhookSecret: undefined,
+      } : current);
       toast.success("Business settings updated successfully");
     } catch (err: any) {
       console.error("Error updating business:", err);
@@ -1507,8 +1525,8 @@ export function BusinessSettings() {
                         Stripe dashboard and refunds.
                       </p>
                       <p className="mt-2">
-                        Saved secret keys are never shown here. Leave a field
-                        blank to keep its current value, or enter a replacement.
+                        Secret credentials are write-only and encrypted in secure
+                        server storage. Leave a field blank to keep its current value.
                       </p>
                     </div>
                   </div>
@@ -1540,7 +1558,7 @@ export function BusinessSettings() {
                     <Input
                       id="stripeSecretKey"
                       type="password"
-                      placeholder="sk_test_..."
+                      placeholder="sk_live_... or sk_test_..."
                       value={business.stripeSecretKey || ""}
                       onChange={(e) =>
                         setBusiness({
