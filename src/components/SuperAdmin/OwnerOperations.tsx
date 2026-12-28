@@ -46,11 +46,7 @@ function StudioPriceDrafts({onMessage}:{onMessage:(v:string)=>void}){
  }catch(e){setError(e instanceof Error?e.message:"Catalogue could not be loaded.");}},[]);
  React.useEffect(()=>{void load();},[load]);
  const createDraft=async(p:any)=>{setBusy(p.id);setError("");try{
-   const current=drafts[p.id];const amount=Number(window.prompt("New monthly price ("+p.currency+"). Enter the existing amount if unchanged, or cancel.",String(p.monthly_price??"")));
-   if(!Number.isFinite(amount)||amount<0)throw new Error("Enter a valid non-negative monthly price.");
-   const stripeId=window.prompt("Matching Stripe Price ID (price_...). A new Stripe Price must exist before applying.",p.stripe_monthly_price_id||"");
-   if(!stripeId||!/^price_[A-Za-z0-9_]+$/.test(stripeId))throw new Error("A valid matching Stripe Price ID is required.");
-   const result=await api<{record:RecordRow}>("/api/owner-operations/records","POST",{workspace:"studio",recordType:"price_draft",recordKey:p.id,title:"Price draft · "+p.market+" "+p.currency,status:"draft",data:{marketPriceId:p.id,changes:{monthlyPrice:amount,stripeMonthlyPriceId:stripeId}},expectedRevision:current?.revision||0});
+   const current=drafts[p.id];const amountText=window.prompt("New monthly price ("+p.currency+"). Enter the existing amount if unchanged, or cancel.",String(p.monthly_price??""));\n   if(amountText===null)return;const amount=Number(amountText);\n   if(!Number.isFinite(amount)||amount<0)throw new Error("Enter a valid non-negative monthly price.");\n   const stripeId=window.prompt("Matching Stripe Price ID (price_...). A new Stripe Price must exist before applying.",p.stripe_monthly_price_id||"");\n   if(stripeId===null)return;if(!/^price_[A-Za-z0-9_]+$/.test(stripeId))throw new Error("A valid matching Stripe Price ID is required.");\n   const result=await api<{record:RecordRow}>("/api/owner-operations/records","POST",{workspace:"studio",recordType:"price_draft",recordKey:p.id,title:"Price draft · "+p.market+" "+p.currency,status:"draft",data:{marketPriceId:p.id,changes:{monthlyPrice:amount,stripeMonthlyPriceId:stripeId}},expectedRevision:current?.revision||0});
    onMessage("Saved shared price draft for "+p.market+". Live checkout is unchanged until approval and cloud validation.");
    await load();
   }catch(e){setError(e instanceof Error?e.message:"Price draft failed.");}finally{setBusy("");}};
