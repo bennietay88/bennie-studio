@@ -20,6 +20,7 @@ import {registerCampaignManagementRoutes} from "../server/campaignManagementRout
 import {registerOwnerOperationsRoutes} from "../server/ownerOperationsRoutes.js";
 import {createLocalOwnerOperationsWorker} from "../server/localOwnerOperationsWorker.js";
 import {registerPlatformSiteCmsRoutes} from "../server/platformSiteCmsRoutes.js";
+import {registerPortfolioCmsRoutes} from "../server/portfolioCms/routes.js";
 import {registerAdminCatalogueReadRoutes} from "../server/adminCommercialCatalogueRoutes.js";
 import {registerOutreachCompletionRoutes} from "../server/outreachCompletionRoutes.js";
 import {createLocalCampaignAutomation} from "../server/localCampaignAutomation.js";
@@ -127,6 +128,7 @@ async function main(){
  registerLocalCustomerWorkspace({app,db,authenticate,rateLimit});
  const ownerOnly=(_req:any,_res:any,next:any)=>next();
  registerPlatformSiteCmsRoutes(app,{supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit,validateBody});
+ registerPortfolioCmsRoutes(app,{supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit});
  registerAdminCatalogueReadRoutes({app,authenticate,superAdminOnly:ownerOnly,supabaseAdmin:db,UUID_SCHEMA,validateBody,z,captureServerError:()=>{}});
  registerOwnerOperationsRoutes({app,supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit,validateBody,onLocalAgentHeartbeat:(owner)=>ownerOperations.bindOwner(owner)});
  registerLocalSalesSprint({app,db,authenticate,rateLimit});
