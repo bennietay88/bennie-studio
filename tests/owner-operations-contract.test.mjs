@@ -37,7 +37,7 @@ test("local worker is owner-scoped and does not run customer-critical price or C
   assert.match(worker, /executeOwnerOperationsJob/);
   const route = await read("../server/localWorkspaceBoundary.ts");
   assert.match(route, /owner-operations/);
-  assert.doesNotMatch(route, /owner-operations\\/cron/);
+  assert.equal(route.includes("/api/owner-operations/cron"), false);
 });
 
 test("Studio price changes require approved drafts and verified Stripe prices", async () => {
