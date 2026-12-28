@@ -207,5 +207,13 @@
       "main": true,
       "release-candidate/**": true
     }
+  },
+  "schedules": {
+    "owner-operations-cloud-fallback": {
+      "path": "/api/owner-operations/cron",
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Kuala_Lumpur",
+      "requestMethod": "POST"
+    }
   }
 }
