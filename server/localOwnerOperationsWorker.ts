@@ -74,6 +74,9 @@ export function createLocalOwnerOperationsWorker(db: SupabaseClient) {
       if (ownerUserId && ownerUserId !== owner) throw new Error("LOCAL_OWNER_ACCOUNT_CHANGE_RESTART_REQUIRED");
       ownerUserId = owner;
     },
+    clearOwner(owner: string) {
+      if (ownerUserId === owner) ownerUserId = null;
+    },
     start() { if (started || closed) return; started = true; void cycle(); },
     status() { return { running: started && !closed, busy, completed, failed, lastError, pollSeconds: 45 }; },
     close() { closed = true; if (timer) clearTimeout(timer); },
