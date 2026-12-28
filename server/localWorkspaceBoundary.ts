@@ -50,6 +50,22 @@ const rules:[string,RegExp][]=[
  ["GET",/^\/api\/admin\/sales-automation\/templates$/],
  ["PATCH",/^\/api\/admin\/sales-automation\/templates$/],
  ["GET",/^\/api\/admin\/sales-automation\/local-worker$/]
+ ["GET",/^\/api\/owner-operations\/records$/],
+ ["POST",/^\/api\/owner-operations\/records$/],
+ ["POST",/^\/api\/owner-operations\/records\/[0-9a-f-]+\/archive$/i],
+ ["GET",/^\/api\/owner-operations\/schedules$/],
+ ["POST",/^\/api\/owner-operations\/schedules$/],
+ ["PATCH",/^\/api\/owner-operations\/schedules\/[0-9a-f-]+$/i],
+ ["POST",/^\/api\/owner-operations\/schedules\/[0-9a-f-]+\/run$/i],
+ ["POST",/^\/api\/owner-operations\/jobs$/],
+ ["GET",/^\/api\/owner-operations\/jobs$/],
+ ["POST",/^\/api\/owner-operations\/agent\/heartbeat$/],
+ ["POST",/^\/api\/owner-operations\/agent\/claim$/],
+ ["POST",/^\/api\/owner-operations\/jobs\/[0-9a-f-]+\/(?:complete|fail)$/i],
+ ["GET",/^\/api\/admin\/platform-site-cms$/],
+ ["PUT",/^\/api\/admin\/platform-site-cms$/],
+ ["POST",/^\/api\/admin\/platform-site-cms\/publish$/],
+ ["GET",/^\/api\/admin\/commercial-catalogue$/],
 ];
 export function localWorkspaceApiAllowed(method:string,pathname:string){
  return rules.some(([verb,rule])=>verb===method&&rule.test(pathname));
