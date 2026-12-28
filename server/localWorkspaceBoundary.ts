@@ -49,7 +49,7 @@ const rules:[string,RegExp][]=[
  ["GET",new RegExp("^/api/admin/sales-automation/template-context/"+id+"$")],
  ["GET",/^\/api\/admin\/sales-automation\/templates$/],
  ["PATCH",/^\/api\/admin\/sales-automation\/templates$/],
- ["GET",/^\/api\/admin\/sales-automation\/local-worker$/]
+ ["GET",/^\/api\/admin\/sales-automation\/local-worker$/],
  ["GET",/^\/api\/owner-operations\/records$/],
  ["POST",/^\/api\/owner-operations\/records$/],
  ["POST",/^\/api\/owner-operations\/records\/[0-9a-f-]+\/archive$/i],
