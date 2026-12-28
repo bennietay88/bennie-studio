@@ -155,6 +155,11 @@ export function registerOwnerOperationsRoutes({app,supabaseAdmin:db,authenticate
     const {data,error}=await db.from("owner_workspace_jobs").insert({workspace:b.workspace,job_type:b.jobType,payload:b.payload,status:"queued",execution_mode:b.jobType==="apply_studio_price"||b.jobType==="publish_studio_platform_cms"?"cloud_only":"local_preferred",run_after:runAfter.toISOString(),idempotency_key:"manual:"+randomUUID(),created_by:req.user.id}).select("*").single();
     if(error||!data)return err(res,503,"Job could not be queued.");return res.status(202).json({job:data});
   });
+  app.get("/api/owner-operations/agents",...admin,limit("owner-agents-read"),async(req:any,res)=>{
+    const {data,error}=await db.from("owner_workspace_agents").select("agent_id,host_label,capabilities,last_seen_at").eq("owner_user_id",req.user.id).order("last_seen_at",{ascending:false}).limit(20);
+    if(error)return err(res,503,"Local agent status is unavailable.");
+    return res.json({agents:(data||[]).map((agent:any)=>({...agent,online:Date.now()-new Date(agent.last_seen_at).getTime()<180_000}))});
+  });
   app.get("/api/owner-operations/jobs",...admin,limit("owner-jobs-read"),async(req,res)=>{
     const workspace=String(req.query.workspace||"");if(!spaces.includes(workspace as any))return err(res,400,"Workspace must be studio or resources.");
     const {data,error}=await db.from("owner_workspace_jobs").select("*").eq("workspace",workspace).order("created_at",{ascending:false}).limit(100);
