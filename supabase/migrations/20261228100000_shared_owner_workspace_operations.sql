@@ -54,6 +54,7 @@ create table if not exists public.owner_workspace_jobs (
   workspace text not null check (workspace in ('studio','resources')),
   schedule_id uuid references public.owner_workspace_schedules(id) on delete set null,
   job_type text not null check (job_type in ('workspace_snapshot','catalogue_integrity_check','content_integrity_check','publish_studio_platform_cms','apply_studio_price')),
+  check (job_type not in ('publish_studio_platform_cms','apply_studio_price') or execution_mode = 'cloud_only'),
   payload jsonb not null default '{}'::jsonb,
   status text not null default 'queued' check (status in ('queued','processing','completed','failed','cancelled')),
   execution_mode text not null check (execution_mode in ('local_preferred','cloud_only')),
@@ -121,6 +122,7 @@ begin
   select j.* into picked from public.owner_workspace_jobs j
     where j.status='queued' and j.run_after<=p_now and j.attempts<j.max_attempts
       and (p_owner_user_id is null or j.created_by=p_owner_user_id)
+      and (p_plane <> 'local' or j.job_type in ('workspace_snapshot','catalogue_integrity_check','content_integrity_check'))
       and (
         (j.execution_mode='cloud_only' and p_plane='cloud')
         or
