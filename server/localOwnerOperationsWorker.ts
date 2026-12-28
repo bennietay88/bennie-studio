@@ -35,6 +35,9 @@ export function createLocalOwnerOperationsWorker(db: SupabaseClient) {
       const job = Array.isArray(data) ? data[0] : data;
       if (job) {
         try {
+          if (!["workspace_snapshot", "catalogue_integrity_check", "content_integrity_check"].includes(String(job.job_type))) {
+            throw new Error("LOCAL_WORKER_TASK_NOT_ALLOWED");
+          }
           const result = await executeOwnerOperationsJob(db, job);
           const { data: done, error: doneError } = await db.from("owner_workspace_jobs").update({
             status: "completed", result, completed_at: new Date().toISOString(),
