@@ -90,7 +90,7 @@ test("customer settings never fetch stored Stripe secrets or legacy AI balances"
   assert.doesNotMatch(businessRead, /select\("\*"\)/);
   assert.doesNotMatch(businessRead, /stripe_secret_key|stripe_webhook_secret|ai_credits(?:_used)?/);
   assert.doesNotMatch(businessSettings, /stripeSecretKey:\s*data\.stripe_secret_key|stripeWebhookSecret:\s*data\.stripe_webhook_secret/);
-  assert.match(businessSettings, /Saved secret keys are never shown here/);
+  assert.match(businessSettings, /Secret credentials are write-only and encrypted in secure server storage/);
 
   for (const source of [
     readFileSync("src/hooks/useFeatures.ts", "utf8"),
