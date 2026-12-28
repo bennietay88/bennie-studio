@@ -66,6 +66,9 @@ const rules:[string,RegExp][]=[
  ["PUT",/^\/api\/admin\/platform-site-cms$/],
  ["POST",/^\/api\/admin\/platform-site-cms\/publish$/],
  ["GET",/^\/api\/admin\/commercial-catalogue$/],
+ ["GET",/^\/api\/admin\/portfolio-cms(?:\/.*)?$/],
+ ["PUT",/^\/api\/admin\/portfolio-cms\/[^/]+\/[^/]+$/],
+ ["POST",/^\/api\/admin\/portfolio-cms\/(?:import|media)$/],
 ];
 export function localWorkspaceApiAllowed(method:string,pathname:string){
  return rules.some(([verb,rule])=>verb===method&&rule.test(pathname));
