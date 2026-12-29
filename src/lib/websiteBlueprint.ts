@@ -38,7 +38,7 @@ const pageSchema = z.object({
   description: z.string().max(300).optional(),
   seoTitle: z.string().max(160).optional(),
   seoDescription: z.string().max(300).optional(),
-  sections: z.array(sectionSchema).min(1).max(40),
+  sections: z.array(sectionSchema).max(40),
 }).strict();
 
 /**
