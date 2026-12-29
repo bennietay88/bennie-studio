@@ -413,7 +413,7 @@ function buildElementorProductionTheme(proposalId:string,revision:number,p:Produ
  }
  const headerContent=[elementorContainer(proposalId+":header",[
   elementorHeading(proposalId+":header-brand",p.brand,"h2"),
-  elementorText(proposalId+":header-links",'<nav aria-label="Main navigation">'+p.pages.map(page=>'<a href="'+(page.slug==="home"?"/":"/"+esc(page.slug)+"/")+'">'+esc(page.title)+'</a>').join(" · ")+'</nav>')
+  elementorWidget(proposalId+":header-navigation","nav-menu",{menu:"primary-navigation",layout:"horizontal",align:"right",pointer:"underline"})
  ],{html_tag:"header",flex_direction:"row",align_items:"center"})];
  const footerContent=[elementorContainer(proposalId+":footer",[elementorText(proposalId+":footer-brand",p.brand)],{html_tag:"footer"})];
  files[slug+"/elementor/templates/header.json"]=JSON.stringify(elementorTemplate(p.brand+" — Header","header",headerContent,{content_wrapper_html_tag:"header",background_background:"classic",background_color:p.primary}),null,2);
