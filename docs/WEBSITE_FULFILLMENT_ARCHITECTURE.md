@@ -39,7 +39,7 @@ All outputs must reuse the applicable existing decisions:
 - anti-placeholder, anti-fabrication and anti-AI-cliché checks;
 - existing `assessWebsiteDesign` checks and production-readiness thresholds;
 - existing launch-readiness policy, CTA audit, SEO and contact-path requirements;
-- internal human review, responsive review and exact-revision customer approval.
+- internal creative + responsive review (represented by the current managed system's single authorised internal approval), and exact-revision customer approval.
 
 The platform adapter adds additional requirements; it must not weaken shared checks.
 
@@ -56,6 +56,12 @@ The platform adapter adds additional requirements; it must not weaken shared che
 9. Payment/scope, deployment, live-domain/SSL, post-publish verification and handover.
 
 A blocked gate cannot be converted to passed by AI. Any authorised exception must be explicit, attributable and accompanied by a reason. Automated scores are diagnostics, not proof of aesthetic quality, conversion performance or future defect-free operation.
+
+
+### Decision history persistence
+
+- WordPress decision snapshots are stored inside the existing append-only custom build QA record, together with that revision's artifact digest.
+- Managed release decisions are derived from the current website revision and the existing persisted internal/customer approval revision fields. This first increment does not create a second managed approval table or duplicate the existing release authority. Historical managed decision-event journaling is a separate enhancement if required.
 
 ## Delivery target A: Bennie Studio Managed
 
