@@ -36,7 +36,7 @@ test("satisfaction requires actual eligible source and integer ratings",()=>{
 test("destination and artifact validation rejects local hosts, traversal and altered ZIP",()=>{
  const bytes=Buffer.alloc(30);bytes.writeUInt32LE(0x04034b50);
  const artifact={siteUrl:"https://www.example.com",themeSlug:"sitefoundry-fixture",sha256:createHash("sha256").update(bytes).digest("hex")};
- assert.deepEqual(parseWordPressArtifact(artifact),artifact);
+ assert.deepEqual(parseWordPressArtifact(artifact),{...artifact,builderMode:"gutenberg"});
  assert.equal(parseWordPressArtifact({...artifact,themeSlug:"../theme"}),null);
  assert.equal(parseWordPressArtifact({...artifact,siteUrl:"https://www.example.com/path"}),null);
  assert.equal(parseWordPressArtifact({...artifact,siteUrl:"https://a:b@www.example.com"}),null);
