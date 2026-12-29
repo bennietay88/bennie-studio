@@ -76,7 +76,7 @@ export const WebsiteBlueprintSchema = z.object({
     spacingProfile: z.string().max(40).optional(),
     motionProfile: z.string().max(40).optional(),
   }).strict(),
-  pages: z.array(pageSchema).min(1).max(60),
+  pages: z.array(pageSchema).max(60),
   capabilities: z.object({
     leadCapture: capabilityState,
     forms: capabilityState,
