@@ -265,7 +265,7 @@ export function createWordPressWebsiteBlueprint(input: {
       })),
     })),
     capabilities: {
-      leadCapture: plan.email ? "email_link_only" : "not_configured",
+      leadCapture: plan.contactMode === "growth_core_form" ? "not_configured" : plan.email ? "email_link_only" : "not_configured",
       forms: "not_configured",
       ecommerce: "not_configured",
       booking: "not_configured",
@@ -415,7 +415,9 @@ export function evaluateWordPressWebsiteBlueprint(input: {
   const warnings = unique([
     ...production.warnings,
     ...premium.warnings,
-    "The current WordPress archive provides email-link contact actions only; native form submission and lead storage require the Bennie Growth Core plugin.",
+    plan.contactMode === "growth_core_form"
+      ? "The WordPress contact page includes the Bennie Growth Core shortcode; install and activate the independent plugin, submit a test enquiry and verify database storage and email notification before marking lead capture configured."
+      : "The current WordPress contact page uses email-link actions only. Select the Growth Core form option and install the independent plugin for native form submission and lead storage.",
     "WooCommerce, booking, analytics and third-party integrations must be configured and tested when included in the agreed project scope.",
     "Structural QA is not visual certification; inspect actual WordPress renders before customer acceptance or launch.",
   ]);
@@ -459,8 +461,10 @@ export function evaluateWordPressWebsiteBlueprint(input: {
       "system",
       "WORDPRESS_CAPABILITY_VERIFICATION_REQUIRED",
       [
-        "Lead capture is email-link only in the current generated archive.",
-        "Verify the core plugin and every scoped form, commerce, booking, analytics or external integration on the installed WordPress site.",
+        plan.contactMode === "growth_core_form"
+          ? "The Contact page contains the Bennie Growth Core shortcode; the standalone plugin still needs to be installed and activated."
+          : "Lead capture is email-link only in the current generated archive.",
+        "Verify a real enquiry, database record, notification and every scoped commerce, booking, analytics or external integration on the installed WordPress site.",
       ],
       recordedAt,
     ),

@@ -41,3 +41,25 @@ test("rendered components escape arbitrary content and reject unsafe assets and 
 test("actual timing distinguishes missing stages from zero and stays separate from archive identity",()=>{
  const times=emptyProductionMinutes();times.brief=15;times.build=60;times.qa=0;assert.deepEqual(totalRecordedMinutes(times),{recordedStages:3,totalMinutes:75,complete:false});assert.equal(ProductionMinutesSchema.safeParse({...times,build:-1}).success,false);assert.equal(ProductionMinutesSchema.safeParse({...times,build:1.5}).success,false);
 });
+
+test("Growth Core contact mode exports the shortcode while keeping preview and capability state truthful",()=>{
+ const plan=ProductionPlanSchema.parse({...createFoundation(brief),contactMode:"growth_core_form"});
+ const contactPreview=previewProductionPages(plan).find(p=>p.slug==="contact");
+ assert.ok(contactPreview);
+ assert.match(contactPreview!.html,/bs-form-preview/);
+ assert.doesNotMatch(contactPreview!.html,/\[bennie_growth_form/);
+ const archive=buildProductionTheme(project,3,plan);
+ const files=unpack(Buffer.from(archive.zipBase64,"base64"));
+ const manifest=JSON.parse(files.get(archive.slug+"/pages.json")!);
+ assert.equal(manifest.contactMode,"growth_core_form");
+ const contactPage=manifest.pages.find((p:any)=>p.slug==="contact");
+ assert.match(contactPage.html,/\[bennie_growth_form form_id="contact"\]/);
+ assert.doesNotMatch(manifest.pages.find((p:any)=>p.slug==="home").html,/\[bennie_growth_form/);
+ assert.match(manifest.pages.find((p:any)=>p.slug==="home").html,/href="\/contact\//);
+ const emailOnly=ProductionPlanSchema.parse(createFoundation(brief));
+ assert.equal(emailOnly.contactMode,"email_link");
+ const emailArchive=buildProductionTheme(project,4,emailOnly);
+ const emailFiles=unpack(Buffer.from(emailArchive.zipBase64,"base64"));
+ const emailManifest=JSON.parse(emailFiles.get(emailArchive.slug+"/pages.json")!);
+ assert.match(emailManifest.pages.find((p:any)=>p.slug==="contact").html,/mailto:hello@example.com/);
+});

@@ -80,7 +80,7 @@ The delivered customer website must run independently on the customer's hosting.
 - Optional `Bennie Growth Connect`: a separately enabled, revocable connection to hosted Bennie services. It is never required for the website to function.
 - WooCommerce remains an optional WordPress-specific extension with its own scope, configuration and end-to-end acceptance tests.
 
-The current native WordPress provisioning connector is a deployment/control connector; it must not be represented as the finished Bennie Growth Core plugin.
+The native WordPress provisioning connector remains a deployment/control connector. Bennie Growth Core is a separate installable plugin with a WordPress shortcode, same-origin form endpoint, one-time form tokens, honeypot and rate-limit controls, a dedicated lead table, administrator inbox, email notification status, CSV export, privacy exporter/eraser and configurable data retention. The production build creates a standalone ZIP at /downloads/bennie-growth-core.zip. The custom production workspace can select either email-link contact or the Growth Core shortcode; the capability remains not_configured until the plugin is installed on the destination and a real test enquiry plus email notification are verified.
 
 ### WordPress independence and customer rights
 
@@ -100,6 +100,16 @@ The blueprint must distinguish:
 - `not_assessed`: not yet verified.
 
 Do not describe a contact link as lead capture, a form as CRM, an analytics placeholder as tracking, or a WooCommerce theme as a fully configured store. Every capability included in agreed scope needs an actual destination-site test and evidence.
+
+### Current Growth Core implementation increment
+
+- The plugin is installed independently through WordPress Plugins; it is not bundled inside the theme and does not call Bennie servers.
+- Lead records remain in the customer's WordPress database. Retention defaults to 180 days and is configurable from 30 to 730 days. Deactivation preserves records; uninstall preserves records unless the site owner explicitly enables the deletion option in the Bennie Leads settings.
+- The exact consent statement displayed and accepted is retained with an acceptance timestamp. It is included in administrator review, CSV export and WordPress personal-data export. Historical records from an earlier plugin schema can remain without consent evidence while the table is upgraded.
+- Email notifications use the destination WordPress mail transport. A failed email does not discard the lead; the administrator inbox records the notification outcome.
+- Public form submissions use same-origin checks, short-lived tokens with atomic one-use claims, honeypot detection and transient rate limiting. Temporary token and replay records are cleared on uninstall. This is abuse mitigation, not a guarantee against all bots.
+- The delivery workspace provides the standalone plugin download and handover instructions. Site owners must configure the recipient and consent language, install/activate the plugin, and verify a real enquiry and notification before the capability is marked configured.
+- The disposable WordPress integration workflow installs the generated plugin ZIP and exercises the public form and administrator inbox. The full platform-specific release gate still requires the generated-theme + plugin combination, desktop/mobile QA, backup/recovery, customer acceptance and live-site verification.
 
 ## Local and hosted application responsibilities
 
@@ -135,7 +145,7 @@ Do not create separate local and hosted business databases or diverging gate def
 
 ### Release B — WordPress framework completion
 - Finish the block theme architecture and approved section adapters.
-- Deliver separately installable Bennie Growth Core plugin.
+- Deliver the separately installable Bennie Growth Core plugin (first functional implementation added; acceptance testing and hardening remain).
 - Ensure preview and exported WordPress output use the same approved composition rules.
 - Ensure all generated controls work on the installed site, including real forms/lead submission and confirmation/notification paths.
 - Keep the deployment connector separate from the product core.

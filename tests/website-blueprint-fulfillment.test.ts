@@ -141,3 +141,24 @@ test("blueprint schema enforces source-target pairing and unique page slugs", ()
     pages: [blueprint.pages[0], { ...blueprint.pages[1], slug: blueprint.pages[0].slug }],
   }).success, false);
 });
+test("Growth Core form intent remains pending until destination plugin installation is verified", () => {
+  const corePlan = { ...plan, contactMode: "growth_core_form" as const };
+  const blueprint = createWordPressWebsiteBlueprint({
+    projectId: "00000000-0000-4000-8000-000000000006",
+    brief,
+    plan: corePlan,
+  });
+  assert.equal(blueprint.capabilities.leadCapture, "not_configured");
+  assert.equal(blueprint.capabilities.forms, "not_configured");
+  const result = evaluateWordPressWebsiteBlueprint({
+    projectId: "00000000-0000-4000-8000-000000000006",
+    brief,
+    plan: corePlan,
+  });
+  assert.ok(result.warnings.some((item) => item.includes("install and activate the independent plugin")));
+  assert.equal(
+    result.decisionLog.find((entry) => entry.gateId === "wordpress_capability_readiness")?.status,
+    "review_required",
+  );
+  assert.ok(result.decisionLog.find((entry) => entry.gateId === "wordpress_capability_readiness")?.evidence.some((item) => item.includes("shortcode")));
+});

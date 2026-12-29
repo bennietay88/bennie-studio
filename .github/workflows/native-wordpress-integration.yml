@@ -15,6 +15,7 @@ on:
       - 'src/lib/customProductionPlan.ts'
       - 'src/lib/wordpressDelivery.ts'
       - 'public/downloads/bennie-wordpress-connector.php.txt'
+      - 'wordpress/bennie-growth-core/**'
       - 'scripts/native-wordpress-pilot/**'
       - '.github/workflows/native-wordpress-integration.yml'
   workflow_dispatch:
@@ -43,6 +44,8 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Package the independent Growth Core plugin
+        run: npm run package:growth-core
       - name: Create disposable WordPress installation
         run: |
           set -euo pipefail
@@ -54,10 +57,14 @@ jobs:
             sleep 2
           done
           docker cp public/downloads/bennie-wordpress-connector.php.txt sf-wp:/var/www/html/wp-content/plugins/sitefoundry-connector.php
+          docker cp dist/downloads/bennie-growth-core.zip sf-wp:/tmp/bennie-growth-core.zip
           docker cp scripts/native-wordpress-pilot/bootstrap.php sf-wp:/tmp/pilot-bootstrap.php
+          docker exec -u root sf-wp chown -R www-data:www-data /var/www/html/wp-content
           docker exec sf-wp php -l /var/www/html/wp-content/plugins/sitefoundry-connector.php
           app_password="$(docker exec -u www-data sf-wp php /tmp/pilot-bootstrap.php)"
           test -n "$app_password"
+          docker exec sf-wp php -l /var/www/html/wp-content/plugins/bennie-growth-core/bennie-growth-core.php
+          docker exec sf-wp php -l /var/www/html/wp-content/plugins/bennie-growth-core/uninstall.php
           echo "::add-mask::$app_password"
           printf 'PILOT_APP_PASSWORD=%s\n' "$app_password" >> "$GITHUB_ENV"
           (cd scripts/native-wordpress-pilot && zip -q -r /tmp/sitefoundry-pilot.zip sitefoundry-pilot)

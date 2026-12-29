@@ -23,7 +23,7 @@ export const ProductionBriefSchema=z.object({
 }).strict().superRefine((b,c)=>{if(b.heroImage&&!b.heroAlt)c.addIssue({code:"custom",message:"Approved hero image requires alt text",path:["heroAlt"]});});
 export const ProductionPlanSchema=z.object({
  version:z.literal(1),brand:line(100),primary:color,accent:color,style:z.enum(["editorial","modern","minimal"]),email,phone:z.string().trim().regex(/^\+?[0-9 ()-]{7,24}$/).optional(),
- art:PremiumArtSchema.optional(),logo:asset.optional(),pages:z.array(z.object({slug,title:line(100),description:line(160),sections:z.array(section).min(1).max(12)}).strict()).min(2).max(12),
+ art:PremiumArtSchema.optional(),logo:asset.optional(),contactMode:z.enum(["email_link","growth_core_form"]).default("email_link"),pages:z.array(z.object({slug,title:line(100),description:line(160),sections:z.array(section).min(1).max(12)}).strict()).min(2).max(12),
  reviewNotes:z.array(line(400)).max(20)
 }).strict().superRefine((v,c)=>{
  const keys=v.pages.map(p=>p.slug);
@@ -39,7 +39,7 @@ export const emptyProductionMinutes=():ProductionMinutes=>Object.fromEntries(STA
 export function createFoundation(brief:ProductionBrief):ProductionPlan{
  const b=ProductionBriefSchema.parse(brief);
  const short=(s:string,n:number)=>s.slice(0,n);
- return ProductionPlanSchema.parse({version:1,brand:b.brand,primary:b.primary,accent:b.accent,style:b.style,email:b.email,...(b.logo?{logo:b.logo}:{}),...(b.phone?{phone:b.phone}:{}),pages:[
+ return ProductionPlanSchema.parse({version:1,brand:b.brand,primary:b.primary,accent:b.accent,style:b.style,email:b.email,contactMode:"email_link",...(b.logo?{logo:b.logo}:{}),...(b.phone?{phone:b.phone}:{}),pages:[
  {slug:"home",title:"Home",description:short(b.brand+" — "+b.industry+" | "+b.goal,160),sections:[
  {kind:"hero",title:short(b.brand+" · "+b.industry,120),body:b.goal,cta:"Discuss your requirements",...(b.heroImage&&b.heroAlt?{image:b.heroImage,alt:b.heroAlt}:{})},
  {kind:"cards",title:"Our services",items:b.services.slice(0,8)},

@@ -1,0 +1,17 @@
+.bennie-growth-wrap{width:100%;max-width:720px;margin:0 auto}
+.bennie-growth-form{display:grid;gap:18px}
+.bennie-growth-form .bgc-field{display:grid;gap:7px}
+.bennie-growth-form label{font:inherit;font-weight:600}
+.bennie-growth-form input[type=text],.bennie-growth-form input[type=email],.bennie-growth-form input[type=tel],.bennie-growth-form textarea{width:100%;min-width:0;padding:13px 15px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#17212c;font:inherit;line-height:1.5}
+.bennie-growth-form input:focus,.bennie-growth-form textarea:focus{outline:3px solid rgba(37,99,235,.2);border-color:#2563eb}
+.bennie-growth-form .bgc-consent label{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.bennie-growth-form .bgc-consent input{margin-top:5px;flex:0 0 auto}
+.bennie-growth-form .bgc-submit{justify-self:start;min-height:46px;padding:12px 22px;border:0;border-radius:8px;background:#18304d;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.bennie-growth-form .bgc-submit:disabled{opacity:.65;cursor:wait}
+.bennie-growth-form .bgc-status{min-height:1.5em;margin:0}
+.bennie-growth-form .bgc-status[data-state=success]{color:#166534}
+.bennie-growth-form .bgc-status[data-state=error]{color:#b91c1c}
+.bennie-growth-form .bgc-honeypot{position:absolute!important;left:-10000px!important;width:1px;height:1px;overflow:hidden}
+.bgc-lead-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.bgc-message{max-width:420px;max-height:140px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:640px){.bgc-lead-heading{align-items:flex-start;flex-direction:column}.bennie-growth-form .bgc-submit{width:100%}}

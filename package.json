@@ -9,9 +9,10 @@
   },
   "scripts": {
     "dev": "tsx api/index.ts",
-    "build": "vite build && node scripts/audit-bundle-budget.mjs && esbuild api/index.ts --bundle --platform=node --format=cjs --packages=external --minify --sourcemap --outfile=dist/server.cjs",
+    "build": "vite build && npm run package:growth-core && node scripts/audit-bundle-budget.mjs && esbuild api/index.ts --bundle --platform=node --format=cjs --packages=external --minify --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",
-    "production-build": "npm run normalize:server-esm && tsc --noEmit && vite build && node scripts/audit-bundle-budget.mjs && esbuild api/index.ts --bundle --platform=node --format=cjs --packages=external --minify --sourcemap --outfile=dist/server.cjs && npm run test:release && env -u npm_config_cache_dir -u NPM_CONFIG_CACHE_DIR npm audit --audit-level=high",
+    "package:growth-core": "node scripts/package-bennie-growth-core.mjs",
+    "production-build": "npm run normalize:server-esm && tsc --noEmit && vite build && npm run package:growth-core && node scripts/audit-bundle-budget.mjs && esbuild api/index.ts --bundle --platform=node --format=cjs --packages=external --minify --sourcemap --outfile=dist/server.cjs && npm run test:release && env -u npm_config_cache_dir -u NPM_CONFIG_CACHE_DIR npm audit --audit-level=high",
     "preview": "vite preview",
     "smoke": "node scripts/smoke.mjs",
     "smoke:public": "node scripts/smoke.mjs",
