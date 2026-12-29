@@ -5,7 +5,7 @@ import {selectDiscoveryWindow,csvProjects,exportProjects,mergeProjects,parseAler
 
 const input="w-full rounded-lg border bg-white p-2 text-slate-950";
 const btn="rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium text-slate-900";
-const links=["https://jobs.wordpress.net/","https://www.peopleperhour.com/freelance-wordpress-jobs","https://contra.com/","https://www.linkedin.com/search/results/content/?keywords=looking%20for%20a%20web%20designer","https://www.reddit.com/r/forhire/new/","https://www.facebook.com/groups/","https://www.google.com/search?q=website+redesign+request+for+proposals&tbs=qdr:w"];
+const links=["https://jobs.wordpress.net/","https://www.peopleperhour.com/freelance-wordpress-jobs","https://contra.com/","https://www.linkedin.com/search/results/content/?keywords=looking%20for%20a%20web%20designer","https://www.reddit.com/r/forhire/new/","https://www.facebook.com/groups/","https://www.google.com/search?q=website+redesign+request+for+proposals&tbs=qdr:w","https://www.gov.uk/contracts-finder","https://www.find-tender.service.gov.uk/Search","https://www.gebiz.gov.sg/","https://www.eperolehan.gov.my/","https://www.tenders.gov.au/","https://sam.gov/content/opportunities","https://canadabuys.canada.ca/en/tender-opportunities"];
 function importFeed(raw:string){
  if(!raw.trim().startsWith("<"))return csvProjects(raw);
  if(/<!DOCTYPE|<!ENTITY/i.test(raw))throw Error("Unsupported XML.");
@@ -48,6 +48,8 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
    setTargets(Array.isArray(data.targetCountries)?data.targetCountries:[...projectCountries]);
    setSaveStatus("Local records loaded.");
    setLoadError("");
+   setStatus(data.lastDiscoveryAt?"Scheduled discovery last ran "+new Date(data.lastDiscoveryAt).toLocaleString()+" · "+data.lastDiscoveryCount+" listings":"No scheduled discovery run recorded yet.");
+   if(data.unavailableSources?.length)note("Unavailable sources: "+data.unavailableSources.join(", "));
    setLoaded(true);
   }).catch(error=>{
    if(!active)return;
@@ -83,11 +85,6 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   }catch{note("Could not refresh. Check your local session and network. Saved projects are unchanged.")}
   finally{wait(false)}
  }
- useEffect(()=>{
-  if(!interval||busy)return;
-  const timer=setTimeout(()=>void scan(),interval*3600000);
-  return ()=>clearTimeout(timer);
- },[interval,busy]);
  function update(url:string,patch:Partial<Project>){set(list=>list.map(p=>p.url===url?{...p,...patch}:p))}
  const all=rows.map(p=>({p,r:rank(p,Date.now(),book,targets)}));
  const filtered=all.filter(({p,r})=>{
@@ -109,7 +106,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <label>Scheduled local discovery <select value={interval} disabled={!loaded} onChange={e=>period(+e.target.value)} className={btn}>{[0,1,3,6,12].map(n=><option key={n} value={n}>{n?n+"h":"Off"}</option>)}</select></label>
  <button className={btn} disabled={!loaded} onClick={()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([exportProjects(rows)],{type:"text/csv"}));a.download="projects-"+today()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}}>Export CSV</button>
  <Link className="underline" to="/admin/studio/crm">Studio CRM</Link></div>
- <p><b>Automatic public feeds:</b> WordPress Jobs and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a>. Latest 24 hours first, seven-day fallback if empty. The local worker keeps the schedule running while it is open.</p>
+ <p><b>Automatic public feeds:</b> WordPress Jobs and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a>. Latest 24 hours first, seven-day fallback if empty. The independent local worker runs on this Mac; scheduled refresh pauses when you quit that worker.</p>
  <p><b>Manual-import only:</b> PeoplePerHour, Contra, LinkedIn, Facebook, Reddit, public RFP portals and agency recruitment pages. No scraping or restricted account access. Open the source, copy the public listing or job-alert email and import it below.</p>
  <p className="text-sm">{book?"Published service rates loaded.":"Using release estimates. Confirm live rates before quoting."}</p>
  <p role="status">{status}</p>{error&&<p role="alert">{error}</p>}
@@ -119,8 +116,8 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <form className="my-4 grid gap-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const data=Object.fromEntries(f) as Record<string,string>;if(!/^https?:\/\//i.test(data.url)){note("Use an HTTP or HTTPS project link.");return}add([data]);note("Checked for duplicate URLs. Existing entries are preserved.");e.currentTarget.reset()}}>
  {["url","source","title","buyer","posted","deadline","budget","budgetCurrency","competition","location"].map(k=><label key={k}>{k}<input className={input} name={k} type={k==="url"?"url":k==="posted"?"datetime-local":k==="deadline"?"date":"text"} required={k==="url"} maxLength={500}/></label>)}
  <label>Country<select className={input} name="country"><option value="">Detect from location or brief</option>{projectCountries.map(code=><option key={code} value={code}>{code}</option>)}</select></label>
- <label>Original brief or alert text<textarea name="brief" maxLength={2500} className={input}/></label><button className={btn}>Add project</button></form>
- <label>Import CSV with url column or RSS / Atom XML <input type="file" accept=".csv,.xml,.rss,.atom" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>4000000)throw Error("Maximum 4 MB.");const items=importFeed(await file.text());add(items);note(items.length+" records read. Duplicates and invalid links skipped. Limit 500.")}catch(ex){note(String(ex))}}}/></label>
+ <label>Original brief or alert text<textarea name="brief" maxLength={2500} className={input}/></label><button className={btn} disabled={!loaded}>Add project</button></form>
+ <label>Import CSV with url column or RSS / Atom XML <input type="file" accept=".csv,.xml,.rss,.atom" disabled={!loaded} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>4000000)throw Error("Maximum 4 MB.");const items=importFeed(await file.text());add(items);note(items.length+" records read. Duplicates and invalid links skipped. Limit 500.")}catch(ex){note(String(ex))}}}/></label>
  <label className="mt-3 block">Paste a job-alert email or search-result text<textarea className={input} rows={5} maxLength={20000} value={alertText} onChange={e=>setAlertText(e.target.value)} placeholder="Paste the alert, including its original listing URL…"/></label>
  <button type="button" className={btn} disabled={!loaded||!alertText.trim()} onClick={()=>{const parsed=parseAlertEmail(alertText);if(!parsed.url){note("No original HTTP(S) listing URL found. Add the URL manually and verify the source.");return}add([parsed]);note("Pasted alert imported. Verify date, buyer, currency and eligibility.");setAlertText("")}}>Import pasted job alert</button></details>
  <details><summary>Revenue analytics by source</summary>
