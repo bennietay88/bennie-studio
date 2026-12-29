@@ -51,6 +51,7 @@ const rules:[string,RegExp][]=[
  ["PATCH",/^\/api\/admin\/sales-automation\/templates$/],
  ["GET",/^\/api\/admin\/sales-automation\/local-worker$/],
  ["GET",/^\/api\/owner-operations\/records$/],
+ ["GET",/^\/api\/owner-operations\/agents$/],
  ["POST",/^\/api\/owner-operations\/records$/],
  ["POST",/^\/api\/owner-operations\/records\/[0-9a-f-]+\/archive$/i],
  ["GET",/^\/api\/owner-operations\/schedules$/],
