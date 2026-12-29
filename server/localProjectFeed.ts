@@ -20,7 +20,8 @@ export function wordpressListings(html:string){
   const title=trimText(match[2]);
   if(!title||links.has(url))continue;
   const date=title.match(/\b[A-Z][a-z]+ \d{1,2}, \d{4}\b/)?.[0];
-  const location=title.match(/🌎\\s*([^📍⏱]+)/)?.[1]?.trim()||"";\n  links.set(url,{url,source:"WordPress Jobs",title:title.split(/📍|🌎|⏱|Posted/)[0].slice(0,160),brief:title,posted:date||"",location,country:detectCountry(location)});
+  const location=title.match(/🌎\s*([^📍⏱]+)/)?.[1]?.trim()||"";
+  links.set(url,{url,source:"WordPress Jobs",title:title.split(/📍|🌎|⏱|Posted/)[0].slice(0,160),brief:title,posted:date||"",location,country:detectCountry(location)});
   if(links.size>=35)break;
  }
  if(!links.size)throw Error("No listing links found");
@@ -32,7 +33,13 @@ async function listings(){
   read("https://jobicy.com/api/jobs?count=30&tag=wordpress&type=contract").then(text=>{
    const json=JSON.parse(text);
    if(!Array.isArray(json.jobs))throw Error("Feed unavailable");
-   return json.jobs.slice(0,30).map((j:any)=>{\n    const location=trimText(j.jobGeo);\n    const min=Number(j.annualSalaryMin),max=Number(j.annualSalaryMax);\n    const currency=trimText(j.salaryCurrencyCode).toUpperCase();\n    const budget=Number.isFinite(min)&&min>0&&Number.isFinite(max)&&max>=min&&currency?("Annual salary: "+currency+" "+min.toLocaleString("en-US")+"–"+max.toLocaleString("en-US")):"";\n    return {url:j.url,source:"Jobicy",title:trimText(j.jobTitle),buyer:trimText(j.companyName),brief:trimText(j.jobExcerpt||j.jobDescription),posted:j.pubDate||"",location,country:detectCountry(location),budget,budgetCurrency:currency};\n   });
+   return json.jobs.slice(0,30).map((j:any)=>{
+    const location=trimText(j.jobGeo);
+    const min=Number(j.annualSalaryMin),max=Number(j.annualSalaryMax);
+    const currency=trimText(j.salaryCurrencyCode).toUpperCase();
+    const budget=Number.isFinite(min)&&min>0&&Number.isFinite(max)&&max>=min&&currency?("Annual salary: "+currency+" "+min.toLocaleString("en-US")+"–"+max.toLocaleString("en-US")):"";
+    return {url:j.url,source:"Jobicy",title:trimText(j.jobTitle),buyer:trimText(j.companyName),brief:trimText(j.jobExcerpt||j.jobDescription),posted:j.pubDate||"",location,country:detectCountry(location),budget,budgetCurrency:currency};
+   });
   })
  ]);
  return {items:rows.flatMap(r=>r.status==="fulfilled"?r.value:[]),unavailable:rows.flatMap((r,i)=>r.status==="rejected"?[["WordPress Jobs","Jobicy"][i]]:[])};
