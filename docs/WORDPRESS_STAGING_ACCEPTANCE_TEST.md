@@ -14,7 +14,7 @@ Run this against a **clean, dedicated HTTPS staging WordPress installation** onl
 From the Bennie Studio repository root:
 
 ```bash
-export WP_STAGING_URL="https://your-test-domain.example"
+export WP_STAGING_URL="https://esspace.bennietay.com"
 export WP_STAGING_USER="your-staging-admin"
 read -s WP_STAGING_APP_PASSWORD
 export WP_STAGING_APP_PASSWORD
@@ -43,4 +43,4 @@ For the optional Elementor path, set `WP_BUILDER_MODE=elementor_pro` only after 
 
 This is intentionally a **read-only acceptance preflight**. It uses GET requests only. It does not deploy, switch themes, alter pages, submit enquiries, create leads, send email, test outbound notifications, or make payments. The full customer journey still requires a controlled staging enquiry test using a dedicated test mailbox, followed by manual verification of the lead inbox and notification. Revoke the temporary Application Password after testing.
 
-Exit code is 0 only when all selected checks pass; otherwise it is 1. The JSON report contains check names and outcomes, not credentials.
+Exit code is 0 only when all selected checks pass; otherwise it is 1. The JSON report contains check names and outcomes, not credentials. The default staging target is `https://esspace.bennietay.com`; override it with `WP_STAGING_URL` only when testing a different dedicated staging site.
