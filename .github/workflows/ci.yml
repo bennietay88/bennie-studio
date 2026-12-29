@@ -74,7 +74,7 @@ jobs:
   secret-history:
     # Independent mandatory check; only exact reviewed historical fingerprints are excluded.
     needs: scope
-    if: (needs.scope.outputs.unit_scope == 'full' || needs.scope.outputs.unit_scope == 'seo') && needs.scope.outputs.reused != 'true'
+    if: (needs.scope.outputs.unit_scope == 'full' || needs.scope.outputs.unit_scope == 'seo' || needs.scope.outputs.unit_scope == 'wordpress') && needs.scope.outputs.reused != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -289,7 +289,7 @@ jobs:
           set -euo pipefail
           test "$SCOPE_RESULT" = success
           test "$VERIFY" = success
-          if [[ ( "$UNIT_SCOPE" == full || "$UNIT_SCOPE" == seo ) && "$REUSED" != true ]]; then
+          if [[ ( "$UNIT_SCOPE" == full || "$UNIT_SCOPE" == seo || "$UNIT_SCOPE" == wordpress ) && "$REUSED" != true ]]; then
             test "$SECRET_RESULT" = success
           else
             test "$SECRET_RESULT" = skipped
