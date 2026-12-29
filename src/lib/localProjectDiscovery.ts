@@ -115,7 +115,7 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const hoursEstimate=id==="small-fix"?"0.5":recurring?"Confirm monthly allowance":quick?"2–8":id==="business-website"?"16–35":"35–90+";
  const question=managed?"Which updates take up most of your time each month?":quick?"Can you share the page and the change you want visitors to see?":"What should happen after someone sends an enquiry?";
  const portfolioLine=demo?" I can point you to the related "+demo.toLowerCase()+" as a relevant design reference.":"";
- const draft="Hi"+(p.buyer?" "+p.buyer:"")+",\n\nI saw your request for "+p.title+". I’d start with "+String(item.scope[0]||item.name).toLowerCase()+"."+portfolioLine+"\n\n"+question+"\n\nBennie Tay · Bennie Studio";
+ const draft=(p.buyer?"Hi "+p.buyer+",":"Hello,")+"\n\nI came across your listing for "+p.title+". I can help with "+String(item.scope[0]||item.name).toLowerCase()+"."+portfolioLine+"\n\n"+question+"\n\nBennie Tay · Bennie Studio";
  return {offer,scope:item.name,price,points,score,expired,stale:!expired&&!recent,due:fresh,recent,capabilityMatch,demo,eligibility,hours:hoursEstimate,priority:!skip&&recent&&score>=70&&p.fit==="Confirmed"&&p.access==="Free"&&p.country!=="Unknown"&&capabilityMatch,draft};
 }
 export function exportProjects(rows:Project[]){
