@@ -76,7 +76,7 @@ test("actual timing distinguishes missing stages from zero and stays separate fr
 test("Elementor Pro option exports editable Elementor pages and Theme Builder templates without bundling plugins",()=>{
  const defaultPlan=createFoundation(brief);
  assert.equal(defaultPlan.builderMode,"gutenberg");
- const plan=ProductionPlanSchema.parse({...defaultPlan,builderMode:"elementor_pro"});
+ const plan=ProductionPlanSchema.parse({...defaultPlan,builderMode:"elementor_pro",logo:"https://assets.example.com/brand.svg"});
  const a=buildProductionTheme(project,7,plan),b=buildProductionTheme(project,7,plan);
  assert.equal(a.sha256,b.sha256,"Elementor ZIP should be deterministic");
  const zip=Buffer.from(a.zipBase64,"base64");
@@ -92,6 +92,7 @@ test("Elementor Pro option exports editable Elementor pages and Theme Builder te
  assert.match(files.get(slug+"/footer.php")!,/elementor_theme_do_location\('footer'\)/);
  const manifest=JSON.parse(files.get(slug+"/pages.json")!);
  assert.equal(manifest.builderMode,"elementor_pro");
+ assert.equal(manifest.logo,"https://assets.example.com/brand.svg");
  assert.equal(manifest.pages.length,4);
  const home=manifest.pages.find((page:any)=>page.slug==="home");
  assert.ok(home.elementorContent.length>0);
@@ -103,6 +104,12 @@ test("Elementor Pro option exports editable Elementor pages and Theme Builder te
  const footer=JSON.parse(files.get(slug+"/elementor/templates/footer.json")!);
  assert.equal(header.type,"header");
  assert.equal(footer.type,"footer");
+ const headerWidgetTypes=new Set<string>();
+ const collectHeader=(nodes:any[])=>{for(const node of nodes){if(node.widgetType)headerWidgetTypes.add(node.widgetType);if(Array.isArray(node.elements))collectHeader(node.elements);}};
+ collectHeader(header.content);
+ assert.ok(headerWidgetTypes.has("image"),"Approved logo should appear as an editable Elementor image widget");
+ assert.ok(headerWidgetTypes.has("nav-menu"),"Header should use Elementor Pro Nav Menu widget");
+ assert.match(files.get(slug+"/header.php")!,/bs-site-logo/);
  const ids:string[]=[];
  const collect=(nodes:any[])=>{for(const node of nodes){assert.match(node.id,/^[a-f0-9]{8}$/);ids.push(node.id);if(Array.isArray(node.elements))collect(node.elements);}};
  collect(pageTemplate.content);
