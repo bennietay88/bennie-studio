@@ -25,6 +25,7 @@ import {registerPortfolioCmsRoutes} from "../server/portfolioCms/routes.js";
 import {registerAdminCatalogueReadRoutes} from "../server/adminCommercialCatalogueRoutes.js";
 import {registerOutreachCompletionRoutes} from "../server/outreachCompletionRoutes.js";
 import {createLocalCampaignAutomation} from "../server/localCampaignAutomation.js";
+import {registerProjectDiscoveryRoutes} from "../server/projectDiscoveryRoutes.js";
 /** Dedicated loopback-only outreach workspace. No cloud cron, payment,
  * provisioning or public webhook endpoints are exposed by this server.
  * Browser holds only the public Supabase key; the server role stays here.
@@ -161,6 +162,7 @@ async function main(){
  registerSalesAdministrationRoutes(common);
  registerOutreachCompletionRoutes({app,db,authenticate,getProfileForUser,getStripe:blocked,rateLimit});
  registerCampaignManagementRoutes({app,db,authenticate,getProfileForUser,rateLimit,controller:automation});
+ const projectDiscovery=registerProjectDiscoveryRoutes({app,authenticate});
  app.get("/api/local-operations/models",authenticate,async(_req,res)=>{try{return res.json({models:await advanced.models()});}catch{return res.status(503).json({error:"Local Ollama is not running or has no available models."});}});
  app.post("/api/local-operations/discover",authenticate,rateLimit({windowMs:60000,max:3,keyPrefix:"local-directory-research"}),async(req,res)=>{const body=validateBody(LocalDiscoveryInput,req,res);if(!body)return;try{return res.json(await advanced.discover(body));}catch{return res.status(422).json({error:"Directory research unavailable. Use a public permitted source page."});}});
  app.post("/api/local-operations/research",authenticate,rateLimit({windowMs:60000,max:3,keyPrefix:"local-technical-research"}),async(req,res)=>{const body=validateBody(LocalResearchInput,req,res);if(!body)return;try{return res.json(await advanced.research(body));}catch{return res.status(422).json({error:"Research failed. Check the public website address, worker resources and connectivity."});}});
@@ -208,10 +210,10 @@ async function main(){
  app.get("*",(_req,res)=>res.sendFile(html));
  app.use((_err:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{res.status(500).json({error:"Local request failed."});});
  let continuity:ReturnType<typeof startLocalSnapshots>|undefined;
- const listener=app.listen(port,"127.0.0.1",()=>{continuity=startLocalSnapshots(path.join(homedir(),'.config','bennie-studio'));automation.start();operations.start();ownerOperations.start();console.log("Bennie Business OS: "+origin);});
- listener.once('error',(err:NodeJS.ErrnoException)=>{console.error(err.code==='EADDRINUSE'?'LOCAL_PORT_IN_USE: stop the other local server, or configure a different private LOCAL_OUTREACH_PORT.':'LOCAL_WORKSPACE_LISTEN_FAILED');continuity?.stop();automation.close();operations.close();ownerOperations.close();process.exitCode=1;});
+ const listener=app.listen(port,"127.0.0.1",()=>{continuity=startLocalSnapshots(path.join(homedir(),'.config','bennie-studio'));automation.start();operations.start();ownerOperations.start();projectDiscovery.start();console.log("Bennie Business OS: "+origin);});
+ listener.once('error',(err:NodeJS.ErrnoException)=>{console.error(err.code==='EADDRINUSE'?'LOCAL_PORT_IN_USE: stop the other local server, or configure a different private LOCAL_OUTREACH_PORT.':'LOCAL_WORKSPACE_LISTEN_FAILED');continuity?.stop();automation.close();operations.close();ownerOperations.close();projectDiscovery.close();process.exitCode=1;});
  let shuttingDown=false;
- const stop=()=>{if(shuttingDown)return;shuttingDown=true;continuity?.stop();automation.close();operations.close();ownerOperations.close();listener.close();};
+ const stop=()=>{if(shuttingDown)return;shuttingDown=true;continuity?.stop();automation.close();operations.close();ownerOperations.close();projectDiscovery.close();listener.close();};
  for(const signal of ["SIGINT","SIGTERM",...(process.platform==="win32"?[]:["SIGHUP"])])process.on(signal,stop);
 }
 main().catch(e=>{console.error(e instanceof Error&&/^[A-Z0-9_]+$/.test(e.message)?e.message:"LOCAL_WORKSPACE_START_FAILED");process.exitCode=1;});
