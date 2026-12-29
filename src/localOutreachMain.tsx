@@ -22,7 +22,6 @@ const LocalAdvancedStudio=React.lazy(()=>import("./components/SuperAdmin/LocalAd
 const LocalReportingTools=React.lazy(()=>import("./components/SuperAdmin/LocalReportingTools").then(m=>({default:m.LocalReportingTools})));
 const LocalOperationsCenter=React.lazy(()=>import("./components/SuperAdmin/LocalOperationsCenter").then(m=>({default:m.LocalOperationsCenter})));
 const OwnerOperations=React.lazy(()=>import("./components/SuperAdmin/OwnerOperations").then(m=>({default:()=> <m.OwnerOperations local initialWorkspace="studio"/>})));
-const ResourcesOperations=React.lazy(()=>import("./components/SuperAdmin/OwnerOperations").then(m=>({default:()=> <m.OwnerOperations local initialWorkspace="resources"/>})));
 const LocalCampaignPerformancePanel=React.lazy(()=>import("./components/SuperAdmin/LocalCampaignPerformancePanel").then(m=>({default:m.LocalCampaignPerformancePanel})));
 const LocalCampaignAutomationPanel=React.lazy(()=>import("./components/SuperAdmin/LocalCampaignAutomationPanel").then(m=>({default:m.LocalCampaignAutomationPanel})));
 
