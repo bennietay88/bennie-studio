@@ -72,8 +72,9 @@ export function PublicSiteHeader() {
   const mobileCloseRef = React.useRef<HTMLButtonElement>(null);
   const previouslyFocusedRef = React.useRef<HTMLElement | null>(null);
   const isActive = React.useCallback((href: string) =>
+    location.pathname==="/services" ? href===(new URLSearchParams(location.search).get("view")==="individual"?"/services?view=individual":"/services") :
     href === "/" ? location.pathname === "/" : location.pathname === href || location.pathname.startsWith(`${href}/`),
-  [location.pathname]);
+  [location.pathname,location.search]);
 
   React.useEffect(() => {
     if (!mobileOpen) return;

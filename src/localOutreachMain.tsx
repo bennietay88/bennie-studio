@@ -28,12 +28,14 @@ const LocalCampaignAutomationPanel=React.lazy(()=>import("./components/SuperAdmi
 const Prospects=React.lazy(()=>import("./components/SuperAdmin/ProspectExplorer").then(m=>({default:m.ProspectExplorer})));
 const Templates=React.lazy(()=>import("./components/SuperAdmin/ProspectEmailTemplateEditor").then(m=>({default:m.ProspectEmailTemplateEditor})));
 const Composer=React.lazy(()=>import("./components/SuperAdmin/OutreachLab").then(m=>({default:m.OutreachLab})));
+const LocalProjects=React.lazy(()=>import("./components/SuperAdmin/LocalProjects"));
 const navGroups=[
  {label:"Portfolio",items:[
   {to:"/admin/local_home",label:"Overall summary",icon:LayoutDashboard}
  ]},
  {label:"Bennie Studio",items:[
   {to:"/admin/studio",label:"Studio overview",icon:Building2},
+  {to:"/admin/studio/project-discovery",label:"Project discovery",icon:Search},
   {to:"/admin/studio/crm",label:"CRM",icon:Contact},
   {to:"/admin/studio/prospects",label:"Prospects",icon:Users},
   {to:"/admin/studio/outreach",label:"Outreach",icon:Mail},
@@ -107,6 +109,7 @@ function Workspace(){
  return <div className="min-h-screen bg-slate-50/80 text-foreground dark:bg-background"><header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur"><div className="flex h-16 items-center justify-between gap-3 px-4 lg:px-6"><div className="flex min-w-0 items-center gap-3"><button type="button" aria-label={navOpen?"Close navigation":"Open navigation"} aria-expanded={navOpen} onClick={()=>setNavOpen(x=>!x)} className="rounded-lg border p-2 lg:hidden">{navOpen?<PanelLeftClose className="h-5 w-5"/>:<PanelLeftOpen className="h-5 w-5"/>}</button><Link to="/admin/local_home" className="flex min-w-0 items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">B</span><span className="min-w-0"><span className="block truncate text-sm font-bold">Bennie Command Centre</span><span className="block text-[11px] text-muted-foreground">Overall summary · Studio · Resources</span></span></Link><span className="hidden border-l pl-4 text-sm text-muted-foreground sm:block">{current?.label||"Command center"}</span></div><div className="flex shrink-0 items-center gap-2"><span className="hidden items-center gap-1.5 rounded-full border px-3 py-1 text-xs text-muted-foreground md:inline-flex"><span className="h-2 w-2 rounded-full bg-emerald-500"/>Local session</span><Button variant="ghost" size="sm" onClick={()=>void auth.logout()}><LogOut className="mr-1 h-4 w-4"/>Sign out</Button></div></div></header><div className="mx-auto grid max-w-[1900px] lg:grid-cols-[248px_minmax(0,1fr)]"><aside className={(navOpen?"block":"hidden")+" border-b bg-card lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:overflow-y-auto lg:border-b-0 lg:border-r"}><nav aria-label="Local workspace" className="space-y-5 p-3 lg:p-4">{navGroups.map(g=><div key={g.label}><p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.label}</p><div className="space-y-0.5">{g.items.map(item=>{const active=location.pathname===item.to;const Icon=item.icon;return <Link key={item.to} to={item.to} aria-current={active?"page":undefined} onClick={()=>setNavOpen(false)} className={"flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[13px] font-medium transition "+(active?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200":"text-muted-foreground hover:bg-muted hover:text-foreground")}><Icon className="h-4 w-4 shrink-0"/><span>{item.label}</span></Link>;})}</div></div>)}<div className="rounded-lg border p-3 text-xs leading-relaxed text-muted-foreground">Studio CRM records sync through the existing database. Resources planning, campaigns and tasks are stored locally on this Mac.</div></nav></aside><main className="min-w-0 p-4 sm:p-6 lg:p-8"><Suspense fallback={<p>Loading workspace…</p>}><Routes>
  <Route path="/admin/local_home" element={<LocalBusinessOverview/>}/>
  <Route path="/admin/studio" element={<LocalCommandCenter/>}/>
+ <Route path="/admin/studio/project-discovery" element={<LocalProjects key={auth.user.id} owner={auth.user.id} request={request}/>}/>
  <Route path="/admin/studio/crm" element={<UnifiedCrm/>}/>
  <Route path="/admin/studio/prospects" element={<Prospects key={location.search}/>}/>
  <Route path="/admin/studio/outreach" element={<Composer/>}/>

@@ -197,6 +197,7 @@ export default function BookDemo() {
           previewId: saved.previewId,
           market: form.market === "US" ? "INTL" : form.market,
           currency: "USD",
+          quoteBook: requestedProduct==="custom-wordpress"?"studio-usd":undefined,
           landingPage: saved.attribution?.landingPage || saved.attribution?.sourcePage,
           service: customService?.name||saved.service,
           selectedProduct: requestedProduct,

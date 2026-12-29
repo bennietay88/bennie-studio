@@ -56,15 +56,15 @@ test("public brand uses product-led positioning guardrails", async () => {
   ]);
 
   assert.match(homepage, /<ConversionHomepage onCta=\{go\}/);
-  assert.match(conversionHomepage, /Websites built and managed to win enquiries\./);
+  assert.match(conversionHomepage, /Your website, built and managed for you\./);
   const startup = await import("node:fs/promises").then(fs => fs.readFile(new URL("../index.html", import.meta.url), "utf8"));
   const startupTitle = startup.match(/class="bt-start-title" role="heading" aria-level="1">([^]*?)<\/div>/)?.[1];
   const hydratedTitle = conversionHomepage.match(/<h1 id="c26-title">([^]*?)<\/h1>/)?.[1];
   assert.ok(startupTitle && hydratedTitle, "Both homepage hero titles must exist");
   assert.equal(startupTitle, hydratedTitle, "Startup and hydrated hero headings must agree");
-  assert.match(conversionHomepage, /See my free website preview/);
+  assert.match(conversionHomepage, /Get my free website preview/);
   assert.match(homepage, /usePublicCommercialPricing/);
-  assert.match(conversionHomepage, /to="\/website-builder"/);
+  assert.match(conversionHomepage, /to="\/custom-websites"/);
   assert.match(chrome, /label: "Managed Websites", href: "\/services"/);
   assert.match(chrome, /primaryHref = user \? "\/dashboard\/website" : "\/generate-preview"/);
   assert.match(chrome, /primaryLabel = user \? "Open Website Builder" : "Free Website Preview"/);
@@ -78,7 +78,7 @@ test("public brand uses product-led positioning guardrails", async () => {
   assert.match(conversionHomepage, /Review your preview/);
   assert.doesNotMatch(homepage, /Or preview a free website direction/);
   assert.match(homepage, /<Link to="\/pricing"/);
-  assert.match(homepage, /See my free website preview/);
+  assert.match(homepage, /Get my free website preview/);
   assert.doesNotMatch(chrome, /Website Design Orchard|Website Design Petaling Jaya|Website Design London/);
   assert.doesNotMatch(pricing, /hidden overflow-x-auto md:block/);
   // Price verification must fail closed before a customer can choose a plan.

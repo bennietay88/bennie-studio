@@ -1,0 +1,31 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {project,rank,mergeProjects,exportProjects,csvProjects} from "../src/lib/localProjectDiscovery";
+import {wordpressListings} from "../server/localProjectFeed";
+import {localWorkspaceApiAllowed} from "../server/localWorkspaceBoundary";
+
+const lead=project({url:"https://example.org/jobs/12?utm_source=alert",title:"Looking for a renovation website",posted:"2026-12-30T00:00:00Z",fit:"Confirmed",access:"Free",brief:"Ongoing maintenance",budget:"$2000",competition:"4"})!;
+const now=Date.parse("2026-12-30T02:00:00Z");
+test("local qualification and safety exclusions",()=>{
+ const r=rank(lead,now);
+ assert.equal(r.offer,"Managed");assert.ok(r.priority);
+ assert.equal(rank({...lead,access:"Unknown"},now).priority,false);
+ assert.equal(rank({...lead,fit:"Mismatch"},now).score,0);
+ assert.equal(rank({...lead,deadline:"2026-12-29"},now).expired,true);
+ assert.equal(rank({...lead,title:"Landing page",brief:"Website"},now).offer,"Individual");
+ assert.equal(rank({...lead,brief:"CRM"},now).offer,"Custom");
+ assert.equal(rank(lead,now+8*86400000).priority,false);
+});
+test("deduplicate and export without losing drafts or evaluating formulas",()=>{
+ assert.equal(project({url:"javascript:alert(1)"}),null);
+ const rows=mergeProjects([],[{...lead,buyer:"=1+1",draft:'A "quote",\nnext line'},lead]);
+ assert.equal(rows.length,1);
+ const [copy]=csvProjects(exportProjects(rows));
+ assert.equal(copy.draft,rows[0].draft);assert.equal(copy.buyer,"'=1+1");
+});
+test("project source is read-only and limited to local listing links",()=>{
+ assert.ok(localWorkspaceApiAllowed("GET","/api/local-workspace/project-feed"));
+ assert.ok(!localWorkspaceApiAllowed("POST","/api/local-workspace/project-feed"));
+ const result=wordpressListings('<a href="/job/wordpress-design/">WordPress design · Posted December 30, 2026</a><a href="https://elsewhere.example/job/x/">x</a>');
+ assert.equal(result.length,1);assert.equal(result[0].posted,"December 30, 2026");
+});

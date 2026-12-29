@@ -25,7 +25,7 @@ test("consultation intake computes references server-side and does not silently 
   assert.ok(intake.includes('selectedProduct === "custom-wordpress" && market === "MY" ? "MYR" : currency'));
   assert.ok(intake.includes('selectedProduct === "custom-wordpress" ? null : previewId'));
   assert.ok(intake.includes('leadType === "newsletter_opt_in" || selectedProduct === "custom-wordpress" ? payloads.slice(0, 1)'));
-  assert.ok(source("src/components/BookDemo.tsx").includes("Final written quote required. No payment is collected here."));
+  assert.ok(source("src/components/BookDemo.tsx").includes("Written quote before work begins"));
   const booking=source("server/publicCallBookingRoutes.ts");
   assert.ok(booking.includes("z.enum(consultationProducts)"));
   assert.ok(booking.includes("[...SALES_PRODUCT_SLUGS, ...COMMERCIAL_PILOTS.map(p => p.id)]"));

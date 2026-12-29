@@ -6,7 +6,7 @@ const id="[0-9a-fA-F-]{36}";
 const rules:[string,RegExp][]=[
  ["POST",/^\/api\/admin\/prospect-duplicates$/],
  ["POST",/^\/api\/admin\/preview-manager$/],
- ["GET",/^\/api\/local-workspace\/instance$/],
+ ["GET",/^\/api\/local-workspace\/(?:instance|project-feed)$/],
  ["GET",/^\/api\/local-workspace\/resources-management$/],
  ["POST",/^\/api\/local-workspace\/resources-management$/],
  ["GET",/^\/api\/local-workspace\/revenue-os(?:\/goals)?$/],

@@ -17,9 +17,10 @@ test("all offers open the USD enquiry flow with unique service identifiers",()=>
  assert.doesNotMatch(read("scripts/public-route-html.ts"),/MYR|market=MY/);
  assert.ok(read("src/components/StudioSalesPages.tsx").includes("<PriceLinks/>"));
 });
-test("the private USD rate card includes the additional quick jobs, projects and recurring support",()=>{
+test("the private rate card matches the public USD catalogue",()=>{
  const card=read("docs/sales/custom-site-rate-card-usd.md");
- for(const offer of ["Landing page","Homepage redesign","Website content updates","Contact form setup","Mobile layout improvements","Analytics setup","Website enquiry dashboard","WordPress content migration","Business website","Premium WordPress website","Website with CMS and CRM","Custom business application","Website maintenance","Website management","CRM and analytics support"]) assert.ok(card.includes(offer),offer);
- assert.ok(card.includes("$150–$350"));
- assert.ok(card.includes("$79–$149"));
+ for(const offer of [...mainProjectServices,...quickJobServices,...recurringServices]){
+  const amount=formatCustomServicePrice(offer,"INTL").replace("From ","");
+  assert.ok(card.includes("| "+offer.name+" | "+amount+(recurringServices.includes(offer)?" / month":"")+" |"),offer.name);
+ }
 });
