@@ -87,7 +87,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  async function scan(){
   if(busy)return;wait(true);
   try{
-   const result=await request("/api/local-workspace/project-feed");
+   const result=await request("/api/local-workspace/project-discover",{});
    const {items:candidates,window:period}=result.window?{items:result.items||[],window:result.window}:selectDiscoveryWindow<Partial<Project>>(result.items||[]);
    add(candidates);
    note(new Date().toLocaleString()+" · "+candidates.length+" listings ("+period+") before deduplication. "+(result.unavailable.length?"Unavailable: "+result.unavailable.join(", "):""));
