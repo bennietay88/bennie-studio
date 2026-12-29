@@ -108,7 +108,7 @@ test("blueprint schema rejects unsupported delivery targets and malformed page r
   assert.equal(WebsiteBlueprintSchema.safeParse({ ...blueprint, deliveryTarget: "astro" }).success, false);
   assert.equal(WebsiteBlueprintSchema.safeParse({
     ...blueprint,
-    pages: [{ ...blueprint.pages[0], sections: [] }],
+    pages: [{ ...blueprint.pages[0], title: "" }],
   }).success, false);
 });
 
