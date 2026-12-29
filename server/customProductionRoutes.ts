@@ -8,6 +8,7 @@ import {nativeProjectState} from "./nativeCustomProjectRoutes.js";
 import {buildProductionTheme,previewProductionPages} from "./customProductionTheme.js";
 import {resolveAiSecret} from "./runtimeAiSecrets.js";
 import {callOpenAI,callDeepSeek} from "../src/lib/ai-providers.js";
+import {evaluateWordPressWebsiteBlueprint} from "../src/lib/websiteBlueprint.js";
 type Deps={app:any;supabaseAdmin:any;authenticate:any;superAdminOnly:any;rateLimit:any;uuidSchema:any;emailSchema:any;previewClaimSecret:()=>string;refreshLaunchFlags:()=>Promise<any>};
 const fields="revision,brief,plan,stage_minutes,theme_slug,artifact_sha256,previews,qa,revision_note,recorded_at";
 const norm=(x:unknown)=>String(x??"").trim().toLowerCase();
@@ -43,11 +44,22 @@ export function registerCustomProductionRoutes(d:Deps){
   const comparisons=data.map((x:any)=>({score:structuralSimilarity(fingerprint,String(x.fingerprint||""))})).sort((a:any,b:any)=>b.score-a.score);
   return {compared:comparisons.length,highest:comparisons[0]?.score??null,nearMatches:comparisons.filter((x:any)=>x.score>=85).length,scope:"Latest build per other project with premium fingerprint (up to 1000 recent projects); structural similarity only"};
  };
- const reviewedQa=async(id:string,plan:any,brief?:any)=>{
+ const reviewedQa=async(id:string,plan:any,brief?:any,revision=1,operatorReviewed=false)=>{
   const qa=assessProduction(plan);
   const identity=brief?assessBrandIdentity(brief,plan):null;
   const comparison=plan.art?await similarity(id,plan):null;
-  return {...qa,blockers:[...qa.blockers,...(identity?.blockers||[])],identity,similarity:comparison};
+  const fulfillment=evaluateWordPressWebsiteBlueprint({projectId:id,revision,plan,brief,operatorReviewed});
+  return {
+   ...qa,
+   blockers:[...new Set([...qa.blockers,...(identity?.blockers||[]),...fulfillment.blockers])],
+   identity,
+   similarity:comparison,
+   blueprint:fulfillment.blueprint,
+   blueprintSummary:fulfillment.blueprintSummary,
+   fulfillmentStatus:fulfillment.status,
+   decisionLog:fulfillment.decisionLog,
+   platformWarnings:fulfillment.warnings,
+  };
  };
  const reviewContext=async(req:any)=>{
   if(!valid(req.params.token)||!d.emailSchema.safeParse(req.body?.email).success||typeof req.body?.reviewAt!=="string")return null;
@@ -192,7 +204,7 @@ export function registerCustomProductionRoutes(d:Deps){
   try{
    const row=await proposal(req.params.id);if(!canDraft(row))return res.status(409).json({error:"Reopen the delivery stage before saving a new build"});
    const current=await latest(row.id);if((current?.revision??0)!==expected)return res.status(409).json({error:"Another build was saved; reload before saving"});
-   const qa=await reviewedQa(row.id,plan.data,brief.data);if(!plan.data.art)qa.blockers.push("Select an approved premium design direction before packaging.");if((qa.similarity?.nearMatches??0)>0&&(typeof req.body?.similarityNote!=="string"||req.body.similarityNote.trim().length<15||req.body.similarityNote.length>1000))qa.blockers.push("Explain why a similar composition is appropriate, or select a distinct design.");if(qa.blockers.length)return res.status(400).json({error:"Resolve automated QA blockers",qa});
+   const qa=await reviewedQa(row.id,plan.data,brief.data,expected+1,req.body?.operatorReviewed===true);if(!plan.data.art)qa.blockers.push("Select an approved premium design direction before packaging.");if((qa.similarity?.nearMatches??0)>0&&(typeof req.body?.similarityNote!=="string"||req.body.similarityNote.trim().length<15||req.body.similarityNote.length>1000))qa.blockers.push("Explain why a similar composition is appropriate, or select a distinct design.");if(qa.blockers.length)return res.status(400).json({error:"Resolve automated QA blockers",qa});
    const build=buildProductionTheme(row.id,expected+1,plan.data);
    const {data,error}=await db.from("custom_project_builds").insert({proposal_id:row.id,revision:expected+1,brief:brief.data,plan:plan.data,stage_minutes:minutes.data,theme_slug:build.slug,artifact_sha256:build.sha256,zip_base64:build.zipBase64,previews:build.previews,qa:{...qa,similarityNote:typeof req.body?.similarityNote==="string"?req.body.similarityNote.trim().slice(0,1000):null},revision_note:note,recorded_by:req.user.id}).select(fields).single();
    if(error?.code==="23505")return res.status(409).json({error:"Another build was saved; reload first"});
