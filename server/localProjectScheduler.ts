@@ -38,7 +38,7 @@ export function startLocalProjectDiscoveryScheduler(options:{intervalMs?:number;
       const statuses=await checkJobicyStatuses(saved.projects.filter(p=>p.source==="Jobicy"&&p.sourceId).map(p=>p.sourceId));
       if(statuses.size)await updateLocalProjectStore(owner,current=>({...current,projects:current.projects.map(p=>{
        const status=p.sourceId?statuses.get(p.sourceId):undefined;
-       return status&&status!=="Unverified"?{...p,listingStatus:status}:p;
+       return status&&status!=="Unverified"&&p.statusOverride!=="true"?{...p,listingStatus:status}:p;
       })}));
      }catch{/* Availability checks are best-effort; never lose discovered listings. */}
     }
