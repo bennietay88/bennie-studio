@@ -1,7 +1,7 @@
 import { executeBulkOutreach, submitOutreachRequest, persistBulkRemarks, downloadBulkResults, BulkSendError, type BulkOutcome } from "../../lib/bulkOutreachResults";
 import { useEffect, useRef, useState } from "react";
 import { ExternalOutreachEvidence, type ExternalEvidenceMap } from "./ExternalOutreachEvidence";
-import { AlertTriangle, Loader2, Mail, Send, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Loader2, Mail, Send, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
 import { MAX_MANUAL_BULK_FOLLOW_UP, prepareManualBulkFollowUp, safeProspectFollowUpAsset } from "../../lib/manualBulkProspectFollowUps";
@@ -237,9 +237,10 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!sending) onOpenChange(next); }}>
-      <DialogContent className="!flex h-[min(92dvh,920px)] w-[calc(100vw-2rem)] !max-w-4xl min-w-0 flex-col gap-0 overflow-hidden rounded-3xl p-0">
-        <DialogHeader className="shrink-0 border-b border-slate-200 px-5 py-5 pr-14 sm:px-7">
+    <Dialog open={open} onOpenChange={(next) => { if (next) onOpenChange(true); }}>
+      <DialogContent showCloseButton={false} className="!flex h-[min(92dvh,920px)] w-[calc(100vw-2rem)] !max-w-4xl min-w-0 flex-col gap-0 overflow-hidden rounded-3xl p-0">
+        <DialogHeader className="relative shrink-0 border-b border-slate-200 px-5 py-5 pr-14 sm:px-7">
+          <Button type="button" variant="ghost" size="icon" aria-label="Close email composer" disabled={sending} onClick={() => onOpenChange(false)} className="absolute right-4 top-4"><X className="h-4 w-4" /></Button>
           <DialogTitle className="flex items-center gap-2 text-xl font-bold text-slate-950"><Mail className="h-5 w-5 text-indigo-600" /> Send selected follow-ups</DialogTitle>
           <DialogDescription className="leading-6">
             Review the prepared drafts. Manual outreach does not require a CRM consent record. Before sending, ensure each recipient may be contacted under applicable rules and your provider terms. The server rechecks follow-up timing, suppression and duplicate protection before delivery. Opening this screen never sends emails.
