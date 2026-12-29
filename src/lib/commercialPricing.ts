@@ -95,7 +95,7 @@ export const COMMERCIAL_FALLBACK_PRODUCTS: CommercialProduct[] = [
     salesMotion: "self_serve",
     prices: [
       ["INTL", 59],
-    ].map(([market, monthlyPrice]) => ({ market: market as CommercialMarket, currency: COMMERCIAL_MARKETS[market as CommercialMarket].currency, monthlyPrice: monthlyPrice as number, setupFee: ({ MY: 199, SG: 199, GB: 199, INTL: 199 } as Record<string, number>)[market as string], annualPrice: null, billingInterval: "month" as const, minimumTermMonths: 0, recurringConfigured: false, recurringConfigStatus: "draft" as const })),
+    ].map(([market, monthlyPrice]) => ({ market: market as CommercialMarket, currency: COMMERCIAL_MARKETS[market as CommercialMarket].currency, monthlyPrice: monthlyPrice as number, setupFee: ({ MY: 99, SG: 99, GB: 99, INTL: 99 } as Record<string, number>)[market as string], annualPrice: null, billingInterval: "month" as const, minimumTermMonths: 0, recurringConfigured: false, recurringConfigStatus: "draft" as const })),
   },
   {
     slug: "website-growth",
@@ -104,7 +104,7 @@ export const COMMERCIAL_FALLBACK_PRODUCTS: CommercialProduct[] = [
     productType: "website_growth",
     salesMotion: "self_serve",
     includesProductSlug: "managed-website",
-    prices: [["INTL", 99]].map(([market, monthlyPrice]) => ({ market: market as CommercialMarket, currency: COMMERCIAL_MARKETS[market as CommercialMarket].currency, monthlyPrice: monthlyPrice as number, setupFee: ({ MY: 299, SG: 299, GB: 299, INTL: 299 } as Record<string, number>)[market as string], annualPrice: null, billingInterval: "month" as const, minimumTermMonths: 0, recurringConfigured: false, recurringConfigStatus: "draft" as const })),
+    prices: [["INTL", 99]].map(([market, monthlyPrice]) => ({ market: market as CommercialMarket, currency: COMMERCIAL_MARKETS[market as CommercialMarket].currency, monthlyPrice: monthlyPrice as number, setupFee: ({ MY: 149, SG: 149, GB: 149, INTL: 149 } as Record<string, number>)[market as string], annualPrice: null, billingInterval: "month" as const, minimumTermMonths: 0, recurringConfigured: false, recurringConfigStatus: "draft" as const })),
   },
   {
     slug: "growth-partner",
@@ -112,7 +112,7 @@ export const COMMERCIAL_FALLBACK_PRODUCTS: CommercialProduct[] = [
     description: "An AI-assisted managed website with priority support, expanded page options, performance reporting and consultant-led growth guidance.",
     productType: "growth_partner",
     salesMotion: "self_serve",
-    prices: [["INTL", 199]].map(([market, monthlyPrice]) => ({ market: market as CommercialMarket, currency: COMMERCIAL_MARKETS[market as CommercialMarket].currency, monthlyPrice: monthlyPrice as number, setupFee: ({ MY: 499, SG: 499, GB: 499, INTL: 499 } as Record<string, number>)[market as string], annualPrice: null, billingInterval: "month" as const, minimumTermMonths: 0, recurringConfigured: false, recurringConfigStatus: "draft" as const })),
+    prices: [["INTL", 199]].map(([market, monthlyPrice]) => ({ market: market as CommercialMarket, currency: COMMERCIAL_MARKETS[market as CommercialMarket].currency, monthlyPrice: monthlyPrice as number, setupFee: ({ MY: 249, SG: 249, GB: 249, INTL: 249 } as Record<string, number>)[market as string], annualPrice: null, billingInterval: "month" as const, minimumTermMonths: 0, recurringConfigured: false, recurringConfigStatus: "draft" as const })),
   },
   {
     slug: "personal-profile", name: "Personal Profile",
@@ -120,7 +120,7 @@ export const COMMERCIAL_FALLBACK_PRODUCTS: CommercialProduct[] = [
     productType: "managed_website", salesMotion: "self_serve",
     prices: [["INTL",29]].map(([market,monthlyPrice])=>({
       market:market as CommercialMarket, currency:COMMERCIAL_MARKETS[market as CommercialMarket].currency,
-      monthlyPrice:monthlyPrice as number,setupFee:({MY:99,SG:99,GB:99,INTL:99} as Record<string,number>)[market as string],
+      monthlyPrice:monthlyPrice as number,setupFee:({MY:49,SG:49,GB:49,INTL:49} as Record<string,number>)[market as string],
       annualPrice:null,billingInterval:"month" as const,minimumTermMonths:3,recurringConfigured:false,recurringConfigStatus:"draft" as const,
     })),
   },

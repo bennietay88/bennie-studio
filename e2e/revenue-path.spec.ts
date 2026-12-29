@@ -473,7 +473,8 @@ test("homepage presents a free preview and two featured plans", async ({ page })
   await expect(page.locator("#root").getByRole("heading", { name: /Your website, built and managed for you/i })).toBeVisible();
   await expect(heroHeading).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Get my free website preview/i }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /Portfolio/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Explore more examples/i })).toBeVisible();
+  if ((page.viewportSize()?.width ?? 1440) >= 1280) await expect(page.getByRole("navigation", {name:"Main navigation"}).getByRole("link",{name:"Portfolio",exact:true})).toHaveAttribute("href","/portfolio");
   const plans = page.locator("#plans");
   await expect(plans).toBeVisible();
   await expect(plans.locator("article")).toHaveCount(2);
