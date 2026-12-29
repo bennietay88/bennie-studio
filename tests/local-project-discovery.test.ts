@@ -17,6 +17,7 @@ test("local qualification and safety exclusions",()=>{
  assert.equal(r.offer,"Recurring");assert.ok(r.priority);
  assert.equal(rank({...lead,access:"Unknown"},now).priority,false);
  assert.equal(rank({...lead,fit:"Mismatch"},now).score,0);
+ assert.equal(rank({...lead,eligibility:"Ineligible"},now).score,0);
  assert.equal(rank({...lead,deadline:"2026-12-29"},now).expired,true);
  assert.equal(rank({...lead,title:"Landing page",brief:"Website"},now).offer,"Individual");
  assert.equal(rank({...lead,title:"CRM dashboard build",brief:"CRM"},now).offer,"Custom");
