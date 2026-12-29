@@ -47,8 +47,7 @@ export function registerLocalResources({app,authenticate,rateLimit,dir=join(home
    }finally{active.delete(owner);}
   }
   else if(a.action==='campaign'){
-   if(a.operation==='record')throw Error('Shared campaigns use the hosted publication register in hybrid mode. Record the actual post there, then synchronize.');
-   const c=effectiveCampaigns(s).find(c=>c.id===a.id);if(c?.remoteStatus==='approved')throw Error('Hosted approval already exists. Manage this campaign in the hosted register; synchronize before editing.');
+   const c=effectiveCampaigns(s).find(c=>c.id===a.id);if(c?.remoteStatus==='approved')throw Error('A hosted approval already exists. Synchronize the current register before changing or recording this campaign.');
    next=changeCampaign(s,{...a,action:a.operation},clock());
   }
   else if(a.action==='task')next=changeResourcesTask(s,a,clock(),randomUUID);
