@@ -48,6 +48,9 @@ export async function saveLocalProjectStore(ownerId:string,input:{projects:unkno
   if(!Array.isArray(input.projects)||input.projects.length>500)throw Error("PROJECT_LIMIT_EXCEEDED");
   const rows=mergeProjects([],input.projects as Partial<Project>[]);
   if(rows.length!==input.projects.length)throw Error("INVALID_OR_DUPLICATE_PROJECT_RECORD");
+  const merged=new Map<string,Project>(current.projects.map(row=>[row.url,row]));
+  for(const row of rows)merged.set(row.url,row);
+  if(merged.size>500)throw Error("PROJECT_LIMIT_EXCEEDED");
   const scheduleHours=input.scheduleHours===undefined?current.scheduleHours:Number(input.scheduleHours);
   if(!allowedIntervals.includes(scheduleHours))throw Error("INVALID_PROJECT_SCHEDULE");
   const targetCountries=input.targetCountries===undefined?current.targetCountries:Array.isArray(input.targetCountries)?projectCountries.filter(c=>(input.targetCountries as unknown[]).includes(c)):[];
