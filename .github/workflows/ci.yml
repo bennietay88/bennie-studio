@@ -124,12 +124,12 @@ jobs:
           npm --version
           npm ci 2>&1 | tee /tmp/bennie-ci-install.log
       - name: TypeScript typecheck
-        if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
+        if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true' && needs.scope.outputs.unit_scope != 'wordpress'
         run: |
           set -o pipefail
           npm run lint 2>&1 | tee /tmp/bennie-ci-types.log
       - name: Build client and server
-        if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
+        if: needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true' && needs.scope.outputs.unit_scope != 'wordpress'
         run: |
           set -o pipefail
           env CI_DASHBOARD_HEADROOM_BYTES=1000 VITE_SUPABASE_URL=https://e2e.supabase.co VITE_SUPABASE_ANON_KEY=e2e-anon-key npm run build 2>&1 | tee /tmp/bennie-ci-build.log
@@ -159,6 +159,7 @@ jobs:
           set -o pipefail
           case "$UNIT_SCOPE" in
             full) npm run test:release 2>&1 | tee /tmp/bennie-ci-tests.log ;;
+            wordpress) node --test tests/bennie-growth-core-package.test.mjs 2>&1 | tee /tmp/bennie-ci-tests.log ;;
             visual|reporting|seo)
               mapfile -t specs < <(node --input-type=module -e 'import {visualUnitSpecs,reportingUnitSpecs,seoUnitSpecs} from "./scripts/ci-scope.mjs"; console.log(({visual:visualUnitSpecs,reporting:reportingUnitSpecs,seo:seoUnitSpecs})[process.env.UNIT_SCOPE].join("\n"))')
               test "${#specs[@]}" -gt 0
@@ -181,7 +182,7 @@ jobs:
 
 
       - name: Share verified fixture build with browser shards
-        if: success() && needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
+        if: success() && needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.unit_scope != 'wordpress' && needs.scope.outputs.reused != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-build-${{ github.run_id }}
@@ -194,7 +195,7 @@ jobs:
     # Compilation, build and unit tests must pass first. The independent
     # secret-history result is required by the final aggregate release gate.
     needs: [scope, verify]
-    if: needs.verify.result == 'success' && needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.reused != 'true'
+    if: needs.verify.result == 'success' && needs.scope.outputs.code_changed == 'true' && needs.scope.outputs.unit_scope != 'wordpress' && needs.scope.outputs.reused != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -293,7 +294,12 @@ jobs:
           else
             test "$SECRET_RESULT" = skipped
           fi
-          if [[ "$REUSED" == true || "$CODE_CHANGED" == false ]]; then
+          if [[ "$UNIT_SCOPE" == wordpress ]]; then
+            test "$CODE_CHANGED" = true
+            test "$BROWSER" = skipped
+            test "$SQL_REQUIRED" = false
+            test "$SQL_RESULT" = skipped
+          elif [[ "$REUSED" == true || "$CODE_CHANGED" == false ]]; then
             test "$BROWSER" = skipped
             test "$SQL_RESULT" = skipped
           else
