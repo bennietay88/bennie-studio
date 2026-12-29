@@ -57,10 +57,64 @@ assert.equal(other.status,409);
 console.log("Actual disposable WordPress connector: backup, install, seed, homepage, project ownership and rejection verified.");
 
 if(generated){
+ const formPageResponse=await fetch(local+"/wp-json/wp/v2/pages",{
+  method:"POST",
+  headers:{Authorization:auth,"Content-Type":"application/json"},
+  body:JSON.stringify({
+   title:"Growth Core enquiry pilot",
+   slug:"growth-core-pilot-enquiry",
+   status:"publish",
+   content:'[bennie_growth_form form_id="pilot-contact"]',
+  }),
+ });
+ assert.equal(formPageResponse.status,201,"Growth Core shortcode page should be creatable on the isolated site");
+ const formPage=await formPageResponse.json();
+ assert.equal(formPage.slug,"growth-core-pilot-enquiry");
  const {chromium}=await import("@playwright/test");
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   const page=await browser.newPage({viewport:{width:375,height:812}});
+  await page.goto(local+"/growth-core-pilot-enquiry/",{waitUntil:"networkidle"});
+  assert.equal(await page.locator("form[data-bgc-form]").count(),1,"Growth Core shortcode must render a real form");
+  await page.waitForFunction(()=>Boolean((document.querySelector('input[name="bgc_token"]') as HTMLInputElement | null)?.value));
+  await page.waitForTimeout(2200);
+  await page.locator('input[name="name"]').fill("Avery Example");
+  await page.locator('input[name="email"]').fill("avery@example.test");
+  await page.locator('input[name="phone"]').fill("+60123456789");
+  await page.locator('textarea[name="message"]').fill("Please contact me about a managed website project.");
+  await page.locator('input[name="consent"]').check();
+  const usedToken=await page.locator('input[name="bgc_token"]').inputValue();
+  await page.locator('button[type="submit"]').click();
+  await page.getByText("Thank you. Your enquiry has been received.").waitFor({timeout:10000});
+  assert.equal(await page.locator('input[name="name"]').inputValue(),"","Successful submit should reset the form");
+  const replayStatus=await page.evaluate(async(token:string)=>{
+   const config=(window as any).BennieGrowthCore;
+   const response=await fetch(config.restUrl+"forms",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    credentials:"same-origin",
+    body:JSON.stringify({token,form_id:"pilot-contact",name:"Replay Attempt",email:"replay@example.test",phone:"",message:"This replay must be rejected.",consent:true,website:"",source_url:window.location.href}),
+   });
+   return response.status;
+  },usedToken);
+  assert.equal(replayStatus,403,"A consumed form token must reject concurrent or later replay");
+  console.log("Bennie Growth Core: shortcode, same-origin token, lead storage, confirmation and one-time replay rejection verified.");
+
+  const adminPage=await browser.newPage({viewport:{width:1280,height:900}});
+  await adminPage.goto(local+"/wp-login.php");
+  await adminPage.locator("#user_login").fill("pilotadmin");
+  await adminPage.locator("#user_pass").fill(process.env.PILOT_ADMIN_PASSWORD||"disposable-ci-only-password");
+  await adminPage.locator("#wp-submit").click();
+  await adminPage.waitForURL(/wp-admin/);
+  await adminPage.goto(local+"/wp-admin/admin.php?page=bennie-growth-core");
+  await adminPage.getByRole("heading",{name:"Bennie Leads"}).waitFor();
+  await adminPage.getByText("Avery Example",{exact:true}).waitFor();
+  await adminPage.getByText("avery@example.test",{exact:true}).waitFor();
+  await adminPage.getByText("View consent",{exact:true}).first().click();
+  await adminPage.getByRole("table").getByText("I agree that this business may use my details to respond to this enquiry.",{exact:true}).waitFor();
+  await adminPage.getByRole("button",{name:"Update",exact:true}).first().waitFor();
+  assert.ok(await adminPage.getByText(/Sent|Failed/).count()>0,"Lead notification result must be visible to the site administrator");
+  console.log("Bennie Growth Core: administrator inbox, lead details and notification state verified.");
   await page.goto(local+"/",{waitUntil:"networkidle"});
   assert.equal(await page.locator("main h1").count(),1);
   assert.equal(await page.locator("main .bs-hero.bs-v-editorial_split").count(),1);

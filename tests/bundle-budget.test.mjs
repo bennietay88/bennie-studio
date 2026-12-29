@@ -74,7 +74,7 @@ test("production build creates and enforces the bundle manifest budgets", async 
     readFile(new URL("../package.json", import.meta.url), "utf8"),
   ]);
   assert.match(viteConfig, /manifest:\s*true/);
-  assert.match(packageJson, /"build":\s*"vite build && node scripts\/audit-bundle-budget\.mjs/);
+  assert.match(packageJson, /"build":\s*"vite build && npm run package:growth-core && node scripts\/audit-bundle-budget\.mjs/);
   assert.match(packageJson, /"audit:bundle":\s*"node scripts\/audit-bundle-budget\.mjs"/);
 });
 

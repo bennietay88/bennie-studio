@@ -176,14 +176,20 @@ export function registerCustomProductionRoutes(d:Deps){
   try{
    const row=await proposal(req.params.id);if(!canDraft(row))return res.status(409).json({error:"Reopen the project delivery stage before generating a revision"});
    const brief=parsed.data;
-   if(req.body.mode==="foundation"){const id=recommendProductionPacks(brief)[0],direction=packDirection(id).direction;const plan=applyProductionArt(createFoundation(brief),id,brief.typographyPreference?{...direction,typographyProfile:brief.typographyPreference}:direction);return res.json({plan,qa:await reviewedQa(row.id,plan,brief),previews:previewProductionPages(plan),provider:"rules"});}
+   const currentPlan=ProductionPlanSchema.safeParse(req.body?.currentPlan);
+   if(req.body.mode==="foundation"){
+    const id=recommendProductionPacks(brief)[0],direction=packDirection(id).direction;
+    const foundation=ProductionPlanSchema.parse({...createFoundation(brief),contactMode:currentPlan.success?currentPlan.data.contactMode:"email_link"});
+    const plan=applyProductionArt(foundation,id,brief.typographyPreference?{...direction,typographyProfile:brief.typographyPreference}:direction);
+    return res.json({plan,qa:await reviewedQa(row.id,plan,brief),previews:previewProductionPages(plan),provider:"rules"});
+   }
    if(req.body.confirmAi!==true)return res.status(400).json({error:"Confirm external AI drafting using approved public business facts"});
    const flags=await d.refreshLaunchFlags();
    if(!flags?.internal_ai_content_engine)return res.status(503).json({error:"Internal AI content engine is disabled; use the foundation generator"});
    const [openai,deepseek]=await Promise.all([resolveAiSecret(db,"OPENAI_API_KEY"),resolveAiSecret(db,"DEEPSEEK_API_KEY")]);
    if(!openai&&!deepseek)return res.status(503).json({error:"No internal AI provider configured; use the foundation generator"});
    const {email,phone,...publicBrief}=brief;
-   const current=ProductionPlanSchema.safeParse(req.body?.currentPlan);
+   const current=currentPlan;
    const prior=current.success?{...current.data,email:undefined,phone:undefined}:null;
    const targetPage=typeof req.body?.targetPage==="string"&&req.body.targetPage?req.body.targetPage:null;
    if(targetPage&&(!current.success||!current.data.pages.some(p=>p.slug===targetPage)))return res.status(400).json({error:"Selected revision page no longer exists; refresh the plan."});
@@ -194,7 +200,7 @@ export function registerCustomProductionRoutes(d:Deps){
    const provider=openai?"openai":"deepseek";
    const result=openai?await callOpenAI(openai,request,"gpt-5.6-luna",{timeout:60000,maxRetries:0}):await callDeepSeek(deepseek,request,"deepseek-chat");
    const raw=JSON.parse(result.text);
-   let plan=ProductionPlanSchema.parse({...raw,version:1,brand:brief.brand,email,phone,logo:brief.logo,art:undefined,primary:brief.primary,accent:brief.accent});
+   let plan=ProductionPlanSchema.parse({...raw,version:1,brand:brief.brand,email,phone,logo:brief.logo,art:undefined,contactMode:current.success?current.data.contactMode:"email_link",primary:brief.primary,accent:brief.accent});
    const approvedAssets=new Set([...(current.success?current.data.pages.flatMap(p=>p.sections.flatMap(s=>("image" in s&&s.image)?[s.image]:[])):[]),...(brief.heroImage?[brief.heroImage]:[])]);
    if(plan.pages.some(p=>p.sections.some(s=>"image" in s&&s.image&&!approvedAssets.has(s.image))))throw Error("UNAPPROVED_AI_ASSET");
    const selected=current.success?current.data.art:undefined;
@@ -253,7 +259,10 @@ export function registerCustomProductionRoutes(d:Deps){
    if(!build||remote.error||remote.data?.status!=="verified"||remote.data.artifact_sha256!==artifact.sha256||remote.data.review_at!==state.review.at||remote.data.site_url!==artifact.siteUrl||remote.data.theme_slug!==artifact.themeSlug)return res.status(409).json({error:"Matching verified deployment unavailable"});
    const plan=ProductionPlanSchema.parse(build.plan);
    const agreement=customProjectAgreementForProposal(row)!;
-   const text=["# "+plan.brand+" — Website handover","","Site: "+artifact.siteUrl,"Build revision: "+build.revision,"SHA-256: "+artifact.sha256,"Recorded handover: "+state.handover.at,"Agreed project value: MYR "+(agreement.totalPayable/100).toFixed(2),"","## Pages delivered",...plan.pages.map(p=>"- "+p.title+" ("+p.slug+")"),"","## Ownership and maintenance","Sign in through the agreed WordPress administration address using credentials provided separately. Back up the site before updates. Revoke temporary deployment application passwords. Confirm hosting, domain, plugin licences, form/analytics/payment configuration and maintenance obligations against the agreed scope.","","## Recorded handover evidence",state.handover.evidence].join("\n");
+   const growthCoreInstructions=plan.contactMode==="growth_core_form"
+    ? ["","## Enquiry form setup","This revision includes the Bennie Growth Core form shortcode on the Contact page. Download the standalone plugin from https://app.bennietay.com/downloads/bennie-growth-core.zip, install it under WordPress Plugins and activate it. Confirm the notification recipient and retention settings in Bennie Leads. Submit a test enquiry and verify both the saved lead and the email notification before advertising the form as live. Lead capture is not considered configured until this test succeeds."]
+    : ["","## Contact path","This revision uses email-link contact actions. It does not include native form submission or lead storage."];
+   const text=["# "+plan.brand+" — Website handover","","Site: "+artifact.siteUrl,"Build revision: "+build.revision,"SHA-256: "+artifact.sha256,"Recorded handover: "+state.handover.at,"Agreed project value: MYR "+(agreement.totalPayable/100).toFixed(2),"","## Pages delivered",...plan.pages.map(p=>"- "+p.title+" ("+p.slug+")"),...growthCoreInstructions,"","## Ownership and maintenance","Sign in through the agreed WordPress administration address using credentials provided separately. Back up the site before updates. Revoke temporary deployment application passwords. Confirm hosting, domain, plugin licences, form/analytics/payment configuration and maintenance obligations against the agreed scope.","","## Recorded handover evidence",state.handover.evidence].join("\n");
    return res.json({document:text});
   }catch{return res.status(503).json({error:"Handover evidence unavailable"});}
  });
