@@ -50,7 +50,11 @@ const result=await provisionApprovedWordPress({db,proposalId:projectId,reviewAt:
 assert.equal(result.status,"verified");
 assert.equal(stored.status,"verified");
 assert.equal(stored.result?.builderMode,artifact.builderMode);
-if(artifact.builderMode==="elementor_pro")assert.equal(stored.result?.elementorPagesSeeded,selectedPlan?.pages.length);
+if(artifact.builderMode==="elementor_pro"){
+ assert.equal(stored.result?.elementorPagesSeeded,selectedPlan?.pages.length);
+ assert.equal(stored.result?.elementorLicenseStatus,"not_assessed");
+ assert.equal(stored.result?.elementorThemeBuilderTemplates,"not_imported");
+}
 assert.ok(stored.recovery_encrypted&&stored.recovery_sha256);
 assert.match(await (await fetch(local+"/")).text(),generated?/Bennie Studio generated pilot/:/Bennie Studio pilot home/);
 if(generated&&artifact.builderMode==="elementor_pro"){
@@ -86,6 +90,8 @@ if(artifact.builderMode==="elementor_pro"){
  assert.equal(health.builder?.elementorCoreActive,true);
  assert.equal(health.builder?.elementorProActive,true);
  assert.equal(health.builder?.elementorPagesSeeded,selectedPlan?.pages.length);
+ assert.equal(health.builder?.elementorLicenseStatus,"not_assessed");
+ assert.equal(health.builder?.elementorThemeBuilderTemplates,"not_imported");
 }else assert.equal(health.builder?.mode||"gutenberg","gutenberg");
 const other=await fetch(local+"/wp-json/sitefoundry/v1/backup",{method:"POST",headers:{Authorization:auth,"Content-Type":"application/json"},body:JSON.stringify({projectId:"unrelated-project"})});
 assert.equal(other.status,409);
