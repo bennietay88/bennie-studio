@@ -62,7 +62,7 @@ export function LocalResourcesBusinessRecords(){
  function edit(row:Row){setSelected(row.id);setForm({...blank(row.kind),...Object.fromEntries(Object.entries(row).map(([k,v])=>[k,typeof v==="boolean"?v:str(v)]))});setNotice("");setError("");}
  function newRecord(){const k=kindFilter==="all"?"market":kindFilter;setSelected("");setForm(blank(k));setError("");setNotice("");}
  function buildRecord():Record<string,unknown>{
-  const common={id:str(form.id),kind:selectedKind,stream:"Bennie Resources",title:str(form.title).trim(),day:str(form.day),notes:str(form.notes),source:str(form.source).trim()};
+  const common={id:str(form.id)||crypto.randomUUID(),kind:selectedKind,stream:"Bennie Resources",title:str(form.title).trim(),day:str(form.day),notes:str(form.notes),source:str(form.source).trim()};
   switch(selectedKind){
    case "market":return {...common,category:str(form.category),evidence:str(form.evidence).trim(),price:toNullableNum(form.price),currency:str(form.currency)};
    case "offer":return {...common,cost:toNum(form.cost),hours:toNum(form.hours),hourValue:toNum(form.hourValue),fee:toNum(form.fee),margin:toNum(form.margin),marketPrice:toNullableNum(form.marketPrice),evidence:str(form.evidence).trim()};
@@ -79,7 +79,7 @@ export function LocalResourcesBusinessRecords(){
  async function save(){
   if(!snapshot)throw Error("Load the local Resources store before saving.");
   setBusy(true);setError("");setNotice("");
-  try{const result=await api({kind:"upsert",revision:snapshot.store.revision,record:buildRecord()});setSnapshot(old=>old?{...old,store:result.store}:old);setSelected(str(result.store.rows?.find((r:Row)=>r.title===form.title)?.id)||str(form.id));setNotice("Saved to the private Bennie Resources store on this Mac.");}
+  try{const record=buildRecord();const result=await api({kind:"upsert",revision:snapshot.store.revision,record});setSnapshot(old=>old?{...old,store:result.store}:old);setSelected(str(record.id));setForm(old=>({...old,id:str(record.id)}));setNotice("Saved to the private Bennie Resources store on this Mac.");}
   catch(e){setError(e instanceof Error?e.message:"Unable to save local Resources record.");}
   finally{setBusy(false);}
  }
