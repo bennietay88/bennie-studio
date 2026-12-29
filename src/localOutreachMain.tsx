@@ -1,5 +1,5 @@
 import "./lib/zodRuntime";
-import {LayoutDashboard,ClipboardCheck,Inbox,Users,Mail,Search,CalendarClock,FileText,BarChart3,Monitor,Workflow,History,Settings,ExternalLink,LogOut,PanelLeftClose,PanelLeftOpen,Megaphone,BriefcaseBusiness,Building2,BookOpen,ArrowRight} from "lucide-react";
+import {LayoutDashboard,ClipboardCheck,Inbox,Users,Mail,Search,CalendarClock,FileText,BarChart3,Monitor,Workflow,History,Settings,ExternalLink,LogOut,PanelLeftClose,PanelLeftOpen,BriefcaseBusiness,Building2,BookOpen,Contact,Package,ClipboardList,Target} from "lucide-react";
 import React,{Suspense,useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {BrowserRouter,Link,Route,Routes,Navigate,useLocation} from "react-router-dom";
@@ -14,6 +14,9 @@ import {normalizeLocalRecords,type LocalRecord,type LocalRecordKind} from "./lib
 
 
 const LocalCommandCenter=React.lazy(()=>import("./components/SuperAdmin/LocalCommandCenter").then(m=>({default:m.LocalCommandCenter})));
+const LocalBusinessOverview=React.lazy(()=>import("./components/SuperAdmin/LocalBusinessOverview").then(m=>({default:m.LocalBusinessOverview})));
+const LocalResourcesWorkspace=React.lazy(()=>import("./components/SuperAdmin/LocalResourcesWorkspace").then(m=>({default:m.LocalResourcesWorkspace})));
+const UnifiedCrm=React.lazy(()=>import("./components/SuperAdmin/UnifiedCrm").then(m=>({default:m.UnifiedCrm})));
 const LocalCustomerInbox=React.lazy(()=>import("./components/SuperAdmin/LocalCustomerInbox").then(m=>({default:m.LocalCustomerInbox})));
 const LocalAdvancedStudio=React.lazy(()=>import("./components/SuperAdmin/LocalAdvancedStudio").then(m=>({default:m.LocalAdvancedStudio})));
 const LocalReportingTools=React.lazy(()=>import("./components/SuperAdmin/LocalReportingTools").then(m=>({default:m.LocalReportingTools})));
@@ -27,44 +30,29 @@ const Prospects=React.lazy(()=>import("./components/SuperAdmin/ProspectExplorer"
 const Templates=React.lazy(()=>import("./components/SuperAdmin/ProspectEmailTemplateEditor").then(m=>({default:m.ProspectEmailTemplateEditor})));
 const Composer=React.lazy(()=>import("./components/SuperAdmin/OutreachLab").then(m=>({default:m.OutreachLab})));
 const navGroups=[
- {label:"Marketing OS",items:[
-  {to:"/admin/marketing_os",label:"Marketing overview",icon:Megaphone},
-  {to:"/admin/prospect_explorer",label:"Prospects & imports",icon:Users},
-  {to:"/admin/outreach_lab",label:"Outreach",icon:Mail},
-  {to:"/admin/local_advanced",label:"Research & planning",icon:Search},
-  {to:"/admin/local_performance",label:"Campaign performance",icon:BarChart3},
-  {to:"/admin/local_automation",label:"Campaign automation",icon:Workflow},
-  {to:"/admin/local_history",label:"Delivery history",icon:History}
- ]},
- {label:"Business OS",items:[
-  {to:"/admin/business_os",label:"Business overview",icon:BriefcaseBusiness},
-  {to:"/admin/local_finance",label:"Finance & exports",icon:FileText},
-  {to:"/admin/local_reports",label:"Proposals & reports",icon:ClipboardCheck},
-  {to:"/admin/overdue_followups",label:"Follow-up tasks",icon:CalendarClock},
-  {to:"/admin/local_queue",label:"Execution queue",icon:Settings},
-  {to:"/admin/local_operations",label:"Local operations",icon:Monitor}
+ {label:"Portfolio",items:[
+  {to:"/admin/local_home",label:"Overall summary",icon:LayoutDashboard}
  ]},
  {label:"Bennie Studio",items:[
   {to:"/admin/studio",label:"Studio overview",icon:Building2},
-  {to:"/admin/local_customers",label:"Customers & reviews",icon:ClipboardCheck},
-  {to:"/admin/local_inbox",label:"Prospect replies",icon:Inbox},
-  {to:"/admin/local_studio_operations",label:"Studio operations",icon:Settings}
+  {to:"/admin/studio/crm",label:"CRM",icon:Contact},
+  {to:"/admin/studio/prospects",label:"Prospects",icon:Users},
+  {to:"/admin/studio/outreach",label:"Outreach",icon:Mail},
+  {to:"/admin/studio/templates",label:"Email templates",icon:FileText},
+  {to:"/admin/studio/customers",label:"Customers & enquiries",icon:ClipboardCheck},
+  {to:"/admin/studio/inbox",label:"Replies & inbox",icon:Inbox},
+  {to:"/admin/studio/followups",label:"Follow-ups",icon:CalendarClock},
+  {to:"/admin/studio/campaigns",label:"Campaign performance",icon:BarChart3},
+  {to:"/admin/studio/automation",label:"Campaign automation",icon:Workflow},
+  {to:"/admin/studio/research",label:"Research & previews",icon:Search},
+  {to:"/admin/studio/reports",label:"Reports & proposals",icon:ClipboardList},
+  {to:"/admin/studio/website",label:"Website & CMS",icon:Monitor},
+  {to:"/admin/studio/operations",label:"Local operations",icon:Settings}
  ]},
  {label:"Bennie Resources",items:[
-  {to:"/admin/resources",label:"Resources overview",icon:BookOpen},
-  {to:"/admin/local_resources_operations",label:"Resources operations",icon:Settings}
- ]},
- {label:"Workspace utilities",items:[
-  {to:"/admin/email_templates",label:"Email templates",icon:FileText}
+  {to:"/admin/resources",label:"Resources workspace",icon:BookOpen}
  ]}
 ];
-type ModuleLink={to:string;label:string;description:string};
-function ModuleLanding({eyebrow,title,description,links}:{eyebrow:string;title:string;description:string;links:ModuleLink[]}){
- return <section className="mx-auto max-w-[1320px] space-y-6">
-  <header><p className="text-xs font-semibold uppercase tracking-[0.19em] text-indigo-600">{eyebrow}</p><h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">{description}</p></header>
-  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{links.map(item=><Link key={item.to} to={item.to} className="group flex min-h-36 flex-col rounded-xl border bg-card p-5 transition hover:border-indigo-400 hover:shadow-sm"><span className="font-semibold">{item.label}</span><span className="mt-2 flex-1 text-sm text-muted-foreground">{item.description}</span><span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-indigo-600">Open workspace <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1"/></span></Link>)}</div>
- </section>;
-}
 async function request(url:string,body?:unknown){
  const {data:{session}}=await supabase.auth.getSession();
  if(!session?.access_token)throw Error("Sign in again.");
@@ -115,31 +103,48 @@ function Workspace(){
  if(auth.user && (auth.mfaRequired || auth.mfaError))return <MfaChallenge/>;
  if(!auth.user)return <main className="mx-auto max-w-md space-y-4 p-8"><h1 className="text-3xl font-bold">Bennie Command Centre</h1><p className="text-sm text-muted-foreground">One private admin workspace for Marketing OS, Business OS, Bennie Studio and Bennie Resources. Sign in with your existing active owner account.</p><form className="space-y-3" onSubmit={e=>{e.preventDefault();void auth.signInWithEmail(email,password);setPassword("");}}><label className="block text-sm">Email<input className="mt-1 block w-full rounded-md border bg-background p-2" autoComplete="username" type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="block text-sm">Password<input className="mt-1 block w-full rounded-md border bg-background p-2" autoComplete="current-password" type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>{auth.error&&<p role="alert" className="text-sm text-red-600">{auth.error}</p>}<Button disabled={auth.isSigningIn} type="submit">Sign in</Button></form></main>;
  if(auth.profile?.role!=="super_admin"||auth.profile?.status!=="active")return <main className="p-8"><p>Active owner account required.</p><Button onClick={()=>void auth.logout()}>Sign out</Button></main>;
- const current=navGroups.flatMap(g=>g.items).find(i=>i.to===location.pathname);
- return <div className="min-h-screen bg-slate-50/80 text-foreground dark:bg-background"><header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur"><div className="flex h-16 items-center justify-between gap-3 px-4 lg:px-6"><div className="flex min-w-0 items-center gap-3"><button type="button" aria-label={navOpen?"Close navigation":"Open navigation"} aria-expanded={navOpen} onClick={()=>setNavOpen(x=>!x)} className="rounded-lg border p-2 lg:hidden">{navOpen?<PanelLeftClose className="h-5 w-5"/>:<PanelLeftOpen className="h-5 w-5"/>}</button><Link to="/admin/local_home" className="flex min-w-0 items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">B</span><span className="min-w-0"><span className="block truncate text-sm font-bold">Bennie Command Centre</span><span className="block text-[11px] text-muted-foreground">Marketing OS · Business OS · Studio · Resources</span></span></Link><span className="hidden border-l pl-4 text-sm text-muted-foreground sm:block">{current?.label||"Command center"}</span></div><div className="flex shrink-0 items-center gap-2"><span className="hidden items-center gap-1.5 rounded-full border px-3 py-1 text-xs text-muted-foreground md:inline-flex"><span className="h-2 w-2 rounded-full bg-emerald-500"/>Local session</span><a href="https://app.bennietay.com/admin/sales_home" target="_blank" rel="noreferrer" className="hidden items-center gap-1 rounded-md border px-3 py-2 text-xs font-medium sm:inline-flex">Hosted admin <ExternalLink className="h-3 w-3"/></a><Button variant="ghost" size="sm" onClick={()=>void auth.logout()}><LogOut className="mr-1 h-4 w-4"/>Sign out</Button></div></div></header><div className="mx-auto grid max-w-[1900px] lg:grid-cols-[248px_minmax(0,1fr)]"><aside className={(navOpen?"block":"hidden")+" border-b bg-card lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:overflow-y-auto lg:border-b-0 lg:border-r"}><nav aria-label="Local workspace" className="space-y-5 p-3 lg:p-4">{navGroups.map(g=><div key={g.label}><p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.label}</p><div className="space-y-0.5">{g.items.map(item=>{const active=location.pathname===item.to;const Icon=item.icon;return <Link key={item.to} to={item.to} aria-current={active?"page":undefined} onClick={()=>setNavOpen(false)} className={"flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[13px] font-medium transition "+(active?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200":"text-muted-foreground hover:bg-muted hover:text-foreground")}><Icon className="h-4 w-4 shrink-0"/><span>{item.label}</span></Link>;})}</div></div>)}<div className="rounded-lg border p-3 text-xs leading-relaxed text-muted-foreground">Shared customer records stay online. Internal jobs run locally when enabled.</div></nav></aside><main className="min-w-0 p-4 sm:p-6 lg:p-8"><Suspense fallback={<p>Loading workspace…</p>}><Routes>
- <Route path="/admin/marketing_os" element={<ModuleLanding eyebrow="Marketing OS" title="Marketing & customer acquisition" description="Find the right prospects, research their needs, prepare relevant outreach and measure campaign performance." links={[
-  {to:"/admin/prospect_explorer",label:"Prospects & imports",description:"Build, import, qualify and review target businesses."},
-  {to:"/admin/local_advanced",label:"Research & planning",description:"Research public websites, prepare evidence and export finance or content drafts."},
-  {to:"/admin/outreach_lab",label:"Outreach",description:"Prepare and review personalised prospect introductions and follow-ups."},
-  {to:"/admin/local_performance",label:"Campaign performance",description:"Review campaign outcomes and controlled experiments."},
-  {to:"/admin/local_automation",label:"Campaign automation",description:"Inspect the local follow-up policy and its safeguards."}
- ]}/>}/>
- <Route path="/admin/business_os" element={<ModuleLanding eyebrow="Business OS" title="Business operations & control" description="Keep business records, finance preparation, proposals, operating tasks and local processing in one owner workspace." links={[
-  {to:"/admin/local_finance",label:"Finance & exports",description:"Review recorded financial data and prepare finance exports."},
-  {to:"/admin/local_reports",label:"Proposals & reports",description:"Prepare project proposals, scopes and operational reports."},
-  {to:"/admin/overdue_followups",label:"Follow-up tasks",description:"Review due sales tasks and decide the next action."},
-  {to:"/admin/local_operations",label:"Local processing",description:"Monitor the local worker and approved workload routing."},
-  {to:"/admin/local_queue",label:"Execution queue",description:"Review the state of approved local outreach requests."}
- ]}/>}/>
- <Route path="/admin/studio" element={<ModuleLanding eyebrow="Bennie Studio" title="Website service operations" description="Manage Studio customer requests, replies, delivery preparation and Studio-owned records without opening the public website." links={[
-  {to:"/admin/local_customers",label:"Customers & reviews",description:"Review customer requests, review forms and pending responses."},
-  {to:"/admin/local_inbox",label:"Prospect replies",description:"Read incoming prospect conversations and prepare responses."},
-  {to:"/admin/local_studio_operations",label:"Studio operations",description:"Manage Studio shared records, schedules, CMS controls and job history."},
-  {to:"/admin/local_reports",label:"Proposals & reports",description:"Prepare customer scopes and proposals for review."}
- ]}/>}/>
- <Route path="/admin/resources" element={<ModuleLanding eyebrow="Bennie Resources" title="Resources & affiliate operations" description="Manage Resources-owned shared records, editorial and affiliate metadata, schedules and job history. Public Resources publishing and checkout remain in the separate Resources service." links={[
-  {to:"/admin/local_resources_operations",label:"Resources operations",description:"Open the Resources workspace for records, schedules and job history."}
- ]}/>}/>
- <Route path="/admin/local_home" element={<Navigate to="/admin/marketing_os" replace/>}/><Route path="/admin/local_customers" element={<LocalCustomerInbox/>}/><Route path="/admin/inbound_leads" element={<Navigate to="/admin/local_customers" replace/>}/><Route path="/admin/local_operations" element={<LocalOperationsCenter/>}/><Route path="/admin/local_owner_operations" element={<OwnerOperations/>}/><Route path="/admin/local_studio_operations" element={<OwnerOperations/>}/><Route path="/admin/local_resources_operations" element={<ResourcesOperations/>}/><Route path="/admin/local_finance" element={<LocalAdvancedStudio/>}/><Route path="/admin/local_reports" element={<LocalReportingTools/>}/><Route path="/admin/local_advanced" element={<LocalAdvancedStudio/>}/><Route path="/admin/local_queue" element={<Queue/>}/><Route path="/admin/local_automation" element={<LocalCampaignAutomationPanel/>}/><Route path="/admin/local_performance" element={<LocalCampaignPerformancePanel/>}/><Route path="/admin/prospect_explorer" element={<Prospects key={location.search}/>}/><Route path="/admin/email_templates" element={<Templates/>}/><Route path="/admin/outreach_lab" element={<Composer/>}/><Route path="/admin/overdue_followups" element={<RecordList key="followups" kind="followups"/>}/><Route path="/admin/local_inbox" element={<RecordList key="inbox" kind="inbox"/>}/><Route path="/admin/local_history" element={<RecordList key="history" kind="history"/>}/><Route path="*" element={<Navigate to="/admin/local_home" replace/>}/></Routes></Suspense></main></div></div>;
+ const current=navGroups.flatMap(g=>g.items).find(i=>location.pathname===i.to||location.pathname.startsWith(i.to+"/"));
+ return <div className="min-h-screen bg-slate-50/80 text-foreground dark:bg-background"><header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur"><div className="flex h-16 items-center justify-between gap-3 px-4 lg:px-6"><div className="flex min-w-0 items-center gap-3"><button type="button" aria-label={navOpen?"Close navigation":"Open navigation"} aria-expanded={navOpen} onClick={()=>setNavOpen(x=>!x)} className="rounded-lg border p-2 lg:hidden">{navOpen?<PanelLeftClose className="h-5 w-5"/>:<PanelLeftOpen className="h-5 w-5"/>}</button><Link to="/admin/local_home" className="flex min-w-0 items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">B</span><span className="min-w-0"><span className="block truncate text-sm font-bold">Bennie Command Centre</span><span className="block text-[11px] text-muted-foreground">Overall summary · Studio · Resources</span></span></Link><span className="hidden border-l pl-4 text-sm text-muted-foreground sm:block">{current?.label||"Command center"}</span></div><div className="flex shrink-0 items-center gap-2"><span className="hidden items-center gap-1.5 rounded-full border px-3 py-1 text-xs text-muted-foreground md:inline-flex"><span className="h-2 w-2 rounded-full bg-emerald-500"/>Local session</span><Button variant="ghost" size="sm" onClick={()=>void auth.logout()}><LogOut className="mr-1 h-4 w-4"/>Sign out</Button></div></div></header><div className="mx-auto grid max-w-[1900px] lg:grid-cols-[248px_minmax(0,1fr)]"><aside className={(navOpen?"block":"hidden")+" border-b bg-card lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:overflow-y-auto lg:border-b-0 lg:border-r"}><nav aria-label="Local workspace" className="space-y-5 p-3 lg:p-4">{navGroups.map(g=><div key={g.label}><p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.label}</p><div className="space-y-0.5">{g.items.map(item=>{const active=location.pathname===item.to;const Icon=item.icon;return <Link key={item.to} to={item.to} aria-current={active?"page":undefined} onClick={()=>setNavOpen(false)} className={"flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[13px] font-medium transition "+(active?"bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200":"text-muted-foreground hover:bg-muted hover:text-foreground")}><Icon className="h-4 w-4 shrink-0"/><span>{item.label}</span></Link>;})}</div></div>)}<div className="rounded-lg border p-3 text-xs leading-relaxed text-muted-foreground">Studio CRM records sync through the existing database. Resources planning, campaigns and tasks are stored locally on this Mac.</div></nav></aside><main className="min-w-0 p-4 sm:p-6 lg:p-8"><Suspense fallback={<p>Loading workspace…</p>}><Routes>
+ <Route path="/admin/local_home" element={<LocalBusinessOverview/>}/>
+ <Route path="/admin/studio" element={<LocalCommandCenter/>}/>
+ <Route path="/admin/studio/crm" element={<UnifiedCrm/>}/>
+ <Route path="/admin/studio/prospects" element={<Prospects key={location.search}/>}/>
+ <Route path="/admin/studio/outreach" element={<Composer/>}/>
+ <Route path="/admin/studio/templates" element={<Templates/>}/>
+ <Route path="/admin/studio/customers" element={<LocalCustomerInbox/>}/>
+ <Route path="/admin/studio/inbox" element={<RecordList key="inbox" kind="inbox"/>}/>
+ <Route path="/admin/studio/followups" element={<RecordList key="followups" kind="followups"/>}/>
+ <Route path="/admin/studio/history" element={<RecordList key="history" kind="history"/>}/>
+ <Route path="/admin/studio/campaigns" element={<LocalCampaignPerformancePanel/>}/>
+ <Route path="/admin/studio/automation" element={<LocalCampaignAutomationPanel/>}/>
+ <Route path="/admin/studio/research" element={<LocalAdvancedStudio/>}/>
+ <Route path="/admin/studio/reports" element={<LocalReportingTools/>}/>
+ <Route path="/admin/studio/website" element={<OwnerOperations/>}/>
+ <Route path="/admin/studio/operations" element={<LocalOperationsCenter/>}/>
+ <Route path="/admin/resources" element={<LocalResourcesWorkspace/>}/>
+ <Route path="/admin/marketing_os" element={<Navigate to="/admin/studio" replace/>}/>
+ <Route path="/admin/business_os" element={<Navigate to="/admin/local_home" replace/>}/>
+ <Route path="/admin/local_customers" element={<Navigate to="/admin/studio/customers" replace/>}/>
+ <Route path="/admin/inbound_leads" element={<Navigate to="/admin/studio/customers" replace/>}/>
+ <Route path="/admin/local_operations" element={<Navigate to="/admin/studio/operations" replace/>}/>
+ <Route path="/admin/local_owner_operations" element={<Navigate to="/admin/studio/website" replace/>}/>
+ <Route path="/admin/local_studio_operations" element={<Navigate to="/admin/studio/website" replace/>}/>
+ <Route path="/admin/local_resources_operations" element={<Navigate to="/admin/resources" replace/>}/>
+ <Route path="/admin/local_finance" element={<Navigate to="/admin/studio/reports" replace/>}/>
+ <Route path="/admin/local_reports" element={<Navigate to="/admin/studio/reports" replace/>}/>
+ <Route path="/admin/local_advanced" element={<Navigate to="/admin/studio/research" replace/>}/>
+ <Route path="/admin/local_queue" element={<Queue/>}/>
+ <Route path="/admin/local_automation" element={<Navigate to="/admin/studio/automation" replace/>}/>
+ <Route path="/admin/local_performance" element={<Navigate to="/admin/studio/campaigns" replace/>}/>
+ <Route path="/admin/prospect_explorer" element={<Navigate to="/admin/studio/prospects" replace/>}/>
+ <Route path="/admin/email_templates" element={<Navigate to="/admin/studio/templates" replace/>}/>
+ <Route path="/admin/outreach_lab" element={<Navigate to="/admin/studio/outreach" replace/>}/>
+ <Route path="/admin/overdue_followups" element={<Navigate to="/admin/studio/followups" replace/>}/>
+ <Route path="/admin/local_inbox" element={<Navigate to="/admin/studio/inbox" replace/>}/>
+ <Route path="/admin/local_history" element={<Navigate to="/admin/studio/history" replace/>}/>
+ <Route path="/admin/proposals_deals" element={<Navigate to="/admin/studio/reports" replace/>}/>
+ <Route path="/admin/projects" element={<Navigate to="/admin/studio/website" replace/>}/>
+ <Route path="*" element={<Navigate to="/admin/local_home" replace/>}/>
+</Routes></Suspense></main></div></div>;
 }
 createRoot(document.getElementById("root")!).render(<ErrorBoundary><BrowserRouter><AuthProvider><Workspace/><Toaster richColors/></AuthProvider></BrowserRouter></ErrorBoundary>);
