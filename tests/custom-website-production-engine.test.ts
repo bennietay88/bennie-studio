@@ -34,6 +34,8 @@ test("theme archives are deterministic, version-specific, bounded and compatible
   const templateFile=files.get(slug+"/templates/"+template+".html");
   assert.ok(templateFile,"Missing block template: "+template);
   assert.match(templateFile!,/<!-- wp:template-part/);
+  assert.match(templateFile!,/href="#main"/);
+  assert.match(templateFile!,/id="main"/);
   assert.ok(templateFile!.includes('"slug":"header"'),"Template omits reusable header: "+template);
  }
  assert.match(files.get(slug+"/templates/page.html")!,/<!-- wp:post-content/);
