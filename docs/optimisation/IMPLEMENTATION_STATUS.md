@@ -312,3 +312,13 @@ In Prospects, select up to 25 records and open Send selected follow-ups. Create 
 Preview pages use bundled Geist Variable and high-contrast closing sections. The hosted renderer requires a separate release for public links. Existing customer website themes and saved data were left intact.
 
 Release checks on GitHub base 9e7fe81 passed npm run lint (TypeScript), npm run build, 157 prospect, bulk and preview tests and node --import tsx scripts/check-batch-preview.mjs. Chrome used isolated records for explicit start, exclusions, failure continuation, retry and stop. A generated concept loaded Geist and both closing headings were white with no overflow at 390 and 1366 pixels. Customer links, email delivery and live jobs were excluded. Verify production alias and styles after deployment.
+
+## Custom-site offer and commercial audit remediation (2026-12-30)
+
+- Reframed `/custom-websites` around three buyer paths: quick existing-site jobs, main website/application projects, and recurring support for compatible WordPress sites.
+- Added a separate MYR/USD guide-price switch. The two price books are authored independently; this is not live FX conversion. New service requests keep the existing `custom-wordpress` enquiry flow and carry an allowlisted service id into existing lead fields/message.
+- Existing Brand Website, Growth Website, Online Store and starter package ids/prices remain unchanged. No schema migration, new CRM, checkout or payment path was introduced.
+- Added focused tests for service grouping, price formatting, allowlisted service ids, enquiry URL routing and legacy package mapping.
+- The owner-provided audit scores are retained as the baseline because the scoring rubric/evidence window was not supplied. Do not claim scores improved solely because page copy changed. Acquisition conversion, capacity, labour/margin, urgency, portfolio proof and customer outcomes must be measured before re-scoring.
+- Detailed audit baseline, implemented changes and evidence required for score uplift: `docs/COMMERCIAL_SCORE_REMEDIATION_2026_12_30.md`.
+- Verification and final CI status must be appended after the branch checks complete. No production data or payments changed; no production deployment performed.
