@@ -20,6 +20,7 @@ test("local qualification and safety exclusions",()=>{
  assert.equal(rank({...lead,eligibility:"Ineligible"},now).score,0);
  assert.equal(rank({...lead,listingStatus:"Closed"},now).expired,true);
  assert.equal(rank({...lead,listingStatus:"Unknown"},now).score,0);
+ assert.equal(rank({...lead,source:"Jobicy",listingStatus:"Unverified"},now).score,0);
  assert.equal(rank({...lead,listingStatus:"Active"},now).priority,true);
  assert.equal(rank({...lead,deadline:"2026-12-29"},now).expired,true);
  assert.equal(rank({...lead,title:"Landing page",brief:"Website"},now).offer,"Individual");
