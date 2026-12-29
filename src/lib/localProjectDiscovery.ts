@@ -76,7 +76,7 @@ const allServices=[...quickJobServices,...mainProjectServices,...recurringServic
 export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly string[]=projectCountries){
  const text=textOf(p.title,p.brief,p.location);
  const hours=(now-Date.parse(p.posted))/3600000;
- const closed=/\b(closed for (applications|proposals)|position filled|applications closed|no longer accepting|project awarded|tender withdrawn)\b/i.test(text);
+ const closed=p.listingStatus==="Closed"||/\b(closed for (applications|proposals)|position filled|applications closed|no longer accepting|project awarded|tender withdrawn)\b/i.test(text);
  const expired=Boolean(p.deadline&&p.deadline<today(now))||closed;
  const fresh=hours>=-1&&hours<=24,recent=fresh||hours>=0&&hours<=168;
  const capabilityMatch=/wordpress|website|web design|web development|redesign|landing page|cms|crm|dashboard|quotation|quote system|automation|subcontract|woocommerce|elementor|website maintenance|website management/i.test(text);
@@ -84,10 +84,10 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const quick=/small (website )?fix|minor (website )?fix|landing page|homepage|contact form|migration|analytics|content updates|mobile (layout )?improvements|fix\b|setup|integration|automation|site redesign|website redesign/i.test(text);
  const id=/small (website )?fix|minor (website )?fix/i.test(text)?"small-fix":
   /landing page/i.test(text)?"landing-page":
+  /content updates|copy updates|website content/i.test(text)?"content-updates":
   /homepage/i.test(text)?"homepage-redesign":
   /mobile (layout )?improvements|responsive (layout )?fix/i.test(text)?"mobile-improvements":
   /contact form/i.test(text)?"contact-form-setup":
-  /content updates|copy updates|website content/i.test(text)?"content-updates":
   /migration/i.test(text)?"wordpress-migration":
   /crm.{0,30}analytics|analytics.{0,30}crm/i.test(text)?"crm-analytics-support":
   /enquiry dashboard|lead dashboard/i.test(text)?"enquiry-dashboard":
