@@ -69,3 +69,26 @@ export function projectFeed(){
  if(!cache||Date.now()>=until){cache=listings();until=Date.now()+60*60_000}
  return cache;
 }
+
+let statusCache=new Map<string,"Active"|"Closed"|"Unknown">();
+let statusCacheUntil=0;
+/** Free public status endpoint; synced no more than hourly and never with a paid bearer key. */
+export async function checkJobicyStatuses(ids:string[]){
+ const valid=[...new Set(ids.filter(id=>/^[1-9][0-9]*$/.test(id)))];
+ if(!valid.length)return new Map<string,"Active"|"Closed"|"Unknown"|"Unverified">();
+ if(Date.now()>=statusCacheUntil){
+  for(let offset=0;offset<valid.length;offset+=100){
+   const batch=valid.slice(offset,offset+100);
+   const endpoint="https://jobicy.com/api/jobs/status?ids="+batch.join(",");
+   const json=JSON.parse(await read(endpoint));
+   if(json.success===false||!Array.isArray(json.jobs))throw Error("Jobicy status endpoint unavailable");
+   for(const row of json.jobs){
+    const id=String(row.id);
+    const status=String(row.status).toLowerCase();
+    if(batch.includes(id)&&["active","closed","unknown"].includes(status))statusCache.set(id,(status.charAt(0).toUpperCase()+status.slice(1)) as "Active"|"Closed"|"Unknown");
+   }
+  }
+  statusCacheUntil=Date.now()+60*60_000;
+ }
+ return new Map(valid.map(id=>[id,statusCache.get(id)||"Unverified"]));
+}
