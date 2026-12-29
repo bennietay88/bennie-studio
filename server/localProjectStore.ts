@@ -1,4 +1,4 @@
-import {mkdir,readFile,rename,writeFile,chmod} from "node:fs/promises";
+import {mkdir,readFile,rename,writeFile,chmod,readdir} from "node:fs/promises";
 import path from "node:path";
 import {homedir} from "node:os";
 import {randomUUID} from "node:crypto";
@@ -68,4 +68,12 @@ export async function updateLocalProjectStore(ownerId:string,mutate:(current:Pro
  });
  writes.set(ownerId,next);
  try{return await next;}finally{if(writes.get(ownerId)===next)writes.delete(ownerId);}
+}
+
+export async function listLocalProjectOwners():Promise<string[]>{
+ const dir=path.join(homedir(),".config","bennie-studio","project-discovery");
+ try{
+  const files=await readdir(dir,{withFileTypes:true});
+  return files.filter(entry=>entry.isFile()&&/^[0-9a-f]{8}-[0-9a-f-]{27}\.json$/i.test(entry.name)).map(entry=>entry.name.slice(0,-5));
+ }catch(error){if((error as NodeJS.ErrnoException).code==="ENOENT")return [];throw error;}
 }
