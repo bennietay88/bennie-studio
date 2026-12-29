@@ -13,6 +13,8 @@ import {
   premiumQuality,
 } from "./premiumProductionDesign.js";
 import { assessWebsiteDesign } from "./designQa.js";
+import { evaluateWorldClassLaunchGate } from "../constants/deliveryStandards.js";
+import { auditWebsiteButtons } from "./websiteButtons.js";
 
 const capabilityState = z.enum([
   "not_assessed",
@@ -279,6 +281,17 @@ export function evaluateManagedWebsiteBlueprint(
   const blueprint = createManagedWebsiteBlueprint(website, context);
   const design = assessWebsiteDesign(website);
   const recordedAt = context.evaluatedAt || new Date().toISOString();
+  // Reuse the platform's existing launch policy rather than creating a second
+  // set of rules. Approval switches are true here so technical readiness is
+  // reported separately from the three explicit human approvals below.
+  const launch = evaluateWorldClassLaunchGate({
+    website,
+    buttonIssues: auditWebsiteButtons(website),
+    designProductionReady: design.productionReady,
+    internalCreativeReviewApproved: true,
+    responsiveQaApproved: true,
+    customerApprovalRecorded: true,
+  });
   const decisionLog = [
     decision("blueprint_integrity", "passed", "system", "BLUEPRINT_VALID", [
       blueprint.pages.length + " pages",
@@ -290,6 +303,14 @@ export function evaluateManagedWebsiteBlueprint(
       "system",
       design.productionReady ? "DESIGN_QA_PASSED" : "DESIGN_QA_BLOCKED",
       design.checks.filter((check) => !check.pass).map((check) => check.key + ": " + check.note).slice(0, 12),
+      recordedAt,
+    ),
+    decision(
+      "managed_launch_readiness",
+      launch.ready ? "passed" : "blocked",
+      "system",
+      launch.ready ? "MANAGED_LAUNCH_TECHNICAL_GATES_PASSED" : "MANAGED_LAUNCH_TECHNICAL_GATES_BLOCKED",
+      launch.blockers.slice(0, 12),
       recordedAt,
     ),
     decision(
@@ -324,11 +345,15 @@ export function evaluateManagedWebsiteBlueprint(
     ),
   ];
 
+  const blockers = launch.blockers;
   return {
     blueprint,
     design,
+    launch,
+    blockers,
+    warnings: launch.warnings,
     decisionLog,
-    status: !design.productionReady
+    status: blockers.length || !design.productionReady
       ? "blocked" as const
       : context.customerApproved && context.internalReviewApproved && context.responsiveReviewApproved
         ? "reviewed" as const
