@@ -59,7 +59,12 @@ if(generated){
  assert.match(home.content.raw,/<!-- wp:group/,"Home page sections should be native Gutenberg groups");
  assert.match(home.content.raw,/<!-- wp:heading/,"Home page headings should be native Gutenberg heading blocks");
  assert.match(home.content.raw,/<!-- wp:columns/,"Multi-column page sections should be native Gutenberg columns");
-
+ const templatesResponse=await fetch(local+"/wp-json/wp/v2/templates?context=edit&per_page=100",{headers:{Authorization:auth}});
+ assert.equal(templatesResponse.status,200,"Block theme templates should be available through the WordPress Site Editor API");
+ const templates=await templatesResponse.json();
+ const frontPageTemplate=templates.find((entry:any)=>entry.slug==="front-page");
+ assert.ok(frontPageTemplate,"The generated block theme should register a front-page template");
+ assert.match(frontPageTemplate.content.raw,/<!-- wp:template-part/,"The front-page template should use reusable block template parts");
 }
 const health=await (await fetch(local+"/wp-json/sitefoundry/v1/health",{headers:{Authorization:auth}})).json();
 assert.equal(health.projectId,projectId);
