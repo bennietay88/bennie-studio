@@ -44,11 +44,12 @@ export function registerCustomProductionRoutes(d:Deps){
   const comparisons=data.map((x:any)=>({score:structuralSimilarity(fingerprint,String(x.fingerprint||""))})).sort((a:any,b:any)=>b.score-a.score);
   return {compared:comparisons.length,highest:comparisons[0]?.score??null,nearMatches:comparisons.filter((x:any)=>x.score>=85).length,scope:"Latest build per other project with premium fingerprint (up to 1000 recent projects); structural similarity only"};
  };
- const reviewedQa=async(id:string,plan:any,brief?:any,revision=1,operatorReviewed=false)=>{
+ const reviewedQa=async(id:string,plan:any,brief?:any,revision?:number,operatorReviewed=false)=>{
+  const targetRevision=revision??((await latest(id))?.revision??0)+1;
   const qa=assessProduction(plan);
   const identity=brief?assessBrandIdentity(brief,plan):null;
   const comparison=plan.art?await similarity(id,plan):null;
-  const fulfillment=evaluateWordPressWebsiteBlueprint({projectId:id,revision,plan,brief,operatorReviewed});
+  const fulfillment=evaluateWordPressWebsiteBlueprint({projectId:id,revision:targetRevision,plan,brief,operatorReviewed});
   return {
    ...qa,
    blockers:[...new Set([...qa.blockers,...(identity?.blockers||[]),...fulfillment.blockers])],
