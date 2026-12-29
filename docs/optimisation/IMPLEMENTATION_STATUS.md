@@ -348,8 +348,8 @@ The live USD price records and the local fallback now agree on setup fees of $49
 
 ## 2026-12-30 · Service prices and sales freeze
 
-Plans & Pricing now edits a revisioned Studio catalogue record. The public service-rates endpoint reads its live book only. USD drives the homepage, cards, store and enquiry form. MYR is a separate quote reference. Build-time summaries, the offline discovery estimates and the private rate card use the release defaults. Confirm the live rate before quoting. The one-issue fix covers up to 30 minutes.
+Plans & Pricing now edits a revisioned Studio catalogue record. The public service-rates endpoint reads its live book only. USD drives the homepage, cards, store and enquiry form. MYR is a separate quote reference. Project discovery syncs published service rates on focus and labels its offline fallback. Build-time summaries and the private rate card use release defaults. Confirm the live rate before quoting. The one-issue fix covers up to 30 minutes.
 
 Managed drafts use recurring setup and monthly fields, separate Stripe IDs, revision checks and the hosted approval queue. Confirm completion under Jobs before relying on a new managed rate. No existing subscription changes, migration or live transaction required.
 
-Local node --import tsx --test checks passed across the service rates, custom catalogue, unified offers, public SEO, managed pricing and discovery suites (37 tests). Targeted TypeScript passed. Browser coverage in e2e/service-pricing.spec.ts uses test data. Require full CI before release and check public rates after deployment. Freeze feature work following verification.
+Local node --import tsx --test checks passed across the service rates, custom catalogue, unified offers, public SEO, managed pricing and discovery suites (38 tests). Targeted TypeScript passed. Browser coverage in e2e/service-pricing.spec.ts uses test data. Require full CI before release and check public rates after deployment. Freeze feature work following verification.

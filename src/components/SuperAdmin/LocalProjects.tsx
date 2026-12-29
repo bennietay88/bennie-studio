@@ -1,3 +1,4 @@
+import {defaults,rateKey,validRates,type Rates} from "../../lib/serviceRates";
 import React,{useEffect,useState} from "react";
 import {Link} from "react-router-dom";
 import {selectDiscoveryWindow,csvProjects,exportProjects,mergeProjects,rank,stages,today,type Project} from "../../lib/localProjectDiscovery";
@@ -17,6 +18,20 @@ function importFeed(raw:string){
 }
 export default function LocalProjects({owner,request}:{owner:string;request:(url:string)=>Promise<any>}){
  const key="bennie.projects.v1."+owner;
+ const [book,setBook]=useState<Rates>();
+ useEffect(()=>{
+  let active=true;
+  const sync=async()=>{
+   try{
+    const data=await request("/api/owner-operations/records?workspace=studio&recordType=catalogue_item&recordKey="+rateKey);
+    const published=data.records.find((row:{record_key:string})=>row.record_key===rateKey)?.data?.live??defaults;
+    if(active)setBook(validRates(published)?published:undefined);
+   }catch{if(active)setBook(undefined)}
+  };
+  void sync();
+  window.addEventListener("focus",sync);
+  return ()=>{active=false;window.removeEventListener("focus",sync)};
+ },[request]);
  const [rows,set]=useState<Project[]>(()=>mergeProjects([],JSON.parse(localStorage.getItem(key)||"[]")));
  const [status,note]=useState(""),[view,select]=useState("All"),[query,search]=useState(""),[order,sort]=useState("Score");
  const [interval,period]=useState(()=>Number(localStorage.getItem(key+".hours"))||0);
@@ -41,7 +56,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   return ()=>clearTimeout(timer);
  },[interval,busy]);
  function update(url:string,patch:Partial<Project>){set(list=>list.map(p=>p.url===url?{...p,...patch}:p))}
- const all=rows.map(p=>({p,r:rank(p)}));
+ const all=rows.map(p=>({p,r:rank(p,Date.now(),book)}));
  const filtered=all.filter(({p,r})=>{
   if(!(p.title+" "+p.buyer+" "+p.url+" "+p.brief+" "+r.offer).toLowerCase().includes(query.toLowerCase()))return false;
   if(view==="All")return p.stage!=="Archived";
@@ -60,6 +75,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <button className={btn} onClick={()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([exportProjects(rows)],{type:"text/csv"}));a.download="projects-"+today()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}}>Export CSV</button>
  <Link className="underline" to="/admin/studio/crm">Studio CRM</Link></div>
  <p>WordPress Jobs and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a> · Last 24 hours, falling back to seven days if empty. Results cached for 15 minutes. Import other sources manually.</p>
+ <p className="text-sm">{book?"Published service rates loaded.":"Using release estimates. Confirm live rates before quoting."}</p>
  <p role="status">{status}</p>{error&&<p role="alert">{error}</p>}
  <div className="flex flex-wrap gap-4">{links.map(url=><a className="underline" key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname}</a>)}</div>
  <details className="rounded-xl border p-4"><summary>Add listing, pasted alert, RSS or CSV</summary>
