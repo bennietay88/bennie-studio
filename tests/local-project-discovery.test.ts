@@ -1,20 +1,25 @@
 import {defaults} from "../src/lib/serviceRates";
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {project,rank,mergeProjects,exportProjects,csvProjects,selectDiscoveryWindow} from "../src/lib/localProjectDiscovery";
+import {project,rank,mergeProjects,exportProjects,csvProjects,selectDiscoveryWindow,detectCountry,parseAlertEmail} from "../src/lib/localProjectDiscovery";
+import {readLocalProjectStore,saveLocalProjectStore} from "../server/localProjectStore";
+import {startLocalProjectDiscoveryScheduler} from "../server/localProjectScheduler";
+import {mkdtemp,readFile,stat,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {wordpressListings} from "../server/localProjectFeed";
 import {localWorkspaceApiAllowed} from "../server/localWorkspaceBoundary";
 
-const lead=project({url:"https://example.org/jobs/12?utm_source=alert",title:"Looking for a renovation website",posted:"2026-12-30T00:00:00Z",fit:"Confirmed",access:"Free",brief:"Ongoing maintenance",budget:"$2000",competition:"4"})!;
+const lead=project({url:"https://example.org/jobs/12?utm_source=alert",title:"Request for proposal: website maintenance for renovation contractor",posted:"2026-12-30T00:00:00Z",fit:"Confirmed",access:"Free",location:"Kuala Lumpur, Malaysia",brief:"Ongoing website maintenance",budget:"$2000",competition:"4"})!;
 const now=Date.parse("2026-12-30T02:00:00Z");
 test("local qualification and safety exclusions",()=>{
  const r=rank(lead,now);
- assert.equal(r.offer,"Managed");assert.ok(r.priority);
+ assert.equal(r.offer,"Recurring");assert.ok(r.priority);
  assert.equal(rank({...lead,access:"Unknown"},now).priority,false);
  assert.equal(rank({...lead,fit:"Mismatch"},now).score,0);
  assert.equal(rank({...lead,deadline:"2026-12-29"},now).expired,true);
  assert.equal(rank({...lead,title:"Landing page",brief:"Website"},now).offer,"Individual");
- assert.equal(rank({...lead,brief:"CRM"},now).offer,"Custom");
+ assert.equal(rank({...lead,title:"CRM dashboard build",brief:"CRM"},now).offer,"Custom");
  assert.equal(rank(lead,now+8*86400000).priority,false);
 });
 test("deduplicate and export without losing drafts or evaluating formulas",()=>{
@@ -54,4 +59,62 @@ test("small fixes use the published rate and a thirty-minute cap",()=>{
  const book=structuredClone(defaults);
  book["small-fix"].usd=65;
  assert.equal(rank(fix,now,book).price,"From $65 USD");
+});
+
+test("country detection and pasted job-alert parsing retain the original URL",()=>{
+ assert.equal(detectCountry("Sydney, Australia"),"AU");
+ assert.equal(detectCountry("Singapore"),"SG");
+ assert.equal(detectCountry("Malaysia and Australia"),"Unknown");
+ const parsed=parseAlertEmail("From: Alerts\nSubject: Looking for a WordPress redesign\nBuyer: Example Ltd\nLocation: Toronto, Canada\nBudget: USD 1200\nPosted: 2026-12-30T01:00:00Z\nhttps://jobs.example.test/listing/42");
+ assert.equal(parsed.url,"https://jobs.example.test/listing/42");
+ assert.equal(parsed.buyer,"Example Ltd");
+ assert.equal(parsed.country,"CA");
+ assert.equal(parsed.budget,"USD 1200");
+});
+test("local project file store persists per owner with restrictive permissions",async()=>{
+ const previous=process.env.HOME,home=await mkdtemp(join(tmpdir(),"bennie-project-store-"));
+ process.env.HOME=home;
+ const owner="a0000000-0000-4000-8000-000000000001";
+ try{
+  const saved=await saveLocalProjectStore(owner,{projects:[lead],scheduleHours:3,targetCountries:["MY"]});
+  assert.equal(saved.projects.length,1);
+  assert.equal(saved.scheduleHours,3);
+  assert.deepEqual(saved.targetCountries,["MY"]);
+  const restored=await readLocalProjectStore(owner);
+  assert.equal(restored.projects[0].url,lead.url);
+  const file=join(home,".config","bennie-studio","project-discovery",owner+".json");
+  const mode=(await stat(file)).mode&0o777;
+  assert.equal(mode,0o600);
+  const other=await readLocalProjectStore("a0000000-0000-4000-8000-000000000002");
+  assert.equal(other.projects.length,0);
+  const contents=await readFile(file,"utf8");
+  assert.ok(contents.includes("Request for proposal"));
+ }finally{
+  if(previous===undefined)delete process.env.HOME;else process.env.HOME=previous;
+  await rm(home,{recursive:true,force:true});
+ }
+});
+test("local scheduler persists only target-country listings without cloud storage",async()=>{
+ const previous=process.env.HOME,home=await mkdtemp(join(tmpdir(),"bennie-project-schedule-"));
+ process.env.HOME=home;
+ const owner="b0000000-0000-4000-8000-000000000001";
+ const now=Date.parse("2026-12-30T04:00:00Z");
+ try{
+  await saveLocalProjectStore(owner,{projects:[],scheduleHours:1,targetCountries:["MY"]});
+  const worker=startLocalProjectDiscoveryScheduler({intervalMs:3600000,now:()=>now,discover:async()=>({items:[
+   {url:"https://source.example/my",title:"Website redesign project",posted:new Date(now-3600000).toISOString(),location:"Kuala Lumpur, Malaysia",source:"Test feed"},
+   {url:"https://source.example/us",title:"Website redesign project",posted:new Date(now-3600000).toISOString(),location:"New York, USA",source:"Test feed"},
+   {url:"https://source.example/unknown",title:"Website redesign project",posted:new Date(now-3600000).toISOString(),source:"Test feed"}
+  ],unavailable:["Jobicy"]})});
+  await worker.runNow();worker.stop();
+  const restored=await readLocalProjectStore(owner);
+  assert.equal(restored.projects.length,2);
+  assert.ok(restored.projects.some(p=>p.country==="MY"));
+  assert.ok(restored.projects.some(p=>p.country==="Unknown"));
+  assert.deepEqual(restored.unavailableSources,["Jobicy"]);
+  assert.equal(restored.lastDiscoveryAt,new Date(now).toISOString());
+ }finally{
+  if(previous===undefined)delete process.env.HOME;else process.env.HOME=previous;
+  await rm(home,{recursive:true,force:true});
+ }
 });
