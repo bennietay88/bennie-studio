@@ -44,21 +44,33 @@ export function registerCustomProductionRoutes(d:Deps){
   const comparisons=data.map((x:any)=>({score:structuralSimilarity(fingerprint,String(x.fingerprint||""))})).sort((a:any,b:any)=>b.score-a.score);
   return {compared:comparisons.length,highest:comparisons[0]?.score??null,nearMatches:comparisons.filter((x:any)=>x.score>=85).length,scope:"Latest build per other project with premium fingerprint (up to 1000 recent projects); structural similarity only"};
  };
- const reviewedQa=async(id:string,plan:any,brief?:any,revision?:number,operatorReviewed=false)=>{
+ const reviewedQa=async(id:string,plan:any,brief?:any,revision?:number,operatorReviewed=false,similarityNote="")=>{
   const targetRevision=revision??((await latest(id))?.revision??0)+1;
   const qa=assessProduction(plan);
   const identity=brief?assessBrandIdentity(brief,plan):null;
   const comparison=plan.art?await similarity(id,plan):null;
   const fulfillment=evaluateWordPressWebsiteBlueprint({projectId:id,revision:targetRevision,plan,brief,operatorReviewed});
+  const similarityBlocked=Boolean(comparison&&comparison.nearMatches>0&&similarityNote.trim().length<15);
+  const similarityDecision={
+   gateId:"composition_uniqueness",
+   status:!comparison||comparison.compared===0?"not_required":similarityBlocked?"blocked":"passed",
+   decidedBy:similarityBlocked?"system":comparison&&comparison.nearMatches>0?"operator":"system",
+   reasonCode:!comparison||comparison.compared===0?"NO_COMPARABLE_HISTORY":similarityBlocked?"STRUCTURAL_NEAR_MATCH_REQUIRES_REVIEW":comparison.nearMatches>0?"STRUCTURAL_NEAR_MATCH_EXPLAINED":"NO_NEAR_STRUCTURAL_MATCH",
+   evidence:!comparison||comparison.compared===0
+    ?["No comparable approved production fingerprint was available; this is not proof of uniqueness."]
+    :["Compared "+comparison.compared+" prior project(s); highest structural similarity "+(comparison.highest===null?"not available":comparison.highest+"%")+".",...(comparison.nearMatches>0?["Near matches: "+comparison.nearMatches+".",similarityBlocked?"A distinct composition or a documented operator rationale is required.":"Operator rationale recorded: "+similarityNote.trim().slice(0,240)]:["No structural near-match at the configured threshold."])],
+   recordedAt:new Date().toISOString(),
+  };
+  const blockers=[...new Set([...qa.blockers,...(identity?.blockers||[]),...fulfillment.blockers,...(similarityBlocked?["Explain why a structurally similar composition is appropriate, or select a distinct design."]:[])])];
   return {
    ...qa,
-   blockers:[...new Set([...qa.blockers,...(identity?.blockers||[]),...fulfillment.blockers])],
+   blockers,
    identity,
    similarity:comparison,
    blueprint:fulfillment.blueprint,
    blueprintSummary:fulfillment.blueprintSummary,
-   fulfillmentStatus:fulfillment.status,
-   decisionLog:fulfillment.decisionLog,
+   fulfillmentStatus:blockers.length?"blocked":fulfillment.status,
+   decisionLog:[...fulfillment.decisionLog,similarityDecision],
    platformWarnings:fulfillment.warnings,
   };
  };
@@ -205,8 +217,16 @@ export function registerCustomProductionRoutes(d:Deps){
   try{
    const row=await proposal(req.params.id);if(!canDraft(row))return res.status(409).json({error:"Reopen the delivery stage before saving a new build"});
    const current=await latest(row.id);if((current?.revision??0)!==expected)return res.status(409).json({error:"Another build was saved; reload before saving"});
-   const qa=await reviewedQa(row.id,plan.data,brief.data,expected+1,req.body?.operatorReviewed===true);if(!plan.data.art)qa.blockers.push("Select an approved premium design direction before packaging.");if((qa.similarity?.nearMatches??0)>0&&(typeof req.body?.similarityNote!=="string"||req.body.similarityNote.trim().length<15||req.body.similarityNote.length>1000))qa.blockers.push("Explain why a similar composition is appropriate, or select a distinct design.");if(qa.blockers.length)return res.status(400).json({error:"Resolve automated QA blockers",qa});
+   const qa=await reviewedQa(row.id,plan.data,brief.data,expected+1,req.body?.operatorReviewed===true,typeof req.body?.similarityNote==="string"?req.body.similarityNote:"");if(!plan.data.art)qa.blockers.push("Select an approved premium design direction before packaging.");if((qa.similarity?.nearMatches??0)>0&&(typeof req.body?.similarityNote!=="string"||req.body.similarityNote.trim().length<15||req.body.similarityNote.length>1000))qa.blockers.push("Explain why a similar composition is appropriate, or select a distinct design.");if(qa.blockers.length)return res.status(400).json({error:"Resolve automated QA blockers",qa});
    const build=buildProductionTheme(row.id,expected+1,plan.data);
+   qa.decisionLog.push({
+    gateId:"artifact_integrity",
+    status:"passed",
+    decidedBy:"system",
+    reasonCode:"DETERMINISTIC_ARCHIVE_HASH_RECORDED",
+    evidence:["Generated WordPress archive SHA-256: "+build.sha256,"Archive size: "+Buffer.from(build.zipBase64,"base64").length+" bytes."],
+    recordedAt:new Date().toISOString(),
+   });
    const {data,error}=await db.from("custom_project_builds").insert({proposal_id:row.id,revision:expected+1,brief:brief.data,plan:plan.data,stage_minutes:minutes.data,theme_slug:build.slug,artifact_sha256:build.sha256,zip_base64:build.zipBase64,previews:build.previews,qa:{...qa,similarityNote:typeof req.body?.similarityNote==="string"?req.body.similarityNote.trim().slice(0,1000):null},revision_note:note,recorded_by:req.user.id}).select(fields).single();
    if(error?.code==="23505")return res.status(409).json({error:"Another build was saved; reload first"});
    if(error||!data)throw Error("BUILD_SAVE_FAILED");
