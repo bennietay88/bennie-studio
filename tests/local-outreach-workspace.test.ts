@@ -62,3 +62,14 @@ test("architecture inventory starts from both hosted and local application entry
   assert.ok(graph.includes(entry),entry+" must be an inventory root");
  }
 });
+
+test("local command centre exposes all four owner operating areas and dedicated Studio and Resources workspaces",()=>{
+ const ui=readFileSync("src/localOutreachMain.tsx","utf8");
+ const owner=readFileSync("src/components/SuperAdmin/OwnerOperations.tsx","utf8");
+ for(const label of ["Marketing OS","Business OS","Bennie Studio","Bennie Resources"])assert.ok(ui.includes(label),label+" must be visible in local navigation");
+ for(const route of ["/admin/marketing_os","/admin/business_os","/admin/studio","/admin/resources","/admin/local_studio_operations","/admin/local_resources_operations","/admin/local_finance"])assert.ok(ui.includes(route),route+" must resolve locally");
+ assert.match(ui,/initialWorkspace="resources"/);
+ assert.match(owner,/initialWorkspace="studio"/);
+ assert.match(owner,/React\.useState<Workspace>\(initialWorkspace\)/);
+ assert.equal(localWorkspaceApiAllowed("GET","/api/owner-operations/agents"),true);
+});
