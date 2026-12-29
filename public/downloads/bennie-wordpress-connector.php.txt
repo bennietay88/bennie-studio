@@ -56,6 +56,11 @@ add_action('rest_api_init', function () {
     'permission_callback' => function () { return current_user_can('manage_options'); },
     'callback' => 'sitefoundry_connector_health',
   ]);
+  register_rest_route('sitefoundry/v1', '/builder', [
+    'methods' => 'GET',
+    'permission_callback' => function () { return current_user_can('manage_options'); },
+    'callback' => 'sitefoundry_connector_builder_status',
+  ]);
 });
 
 function sitefoundry_connector_provision(WP_REST_Request $request) {
@@ -123,6 +128,15 @@ function sitefoundry_connector_health() {
     ? sitefoundry_elementor_builder_health()
     : ['mode' => 'gutenberg'];
   return ['ok' => true, 'siteUrl' => home_url('/'), 'activeTheme' => get_stylesheet(), 'connectorVersion' => '1.5.0', 'projectId' => (string) get_option('sitefoundry_last_provisioned_project', ''), 'builder' => $builder];
+}
+function sitefoundry_connector_builder_status() {
+  return [
+    'ok' => true,
+    'elementorCoreActive' => class_exists('Elementor\\Plugin'),
+    'elementorProActive' => defined('ELEMENTOR_PRO_VERSION'),
+    'elementorVersion' => defined('ELEMENTOR_VERSION') ? (string) ELEMENTOR_VERSION : null,
+    'elementorProVersion' => defined('ELEMENTOR_PRO_VERSION') ? (string) ELEMENTOR_PRO_VERSION : null
+  ];
 }
 
 /* Only the active generated theme and page content/settings are captured.
