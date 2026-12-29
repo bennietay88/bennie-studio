@@ -60,7 +60,7 @@ A blocked gate cannot be converted to passed by AI. Any authorised exception mus
 
 ### Decision history persistence
 
-- WordPress decision snapshots are stored inside the existing append-only custom build QA record, together with that revision's artifact digest.
+- WordPress decision snapshots are stored inside the existing append-only custom build QA record, together with that revision's artifact digest. The WordPress snapshot records structural uniqueness review (including the existing near-match rationale gate) and archive SHA-256 integrity.
 - Managed release decisions are derived from the current website revision and the existing persisted internal/customer approval revision fields. This first increment does not create a second managed approval table or duplicate the existing release authority. Historical managed decision-event journaling is a separate enhancement if required.
 
 ## Delivery target A: Bennie Studio Managed
