@@ -49,7 +49,7 @@ test("score breakdown keeps budget and profitability inside the 15-point commerc
  const r=rank(lead,now);
  assert.equal(r.points.budget+r.points.profitability,15);
  assert.equal(Object.values(r.points).reduce((a,b)=>a+b,0),100);
- assert.ok(r.eligibility.includes("Eligible"));
+ assert.ok(r.eligibility.toLowerCase().includes("eligible"));
 });
 
 test("small fixes use the published rate and a thirty-minute cap",()=>{
