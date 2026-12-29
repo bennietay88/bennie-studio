@@ -53,7 +53,15 @@ assert.equal(stored.result?.builderMode,artifact.builderMode);
 if(artifact.builderMode==="elementor_pro")assert.equal(stored.result?.elementorPagesSeeded,selectedPlan?.pages.length);
 assert.ok(stored.recovery_encrypted&&stored.recovery_sha256);
 assert.match(await (await fetch(local+"/")).text(),generated?/Bennie Studio generated pilot/:/Bennie Studio pilot home/);
-if(generated){
+if(generated&&artifact.builderMode==="elementor_pro"){
+ const builder=await (await fetch(local+"/wp-json/sitefoundry/v1/builder",{headers:{Authorization:auth}})).json();
+ assert.equal(builder.ok,true);
+ assert.equal(builder.elementorCoreActive,true);
+ assert.equal(builder.elementorProActive,true);
+ const seeded=stored.result;
+ assert.equal(seeded.builderMode,"elementor_pro");
+ assert.equal(seeded.elementorPagesSeeded,selectedPlan?.pages.length);
+}else if(generated){
  const seededResponse=await fetch(local+"/wp-json/wp/v2/pages?context=edit&per_page=100",{headers:{Authorization:auth}});
  assert.equal(seededResponse.status,200,"Seeded WordPress pages should be readable by the authorised site owner");
  const seededPages=await seededResponse.json();
@@ -73,6 +81,12 @@ if(generated){
 const health=await (await fetch(local+"/wp-json/sitefoundry/v1/health",{headers:{Authorization:auth}})).json();
 assert.equal(health.projectId,projectId);
 assert.equal(health.activeTheme,artifact.themeSlug);
+if(artifact.builderMode==="elementor_pro"){
+ assert.equal(health.builder?.mode,"elementor_pro");
+ assert.equal(health.builder?.elementorCoreActive,true);
+ assert.equal(health.builder?.elementorProActive,true);
+ assert.equal(health.builder?.elementorPagesSeeded,selectedPlan?.pages.length);
+}else assert.equal(health.builder?.mode||"gutenberg","gutenberg");
 const other=await fetch(local+"/wp-json/sitefoundry/v1/backup",{method:"POST",headers:{Authorization:auth,"Content-Type":"application/json"},body:JSON.stringify({projectId:"unrelated-project"})});
 assert.equal(other.status,409);
 console.log("Actual disposable WordPress connector: backup, install, seed, homepage, project ownership and rejection verified.");
