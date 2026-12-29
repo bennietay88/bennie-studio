@@ -23,6 +23,11 @@ export function project(input:Partial<Project>):Project|null{
   return p;
  }catch{return null}
 }
+export function selectDiscoveryWindow<T extends {posted?:string}>(items:T[],now=Date.now()){
+ const within=(hours:number)=>items.filter(item=>{const time=Date.parse(item.posted||"");return Number.isFinite(time)&&time<=now+3600000&&time>=now-hours*3600000;});
+ const latest=within(24);if(latest.length)return {items:latest,window:"24h" as const};
+ const fallback=within(168);return {items:fallback,window:fallback.length?"7d" as const:"empty" as const};
+}
 export function mergeProjects(rows:Project[],incoming:Partial<Project>[]){
  const db=new Map(rows.map(p=>[p.url,p]));
  for(const item of incoming.slice(0,500)){
@@ -51,7 +56,7 @@ export function rank(p:Project,now=Date.now()){
  const scope=managed?"managed design, hosting and ongoing edits":item.name;
  const question=managed?"Which updates take up most of your time each month?":quick?"Can you share the page and the change you want visitors to see?":"What should happen after someone sends an enquiry?";
  const sample=demo?" I can walk you through the "+demo.toLowerCase()+" sample at https://app.bennietay.com/portfolio.":"";
- return {offer,scope,price,points,score,expired,skip,fresh,recent,demo,hours:managed?"Confirm plan":quick?"2–8":id==="business-website"?"16–35":"35–90+",priority:!skip&&recent&&score>=70&&p.fit==="Confirmed"&&p.access==="Free"&&match,
+ const eligibility=p.fit==="Mismatch"?"Not eligible · capability mismatch":p.access==="Paid"?"Not eligible · paid application":p.fit==="Confirmed"&&p.access==="Free"?"Eligible · verify listing requirements":"Needs manual eligibility review";\n return {offer,scope,price,points,score,expired,skip,fresh,recent,demo,eligibility,hours:managed?"Confirm plan":quick?"2–8":id==="business-website"?"16–35":"35–90+",priority:!skip&&recent&&score>=70&&p.fit==="Confirmed"&&p.access==="Free"&&match,
  draft:"Hi"+(p.buyer?" "+p.buyer:"")+",\n\nI saw your request for "+p.title+". I’d start with "+(managed?"a review of your current site and a monthly update plan":item.scope[0].toLowerCase())+"."+sample+"\n\n"+question+"\n\nBennie Tay · Bennie Studio"};
 }
 export function exportProjects(rows:Project[]){
