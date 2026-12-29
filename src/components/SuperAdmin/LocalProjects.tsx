@@ -16,7 +16,7 @@ function importFeed(raw:string){
   return {title:value("title"),url:e.querySelector("link")?.getAttribute("href")||value("link"),posted:value("pubDate,published,updated"),brief:value("description,summary,content").replace(/<[^>]*>/g," ")};
  });
 }
-export default function LocalProjects({owner,request}:{owner:string;request:(url:string)=>Promise<any>}){
+export default function LocalProjects({owner,request}:{owner:string;request:(url:string,body?:unknown)=>Promise<any>}){
  const [book,setBook]=useState<Rates>();
  useEffect(()=>{
   let active=true;
