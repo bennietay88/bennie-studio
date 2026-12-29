@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {project,rank,mergeProjects,exportProjects,csvProjects} from "../src/lib/localProjectDiscovery";
+import {project,rank,mergeProjects,exportProjects,csvProjects,selectDiscoveryWindow} from "../src/lib/localProjectDiscovery";
 import {wordpressListings} from "../server/localProjectFeed";
 import {localWorkspaceApiAllowed} from "../server/localWorkspaceBoundary";
 
@@ -28,4 +28,20 @@ test("project source is read-only and limited to local listing links",()=>{
  assert.ok(!localWorkspaceApiAllowed("POST","/api/local-workspace/project-feed"));
  const result=wordpressListings('<a href="/job/wordpress-design/">WordPress design · Posted December 30, 2026</a><a href="https://elsewhere.example/job/x/">x</a>');
  assert.equal(result.length,1);assert.equal(result[0].posted,"December 30, 2026");
+});
+
+test("discovery prefers the last 24 hours and falls back to seven days only when empty",()=>{
+ const now=Date.parse("2026-12-30T12:00:00Z");
+ const rows=[{posted:"2026-12-30T08:00:00Z"},{posted:"2026-12-27T08:00:00Z"}];
+ const latest=selectDiscoveryWindow(rows,now);
+ assert.equal(latest.window,"24h");assert.equal(latest.items.length,1);
+ const fallback=selectDiscoveryWindow(rows.slice(1),now);
+ assert.equal(fallback.window,"7d");assert.equal(fallback.items.length,1);
+ assert.equal(selectDiscoveryWindow([{posted:"2026-12-20T08:00:00Z"}],now).window,"empty");
+});
+test("score breakdown keeps budget and profitability inside the 15-point commercial category",()=>{
+ const r=rank(lead,now);
+ assert.equal(r.points.budget+r.points.profitability,15);
+ assert.equal(Object.values(r.points).reduce((a,b)=>a+b,0),100);
+ assert.ok(r.eligibility.includes("Eligible"));
 });
