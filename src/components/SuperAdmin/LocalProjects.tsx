@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from "react";
 import {Link} from "react-router-dom";
-import {csvProjects,exportProjects,mergeProjects,rank,stages,today,type Project} from "../../lib/localProjectDiscovery";
+import {selectDiscoveryWindow,csvProjects,exportProjects,mergeProjects,rank,stages,today,type Project} from "../../lib/localProjectDiscovery";
 
 const input="w-full rounded-lg border bg-white p-2 text-slate-950";
 const btn="rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium text-slate-900";
@@ -29,9 +29,9 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   if(busy)return;wait(true);
   try{
    const result=await request("/api/local-workspace/project-feed");
-   const candidates=result.items.filter((p:any)=>Number.isFinite(Date.parse(p.posted))&&Date.parse(p.posted)>=Date.now()-7*86400000);
+   const {items:candidates,window:period}=selectDiscoveryWindow<Partial<Project>>(result.items);
    add(candidates);
-   note(new Date().toLocaleString()+" · "+candidates.length+" listings in seven days before deduplication. "+(result.unavailable.length?"Unavailable: "+result.unavailable.join(", "):""));
+   note(new Date().toLocaleString()+" · "+candidates.length+" listings ("+period+") before deduplication. "+(result.unavailable.length?"Unavailable: "+result.unavailable.join(", "):""));
   }catch{note("Could not refresh. Check your local session and network. Saved projects are unchanged.")}
   finally{wait(false)}
  }
@@ -59,7 +59,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <label>Refresh while open <select value={interval} onChange={e=>period(+e.target.value)} className={btn}>{[0,1,3,6,12].map(n=><option key={n} value={n}>{n?n+"h":"Off"}</option>)}</select></label>
  <button className={btn} onClick={()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([exportProjects(rows)],{type:"text/csv"}));a.download="projects-"+today()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}}>Export CSV</button>
  <Link className="underline" to="/admin/studio/crm">Studio CRM</Link></div>
- <p>WordPress Jobs and Jobicy · Last 24 hours in Today, seven days in All. Results cached for 15 minutes. Import other sources manually.</p>
+ <p>WordPress Jobs and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a> · Last 24 hours, falling back to seven days if empty. Results cached for 15 minutes. Import other sources manually.</p>
  <p role="status">{status}</p>{error&&<p role="alert">{error}</p>}
  <div className="flex flex-wrap gap-4">{links.map(url=><a className="underline" key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname}</a>)}</div>
  <details className="rounded-xl border p-4"><summary>Add listing, pasted alert, RSS or CSV</summary>
@@ -79,7 +79,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <div className="mt-4 grid gap-3"><a href={p.url} target="_blank" rel="noreferrer" className="underline">Open original at {new URL(p.url).hostname}</a>
  <p>{p.buyer} · {p.posted||"Date unknown"} · {r.recent?"Recent":"Verify listing"}</p>
  <p className="break-words whitespace-pre-line">{p.brief}</p>
- <p>{Object.entries(r.points).map(([k,v])=>k+" "+v).join(" · ")}</p>
+ <p>{r.eligibility}</p><p>{Object.entries(r.points).map(([k,v])=>k+" "+v).join(" · ")}</p>
  <p>Suggested scope · {r.scope} · {r.price} · Effort estimate (hours) {r.hours} · {r.demo||"Check portfolio fit"}</p>
  <div className="grid gap-3 sm:grid-cols-3">{([["stage",stages],["fit",["Check","Confirmed","Mismatch"]],["access",["Unknown","Free","Paid"]]] as const).map(([k,list])=><label key={k}>{k}<select className={input} value={p[k]} onChange={e=>update(p.url,{[k]:e.target.value})}>{list.map(v=><option key={v}>{v}</option>)}</select></label>)}
  {(["deadline","follow","budget","competition","received"] as const).map(k=><label key={k}>{k==="received"?"Collected USD":k==="follow"?"Follow-up date":k}<input className={input} type={k==="deadline"||k==="follow"?"date":k==="received"||k==="competition"?"number":"text"} min="0" step="any" value={p[k]} onChange={e=>update(p.url,{[k]:e.target.value})}/></label>)}</div>

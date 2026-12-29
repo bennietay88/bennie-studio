@@ -50,13 +50,18 @@ export function rank(p:Project,now=Date.now()){
  const item=[...quickJobServices,...mainProjectServices].find(s=>s.id===id)!;
  const demo=/print|packaging/i.test(text)?"Packaging":/renovation|construction|contractor/i.test(text)?"Renovation":/account|advisory|consult/i.test(text)?"Professional services":"";
  const price=managed?"Check live USD plans":formatCustomServicePrice(item,"INTL")+" USD";
- const points={intent:/hiring|looking for|need(ed)?\b|request for proposals|freelance|contract/i.test(text)?25:10,fit:p.fit==="Confirmed"?20:match?8:0,budget:p.budget?8:0,freshness:fresh?15:recent?7:0,competition:/^\d+$/.test(p.competition)?(+p.competition<10?10:+p.competition<30?5:0):0,portfolio:demo?10:0,free:p.access==="Free"?5:0};
+ // Conservative screening estimate only. Avoid treating a foreign budget as USD.
+ const amount=/^(?:USD\s*|\$)\s*([\d,]+(?:\.\d+)?)$/i.exec(p.budget);
+ const threshold=managed?158:item.prices.INTL.from;
+ const profitability=amount&&threshold&&Number(amount[1].replaceAll(",",""))>=threshold?7:0;
+ const points={intent:/hiring|looking for|need(ed)?\b|request for proposals|freelance|contract/i.test(text)?25:10,fit:p.fit==="Confirmed"?20:match?8:0,budget:p.budget?8:0,profitability,freshness:fresh?15:recent?7:0,competition:/^\d+$/.test(p.competition)?(+p.competition<10?10:+p.competition<30?5:0):0,portfolio:demo?10:0,free:p.access==="Free"?5:0};
  const skip=expired||p.fit==="Mismatch"||p.access==="Paid";
  const score=skip?0:Object.values(points).reduce((a,b)=>a+b,0);
  const scope=managed?"managed design, hosting and ongoing edits":item.name;
  const question=managed?"Which updates take up most of your time each month?":quick?"Can you share the page and the change you want visitors to see?":"What should happen after someone sends an enquiry?";
  const sample=demo?" I can walk you through the "+demo.toLowerCase()+" sample at https://app.bennietay.com/portfolio.":"";
- const eligibility=p.fit==="Mismatch"?"Not eligible · capability mismatch":p.access==="Paid"?"Not eligible · paid application":p.fit==="Confirmed"&&p.access==="Free"?"Eligible · verify listing requirements":"Needs manual eligibility review";\n return {offer,scope,price,points,score,expired,skip,fresh,recent,demo,eligibility,hours:managed?"Confirm plan":quick?"2–8":id==="business-website"?"16–35":"35–90+",priority:!skip&&recent&&score>=70&&p.fit==="Confirmed"&&p.access==="Free"&&match,
+ const eligibility=p.fit==="Mismatch"?"Not eligible · capability mismatch":p.access==="Paid"?"Not eligible · paid application":p.fit==="Confirmed"&&p.access==="Free"?"Eligible · verify listing requirements":"Needs manual eligibility review";
+ return {offer,scope,price,points,score,expired,skip,fresh,recent,demo,eligibility,hours:managed?"Confirm plan":quick?"2–8":id==="business-website"?"16–35":"35–90+",priority:!skip&&recent&&score>=70&&p.fit==="Confirmed"&&p.access==="Free"&&match,
  draft:"Hi"+(p.buyer?" "+p.buyer:"")+",\n\nI saw your request for "+p.title+". I’d start with "+(managed?"a review of your current site and a monthly update plan":item.scope[0].toLowerCase())+"."+sample+"\n\n"+question+"\n\nBennie Tay · Bennie Studio"};
 }
 export function exportProjects(rows:Project[]){
