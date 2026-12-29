@@ -7,42 +7,39 @@ export function startLocalProjectDiscoveryScheduler(options:{intervalMs?:number;
  const intervalMs=options.intervalMs??60_000;
  const now=options.now??Date.now;
  const discover=options.discover??projectFeed;
- let stopped=false,running=false;
- const tick=async()=>{
-  if(stopped||running)return;
-  running=true;
-  try{
-   const owners=await listLocalProjectOwners();
-   const due:string[]=[];
-   for(const owner of owners){
-    const store=await readLocalProjectStore(owner);
-    const last=store.lastDiscoveryAt?Date.parse(store.lastDiscoveryAt):NaN;
-    if(store.scheduleHours>0&&(!Number.isFinite(last)||now()-last>=store.scheduleHours*3_600_000))due.push(owner);
+ let stopped=false,inFlight:Promise<void>|null=null;
+ const tick=async():Promise<void>=>{
+  if(stopped)return;
+  if(inFlight)return inFlight;
+  inFlight=(async()=>{
+   try{
+    const owners=await listLocalProjectOwners();
+    const due:string[]=[];
+    for(const owner of owners){
+     const store=await readLocalProjectStore(owner);
+     const last=store.lastDiscoveryAt?Date.parse(store.lastDiscoveryAt):NaN;
+     if(store.scheduleHours>0&&(!Number.isFinite(last)||now()-last>=store.scheduleHours*3_600_000))due.push(owner);
+    }
+    if(!due.length)return;
+    const result=await discover();
+    const selected=selectDiscoveryWindow<Partial<Project>>(result.items||[],now());
+    for(const owner of due){
+     const current=await readLocalProjectStore(owner);
+     const filtered=selected.items.filter(item=>{
+      const country=item.country&&item.country!=="Unknown"?item.country:detectCountry([item.location,item.brief,item.title].filter(Boolean).join(" "));
+      return country==="Unknown"||current.targetCountries.includes(country as any);
+     });
+     await updateLocalProjectStore(owner,current=>{
+      const incoming=filtered.map(item=>({...item,source:item.source||"Public feed"}));
+      return {...current,projects:mergeProjects(current.projects,incoming),lastDiscoveryAt:new Date(now()).toISOString(),lastDiscoveryCount:incoming.length,unavailableSources:result.unavailable||[]};
+     });
+    }
+   }catch(error){
+    const message=error instanceof Error?error.message:"LOCAL_DISCOVERY_FAILED";
+    process.stderr.write("[local-project-discovery] "+message.slice(0,160)+"\n");
    }
-   if(!due.length)return;
-   const result=await discover();
-   const selected=selectDiscoveryWindow<Partial<Project>>(result.items||[],now());
-   for(const owner of due){
-    const current=await readLocalProjectStore(owner);
-    const filtered=selected.items.filter(item=>{
-     const country=item.country&&item.country!=="Unknown"?item.country:detectCountry([item.location,item.brief,item.title].filter(Boolean).join(" "));
-     return country==="Unknown"||current.targetCountries.includes(country as any);
-    });
-    await updateLocalProjectStore(owner,current=>{
-     const incoming=filtered.map(item=>({...item,source:item.source||"Public feed"}));
-     return {
-      ...current,
-      projects:mergeProjects(current.projects,incoming),
-      lastDiscoveryAt:new Date(now()).toISOString(),
-      lastDiscoveryCount:incoming.length,
-      unavailableSources:result.unavailable||[]
-     };
-    });
-   }
-  }catch(error){
-   const message=error instanceof Error?error.message:"LOCAL_DISCOVERY_FAILED";
-   process.stderr.write("[local-project-discovery] "+message.slice(0,160)+"\n");
-  }finally{running=false;}
+  })();
+  try{await inFlight;}finally{inFlight=null;}
  };
  const timer=setInterval(()=>void tick(),intervalMs);
  timer.unref?.();
