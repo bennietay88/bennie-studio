@@ -125,7 +125,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <p><b>Automatic public feeds:</b> WordPress Jobs RSS and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a>. Latest 24 hours first, seven-day fallback if empty. Jobicy’s public feed is delayed by about three hours. The independent local worker runs on this Mac; scheduled refresh pauses when you quit that worker.</p>
  <p><b>Manual-import only:</b> PeoplePerHour, Contra, LinkedIn, Facebook, Reddit, public RFP portals and agency recruitment pages. No scraping or restricted account access. Open the source, copy the public listing or job-alert email and import it below.</p>
  <p className="text-sm">{book?"Published service rates loaded.":"Using release estimates. Confirm live rates before quoting."}</p>
- <p className="text-xs text-slate-600">Profitability is compared with USD guide prices only when the opportunity provides a USD project budget. Other currencies are retained for manual review; no exchange rate is guessed.</p>
+ <p className="text-xs text-slate-600">Profitability is a preliminary USD budget-to-guide-price fit, not net margin. It is scored automatically only when the listing provides a USD project budget. Other currencies, costs and third-party expenses require manual review; no exchange rate is guessed.</p>
  {followUpCount>0&&<p role="status">{followUpCount} application follow-up(s) are due or overdue. Open the Follow-ups section to review them.</p>}
  <p role="status">{status}</p>{error&&<p role="alert">{error}</p>}
  <div className="flex flex-wrap gap-4">{links.map(url=><a className="underline" key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname}</a>)}</div>
