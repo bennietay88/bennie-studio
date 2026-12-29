@@ -67,3 +67,39 @@ test("SEO receipts never authorize full regression reuse",()=>{
  assert.equal(receiptCovers(receipt,{...required,scope:"full",unitScope:"full",sqlRequired:true}),false);
  assert.equal(receiptCovers({...receipt,scope:"full",unitScope:"full",sqlRequired:true},required),true);
 });
+
+test("standalone Growth Core changes use the dedicated WordPress verification lane",()=>{
+ const expected={scope:"wordpress",codeChanged:true,shards:1,unitScope:"wordpress",sqlRequired:false};
+ for(const path of [
+  "wordpress/bennie-growth-core/bennie-growth-core.php",
+  "wordpress/bennie-growth-core/assets/form.js",
+  "wordpress/bennie-growth-core/assets/form.css",
+  "wordpress/bennie-growth-core/uninstall.php",
+  "scripts/package-bennie-growth-core.mjs",
+  "scripts/native-wordpress-pilot/bootstrap.php",
+  "scripts/native-wordpress-pilot/run.ts",
+  "tests/bennie-growth-core-package.test.mjs"
+ ]){
+  assert.deepEqual(classify([path]),expected,path);
+  assert.deepEqual(classify([path,"docs/wordpress.md"]),expected,path);
+ }
+ for(const path of [
+  "server/customProductionRoutes.ts",
+  "server/customProductionTheme.ts",
+  "server/websiteReleaseRoutes.ts",
+  "src/lib/websiteBlueprint.ts",
+  "src/lib/customProductionPlan.ts",
+  "tests/website-blueprint-fulfillment.test.ts",
+  "package.json",
+  ".github/workflows/ci.yml",
+  ".github/workflows/native-wordpress-integration.yml",
+  "scripts/ci-scope.mjs",
+  "unknown.ts"
+ ]){
+  const result=classify(["wordpress/bennie-growth-core/bennie-growth-core.php",path]);
+  assert.equal(result.scope,"full",path);
+  assert.equal(result.unitScope,"full",path);
+  assert.equal(result.sqlRequired,true,path);
+  assert.equal(result.shards,4,path);
+ }
+});
