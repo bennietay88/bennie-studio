@@ -63,10 +63,16 @@ export async function provisionApprovedWordPress(d:Dependencies,input:any){
   if(installed.ok!==true||installed.activeTheme!==artifact.themeSlug||installed.themeSlug!==artifact.themeSlug)return fail("WP_INSTALL_UNVERIFIED");
   const seeded=await call("sitefoundry/v1/seed",{themeSlug:artifact.themeSlug});
   if(seeded.ok!==true||seeded.activeTheme!==artifact.themeSlug||!Number.isSafeInteger(seeded.homePageId)||seeded.homePageId<=0)return fail("WP_SEED_UNVERIFIED");
+  const seededBuilder=seeded.builder;
+  if(artifact.builderMode==="elementor_pro"){
+   const seededPageCount=Number(seededBuilder?.elementorPagesSeeded);
+   if(seededBuilder?.mode!=="elementor_pro"||seededBuilder.elementorCoreActive!==true||seededBuilder.elementorProActive!==true||!Number.isSafeInteger(seededPageCount)||seededPageCount<1||(artifact.pageCount!==undefined&&seededPageCount!==artifact.pageCount))return fail("WP_ELEMENTOR_VERIFICATION_FAILED");
+  }else if(seededBuilder&&seededBuilder.mode!=="gutenberg")return fail("WP_BUILDER_MODE_MISMATCH");
   const [after,home]=await Promise.all([call("sitefoundry/v1/health"),request(artifact.siteUrl+"/",{signal:AbortSignal.timeout(10000),redirect:"error"})]);
   if(after.ok!==true||after.projectId!==d.proposalId||after.activeTheme!==artifact.themeSlug||!home.ok||!String(home.headers.get("content-type")).includes("text/html"))return fail("WP_LAUNCH_UNVERIFIED");
+  if(artifact.builderMode==="elementor_pro"&&(after.builder?.mode!=="elementor_pro"||after.builder.elementorCoreActive!==true||after.builder.elementorProActive!==true))return fail("WP_ELEMENTOR_LAUNCH_UNVERIFIED");
   await d.assertApproved();
-  await update({status:"verified",result:{homePageId:seeded.homePageId,connectorVersion:after.connectorVersion,verifiedAt:new Date().toISOString()}});
+  await update({status:"verified",result:{homePageId:seeded.homePageId,connectorVersion:after.connectorVersion,builderMode:artifact.builderMode,...(artifact.builderMode==="elementor_pro"?{elementorPagesSeeded:seededBuilder.elementorPagesSeeded}:{}),verifiedAt:new Date().toISOString()}});
   return {siteUrl:artifact.siteUrl,themeSlug:artifact.themeSlug,status:"verified"};
  }catch{
   // After the reservation, a crash or network error cannot be safely replayed.
