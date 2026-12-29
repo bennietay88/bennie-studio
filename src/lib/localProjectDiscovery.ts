@@ -1,11 +1,27 @@
 import type {Rates} from "./serviceRates";
 import {parseCsvRecords} from "./prospectImport";
-import {quickJobServices,mainProjectServices,formatCustomServicePrice} from "./customServiceCatalogue";
+import {quickJobServices,mainProjectServices,recurringServices,formatCustomServicePrice} from "./customServiceCatalogue";
 
 export const stages=["New","Applied","Follow-up","Won","Lost","Archived"];
-export const keys=["url","title","buyer","brief","posted","deadline","budget","competition","access","fit","stage","follow","draft","received"] as const;
+export const projectCountries=["GB","SG","MY","AU","US","CA"] as const;
+export type ProjectCountry=typeof projectCountries[number];
+export const keys=["url","source","title","buyer","brief","posted","deadline","budget","budgetCurrency","competition","location","country","access","fit","eligibility","stage","follow","draft","received"] as const;
 export type Project=Record<typeof keys[number],string>;
 export const today=(n=Date.now())=>new Date(n+28800000).toISOString().slice(0,10);
+const textOf=(...values:unknown[])=>values.map(v=>String(v??"")).join(" ");
+export function detectCountry(value:string):ProjectCountry|"Unknown"{
+ const s=value.toLowerCase();
+ const matches:[ProjectCountry,RegExp][]=[
+  ["GB",/\b(united kingdom|\buk\b|great britain|england|scotland|wales|northern ireland)\b/],
+  ["SG",/\b(singapore)\b/],
+  ["MY",/\b(malaysia|kuala lumpur|penang|johor|selangor)\b/],
+  ["AU",/\b(australia|sydney|melbourne|brisbane|perth|adelaide)\b/],
+  ["US",/\b(united states|usa|u\.s\.)\b/],
+  ["CA",/\b(canada|toronto|vancouver|montreal|calgary|ottawa)\b/]
+ ];
+ const found=matches.filter(([,pattern])=>pattern.test(s));
+ return found.length===1?found[0][0]:"Unknown";
+}
 export function project(input:Partial<Project>):Project|null{
  try{
   const url=new URL(String(input.url));
@@ -13,16 +29,32 @@ export function project(input:Partial<Project>):Project|null{
   for(const k of [...url.searchParams.keys()])if(/^utm_|^fbclid$|^gclid$/i.test(k))url.searchParams.delete(k);
   url.searchParams.sort();url.hash="";
   const p=Object.fromEntries(keys.map(k=>[k,String(input[k]??"").trim().slice(0,k==="brief"||k==="draft"?2500:180)])) as Project;
-  p.url=url.href.replace(/\/$/,"");p.title=p.title||url.hostname;
+  p.url=url.href.replace(/\/$/,"");p.title=p.title||url.hostname;p.source=p.source||url.hostname;
   if(!stages.includes(p.stage))p.stage="New";
   if(!["Free","Paid"].includes(p.access))p.access="Unknown";
   if(!["Confirmed","Mismatch"].includes(p.fit))p.fit="Check";
+  if(!["Review","Eligible","Ineligible"].includes(p.eligibility))p.eligibility="Review";
+  if(!projectCountries.includes(p.country as ProjectCountry))p.country=detectCountry(textOf(p.location,p.brief,p.title));
   if(!Number.isFinite(Date.parse(p.posted)))p.posted="";
   else if(!/^\d{4}-\d{2}-\d{2}/.test(p.posted))p.posted=new Date(p.posted).toISOString();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(p.deadline))p.deadline="";
   if(!/^\d{1,9}(\.\d{1,2})?$/.test(p.received))p.received="";
+  p.budgetCurrency=p.budgetCurrency.toUpperCase().slice(0,3);
   return p;
  }catch{return null}
+}
+export function parseAlertEmail(raw:string):Partial<Project>{
+ const value=(label:string)=>new RegExp("^"+label+"\\s*:\\s*(.+)$","im").exec(raw)?.[1]?.trim()||"";
+ const urlMatch=raw.match(/https?:\/\/[^\s<>"')]+/i);
+ const lines=raw.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+ const subject=value("subject");
+ const title=subject||lines.find(line=>!/^from:|^to:|^date:|^subject:/i.test(line))||"";
+ const budget=value("budget")||(/(?:USD|\$|GBP|£|SGD|MYR|RM|AUD|CAD)\s?[\d,.]+(?:\s?[-–]\s?(?:USD|\$|GBP|£|SGD|MYR|RM|AUD|CAD)?\s?[\d,.]+)?/i.exec(raw)?.[0]||"");
+ const location=value("location")||value("country");
+ const buyer=value("buyer")||value("company")||value("client");
+ const posted=value("posted")||value("date");
+ const link=urlMatch?.[0]?.replace(/[.,;]+$/,"")||"";
+ return {url:link,title:title.slice(0,180),buyer,posted,budget,location,country:detectCountry(location),brief:raw.slice(0,2500),source:link?new URL(link).hostname:"Pasted job alert"};
 }
 export function selectDiscoveryWindow<T extends {posted?:string}>(items:T[],now=Date.now()){
  const within=(hours:number)=>items.filter(item=>{const time=Date.parse(item.posted||"");return Number.isFinite(time)&&time<=now+3600000&&time>=now-hours*3600000;});
@@ -31,43 +63,57 @@ export function selectDiscoveryWindow<T extends {posted?:string}>(items:T[],now=
 }
 export function mergeProjects(rows:Project[],incoming:Partial<Project>[]){
  const db=new Map(rows.map(p=>[p.url,p]));
- for(const item of incoming.slice(0,500)){
-  const p=project(item);
-  if(p&&!db.has(p.url)&&db.size<500)db.set(p.url,p);
- }
+ for(const item of incoming.slice(0,500)){const p=project(item);if(p&&!db.has(p.url)&&db.size<500)db.set(p.url,p);}
  return [...db.values()];
 }
-export function rank(p:Project,now=Date.now(),rates?:Rates){
- const text=p.title+" "+p.brief;
+const allServices=[...quickJobServices,...mainProjectServices,...recurringServices];
+export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly string[]=projectCountries){
+ const text=textOf(p.title,p.brief,p.location);
  const hours=(now-Date.parse(p.posted))/3600000;
- const expired=!!p.deadline&&p.deadline<today(now)||/\b(closed for (applications|proposals)|position filled|applications closed|no longer accepting)\b/i.test(text);
- const fresh=hours>=-1&&hours<=24, recent=fresh||hours>=0&&hours<=168;
- const match=/website|wordpress|landing page|web design|crm|wooCommerce|elementor|web developer/i.test(text);
+ const closed=/\b(closed for (applications|proposals)|position filled|applications closed|no longer accepting|project awarded|tender withdrawn)\b/i.test(text);
+ const expired=Boolean(p.deadline&&p.deadline<today(now))||closed;
+ const fresh=hours>=-1&&hours<=24,recent=fresh||hours>=0&&hours<=168;
+ const capabilityMatch=/wordpress|website|web design|web development|redesign|landing page|cms|crm|dashboard|quotation|quote system|automation|subcontract|woocommerce|elementor|website maintenance|website management/i.test(text);
  const managed=/managed website|monthly support|ongoing (care|maintenance|updates|support)|manage (our|my) site/i.test(text);
- const quick=/landing page|homepage|contact form|migration|analytics|content updates|fix\b|setup|integration|automation/i.test(text);
- const offer=managed?"Managed":quick?"Individual":"Custom";
- const task=/\b(?:minor|small|quick) (?:website )?fix\b/i.test(text)?"small-fix":/landing page/i.test(text)?"landing-page":/homepage/i.test(text)?"homepage-redesign":/contact form/i.test(text)?"contact-form-setup":/migration/i.test(text)?"wordpress-migration":/analytics/i.test(text)?"analytics-setup":/automation/i.test(text)?"workflow-automation":/integration/i.test(text)?"crm-integration":/setup/i.test(text)?"wordpress-setup":"content-updates";
- const id=quick?task:/crm|dashboard/i.test(text)?"cms-crm-website":/store|commerce/i.test(text)?"online-store":/premium/i.test(text)?"premium-wordpress":"business-website";
- const item=[...quickJobServices,...mainProjectServices].find(s=>s.id===id)!;
- const demo=/print|packaging/i.test(text)?"Packaging":/renovation|construction|contractor/i.test(text)?"Renovation":/account|advisory|consult/i.test(text)?"Professional services":"";
- const threshold=managed?158:(rates?.[item.id].usd??item.prices.INTL.from);
- const price=managed?"Check live USD plans":formatCustomServicePrice({...item,prices:{...item.prices,INTL:{from:threshold}}},"INTL")+" USD";
- // Conservative screening estimate only. Avoid treating a foreign budget as USD.
- const amount=/^(?:USD\s*|\$)\s*([\d,]+(?:\.\d+)?)$/i.exec(p.budget);
-
- const profitability=amount&&threshold&&Number(amount[1].replaceAll(",",""))>=threshold?7:0;
- const points={intent:/hiring|looking for|need(ed)?\b|request for proposals|freelance|contract/i.test(text)?25:10,fit:p.fit==="Confirmed"?20:match?8:0,budget:p.budget?8:0,profitability,freshness:fresh?15:recent?7:0,competition:/^\d+$/.test(p.competition)?(+p.competition<10?10:+p.competition<30?5:0):0,portfolio:demo?10:0,free:p.access==="Free"?5:0};
- const skip=expired||p.fit==="Mismatch"||p.access==="Paid";
+ const quick=/small (website )?fix|minor (website )?fix|landing page|homepage|contact form|migration|analytics|content updates|fix\b|setup|integration|automation/i.test(text);
+ const id=/small (website )?fix|minor (website )?fix/i.test(text)?"small-fix":
+  /landing page/i.test(text)?"landing-page":/homepage/i.test(text)?"homepage-redesign":/contact form/i.test(text)?"contact-form-setup":
+  /migration/i.test(text)?"wordpress-migration":/analytics/i.test(text)?"analytics-setup":
+  /automation/i.test(text)?"workflow-automation":/integration/i.test(text)?"crm-integration":
+  /maintenance|monthly support/i.test(text)?"website-maintenance":
+  /management|manage our site/i.test(text)?"website-management":
+  /crm|dashboard|cms|quotation|quote system/i.test(text)?"cms-crm-website":
+  /store|commerce/i.test(text)?"online-store":/premium/i.test(text)?"premium-wordpress":"business-website";
+ const item=allServices.find(s=>s.id===id)||allServices.find(s=>s.id==="business-website")!;
+ const priceValue=rates?.[item.id]?.usd??item.prices.INTL.from??0;
+ const recurring=recurringServices.some(s=>s.id===item.id);
+ const price=formatCustomServicePrice({...item,prices:{...item.prices,INTL:{from:priceValue}}},"INTL")+(recurring?" / month":"")+" USD";
+ const intent=/request for (proposal|quotation)|seeking (a |an )?(developer|agency|freelancer|supplier)|looking for (a |an )?(developer|agency|freelancer)|need (a |an )?(website|developer|agency|redesign)|hire|invitation to tender|subcontract(ing)? opportunity/i.test(text)?25:/freelance|contract|project brief|rfp|tender|supplier wanted/i.test(text)?18:10;
+ const capability=p.fit==="Mismatch"?0:p.fit==="Confirmed"?20:capabilityMatch?12:0;
+ const amount=/^(?:USD\s*|\$)\s?([\d,]+(?:\.\d+)?)$/i.exec(p.budget);
+ const currency=p.budgetCurrency||(p.budget.match(/GBP|£|SGD|MYR|RM|AUD|CAD|USD|\$/i)?.[0]||"").toUpperCase();
+ const budgetProfitability=p.budget?(currency==="USD"||currency==="$"||!currency?Number.isFinite(Number(amount?.[1]?.replaceAll(",","")))&&priceValue>0?(Number(amount![1].replaceAll(",",""))>=priceValue?15:10):8:8):0;
+ const freshness=fresh?15:recent?7:0;
+ const competitionCount=Number(p.competition);
+ const competition=p.competition.trim()&&Number.isFinite(competitionCount)&&competitionCount>=0?(competitionCount<=5?10:competitionCount<=15?7:competitionCount<=30?5:0):0;
+ const portfolio=/renovation|construction|contractor/.test(text.toLowerCase())||/accounting|advisory|consulting|professional services/.test(text.toLowerCase())?10:capabilityMatch?5:0;
+ const freeApplication=p.access==="Free"?5:0;
+ const points={intent,capability,budgetProfitability,freshness,competition,portfolio,freeApplication};
+ const fitMismatch=p.fit==="Mismatch",paid=p.access==="Paid";
+ const outOfTarget=p.country!=="Unknown"&&!targets.includes(p.country);
+ const skip=expired||fitMismatch||paid||outOfTarget;
  const score=skip?0:Object.values(points).reduce((a,b)=>a+b,0);
- const scope=managed?"managed design, hosting and ongoing edits":item.name;
+ const offer=recurring?"Recurring":quick?"Individual":"Custom";
+ const demo=/renovation|construction|contractor/.test(text.toLowerCase())?"Renovation study":/accounting|advisory|consulting|professional services/.test(text.toLowerCase())?"Professional services study":"";
+ const eligibility=expired?"Ineligible · listing closed or past deadline":fitMismatch?"Ineligible · capability mismatch":paid?"Ineligible · application fee":outOfTarget?"Outside selected target countries":p.eligibility==="Eligible"?"Manually confirmed eligible":p.eligibility==="Ineligible"?"Manually marked ineligible":p.fit==="Confirmed"&&p.access==="Free"&&p.country!=="Unknown"?"Potentially eligible · confirm listing rules":"Manual review required";
+ const hoursEstimate=id==="small-fix"?"0.5":recurring?"Confirm monthly allowance":quick?"2–8":id==="business-website"?"16–35":"35–90+";
  const question=managed?"Which updates take up most of your time each month?":quick?"Can you share the page and the change you want visitors to see?":"What should happen after someone sends an enquiry?";
- const sample=demo?" I can walk you through the "+demo.toLowerCase()+" sample at https://app.bennietay.com/portfolio.":"";
- const eligibility=p.fit==="Mismatch"?"Not eligible · capability mismatch":p.access==="Paid"?"Not eligible · paid application":p.fit==="Confirmed"&&p.access==="Free"?"Eligible · verify listing requirements":"Needs manual eligibility review";
- return {offer,scope,price,points,score,expired,skip,fresh,recent,demo,eligibility,hours:managed?"Confirm plan":id==="small-fix"?"0.5":quick?"2–8":id==="business-website"?"16–35":"35–90+",priority:!skip&&recent&&score>=70&&p.fit==="Confirmed"&&p.access==="Free"&&match,
- draft:"Hi"+(p.buyer?" "+p.buyer:"")+",\n\nI saw your request for "+p.title+". I’d start with "+(managed?"a review of your current site and a monthly update plan":item.scope[0].toLowerCase())+"."+sample+"\n\n"+question+"\n\nBennie Tay · Bennie Studio"};
+ const portfolioLine=demo?" I can point you to the related "+demo.toLowerCase()+" as a relevant design reference.":"";
+ const draft="Hi"+(p.buyer?" "+p.buyer:"")+",\n\nI saw your request for "+p.title+". I’d start with "+String(item.scope[0]||item.name).toLowerCase()+"."+portfolioLine+"\n\n"+question+"\n\nBennie Tay · Bennie Studio";
+ return {offer,scope:item.name,price,points,score,expired,stale:!expired&&!recent,due:fresh,recent,capabilityMatch,demo,eligibility,hours:hoursEstimate,priority:!skip&&recent&&score>=70&&p.fit==="Confirmed"&&p.access==="Free"&&p.country!=="Unknown"&&capabilityMatch,draft};
 }
 export function exportProjects(rows:Project[]){
- return [keys.join(","),...rows.map(r=>keys.map(k=>'"'+r[k].replace(/^[\s]*[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(","))].join("\r\n");
+ return [keys.join(","),...rows.map(r=>keys.map(k=>'"'+String(r[k]??"").replace(/^[\s]*[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(","))].join("\r\n");
 }
 export function csvProjects(value:string){
  const [headers,...rows]=parseCsvRecords(value.replace(/^\uFEFF/,""));
