@@ -31,12 +31,13 @@ test("MYR and USD are separately authored price books, not a calculated FX conve
 test("service interests are allowlisted and route through the existing custom enquiry flow", () => {
   assert.equal(getCustomServiceInterest("unknown-service"), null);
   assert.equal(customServiceQuotePath("business-website", "MY"), "/book-demo?product=custom-wordpress&market=MY&source=custom-websites&service=business-website&package=brand");
-  assert.equal(customServiceQuotePath("landing-page", "INTL"), "/book-demo?product=custom-wordpress&market=INTL&source=custom-websites&service=landing-page&package=landing");
+  assert.equal(customServiceQuotePath("landing-page", "INTL"), "/book-demo?product=custom-wordpress&market=INTL&source=custom-websites&service=landing-page");
   assert.equal(customServiceQuotePath("custom-business-app", "INTL"), "/book-demo?product=custom-wordpress&market=INTL&source=custom-websites&service=custom-business-app");
   assert.equal(customServiceQuotePath("not-a-service", "MY"), null);
 });
 
 test("existing MYR custom-project and starter-package identifiers remain mapped", () => {
+  assert.equal(getCustomServiceInterest("landing-page")?.quotePackage, undefined);
   assert.equal(getCustomServiceInterest("business-website")?.quotePackage, "brand");
   assert.equal(getCustomServiceInterest("premium-wordpress")?.quotePackage, "growth");
   assert.equal(getCustomServiceInterest("online-store")?.quotePackage, "online-store");
