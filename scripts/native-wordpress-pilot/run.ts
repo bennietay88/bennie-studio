@@ -49,6 +49,18 @@ assert.equal(result.status,"verified");
 assert.equal(stored.status,"verified");
 assert.ok(stored.recovery_encrypted&&stored.recovery_sha256);
 assert.match(await (await fetch(local+"/")).text(),generated?/Bennie Studio generated pilot/:/Bennie Studio pilot home/);
+if(generated){
+ const seededResponse=await fetch(local+"/wp-json/wp/v2/pages?context=edit&per_page=100",{headers:{Authorization:auth}});
+ assert.equal(seededResponse.status,200,"Seeded WordPress pages should be readable by the authorised site owner");
+ const seededPages=await seededResponse.json();
+ const home=seededPages.find((entry:any)=>entry.slug==="home");
+ const contact=seededPages.find((entry:any)=>entry.slug==="contact");
+ assert.ok(home&&contact,"The approved site should seed its Home and Contact pages");
+ assert.match(home.content.raw,/<!-- wp:group/,"Home page sections should be native Gutenberg groups");
+ assert.match(home.content.raw,/<!-- wp:heading/,"Home page headings should be native Gutenberg heading blocks");
+ assert.match(home.content.raw,/<!-- wp:columns/,"Multi-column page sections should be native Gutenberg columns");
+ if(draft.plan?.contactMode==="growth_core_form")assert.match(contact.content.raw,/<!-- wp:shortcode/,"Growth Core contact output should use the native shortcode block");
+}
 const health=await (await fetch(local+"/wp-json/sitefoundry/v1/health",{headers:{Authorization:auth}})).json();
 assert.equal(health.projectId,projectId);
 assert.equal(health.activeTheme,artifact.themeSlug);
@@ -118,6 +130,8 @@ if(generated){
   await page.goto(local+"/",{waitUntil:"networkidle"});
   assert.equal(await page.locator("main h1").count(),1);
   assert.equal(await page.locator("main .bs-hero.bs-v-editorial_split").count(),1);
+  assert.equal(await page.locator("main .wp-block-group.bs-section.bs-hero").count(),1,"The generated homepage should render a real Gutenberg group");
+  assert.equal(await page.getByRole("navigation",{name:"Main navigation"}).count(),1,"The generated WordPress menu should expose an accessible navigation landmark");
   assert.equal(await page.locator("main .bs-v-editorial_list").count()>0,true);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"Mobile page overflow");
   assert.equal(await page.locator('main a[href="mailto:pilot@example.com"]').count()>0,true);
