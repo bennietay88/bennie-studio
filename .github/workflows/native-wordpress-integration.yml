@@ -82,12 +82,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - name: Install disposable browser for generated-theme QA
-        if: matrix.theme == 'generated'
+        if: matrix.theme != 'legacy'
         run: npx playwright install --with-deps chromium
       - name: Verify real connector installation and project ownership
         run: node --import tsx scripts/native-wordpress-pilot/run.ts
       - name: Retain premium composition screenshots
-        if: always() && matrix.theme == 'generated'
+        if: always() && matrix.theme != 'legacy'
         uses: actions/upload-artifact@v4
         with:
           name: premium-production-captures
