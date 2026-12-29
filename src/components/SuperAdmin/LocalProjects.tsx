@@ -1,7 +1,7 @@
 import {defaults,rateKey,validRates,type Rates} from "../../lib/serviceRates";
 import React,{useEffect,useState} from "react";
 import {Link} from "react-router-dom";
-import {selectDiscoveryWindow,csvProjects,exportProjects,mergeProjects,rank,stages,today,type Project} from "../../lib/localProjectDiscovery";
+import {selectDiscoveryWindow,csvProjects,exportProjects,mergeProjects,parseAlertEmail,projectCountries,rank,stages,today,type Project} from "../../lib/localProjectDiscovery";
 
 const input="w-full rounded-lg border bg-white p-2 text-slate-950";
 const btn="rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium text-slate-900";
@@ -33,11 +33,41 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   window.addEventListener("studio-rates-published",sync);
   return ()=>{active=false;window.removeEventListener("focus",sync);window.removeEventListener("studio-rates-published",sync)};
  },[request]);
- const [rows,set]=useState<Project[]>(()=>mergeProjects([],JSON.parse(localStorage.getItem(key)||"[]")));
+ const [rows,set]=useState<Project[]>([]);\n const [loaded,setLoaded]=useState(false),[saveStatus,setSaveStatus]=useState("Loading local records…"),[loadError,setLoadError]=useState("");\n const [targets,setTargets]=useState<string[]>([...projectCountries]);\n const [alertText,setAlertText]=useState("");
  const [status,note]=useState(""),[view,select]=useState("All"),[query,search]=useState(""),[order,sort]=useState("Score");
- const [interval,period]=useState(()=>Number(localStorage.getItem(key+".hours"))||0);
+ const [interval,period]=useState(0);
  const [busy,wait]=useState(false),[error,warn]=useState("");
- useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(rows));localStorage.setItem(key+".hours",String(interval));warn("")}catch{warn("Storage full. Export before closing.")}},[rows,interval,key]);
+ useEffect(()=>{
+  let active=true;
+  request("/api/local-workspace/projects").then(data=>{
+   if(!active)return;
+   set(mergeProjects([],Array.isArray(data.projects)?data.projects:[]));
+   period(Number(data.scheduleHours)||0);
+   setTargets(Array.isArray(data.targetCountries)?data.targetCountries:[...projectCountries]);
+   setSaveStatus("Local records loaded.");
+   setLoadError("");
+   setLoaded(true);
+  }).catch(error=>{
+   if(!active)return;
+   setLoadError(error instanceof Error?error.message:"Local records unavailable.");
+   setSaveStatus("No changes will be saved until local records load.");
+  });
+  return ()=>{active=false};
+ },[owner,request]);
+ useEffect(()=>{
+  if(!loaded)return;
+  const timer=setTimeout(()=>{
+   setSaveStatus("Saving to this Mac…");
+   request("/api/local-workspace/projects",{projects:rows,scheduleHours:interval,targetCountries:targets}).then(()=>{
+    setSaveStatus("Saved on this Mac · "+new Date().toLocaleTimeString());
+    warn("");
+   }).catch(error=>{
+    setSaveStatus("Local save failed. Export a backup before closing.");
+    warn(error instanceof Error?error.message:"Local save failed.");
+   });
+  },350);
+  return ()=>clearTimeout(timer);
+ },[rows,interval,targets,loaded,request]);
  function add(items:Partial<Project>[]){
   set(prev=>mergeProjects(prev,items));select("All");search("");
  }
@@ -57,7 +87,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   return ()=>clearTimeout(timer);
  },[interval,busy]);
  function update(url:string,patch:Partial<Project>){set(list=>list.map(p=>p.url===url?{...p,...patch}:p))}
- const all=rows.map(p=>({p,r:rank(p,Date.now(),book)}));
+ const all=rows.map(p=>({p,r:rank(p,Date.now(),book,targets)}));
  const filtered=all.filter(({p,r})=>{
   if(!(p.title+" "+p.buyer+" "+p.url+" "+p.brief+" "+r.offer).toLowerCase().includes(query.toLowerCase()))return false;
   if(view==="All")return p.stage!=="Archived";
@@ -70,34 +100,34 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  const [limit,expand]=useState(25);
  return <section className="space-y-5 p-4 text-sm">
  <h1 className="text-2xl font-semibold">Project discovery</h1>
- <p>Local browser storage · {rows.length}/500 saved · Review eligibility, deadline, budget and free application access on the original listing. No automatic applications or messages.</p>
- <div className="flex flex-wrap items-center gap-3"><button disabled={busy} className={btn} onClick={scan}>{busy?"Checking…":"Discover now"}</button>
- <label>Refresh while open <select value={interval} onChange={e=>period(+e.target.value)} className={btn}>{[0,1,3,6,12].map(n=><option key={n} value={n}>{n?n+"h":"Off"}</option>)}</select></label>
- <button className={btn} onClick={()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([exportProjects(rows)],{type:"text/csv"}));a.download="projects-"+today()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}}>Export CSV</button>
+ <p>Private local database on this Mac · {rows.length}/500 saved · No Supabase project records, Vercel processing, automatic applications or messages.</p>\n <p role="status">{saveStatus}</p>{loadError&&<p role="alert">Local records could not load: {loadError}. This module is read-only until the local worker is available.</p>}
+ <div className="flex flex-wrap items-center gap-3"><button disabled={busy||!loaded} className={btn} onClick={scan}>{busy?"Checking…":"Discover now"}</button>
+ <label>Scheduled local discovery <select value={interval} disabled={!loaded} onChange={e=>period(+e.target.value)} className={btn}>{[0,1,3,6,12].map(n=><option key={n} value={n}>{n?n+"h":"Off"}</option>)}</select></label>
+ <button className={btn} disabled={!loaded} onClick={()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([exportProjects(rows)],{type:"text/csv"}));a.download="projects-"+today()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}}>Export CSV</button>
  <Link className="underline" to="/admin/studio/crm">Studio CRM</Link></div>
- <p>WordPress Jobs and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a> · Last 24 hours, falling back to seven days if empty. Results cached for 15 minutes. Import other sources manually.</p>
+ <p><b>Automatic public feeds:</b> WordPress Jobs and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a>. Latest 24 hours first, seven-day fallback if empty. The local worker keeps the schedule running while it is open.</p>\n <p><b>Manual-import only:</b> PeoplePerHour, Contra, LinkedIn, Facebook, Reddit, public RFP portals and agency recruitment pages. No scraping or restricted account access. Open the source, copy the public listing or job-alert email and import it below.</p>
  <p className="text-sm">{book?"Published service rates loaded.":"Using release estimates. Confirm live rates before quoting."}</p>
  <p role="status">{status}</p>{error&&<p role="alert">{error}</p>}
- <div className="flex flex-wrap gap-4">{links.map(url=><a className="underline" key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname}</a>)}</div>
+ <div className="flex flex-wrap gap-4">{links.map(url=><a className="underline" key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname}</a>)}</div>\n <fieldset className="rounded-xl border p-3"><legend className="px-1 font-medium">Target countries</legend><div className="flex flex-wrap gap-3">{projectCountries.map(country=><label key={country} className="flex items-center gap-1"><input type="checkbox" checked={targets.includes(country)} onChange={e=>setTargets(old=>e.target.checked?[...old,country]:old.filter(v=>v!==country))}/>{country}</label>)}</div><p className="mt-2 text-xs text-slate-600">Listings with unknown country stay visible for manual review; known listings outside these selections are not prioritised.</p></fieldset>
  <details className="rounded-xl border p-4"><summary>Add listing, pasted alert, RSS or CSV</summary>
  <form className="my-4 grid gap-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const data=Object.fromEntries(f) as Record<string,string>;if(!/^https?:\/\//i.test(data.url)){note("Use an HTTP or HTTPS project link.");return}add([data]);note("Checked for duplicate URLs. Existing entries are preserved.");e.currentTarget.reset()}}>
- {["url","title","buyer","posted","deadline","budget","competition"].map(k=><label key={k}>{k}<input className={input} name={k} type={k==="url"?"url":k==="posted"?"datetime-local":k==="deadline"?"date":"text"} required={k==="url"} maxLength={500}/></label>)}
+ {["url","source","title","buyer","posted","deadline","budget","budgetCurrency","competition","location"].map(k=><label key={k}>{k}<input className={input} name={k} type={k==="url"?"url":k==="posted"?"datetime-local":k==="deadline"?"date":"text"} required={k==="url"} maxLength={500}/></label>)}\n <label>Country<select className={input} name="country"><option value="">Detect from location or brief</option>{projectCountries.map(code=><option key={code} value={code}>{code}</option>)}</select></label>
  <label>Original brief or alert text<textarea name="brief" maxLength={2500} className={input}/></label><button className={btn}>Add project</button></form>
  <label>Import CSV with url column or RSS / Atom XML <input type="file" accept=".csv,.xml,.rss,.atom" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>4000000)throw Error("Maximum 4 MB.");const items=importFeed(await file.text());add(items);note(items.length+" records read. Duplicates and invalid links skipped. Limit 500.")}catch(ex){note(String(ex))}}}/></label></details>
  <details><summary>Revenue and conversion by source</summary>
  {[...new Set(rows.map(p=>new URL(p.url).hostname))].map(host=>{
  const list=rows.filter(p=>new URL(p.url).hostname===host),applied=list.filter(p=>["Applied","Follow-up","Won","Lost"].includes(p.stage)),won=list.filter(p=>p.stage==="Won");
  return <p key={host}>{host} · {applied.length} applications · {won.length} wins · {applied.length?Math.round(100*won.length/applied.length)+"%":"—"} · USD {won.reduce((n,p)=>n+Number(p.received||0),0).toFixed(2)} collected</p>})}</details>
- <div className="flex flex-wrap gap-2">{["All","Today","Priority","Due","Proposals",...stages].map(v=><button key={v} className={btn+" aria-pressed:!bg-blue-100"} aria-pressed={view===v} onClick={()=>select(v)}>{v}</button>)}</div>
+ <div className="flex flex-wrap gap-2">{[["All","All active"],["Today","Today’s Projects"],["Priority","Priority Opportunities"],["Proposals","Proposal Centre"],["Applied","Applied"],["Due","Follow-ups"],["Won and Lost","Won and Lost"],["Archived","Archived"]].map(([v,label])=><button key={v} className={btn+" aria-pressed:!bg-blue-100"} aria-pressed={view===v} onClick={()=>select(v)}>{label}</button>)}</div>
  <div className="flex gap-3"><input className={input} placeholder="Search title, buyer, service or source" value={query} onChange={e=>search(e.target.value)}/><select aria-label="Sort results" className={btn} value={order} onChange={e=>sort(e.target.value)}><option>Score</option><option>Newest</option></select></div>
  <p>{filtered.length} matches · Priority requires a confirmed fit, free access and at least 70 points. Scores are estimates.</p>
  {filtered.slice(0,limit).map(({p,r})=><details key={p.url} className="rounded-xl border p-4">
  <summary className="cursor-pointer break-words font-semibold">{r.expired?"Expired":r.skip?"Skip":r.score+"/100"} · {p.title} · {r.offer} · {p.stage} · {p.budget||"Budget unknown"}</summary>
  <div className="mt-4 grid gap-3"><a href={p.url} target="_blank" rel="noreferrer" className="underline">Open original at {new URL(p.url).hostname}</a>
- <p>{p.buyer} · {p.posted||"Date unknown"} · {r.recent?"Recent":"Verify listing"}</p>
+ <p>{p.buyer||"Buyer not identified"} · {p.posted||"Date unknown"} · {p.country||"Country unknown"} · {p.source||new URL(p.url).hostname} · {r.recent?"Recent":"Verify listing"}</p>
  <p className="break-words whitespace-pre-line">{p.brief}</p>
  <p>{r.eligibility}</p><p>{Object.entries(r.points).map(([k,v])=>k+" "+v).join(" · ")}</p>
- <p>Suggested scope · {r.scope} · {r.price} · Effort estimate (hours) {r.hours} · {r.demo||"Check portfolio fit"}</p>
+ <p>Recommended scope and price · {r.scope} · {r.price} · Estimated delivery effort (hours) {r.hours} · Portfolio match: {r.demo||"No confirmed match; review portfolio manually"}</p>\n <a href="https://app.bennietay.com/portfolio" target="_blank" rel="noreferrer" className="underline">Review portfolio references</a>
  <div className="grid gap-3 sm:grid-cols-3">{([["stage",stages],["fit",["Check","Confirmed","Mismatch"]],["access",["Unknown","Free","Paid"]]] as const).map(([k,list])=><label key={k}>{k}<select className={input} value={p[k]} onChange={e=>update(p.url,{[k]:e.target.value})}>{list.map(v=><option key={v}>{v}</option>)}</select></label>)}
  {(["deadline","follow","budget","competition","received"] as const).map(k=><label key={k}>{k==="received"?"Collected USD":k==="follow"?"Follow-up date":k}<input className={input} type={k==="deadline"||k==="follow"?"date":k==="received"||k==="competition"?"number":"text"} min="0" step="any" value={p[k]} onChange={e=>update(p.url,{[k]:e.target.value})}/></label>)}</div>
  <label>Proposal draft · edit and submit manually<textarea maxLength={2500} className={input} rows={7} value={p.draft||r.draft} onChange={e=>update(p.url,{draft:e.target.value})}/></label>
