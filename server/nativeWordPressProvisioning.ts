@@ -77,7 +77,7 @@ export async function provisionApprovedWordPress(d:Dependencies,input:any){
   if(after.ok!==true||after.projectId!==d.proposalId||after.activeTheme!==artifact.themeSlug||!home.ok||!String(home.headers.get("content-type")).includes("text/html"))return fail("WP_LAUNCH_UNVERIFIED");
   if(artifact.builderMode==="elementor_pro"&&(after.builder?.mode!=="elementor_pro"||after.builder.elementorCoreActive!==true||after.builder.elementorProActive!==true))return fail("WP_ELEMENTOR_LAUNCH_UNVERIFIED");
   await d.assertApproved();
-  await update({status:"verified",result:{homePageId:seeded.homePageId,connectorVersion:after.connectorVersion,builderMode:artifact.builderMode,...(artifact.builderMode==="elementor_pro"?{elementorPagesSeeded:seededBuilder.elementorPagesSeeded}:{}),verifiedAt:new Date().toISOString()}});
+  await update({status:"verified",result:{homePageId:seeded.homePageId,connectorVersion:after.connectorVersion,builderMode:artifact.builderMode,...(artifact.builderMode==="elementor_pro"?{elementorPagesSeeded:seededBuilder.elementorPagesSeeded,elementorLicenseStatus:seededBuilder.elementorLicenseStatus||"not_assessed",elementorThemeBuilderTemplates:seededBuilder.elementorThemeBuilderTemplates||"not_imported"}:{}),verifiedAt:new Date().toISOString()}});
   return {siteUrl:artifact.siteUrl,themeSlug:artifact.themeSlug,status:"verified"};
  }catch{
   // After the reservation, a crash or network error cannot be safely replayed.
