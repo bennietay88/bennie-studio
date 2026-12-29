@@ -1,5 +1,6 @@
 import {projectFeed} from "../server/localProjectFeed.js";
-import {readLocalProjectStore,saveLocalProjectStore} from "../server/localProjectStore.js";
+import {readLocalProjectStore,saveLocalProjectStore,updateLocalProjectStore} from "../server/localProjectStore.js";
+import {detectCountry,mergeProjects,selectDiscoveryWindow,type Project} from "../src/lib/localProjectDiscovery.js";
 import {startLocalProjectDiscoveryScheduler} from "../server/localProjectScheduler.js";
 import {startLocalSnapshots} from '../server/localContinuity.mjs';
 import {acquireWorkspaceLock} from '../server/localWorkspaceLock.mjs';
@@ -134,7 +135,26 @@ async function main(){
   if(req.method==='POST'&&['/api/local-workspace/revenue-os','/api/local-workspace/operating'].includes(req.path)&&req.headers['x-revenue-backup']==='restore')return authenticate(req,res,()=>backupJson(req,res,(err?:unknown)=>{if(err)return next(err);if(req.body?.kind!=='restore')return res.status(400).json({error:'Large request is reserved for backup restore.'});next();}));
   return normalJson(req,res,next);
  });
- app.get("/api/local-workspace/project-feed",authenticate,async(_req,res)=>{res.setHeader("Cache-Control","no-store");res.json(await projectFeed());});
+ app.get("/api/local-workspace/project-feed",authenticate,async(req:any,res)=>{
+  res.setHeader("Cache-Control","no-store");
+  try{
+   const feed=await projectFeed();
+   const selected=selectDiscoveryWindow<Partial<Project>>(feed.items||[]);
+   const store=await readLocalProjectStore(req.user.id);
+   const items=selected.items.filter(item=>{
+    const country=item.country&&item.country!=="Unknown"?item.country:detectCountry([item.location,item.brief,item.title].filter(Boolean).join(" "));
+    return country==="Unknown"||store.targetCountries.includes(country as any);
+   });
+   await updateLocalProjectStore(req.user.id,current=>({
+    ...current,
+    projects:mergeProjects(current.projects,items),
+    lastDiscoveryAt:new Date().toISOString(),
+    lastDiscoveryCount:items.length,
+    unavailableSources:feed.unavailable||[]
+   }));
+   return res.json({...feed,items,window:selected.window});
+  }catch{return res.status(503).json({error:"Local discovery source check failed. Saved records are unchanged."});}
+ });
  const common={app,authenticate,supabaseAdmin:db,getProfileForUser,validateBody,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,getClientIp:()=>"127.0.0.1",publicAppUrl,processDueSalesMessages:blocked,sendDirectSalesEmail:sender.sendExplicitDirect,localDirectExecution:true,sendFunnelEmail:blocked,UNIFIED_FUNNEL_TIERS_ENABLED:false};
  // Existing direct-send route queues in local mode; cloud mode cannot dispatch
  // through this local server. Check mode before queue/approval actions.
