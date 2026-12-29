@@ -101,6 +101,14 @@ The blueprint must distinguish:
 
 Do not describe a contact link as lead capture, a form as CRM, an analytics placeholder as tracking, or a WooCommerce theme as a fully configured store. Every capability included in agreed scope needs an actual destination-site test and evidence.
 
+### Current Growth Theme implementation increment
+
+- Generated WordPress output is a native block theme, recognised by its `templates/index.html` structure, with separate editable header/footer template parts under `parts/`.
+- Seeded page sections use native Gutenberg group, heading, paragraph, image, columns, buttons and shortcode blocks; customers can edit page content in the Block Editor rather than receiving a single opaque HTML page body.
+- `theme.json` exposes the approved brand/accent palette, typography and spacing presets; editor styles carry the same design tokens into editing. The theme includes reusable, namespaced Hero, Services and FAQ patterns registered under the Bennie Growth category.
+- The header uses a WordPress Navigation block with a dynamic Page List, while the footer and the top-level templates can be edited in Appearance → Editor. The package is still independent of Bennie-hosted services; Growth Core remains a separate plugin.
+- The disposable WordPress integration verifies block content saved to pages, the Site Editor template API, rendered responsive pages and navigation. Real customer sites still require installation-specific review and acceptance before a capability is marked configured.
+
 ### Current Growth Core implementation increment
 
 - The plugin is installed independently through WordPress Plugins; it is not bundled inside the theme and does not call Bennie servers.
