@@ -8,7 +8,7 @@ import {nativeProjectState} from "./nativeCustomProjectRoutes.js";
 import {buildProductionTheme,previewProductionPages} from "./customProductionTheme.js";
 import {resolveAiSecret} from "./runtimeAiSecrets.js";
 import {callOpenAI,callDeepSeek} from "../src/lib/ai-providers.js";
-import {evaluateWordPressWebsiteBlueprint} from "../src/lib/websiteBlueprint.js";
+import {evaluateWordPressWebsiteBlueprint,FulfillmentDecisionSchema} from "../src/lib/websiteBlueprint.js";
 type Deps={app:any;supabaseAdmin:any;authenticate:any;superAdminOnly:any;rateLimit:any;uuidSchema:any;emailSchema:any;previewClaimSecret:()=>string;refreshLaunchFlags:()=>Promise<any>};
 const fields="revision,brief,plan,stage_minutes,theme_slug,artifact_sha256,previews,qa,revision_note,recorded_at";
 const norm=(x:unknown)=>String(x??"").trim().toLowerCase();
@@ -51,7 +51,7 @@ export function registerCustomProductionRoutes(d:Deps){
   const comparison=plan.art?await similarity(id,plan):null;
   const fulfillment=evaluateWordPressWebsiteBlueprint({projectId:id,revision:targetRevision,plan,brief,operatorReviewed});
   const similarityBlocked=Boolean(comparison&&comparison.nearMatches>0&&similarityNote.trim().length<15);
-  const similarityDecision={
+  const similarityDecision=FulfillmentDecisionSchema.parse({
    gateId:"composition_uniqueness",
    status:!comparison||comparison.compared===0?"not_required":similarityBlocked?"blocked":"passed",
    decidedBy:similarityBlocked?"system":comparison&&comparison.nearMatches>0?"operator":"system",
@@ -60,7 +60,7 @@ export function registerCustomProductionRoutes(d:Deps){
     ?["No comparable approved production fingerprint was available; this is not proof of uniqueness."]
     :["Compared "+comparison.compared+" prior project(s); highest structural similarity "+(comparison.highest===null?"not available":comparison.highest+"%")+".",...(comparison.nearMatches>0?["Near matches: "+comparison.nearMatches+".",similarityBlocked?"A distinct composition or a documented operator rationale is required.":"Operator rationale recorded: "+similarityNote.trim().slice(0,240)]:["No structural near-match at the configured threshold."])],
    recordedAt:new Date().toISOString(),
-  };
+  });
   const blockers=[...new Set([...qa.blockers,...(identity?.blockers||[]),...fulfillment.blockers,...(similarityBlocked?["Explain why a structurally similar composition is appropriate, or select a distinct design."]:[])])];
   return {
    ...qa,
@@ -219,14 +219,14 @@ export function registerCustomProductionRoutes(d:Deps){
    const current=await latest(row.id);if((current?.revision??0)!==expected)return res.status(409).json({error:"Another build was saved; reload before saving"});
    const qa=await reviewedQa(row.id,plan.data,brief.data,expected+1,req.body?.operatorReviewed===true,typeof req.body?.similarityNote==="string"?req.body.similarityNote:"");if(!plan.data.art)qa.blockers.push("Select an approved premium design direction before packaging.");if((qa.similarity?.nearMatches??0)>0&&(typeof req.body?.similarityNote!=="string"||req.body.similarityNote.trim().length<15||req.body.similarityNote.length>1000))qa.blockers.push("Explain why a similar composition is appropriate, or select a distinct design.");if(qa.blockers.length)return res.status(400).json({error:"Resolve automated QA blockers",qa});
    const build=buildProductionTheme(row.id,expected+1,plan.data);
-   qa.decisionLog.push({
+   qa.decisionLog.push(FulfillmentDecisionSchema.parse({
     gateId:"artifact_integrity",
     status:"passed",
     decidedBy:"system",
     reasonCode:"DETERMINISTIC_ARCHIVE_HASH_RECORDED",
     evidence:["Generated WordPress archive SHA-256: "+build.sha256,"Archive size: "+Buffer.from(build.zipBase64,"base64").length+" bytes."],
     recordedAt:new Date().toISOString(),
-   });
+   }));
    const {data,error}=await db.from("custom_project_builds").insert({proposal_id:row.id,revision:expected+1,brief:brief.data,plan:plan.data,stage_minutes:minutes.data,theme_slug:build.slug,artifact_sha256:build.sha256,zip_base64:build.zipBase64,previews:build.previews,qa:{...qa,similarityNote:typeof req.body?.similarityNote==="string"?req.body.similarityNote.trim().slice(0,1000):null},revision_note:note,recorded_by:req.user.id}).select(fields).single();
    if(error?.code==="23505")return res.status(409).json({error:"Another build was saved; reload first"});
    if(error||!data)throw Error("BUILD_SAVE_FAILED");
