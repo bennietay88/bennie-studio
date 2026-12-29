@@ -350,8 +350,10 @@ function robotsAllows(robotsText: string, pathname: string, agent = "BennieStudi
   }
   const relevant = groups.filter((group) => group.agents.some((name) => name === "*" || agent.toLowerCase().includes(name))).flatMap((group) => group.rules);
   const matches = relevant.filter((rule) => {
-    const escaped = rule.path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\$$/, "\$") ;
-    try { return new RegExp("^" + escaped).test(pathname); } catch { return false; }
+    const anchored = rule.path.endsWith("$");
+    const rawPath = anchored ? rule.path.slice(0, -1) : rule.path;
+    const escaped = rawPath.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+    try { return new RegExp("^" + escaped + (anchored ? "$" : "")).test(pathname); } catch { return false; }
   }).sort((a, b) => b.path.length - a.path.length);
   return !matches.length || matches[0].allow;
 }
@@ -672,6 +674,67 @@ export function registerProjectDiscoveryRoutes({ app, authenticate, dir = join(h
       return res.json({ inserted, duplicates, rejected, total: rows.length, opportunities: listOpportunities(db) });
     } catch (error) {
       return res.status(400).json({ error: error instanceof z.ZodError ? "Invalid manual import. Review the title, source URL, dates and allowed fields." : error instanceof Error ? error.message : "Manual import failed." });
+    } finally { db?.close(); }
+  });
+
+  app.post(base + "/import-url", authenticate, async (req: any, res) => {
+    let db: LocalDb | null = null;
+    try {
+      const input = z.object({
+        url: publicUrl,
+        sourceName: z.string().trim().min(1).max(120).default("Manual URL import"),
+        sourceType: z.enum(["public_rfp", "agency_recruitment", "manual_url"]).default("manual_url"),
+        confirmPermission: z.literal(true),
+      }).strict().parse(req.body);
+      const restricted = isPlatformManualOnly(input.url);
+      if (restricted) return res.status(409).json({ error: restricted + " Do not use automated URL import for this platform." });
+      const permission = await checkRobots(input.url);
+      if (!permission.allowed) return res.status(403).json({ error: permission.reason });
+      const { response, finalUrl } = await fetchWithRedirects(input.url, "GET", 9000);
+      if (!response.ok) return res.status(422).json({ error: "Original listing returned HTTP " + response.status + "." });
+      const type = response.headers.get("content-type") || "";
+      if (!/(text\/html|application\/xhtml\+xml)/i.test(type)) return res.status(422).json({ error: "The URL did not return a public HTML listing page. Use manual field entry or RSS import." });
+      const html = await response.text();
+      if (!html.trim() || new TextEncoder().encode(html).length > 1_500_000) return res.status(422).json({ error: "The listing page is empty or exceeds the local import limit." });
+      const title = cleanText(
+        html.match(/<meta[^>]+(?:property|name)=["'](?:og:title|twitter:title)["'][^>]+content=["']([^"']+)["']/i)?.[1]
+        || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]
+        || html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1]
+        || ""
+      ).slice(0, 240);
+      const description = cleanText(
+        html.match(/<meta[^>]+(?:name|property)=["'](?:description|og:description|twitter:description)["'][^>]+content=["']([^"']+)["']/i)?.[1]
+        || html.match(/<article[^>]*>([\s\S]*?)<\/article>/i)?.[1]
+        || ""
+      ).slice(0, 10000);
+      const postedRaw = html.match(/<meta[^>]+(?:property|name)=["'](?:article:published_time|datePublished|date)["'][^>]+content=["']([^"']+)["']/i)?.[1]
+        || html.match(/<time[^>]+datetime=["']([^"']+)["']/i)?.[1]
+        || "";
+      const postedAt = migrateDate(postedRaw);
+      const text = title + " " + description;
+      const service = recommendService(text);
+      if (!title || !service.serviceId) return res.status(422).json({ error: "No clear WordPress, website or related service request was detected. Enter the verified listing details manually instead." });
+      const location = inferDiscoveryMarket(text);
+      const budget = parseExplicitBudget(text);
+      const deadlineRaw = text.match(/\b(?:deadline|closing date|closes)\s*[:\-]?\s*([A-Z0-9 ,\/\-]{6,40})/i)?.[1] || "";
+      const deadline = migrateDate(deadlineRaw);
+      const owner = uuid.parse(req.user.id);
+      db = open(owner);
+      const value = manualOpportunitySchema.parse({
+        title, buyer: null, description, url: canonicalOpportunityUrl(finalUrl),
+        sourceName: input.sourceName, sourceType: input.sourceType, sourceUrl: canonicalOpportunityUrl(finalUrl),
+        postedAt, deadline, locationText: null, country: location.country, isRemote: location.remote,
+        budgetMin: budget.min, budgetMax: budget.max, budgetCurrency: budget.currency,
+        competitionCount: null, competitionLevel: "unknown", applicationFeeStatus: "unknown",
+        applicationUrl: null, applicationMethod: null, serviceId: service.serviceId,
+        eligibilityStatus: "review_required",
+        eligibilityNotes: "Imported from the public page after operator-confirmed permission and robots.txt check. Buyer, competition and application cost remain unverified.",
+        portfolioMatchType: "none", notes: "Only visible page title, description, explicit metadata date and explicit budget were extracted. Review the original source before using this record.",
+      });
+      const result = upsertOpportunity(db, value, null);
+      return res.json({ ...result, opportunity: rowObject(db.prepare("SELECT * FROM opportunities WHERE id=?").get(result.id)), robots: permission.reason });
+    } catch (error) {
+      return res.status(400).json({ error: error instanceof z.ZodError ? "Confirm permission and supply a valid public listing URL." : error instanceof Error ? error.message : "Public URL import failed." });
     } finally { db?.close(); }
   });
 
