@@ -308,7 +308,6 @@ function elementorSectionContent(proposalId:string,revision:number,p:ProductionP
    const action=useGrowthForm
     ?elementorWidget(key+":growth-form","shortcode",{shortcode:'[bennie_growth_form form_id="contact"]'})
     :elementorButton(key+":cta",section.cta,"mailto:"+p.email);
-   const phone=p.phone?elementorText(key+":phone","Call "+p.phone):null;
    return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel,contrast(p.primary)),elementorText(key+":body",section.body,contrast(p.primary)),action,...(phone?[elementorText(key+":phone", "Call "+p.phone,contrast(p.primary))]:[])],{html_tag:"section",background_background:"classic",background_color:p.primary});
   }
   return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel),elementorText(key+":body",section.body)],{html_tag:"section"});
