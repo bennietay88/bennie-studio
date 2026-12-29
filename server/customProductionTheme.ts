@@ -92,9 +92,7 @@ function renderPage(p:ProductionPlan,page:ProductionPlan["pages"][number],output
   if(s.kind==="contact"){
    const useGrowthForm=p.contactMode==="growth_core_form"&&page.slug==="contact";
    const contactAction=useGrowthForm
-    ? outputMode==="wordpress"
-     ? '<div class="bs-growth-core-form">[bennie_growth_form form_id="contact"]</div>'
-     : '<div class="bs-form-preview" aria-label="Lead capture form preview"><strong>Enquiry form preview</strong><label>Your name</label><input type="text" disabled placeholder="Your name"><label>Email address</label><input type="email" disabled placeholder="you@example.com"><label>How can we help?</label><textarea rows="3" disabled placeholder="Tell us about your requirements"></textarea><button type="button" disabled>'+esc(s.cta)+'</button><p>Powered by Bennie Growth Core after plugin installation and verification.</p></div>'
+    : '<div class="bs-form-preview" aria-label="Lead capture form preview"><strong>Enquiry form preview</strong><label>Your name</label><input type="text" disabled placeholder="Your name"><label>Email address</label><input type="email" disabled placeholder="you@example.com"><label>How can we help?</label><textarea rows="3" disabled placeholder="Tell us about your requirements"></textarea><button type="button" disabled>'+esc(s.cta)+'</button><p>Powered by Bennie Growth Core after plugin installation and verification.</p></div>'
     : p.contactMode==="growth_core_form"
      ? '<a class="bs-button" href="/contact/">'+esc(s.cta)+'</a>'
      : cta(s.cta);
