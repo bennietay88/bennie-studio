@@ -9,6 +9,9 @@ const marketingPath = /^(?:src\/styles\/(?:studioCaseStudies|studioReadability|s
 const documentation = /^(?:[^/]+\.md|docs\/.+\.md)$/i;
 const staticVisual = /^(?:src\/styles\/.+\.css|public\/images\/.+)$/;
 const reportPath = /^(?:server\/platformTrafficReport\.ts|src\/lib\/trafficAnalytics\.ts|tests\/(?:platform-traffic-report|traffic-analytics)\.test\.ts)$/;
+// Standalone Growth Core code is fully exercised by its package test and the
+// disposable WordPress integration workflow. Shared app/runtime files stay full.
+const wordpressOnlyPath = /^(?:wordpress\/bennie-growth-core\/.+|scripts\/package-bennie-growth-core\.mjs|scripts\/native-wordpress-pilot\/.+|tests\/bennie-growth-core-package\.test\.mjs)$/;
 // Reviewed public metadata and static public route documents only. The homepage
 // is also the generic SPA shell: changes to it, the generator, middleware,
 // shared runtime, or the test policy itself must still run full verification.
@@ -19,6 +22,7 @@ export function classify(paths) {
  if(!list.length)return full;
  if(list.every(p=>documentation.test(p)))return {scope:"docs",codeChanged:false,shards:1,unitScope:"none",sqlRequired:false};
  const relevant=list.filter(p=>!documentation.test(p));
+ if(relevant.every(p=>wordpressOnlyPath.test(p)))return {scope:"wordpress",codeChanged:true,shards:1,unitScope:"wordpress",sqlRequired:false};
  const unitScope=relevant.every(p=>staticVisual.test(p))?"visual":"full";
  if(relevant.every(p=>seoPath.test(p)))return {scope:"seo",codeChanged:true,shards:1,unitScope:"seo",sqlRequired:false};
  if(relevant.every(p=>portfolioPath.test(p)))return {scope:"portfolio",codeChanged:true,shards:1,unitScope,sqlRequired:false};
