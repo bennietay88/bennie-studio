@@ -17,7 +17,6 @@ function importFeed(raw:string){
  });
 }
 export default function LocalProjects({owner,request}:{owner:string;request:(url:string)=>Promise<any>}){
- const key="bennie.projects.v1."+owner;
  const [book,setBook]=useState<Rates>();
  useEffect(()=>{
   let active=true;
@@ -33,7 +32,10 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   window.addEventListener("studio-rates-published",sync);
   return ()=>{active=false;window.removeEventListener("focus",sync);window.removeEventListener("studio-rates-published",sync)};
  },[request]);
- const [rows,set]=useState<Project[]>([]);\n const [loaded,setLoaded]=useState(false),[saveStatus,setSaveStatus]=useState("Loading local records…"),[loadError,setLoadError]=useState("");\n const [targets,setTargets]=useState<string[]>([...projectCountries]);\n const [alertText,setAlertText]=useState("");
+ const [rows,set]=useState<Project[]>([]);
+ const [loaded,setLoaded]=useState(false),[saveStatus,setSaveStatus]=useState("Loading local records…"),[loadError,setLoadError]=useState("");
+ const [targets,setTargets]=useState<string[]>([...projectCountries]);
+ const [alertText,setAlertText]=useState("");
  const [status,note]=useState(""),[view,select]=useState("All"),[query,search]=useState(""),[order,sort]=useState("Score");
  const [interval,period]=useState(0);
  const [busy,wait]=useState(false),[error,warn]=useState("");
@@ -91,30 +93,37 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  const filtered=all.filter(({p,r})=>{
   if(!(p.title+" "+p.buyer+" "+p.url+" "+p.brief+" "+r.offer).toLowerCase().includes(query.toLowerCase()))return false;
   if(view==="All")return p.stage!=="Archived";
-  if(view==="Today")return r.fresh&&!r.skip&&p.stage==="New";
+  if(view==="Today")return r.due&&!r.skip&&p.stage==="New";
   if(view==="Priority")return r.priority&&p.stage==="New";
   if(view==="Due")return !!p.follow&&p.follow<=today()&&["Applied","Follow-up"].includes(p.stage);
   if(view==="Proposals")return !!p.draft;
+  if(view==="Won and Lost")return ["Won","Lost"].includes(p.stage);
   return view===p.stage;
  }).sort((a,b)=>order==="Score"?b.r.score-a.r.score:(Date.parse(b.p.posted)||0)-(Date.parse(a.p.posted)||0));
  const [limit,expand]=useState(25);
  return <section className="space-y-5 p-4 text-sm">
  <h1 className="text-2xl font-semibold">Project discovery</h1>
- <p>Private local database on this Mac · {rows.length}/500 saved · No Supabase project records, Vercel processing, automatic applications or messages.</p>\n <p role="status">{saveStatus}</p>{loadError&&<p role="alert">Local records could not load: {loadError}. This module is read-only until the local worker is available.</p>}
+ <p>Private local database on this Mac · {rows.length}/500 saved · No Supabase project records, Vercel processing, automatic applications or messages.</p>
+ <p role="status">{saveStatus}</p>{loadError&&<p role="alert">Local records could not load: {loadError}. This module is read-only until the local worker is available.</p>}
  <div className="flex flex-wrap items-center gap-3"><button disabled={busy||!loaded} className={btn} onClick={scan}>{busy?"Checking…":"Discover now"}</button>
  <label>Scheduled local discovery <select value={interval} disabled={!loaded} onChange={e=>period(+e.target.value)} className={btn}>{[0,1,3,6,12].map(n=><option key={n} value={n}>{n?n+"h":"Off"}</option>)}</select></label>
  <button className={btn} disabled={!loaded} onClick={()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([exportProjects(rows)],{type:"text/csv"}));a.download="projects-"+today()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}}>Export CSV</button>
  <Link className="underline" to="/admin/studio/crm">Studio CRM</Link></div>
- <p><b>Automatic public feeds:</b> WordPress Jobs and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a>. Latest 24 hours first, seven-day fallback if empty. The local worker keeps the schedule running while it is open.</p>\n <p><b>Manual-import only:</b> PeoplePerHour, Contra, LinkedIn, Facebook, Reddit, public RFP portals and agency recruitment pages. No scraping or restricted account access. Open the source, copy the public listing or job-alert email and import it below.</p>
+ <p><b>Automatic public feeds:</b> WordPress Jobs and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a>. Latest 24 hours first, seven-day fallback if empty. The local worker keeps the schedule running while it is open.</p>
+ <p><b>Manual-import only:</b> PeoplePerHour, Contra, LinkedIn, Facebook, Reddit, public RFP portals and agency recruitment pages. No scraping or restricted account access. Open the source, copy the public listing or job-alert email and import it below.</p>
  <p className="text-sm">{book?"Published service rates loaded.":"Using release estimates. Confirm live rates before quoting."}</p>
  <p role="status">{status}</p>{error&&<p role="alert">{error}</p>}
- <div className="flex flex-wrap gap-4">{links.map(url=><a className="underline" key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname}</a>)}</div>\n <fieldset className="rounded-xl border p-3"><legend className="px-1 font-medium">Target countries</legend><div className="flex flex-wrap gap-3">{projectCountries.map(country=><label key={country} className="flex items-center gap-1"><input type="checkbox" checked={targets.includes(country)} onChange={e=>setTargets(old=>e.target.checked?[...old,country]:old.filter(v=>v!==country))}/>{country}</label>)}</div><p className="mt-2 text-xs text-slate-600">Listings with unknown country stay visible for manual review; known listings outside these selections are not prioritised.</p></fieldset>
+ <div className="flex flex-wrap gap-4">{links.map(url=><a className="underline" key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname}</a>)}</div>
+ <fieldset className="rounded-xl border p-3"><legend className="px-1 font-medium">Target countries</legend><div className="flex flex-wrap gap-3">{projectCountries.map(country=><label key={country} className="flex items-center gap-1"><input type="checkbox" checked={targets.includes(country)} onChange={e=>setTargets(old=>e.target.checked?[...old,country]:old.filter(v=>v!==country))}/>{country}</label>)}</div><p className="mt-2 text-xs text-slate-600">Listings with unknown country stay visible for manual review; known listings outside these selections are not prioritised.</p></fieldset>
  <details className="rounded-xl border p-4"><summary>Add listing, pasted alert, RSS or CSV</summary>
  <form className="my-4 grid gap-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const data=Object.fromEntries(f) as Record<string,string>;if(!/^https?:\/\//i.test(data.url)){note("Use an HTTP or HTTPS project link.");return}add([data]);note("Checked for duplicate URLs. Existing entries are preserved.");e.currentTarget.reset()}}>
- {["url","source","title","buyer","posted","deadline","budget","budgetCurrency","competition","location"].map(k=><label key={k}>{k}<input className={input} name={k} type={k==="url"?"url":k==="posted"?"datetime-local":k==="deadline"?"date":"text"} required={k==="url"} maxLength={500}/></label>)}\n <label>Country<select className={input} name="country"><option value="">Detect from location or brief</option>{projectCountries.map(code=><option key={code} value={code}>{code}</option>)}</select></label>
+ {["url","source","title","buyer","posted","deadline","budget","budgetCurrency","competition","location"].map(k=><label key={k}>{k}<input className={input} name={k} type={k==="url"?"url":k==="posted"?"datetime-local":k==="deadline"?"date":"text"} required={k==="url"} maxLength={500}/></label>)}
+ <label>Country<select className={input} name="country"><option value="">Detect from location or brief</option>{projectCountries.map(code=><option key={code} value={code}>{code}</option>)}</select></label>
  <label>Original brief or alert text<textarea name="brief" maxLength={2500} className={input}/></label><button className={btn}>Add project</button></form>
- <label>Import CSV with url column or RSS / Atom XML <input type="file" accept=".csv,.xml,.rss,.atom" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>4000000)throw Error("Maximum 4 MB.");const items=importFeed(await file.text());add(items);note(items.length+" records read. Duplicates and invalid links skipped. Limit 500.")}catch(ex){note(String(ex))}}}/></label></details>
- <details><summary>Revenue and conversion by source</summary>
+ <label>Import CSV with url column or RSS / Atom XML <input type="file" accept=".csv,.xml,.rss,.atom" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>4000000)throw Error("Maximum 4 MB.");const items=importFeed(await file.text());add(items);note(items.length+" records read. Duplicates and invalid links skipped. Limit 500.")}catch(ex){note(String(ex))}}}/></label>
+ <label className="mt-3 block">Paste a job-alert email or search-result text<textarea className={input} rows={5} maxLength={20000} value={alertText} onChange={e=>setAlertText(e.target.value)} placeholder="Paste the alert, including its original listing URL…"/></label>
+ <button type="button" className={btn} disabled={!loaded||!alertText.trim()} onClick={()=>{const parsed=parseAlertEmail(alertText);if(!parsed.url){note("No original HTTP(S) listing URL found. Add the URL manually and verify the source.");return}add([parsed]);note("Pasted alert imported. Verify date, buyer, currency and eligibility.");setAlertText("")}}>Import pasted job alert</button></details>
+ <details><summary>Revenue analytics by source</summary>
  {[...new Set(rows.map(p=>new URL(p.url).hostname))].map(host=>{
  const list=rows.filter(p=>new URL(p.url).hostname===host),applied=list.filter(p=>["Applied","Follow-up","Won","Lost"].includes(p.stage)),won=list.filter(p=>p.stage==="Won");
  return <p key={host}>{host} · {applied.length} applications · {won.length} wins · {applied.length?Math.round(100*won.length/applied.length)+"%":"—"} · USD {won.reduce((n,p)=>n+Number(p.received||0),0).toFixed(2)} collected</p>})}</details>
@@ -127,7 +136,8 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <p>{p.buyer||"Buyer not identified"} · {p.posted||"Date unknown"} · {p.country||"Country unknown"} · {p.source||new URL(p.url).hostname} · {r.recent?"Recent":"Verify listing"}</p>
  <p className="break-words whitespace-pre-line">{p.brief}</p>
  <p>{r.eligibility}</p><p>{Object.entries(r.points).map(([k,v])=>k+" "+v).join(" · ")}</p>
- <p>Recommended scope and price · {r.scope} · {r.price} · Estimated delivery effort (hours) {r.hours} · Portfolio match: {r.demo||"No confirmed match; review portfolio manually"}</p>\n <a href="https://app.bennietay.com/portfolio" target="_blank" rel="noreferrer" className="underline">Review portfolio references</a>
+ <p>Recommended scope and price · {r.scope} · {r.price} · Estimated delivery effort (hours) {r.hours} · Portfolio match: {r.demo||"No confirmed match; review portfolio manually"}</p>
+ <a href="https://app.bennietay.com/portfolio" target="_blank" rel="noreferrer" className="underline">Review portfolio references</a>
  <div className="grid gap-3 sm:grid-cols-3">{([["stage",stages],["fit",["Check","Confirmed","Mismatch"]],["access",["Unknown","Free","Paid"]]] as const).map(([k,list])=><label key={k}>{k}<select className={input} value={p[k]} onChange={e=>update(p.url,{[k]:e.target.value})}>{list.map(v=><option key={v}>{v}</option>)}</select></label>)}
  {(["deadline","follow","budget","competition","received"] as const).map(k=><label key={k}>{k==="received"?"Collected USD":k==="follow"?"Follow-up date":k}<input className={input} type={k==="deadline"||k==="follow"?"date":k==="received"||k==="competition"?"number":"text"} min="0" step="any" value={p[k]} onChange={e=>update(p.url,{[k]:e.target.value})}/></label>)}</div>
  <label>Proposal draft · edit and submit manually<textarea maxLength={2500} className={input} rows={7} value={p.draft||r.draft} onChange={e=>update(p.url,{draft:e.target.value})}/></label>
