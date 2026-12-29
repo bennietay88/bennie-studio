@@ -17,6 +17,7 @@ function checks(site:any,assumeApprovals=false){
   projectId:site.id,
   revision:Number(site.release_revision)||1,
   businessId:site.business_id,
+  businessName:site.name,
   internalReviewApproved:internalApproved,
   responsiveReviewApproved:internalApproved,
   customerApproved,
@@ -33,7 +34,7 @@ function checks(site:any,assumeApprovals=false){
    sectionCount:fulfillment.blueprint.pages.reduce((sum,page)=>sum+page.sections.length,0),
   },
   decisionLog:fulfillment.decisionLog,
-  fulfillmentStatus:fulfillment.status,
+  fulfillmentStatus:fulfillment.blockers.length||releaseDomainBlockers(site).length||(!assumeApprovals&&releaseReviewBlockers(review(site)).length)?"blocked":fulfillment.status,
  };
 }
 function response(site:any,staff:boolean){
