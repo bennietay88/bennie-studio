@@ -4,6 +4,7 @@ import {createHash} from "node:crypto";
 import {ProductionBriefSchema,ProductionPlanSchema,ProductionMinutesSchema,createFoundation,assessProduction,emptyProductionMinutes,totalRecordedMinutes,validatePlanForBrief} from "../src/lib/customProductionPlan";
 import {buildProductionTheme,makeProductionZip,previewProductionPages} from "../server/customProductionTheme";
 import {approvedWordPressZip} from "../server/nativeWordPressProvisioning";
+import {parseWordPressArtifact} from "../src/lib/wordpressDelivery";
 const project="00000000-0000-4000-8000-000000000001";
 const brief=ProductionBriefSchema.parse({brand:"Orchid Advisory",industry:"Professional services",audience:"Business owners",goal:"Discuss your business requirements",services:[{title:"Consultation",body:"Discuss your project and agree its scope."}],facts:["We provide consultation by appointment."],tone:"Professional",email:"hello@example.com",primary:"#213b55",accent:"#ffcb77",style:"editorial",extraRequirements:"Review booking integration separately."});
 function unpack(zip:Buffer){
@@ -136,4 +137,13 @@ test("Growth Core contact mode exports the shortcode while keeping preview and c
  const emailFiles=unpack(Buffer.from(emailArchive.zipBase64,"base64"));
  const emailManifest=JSON.parse(emailFiles.get(emailArchive.slug+"/pages.json")!);
  assert.match(emailManifest.pages.find((p:any)=>p.slug==="contact").html,/mailto:hello@example.com/);
+});
+
+test("WordPress builder selection is retained in the approved deployment artifact",()=>{
+ const legacy=parseWordPressArtifact({siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"a".repeat(64)});
+ assert.deepEqual(legacy,{siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"a".repeat(64),builderMode:"gutenberg"});
+ const elementor=parseWordPressArtifact({siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"b".repeat(64),builderMode:"elementor_pro",pageCount:4});
+ assert.deepEqual(elementor,{siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"b".repeat(64),builderMode:"elementor_pro",pageCount:4});
+ assert.equal(parseWordPressArtifact({siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"c".repeat(64),builderMode:"wordpress_composer"}),null);
+ assert.equal(parseWordPressArtifact({siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"d".repeat(64),builderMode:"elementor_pro",pageCount:99}),null);
 });
