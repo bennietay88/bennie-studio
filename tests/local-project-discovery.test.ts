@@ -116,6 +116,10 @@ test("local scheduler persists only target-country listings without cloud storag
   assert.ok(restored.projects.some(p=>p.country==="Unknown"));
   assert.deepEqual(restored.unavailableSources,["Jobicy"]);
   assert.equal(restored.lastDiscoveryAt,new Date(now).toISOString());
+  await saveLocalProjectStore(owner,{projects:[{...restored.projects[0],stage:"Applied",follow:"2026-12-31"}],scheduleHours:1,targetCountries:["MY"]});
+  const afterOwnerEdit=await readLocalProjectStore(owner);
+  assert.equal(afterOwnerEdit.projects.length,2);
+  assert.equal(afterOwnerEdit.projects.find(p=>p.stage==="Applied")?.follow,"2026-12-31");
  }finally{
   if(previous===undefined)delete process.env.HOME;else process.env.HOME=previous;
   await rm(home,{recursive:true,force:true});
