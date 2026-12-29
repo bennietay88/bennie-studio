@@ -135,6 +135,8 @@ if(generated){
   await page.goto(local+"/",{waitUntil:"networkidle"});
   assert.equal(await page.locator("main h1").count(),1);
   assert.equal(await page.locator("main .bs-hero.bs-v-editorial_split").count(),1);
+  assert.equal(await page.locator("main#main").count(),1,"The block template should render a semantic main landmark");
+  assert.equal(await page.locator('a.bs-skip[href="#main"]').count(),1,"The block template should include a skip link");
   assert.equal(await page.locator("main .wp-block-group.bs-section.bs-hero").count(),1,"The generated homepage should render a real Gutenberg group");
   assert.equal(await page.getByRole("navigation",{name:"Main navigation"}).count(),1,"The generated WordPress menu should expose an accessible navigation landmark");
   assert.equal(await page.locator("main .bs-v-editorial_list").count()>0,true);
