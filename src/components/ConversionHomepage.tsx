@@ -17,10 +17,10 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
       <section className="c26-hero sfn-hero" aria-labelledby="c26-title">
         <div className="c26-hero-grid brand-shell">
           <div className="c26-hero-copy">
-            <h1 id="c26-title">Websites built and managed to win enquiries.</h1>
-            <p className="c26-intro">We plan, design, launch and look after your website so customers can understand your offer, trust your business and take the next step.</p>
+            <h1 id="c26-title">Your website, built and managed for you.</h1>
+            <p className="c26-intro">Show customers your work and make it easy to request a quote. We handle design, hosting, maintenance and updates within your plan.</p>
             <div className="c26-actions">
-              <Link className="c26-button c26-button-blue" to="/generate-preview">See my free website preview <ArrowUpRight aria-hidden="true" size={19} /></Link>
+              <Link className="c26-button c26-button-blue" to="/generate-preview">Get my free website preview <ArrowUpRight aria-hidden="true" size={19} /></Link>
               <Link className="c26-quiet-link" to="/pricing">Compare managed plans <ArrowUpRight size={16} aria-hidden="true" /></Link>
             </div>
           </div>
@@ -29,10 +29,10 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
       </section>
 
       <section className="brand-shell py-12 sm:py-16" aria-labelledby="website-options-title">
-        <div className="mx-auto max-w-3xl text-center"><h2 id="website-options-title">Choose how you want your website handled</h2><p className="mt-3 text-slate-600">Most businesses choose managed delivery when they want one team responsible for the build and ongoing care.</p></div>
+        <div className="mx-auto max-w-3xl text-center"><h2 id="website-options-title">Choose how you want your website handled</h2><p className="mt-3 text-slate-600">Choose ongoing care or a one-time build with handover.</p></div>
         <div className="mt-7 grid gap-5 md:grid-cols-2">
           <article className="bt-premium-card flex flex-col border-blue-200 bg-blue-50/40 p-6 sm:p-8"><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Recommended for busy businesses</p><h3 className="mt-2 text-2xl font-semibold">Managed Websites</h3><p className="mt-3 text-slate-600">We plan, design, launch, host and maintain your website, with a clear customer enquiry path and defined support.</p><Link to="/services" className="c27-button mt-6 self-start">Explore Managed Websites <ArrowRight className="ml-2 h-4 w-4"/></Link></article>
-          <article className="bt-premium-card flex flex-col p-6 sm:p-8"><h3 className="text-2xl font-semibold">Website Builder</h3><p className="mt-3 text-slate-600">Prefer to create and manage the site yourself? Explore the self-service builder and templates.</p><Link to="/website-builder" className="c27-button mt-6 self-start">Explore the Website Builder <ArrowRight className="ml-2 h-4 w-4"/></Link></article>
+          <article className="bt-premium-card flex flex-col p-6 sm:p-8"><h3 className="text-2xl font-semibold">Custom Websites</h3><p className="mt-3 text-slate-600">Need your own WordPress site, a quote workflow or a sales dashboard? Projects start at $1,500 USD with handover to your team.</p><Link to="/custom-websites" className="c27-quiet mt-6 self-start">Explore custom projects <ArrowRight size={16}/></Link></article><Link className="underline md:col-span-2" to="/services?view=individual">Already have a site? Individual tasks from $100 USD</Link>
         </div>
       </section>
 
@@ -95,7 +95,7 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
             {number:"03",title:"Approve, build and launch",description:"Review scope and pricing, then we design, build and launch.",detail:"Confirm fees and terms first."},
             {number:"04",title:"Ongoing website care",description:"We host and maintain your website.",detail:"Support follows your plan."},
           ]} />
-          <div className="c27-process-cta"><button onClick={() => cta("Homepage unified process free preview")} className="c26-button c26-button-blue" type="button">See my free website preview <ArrowUpRight size={18} aria-hidden="true"/></button><Link to="/services" className="c27-proof-link">What is included <ArrowUpRight size={17} aria-hidden="true"/></Link></div>
+          <div className="c27-process-cta"><button onClick={() => cta("Homepage unified process free preview")} className="c26-button c26-button-blue" type="button">Get my free website preview <ArrowUpRight size={18} aria-hidden="true"/></button><Link to="/services" className="c27-proof-link">What is included <ArrowUpRight size={17} aria-hidden="true"/></Link></div>
         </div>
       </section>
     </div>

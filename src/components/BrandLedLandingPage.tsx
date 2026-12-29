@@ -6,7 +6,7 @@ import {
   ArrowRight,
   Check,
 } from "lucide-react";
-import { ServicePathChooser } from "./ServicePathChooser";
+
 import { PublicSiteFooter, PublicSiteHeader } from "./PublicSiteChrome";
 import { trackAffiliateClick, trackPublicEvent } from "../lib/publicTracking";
 import {
@@ -183,7 +183,7 @@ export default function BrandLedLandingPage() {
 
       <main>
         <ConversionHomepage onCta={go} />
-        <ServicePathChooser current="services" />
+
 
 
         {verifiedProof.length ? (
@@ -244,7 +244,7 @@ export default function BrandLedLandingPage() {
                           </ul>
                         </div>
                         <button onClick={() => go(isRecommended ? "/generate-preview" : "/pricing#plan-" + product.slug, isRecommended ? "Recommended plan free preview" : "Explore " + product.name)} className={isRecommended ? "c27-plan-cta c27-plan-cta-featured mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#1D4ED8] px-5 font-semibold text-white hover:bg-[#2563EB]" : "c27-plan-cta mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#1D4ED8] px-5 font-semibold text-white hover:bg-[#2563EB]"}>
-                           {isRecommended ? "See my free website preview" : "View Managed Website plan"} <ArrowRight className="ml-2 h-4 w-4" />
+                           {isRecommended ? "Get my free website preview" : "View Managed Website plan"} <ArrowRight className="ml-2 h-4 w-4" />
                          </button>
                          {isRecommended ? <Link to={"/pricing#plan-" + product.slug} className="c27-plan-more">Review {product.name} plan details</Link> : null}
                       </article>
@@ -270,7 +270,7 @@ export default function BrandLedLandingPage() {
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm font-semibold">
               <Link to="/pricing" className="text-[#1D4ED8] underline underline-offset-4 hover:text-[#1741ed]">Compare full plan scope</Link>
-              <Link to="/generate-preview" onClick={() => trackPublicEvent({ eventType: "sales_cta_clicked", label: "Pricing section free preview", target: "/generate-preview" })} className="text-[#1D4ED8] underline underline-offset-4 hover:text-[#1741ed]">See my free website preview</Link>
+              <Link to="/generate-preview" onClick={() => trackPublicEvent({ eventType: "sales_cta_clicked", label: "Pricing section free preview", target: "/generate-preview" })} className="text-[#1D4ED8] underline underline-offset-4 hover:text-[#1741ed]">Get my free website preview</Link>
             </div>
           </div>
         </section>
@@ -297,7 +297,7 @@ export default function BrandLedLandingPage() {
           </div>
         </section>
 
-        <section className="c26-close" aria-labelledby="c26-close-title"><div className="brand-shell"><div><p className="!text-white/75 text-xs font-bold uppercase tracking-[.15em]">Ready when you are</p><h2 id="c26-close-title">Ready for a website that makes enquiries easier?</h2></div><div><p>Review a free preview. No card or obligation.</p><button type="button" onClick={() => go("/generate-preview", "Homepage closing free preview")}>See my free website preview <ArrowRight size={18} aria-hidden="true" /></button><Link to="/book-demo" className="mt-3 inline-block text-sm font-semibold text-white underline underline-offset-4">Prefer to talk first? Book a call</Link></div></div></section>
+        <section className="c26-close" aria-labelledby="c26-close-title"><div className="brand-shell"><div><p className="!text-white/75 text-xs font-bold uppercase tracking-[.15em]">Ready when you are</p><h2 id="c26-close-title">Ready for a website that makes enquiries easier?</h2></div><div><p>Review a free preview. No card or obligation.</p><button type="button" onClick={() => go("/generate-preview", "Homepage closing free preview")}>Get my free website preview <ArrowRight size={18} aria-hidden="true" /></button><Link to="/book-demo" className="mt-3 inline-block text-sm font-semibold text-white underline underline-offset-4">Prefer to talk first? Book a call</Link></div></div></section>
       </main>
 
       <PublicSiteFooter

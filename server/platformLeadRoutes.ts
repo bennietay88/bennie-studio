@@ -98,6 +98,7 @@ export function registerPlatformLeadRoutes({
           service: z.string().trim().max(160).optional().nullable(),
           selectedProduct: z.string().trim().max(80).optional().nullable(),
           customPackage: z.enum(["landing","corporate","ecommerce","brand","growth","online-store"]).optional().nullable(),
+          quoteBook: z.literal("studio-usd").optional(),
           customPaymentPlan: z.enum(["full","deposit"]).optional().nullable(),
           acquisitionSource: z.enum(["portfolio","custom-websites"]).optional().nullable(),
           turnstileToken: z.string().trim().max(4096).optional().nullable(),
@@ -139,6 +140,7 @@ export function registerPlatformLeadRoutes({
         selectedProduct,
         customPackage,
         customPaymentPlan,
+        quoteBook,
         acquisitionSource,
         turnstileToken,
         website: honeypot,
@@ -201,8 +203,8 @@ export function registerPlatformLeadRoutes({
         }
       }
 
-      const customQuoteReference = customProjectQuoteInterest({ selectedProduct, market, customPackage, customPaymentPlan });
-      const resolvedCurrency = selectedProduct === "custom-wordpress" && market === "MY" ? "MYR" : currency;
+      const customQuoteReference = quoteBook === "studio-usd" ? null : customProjectQuoteInterest({ selectedProduct, market, customPackage, customPaymentPlan });
+      const resolvedCurrency = quoteBook === "studio-usd" && selectedProduct === "custom-wordpress" ? "USD" : selectedProduct === "custom-wordpress" && market === "MY" ? "MYR" : currency;
       const automationSnapshot = buildInboundLeadSnapshot({ message, leadType, source: sourcePage, phone });
 
       const salesMessage = [

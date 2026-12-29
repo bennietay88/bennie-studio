@@ -15,7 +15,8 @@ test.describe("Bennie Studio design-system master QA", () => {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await page.goto(route, { waitUntil: "domcontentloaded" });
         await expect(page.locator("header").first()).toBeVisible();
-        await expect(page.locator("footer").last()).toBeVisible();
+        await expect(page.locator("footer").last().locator('a[href="/website-builder"]').first()).toBeVisible();
+    await expect(page.locator("footer").last()).toBeVisible();
         await expect(page.locator("nav[aria-label='Main navigation']")).toBeVisible();
         const h1 = page.locator("main h1").first();
         await expect(h1).toBeVisible();
@@ -48,11 +49,12 @@ test.describe("Bennie Studio design-system master QA", () => {
   test("shared navigation exposes the five primary links and footer navigation", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/services");
-    for (const label of ["Managed Websites","Pricing","Website Examples","Custom Websites","Website Builder"]) {
+    for (const label of ["Managed Websites","Pricing","Portfolio","Custom Websites","Services"]) {
       await expect(page.locator("nav[aria-label='Main navigation']").getByRole("link", { name: label, exact: true })).toHaveCount(1);
     }
     await expect(page.getByRole("link",{name:/Free Website Preview/}).first()).toHaveAttribute("href","/generate-preview");
     await expect(page.getByRole("link",{name:"Client login",exact:true}).first()).toBeVisible();
+    await expect(page.locator("footer").last().locator('a[href="/website-builder"]').first()).toBeVisible();
     await expect(page.locator("footer").last()).toHaveCSS("background-color","rgb(23, 43, 66)");
   });
 });

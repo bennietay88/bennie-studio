@@ -1,3 +1,4 @@
+import {useOfferView,PriceLinks,OfferMenu} from "./OfferMenu";
 import "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, Globe2, MonitorSmartphone, ShieldCheck } from "lucide-react";
@@ -33,6 +34,8 @@ const websiteItems=[
 ] as const;
 
 export function ServicesSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
+ const view=useOfferView();
+ if(view==="individual")return <main id="main-content" className="brand-shell py-14"><OfferMenu individual/></main>;
  return <main id="main-content" className="bs-sales bs-sales-services s31-sales">
   <section className="s28-hero s28-services-hero s31-services-hero" aria-labelledby="s28-services-title">
    <div className="brand-shell s28-services-layout">
@@ -111,13 +114,15 @@ export function WebsiteBuilderSalesPage(){
 }
 
 export function PricingSalesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }){
+ const view=useOfferView();
+ if(view!=="managed")return <main id="main-content"><PriceLinks/><section className="brand-shell py-10"><OfferMenu individual={view==="individual"}/></section></main>;
  return <main id="main-content" className="bs-sales bs-sales-pricing s31-sales">
   <section className="s28-pricing-hero">
    <div className="brand-shell">
     <div className="s28-pricing-hero-grid"><div className="s28-pricing-hero-content"><h1>Website pricing</h1><div className="s28-pricing-hero-links"><a href="#plans" className="s28-button" onClick={salesLink("Pricing hero compare","/pricing#plans")}>Compare plans <ArrowRight size={18}/></a></div></div></div>
    </div>
   </section>
-  <section className="brand-shell py-10" aria-labelledby="builder-pricing-title"><article className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-6 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8"><div><h2 id="builder-pricing-title" className="text-2xl font-semibold">Website Builder</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">No separate builder price is published.</p></div><Link to="/website-builder" className="c27-button">Explore the Website Builder <ArrowRight className="ml-2 h-4 w-4"/></Link></article></section>
+  <PriceLinks/>
   <section className="s28-pricing-body">
    <div className="brand-shell pt-10"><h2 className="text-2xl font-semibold">Managed Website subscriptions</h2></div>
    <Pricing hideIntro editorial />

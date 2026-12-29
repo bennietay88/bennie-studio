@@ -1,6 +1,6 @@
 import {isProjectOfferId,projectOffers} from "../lib/customProjectOffers";
-import {getCustomServiceInterest} from "../lib/customServiceCatalogue";
-import { packages as customPackages, customProjectQuoteInterest } from "../lib/customWebsitePackages";
+import {formatCustomServicePrice,recurringServices,getCustomServiceInterest} from "../lib/customServiceCatalogue";
+import { packages as customPackages } from "../lib/customWebsitePackages";
 import { COMMERCIAL_PILOTS, INDUSTRY_SOLUTIONS,isSalesProduct } from "../lib/commercialExecution";
 import React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -101,7 +101,7 @@ export default function BookDemo() {
   const pilot=COMMERCIAL_PILOTS.find(p=>p.id===requested);
   const customId=searchParams.get("package");
   const customOffer=pilot?.id==="custom-wordpress"&&isProjectOfferId(customId)?projectOffers[customId]:null;
-  const customService=pilot?.id==="custom-wordpress"?getCustomServiceInterest(searchParams.get("service")):null;
+  const customService=pilot?.id==="custom-wordpress"?getCustomServiceInterest(searchParams.get("service")||({brand:"business-website",growth:"premium-wordpress","online-store":"online-store",landing:"landing-page",corporate:"business-website",ecommerce:"online-store"} as Record<string,string>)[customId||""]):null;
   const customPackage=pilot?.id==="custom-wordpress"&&(customId==="landing"||customId==="corporate"||customId==="ecommerce")?customPackages[customId]:null;
   const solution=INDUSTRY_SOLUTIONS.find(p=>p.id===searchParams.get("solution"));
   const requestedProduct = pilot?.id|| (isSalesProduct(requested)?requested:solution?.product||(isSalesProduct(saved.recommendedProduct)?saved.recommendedProduct:"managed-website"));
@@ -133,9 +133,6 @@ export default function BookDemo() {
     investment: "",
   });
 
-  const [customPaymentPlan, setCustomPaymentPlan] = React.useState<"" | "deposit" | "full">("");
-  const customQuoteReference = customProjectQuoteInterest({selectedProduct:requestedProduct, market:form.market, customPackage:customPackage?.id, customPaymentPlan});
-  const customMoney = (minor:number) => new Intl.NumberFormat("en-MY",{style:"currency",currency:"MYR",maximumFractionDigits:2}).format(minor/100);
 
   const loadAvailability = React.useCallback(() => {
     setAvailabilityError("");
@@ -196,15 +193,15 @@ export default function BookDemo() {
           country: form.market === "US" ? "INTL" : form.market,
           leadType: pilot?.id==="custom-wordpress"?"custom_website_consultation":isGrowthPartner ? "growth_partner_consultation" : "managed_website_review",
           formName: pilot?(customService?.name||customOffer?.name||customPackage?.name||pilot.name)+" interest":solution?solution.name+" consultation":isGrowthPartner ? "Growth Partner Consultation" : "Managed Website Review",
-          sourcePage: customService?"/custom-websites":"/book-demo",
+          sourcePage: searchParams.get("source")==="services"?"/services":customService?"/custom-websites":"/book-demo",
           previewId: saved.previewId,
           market: form.market === "US" ? "INTL" : form.market,
-          currency: requestedProduct === "custom-wordpress" && form.market === "MY" ? "MYR" : "USD",
+          currency: "USD",
+          quoteBook: requestedProduct==="custom-wordpress"?"studio-usd":undefined,
           landingPage: saved.attribution?.landingPage || saved.attribution?.sourcePage,
           service: customService?.name||saved.service,
           selectedProduct: requestedProduct,
           customPackage: customOffer?.id||customPackage?.id,
-          customPaymentPlan: customQuoteReference?.paymentPlan,
           acquisitionSource: searchParams.get("source")==="portfolio"?"portfolio":pilot?.id==="custom-wordpress"?"custom-websites":undefined,
           campaign: saved.campaign,
           utmSource: saved.attribution?.utmSource,
@@ -217,8 +214,7 @@ export default function BookDemo() {
             requestFollowUp ? "No available calendar slot; personal follow-up requested, not a confirmed booking." : `Preferred slot (awaiting confirmation): ${form.selectedSlot}`,
             `Market: ${REVENUE_MARKETS[form.market].label}`,
             pilot?"Pilot interest: "+pilot.name+" — availability and individual quotation subject to approval.":null,
-            customService?"Requested custom service: "+customService.name+". Guide-price market: "+(form.market==="MY"?"MYR":"USD")+"; final scope and quotation confirmed in writing.":null,
-            customOffer?"Requested custom project: "+customOffer.name+" ("+(form.market==="MY"?"MYR reference "+customOffer.displayPrice:"USD quotation")+"); final quotation required.":customPackage?"Requested WordPress package: "+customPackage.name+" ("+(form.market==="MY"?"MYR reference "+customPackage.displayPrice:"USD quotation")+"); final quotation required.":null,
+            customService?"Requested service: "+customService.name+" · "+formatCustomServicePrice(customService,"INTL")+" USD"+(recurringServices.includes(customService)?"/month":""):null,
             solution?"Industry solution: "+solution.name:null,
             saved.location ? `Location: ${saved.location}` : null,
             saved.service ? `Primary service: ${saved.service}` : null,
@@ -302,15 +298,15 @@ export default function BookDemo() {
                 {pilot? "Discuss "+(customService?.name||customOffer?.name||customPackage?.name||pilot.name)+".":solution?solution.name:isGrowthPartner ? "Plan the next stage of your website growth." : "Get clarity on your website, scope and costs."}
               </h1>
               <p className="mt-6 max-w-2xl text-lg font-semibold leading-8 text-[#526071]">
-                {isGrowthPartner ? "Bring your current website, traffic sources, enquiry baseline and growth priorities. We’ll scope conversion work, landing pages, local SEO expansion, experiments, implementation priorities and commercial fit." : "Tell us a little about your business and website needs. We’ll discuss the scope, what we can manage for you, and the costs before you decide. No payment and no account are required to enquire."}
+                {isGrowthPartner ? "Bring your current website, traffic sources, enquiry baseline and growth priorities. We’ll scope conversion work, landing pages, local SEO expansion, experiments, implementation priorities and commercial fit." : "Tell us about your project. We’ll review your requirements and send a written quotation with the scope, timing and costs. There’s no obligation to proceed."}
               </p>
-              {(pilot||solution)&&<div className="mt-5 rounded-xl border bg-white p-4 text-sm leading-6">{pilot?<><p className="font-semibold">Expression of interest — no purchase or price commitment.</p><p>{pilot.exclusions} Scope and availability must be confirmed individually.</p></>:solution?.description}</div>}
+              {customService?<p className="mt-5 rounded-xl border bg-white p-4 font-semibold">{formatCustomServicePrice(customService,"INTL")} USD{recurringServices.includes(customService)?" / month":""} · Written quote before work begins</p>:solution?<p>{solution.description}</p>:null}
               <div className="mt-8 grid gap-3 sm:grid-cols-2" aria-label="What to expect from the conversation">
                 {[
                   "A practical review of the current enquiry journey",
                   "A recommended website and offer direction",
                   "A clear scope, timeline and commercial fit",
-                  "No invented forecasts or pressure tactics",
+                  "A written quote for your decision",
                 ].map((item) => (
                   <div key={item} className="flex gap-3 rounded-xl border border-[#d6dce5] bg-white/80 p-4 text-sm font-semibold leading-6 text-[#263344]">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1741ed]" /> {item}
@@ -349,12 +345,6 @@ export default function BookDemo() {
                     <Field icon={Phone} label="WhatsApp / phone (optional)" id="call-phone"><Input id="call-phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="Optional" className="h-12 rounded-xl border-[#E2E8F0] bg-white text-slate-950" /></Field>
                   </div>
                   <Field icon={Globe2} label="Business location" id="call-market"><select id="call-market" value={form.market} onChange={(e) => update("market", e.target.value as RevenueMarket)} className="h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-slate-950">{Object.entries(REVENUE_MARKETS).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}</select></Field>
-                  {customOffer&&form.market==="MY"&&<p className="text-sm text-slate-600">Starting budget: {customOffer.displayPrice}. Final scope, price and payment terms will be quoted after consultation.</p>}{customPackage && form.market === "MY" && <Field icon={Globe2} label="Payment preference (optional)" id="custom-payment-plan">
-                    <select id="custom-payment-plan" value={customPaymentPlan} onChange={e => setCustomPaymentPlan(e.target.value === "deposit" || e.target.value === "full" ? e.target.value : "")} className="h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-slate-950">
-                      <option value="">Discuss with Bennie Studio</option><option value="deposit">50% deposit, balance after approval</option><option value="full">Full payment</option>
-                    </select>
-                    {customQuoteReference && <p role="status" className="mt-2 text-sm text-[#475569]">Reference total {customMoney(customQuoteReference.totalPayable)} · Initial {customMoney(customQuoteReference.initialPaymentAmount)} · Balance {customMoney(customQuoteReference.balanceDue)}. Final written quote required. No payment is collected here.</p>}
-                  </Field>}
                   <Field icon={MessageSquare} label="What would you like your website to do? (optional)" id="call-message"><Textarea id="call-message" value={form.message} onChange={(e) => update("message", e.target.value)} placeholder="For example: explain our services clearly and help customers ask for a quote" className="min-h-24 rounded-xl border-[#E2E8F0] bg-white text-slate-950" /></Field>
                   <details className="group rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-4">
                     <summary className="cursor-pointer list-item text-sm font-semibold text-[#475569] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">

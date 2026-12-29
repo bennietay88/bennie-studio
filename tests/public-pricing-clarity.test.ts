@@ -54,7 +54,7 @@ test("restored homepage retains accessible FAQs and ownership terms", () => {
   assert.match(home, /Platform code and proprietary tools are not included/);
   assert.match(home, /<Link to="\/terms"/);
   assert.match(home, /<Link to="\/pricing"/);
-  assert.match(home, /See my free website preview/);
+  assert.match(home, /Get my free website preview/);
 });
 
 test("Personal Profile Concept 2 uses real catalogue pricing, a focused offer and interactive examples", () => {

@@ -187,3 +187,12 @@ test("custom enquiry refuses lossy fallback when structured insert fails",async(
   assert.equal(harness.writes.filter(w=>w.table==="leads"&&w.operation==="insert").length,1);
   assert.equal(harness.deliveryCalls,0);
 });
+
+test("new USD catalogue preserves a Malaysian location without creating a MYR package reference",async()=>{
+ const h=createHarness({});
+ const result=await h.invoke({name:"Example",email:"example@example.org",market:"MY",currency:"USD",quoteBook:"studio-usd",leadType:"custom_website_consultation",selectedProduct:"custom-wordpress",customPackage:"brand",service:"Business website"});
+ assert.equal(result.statusCode,201);
+ const row=h.writes.find(w=>w.table==="leads"&&w.operation==="insert")!;
+ assert.equal(row.payload.currency,"USD");
+ assert.equal(row.payload.raw_fields.customQuoteReference,null);
+});

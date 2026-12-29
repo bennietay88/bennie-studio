@@ -459,21 +459,22 @@ test("homepage first paint exposes one hero heading even before React loads", as
   await expect(page.locator("#bt-public-start")).toBeVisible();
   await expect(page.locator("#server-page-summary")).toHaveCount(1);
   await expect(page.locator("#server-page-summary")).toBeHidden();
-  await expect(page.getByRole("heading", { name: /Websites built and managed to win enquiries/i })).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: /Websites built and managed to win enquiries/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Your website, built and managed for you/i })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: /Your website, built and managed for you/i })).toBeVisible();
 });
 
 test("homepage presents a free preview and two featured plans", async ({ page }) => {
   await mockAnonymousPublicDependencies(page);
 
   await page.goto("/");
-  const heroHeading = page.getByRole("heading", { name: /Websites built and managed to win enquiries/i });
+  const heroHeading = page.getByRole("heading", { name: /Your website, built and managed for you/i });
   await expect(heroHeading).toHaveCount(1);
   await expect(heroHeading).toBeVisible();
-  await expect(page.locator("#root").getByRole("heading", { name: /Websites built and managed to win enquiries/i })).toBeVisible();
+  await expect(page.locator("#root").getByRole("heading", { name: /Your website, built and managed for you/i })).toBeVisible();
   await expect(heroHeading).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /See my free website preview/i }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Get my free website preview/i }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Explore more examples/i })).toBeVisible();
+  if ((page.viewportSize()?.width ?? 1440) >= 1280) await expect(page.getByRole("navigation", {name:"Main navigation"}).getByRole("link",{name:"Portfolio",exact:true})).toHaveAttribute("href","/portfolio");
   const plans = page.locator("#plans");
   await expect(plans).toBeVisible();
   await expect(plans.locator("article")).toHaveCount(2);
@@ -481,7 +482,7 @@ test("homepage presents a free preview and two featured plans", async ({ page })
   await expect(plans.getByRole("heading", { name: "Website Growth", exact: true })).toBeVisible();
   await expect(plans.getByRole("link", { name: "Personal Profile" })).toBeVisible();
   await expect(plans.getByRole("link", { name: "Growth Partner" })).toBeVisible();
-  await page.getByRole("button", { name: /See my free website preview/i }).first().click();
+  await page.getByRole("button", { name: /Get my free website preview/i }).first().click();
   await expect(page).toHaveURL(/\/generate-preview$/);
   await expect(page.getByLabel("Main service")).toBeVisible();
 });

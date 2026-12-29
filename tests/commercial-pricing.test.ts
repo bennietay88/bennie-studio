@@ -26,7 +26,7 @@ test("checkout stays closed for draft international markets", () => {
 test("managed website recurring price book is fixed by market", () => {
   const product = COMMERCIAL_FALLBACK_PRODUCTS.find((item) => item.slug === "managed-website");
   assert.equal(getCommercialPrice(product!, "MY")?.monthlyPrice, 59);
-  assert.equal(getCommercialPrice(product!, "MY")?.setupFee, 199);
+  assert.equal(getCommercialPrice(product!, "MY")?.setupFee, 99);
   assert.equal(getCommercialPrice(product!, "MY")?.annualPrice, null);
   assert.equal(getCommercialPrice(product!, "MY")?.billingInterval, "month");
   assert.equal(getCommercialPrice(product!, "MY")?.minimumTermMonths, 0);
@@ -35,10 +35,10 @@ test("managed website recurring price book is fixed by market", () => {
 
 test("all four launch markets keep the approved recurring catalogue", () => {
   const expected = {
-    MY: [59, 199, "USD"],
-    SG: [59, 199, "USD"],
-    GB: [59, 199, "USD"],
-    INTL: [59, 199, "USD"],
+    MY: [59, 99, "USD"],
+    SG: [59, 99, "USD"],
+    GB: [59, 99, "USD"],
+    INTL: [59, 99, "USD"],
   } as const;
   const product = COMMERCIAL_FALLBACK_PRODUCTS.find((item) => item.slug === "managed-website")!;
   for (const [market, [monthly, setup, currency]] of Object.entries(expected)) {
@@ -63,16 +63,16 @@ test("growth partner is a self-serve recurring service", () => {
   const product = COMMERCIAL_FALLBACK_PRODUCTS.find((item) => item.slug === "growth-partner");
   assert.equal(product?.salesMotion, "self_serve");
   assert.equal(getCommercialPrice(product!, "SG")?.monthlyPrice, 199);
-  assert.equal(getCommercialPrice(product!, "SG")?.setupFee, 499);
+  assert.equal(getCommercialPrice(product!, "SG")?.setupFee, 249);
   assert.equal(getCommercialPrice(product!, "SG")?.billingInterval, "month");
 });
 
 test("website growth is recurring with a separate setup fee", () => {
   const product = COMMERCIAL_FALLBACK_PRODUCTS.find((item) => item.slug === "website-growth");
   assert.equal(getCommercialPrice(product!, "MY")?.monthlyPrice, 99);
-  assert.equal(getCommercialPrice(product!, "MY")?.setupFee, 299);
+  assert.equal(getCommercialPrice(product!, "MY")?.setupFee, 149);
   assert.equal(getCommercialPrice(product!, "INTL")?.monthlyPrice, 99);
-  assert.equal(getCommercialPrice(product!, "INTL")?.setupFee, 299);
+  assert.equal(getCommercialPrice(product!, "INTL")?.setupFee, 149);
   assert.equal(getCommercialPrice(product!, "INTL")?.billingInterval, "month");
 });
 
@@ -166,7 +166,7 @@ test("commercial commitment helpers use the configured market term", () => {
 
 
 test("USD four-tier OTC/MRC offers", () => {
- for(const [slug,mrc,otc] of [["personal-profile",29,99],["managed-website",59,199],["website-growth",99,299],["growth-partner",199,499]] as const){
+ for(const [slug,mrc,otc] of [["personal-profile",29,49],["managed-website",59,99],["website-growth",99,149],["growth-partner",199,249]] as const){
   const item=COMMERCIAL_FALLBACK_PRODUCTS.find(p=>p.slug===slug)!;
   assert.equal(getCommercialPrice(item,"INTL")?.monthlyPrice,mrc);
   assert.equal(getCommercialPrice(item,"INTL")?.setupFee,otc);

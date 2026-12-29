@@ -6,8 +6,8 @@ import { COMPARISON_GUIDES } from "../src/content/comparisonGuides";
 import { DEFAULT_PORTFOLIO_ITEMS } from "../src/lib/portfolioCatalog";
 import { WORK_SAMPLES } from "../src/lib/unifiedPortfolioStudies";
 import { portfolioSeoTitle, PERSONAL_PROFILE_SEO_TITLE, PERSONAL_PROFILE_SEO_DESCRIPTION, DENTAL_SAMPLE_SEO } from "../src/lib/publicSeoTitles";
-import { projectOfferList } from "../src/lib/customProjectOffers";
-import { packageList } from "../src/lib/customWebsitePackages";
+import {mainProjectServices,formatCustomServicePrice,customServiceQuotePath} from "../src/lib/customServiceCatalogue";
+
 
 function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -22,7 +22,7 @@ export function withPublicFirstPaint(html: string, pathname: string) {
   const description = html.match(/<meta\s+name="description"\s+content="([^"]*)"/i)?.[1] || "Explore managed website design and ongoing care.";
   const path = escapeHtml(pathname);
   const shell = '<div id="bt-public-start" data-bt-path="' + path + '" hidden>' +
-    '<header class="bt-start-nav"><a class="bt-start-brand" href="/"><b>B</b> Bennie Studio</a><nav aria-label="Main navigation"><a href="/services">Services</a><a href="/examples">Website Examples</a><a href="/pricing">Pricing</a></nav><a class="bt-start-cta" href="/generate-preview">Free website preview</a></header>' +
+    '<header class="bt-start-nav"><a class="bt-start-brand" href="/"><b>B</b> Bennie Studio</a><nav aria-label="Main navigation"><a href="/services">Managed Websites</a><a href="/portfolio">Portfolio</a><a href="/pricing">Pricing</a></nav><a class="bt-start-cta" href="/generate-preview">Free website preview</a></header>' +
     '<section class="bt-start-hero bt-start-interior" aria-label="Page introduction"><div><p class="bt-start-kicker">BENNIE STUDIO</p><div class="bt-start-title" role="heading" aria-level="1">' + title + '</div><p>' + description + '</p><div class="bt-start-actions"><a class="bt-start-cta" href="/generate-preview">Get a free website preview ↗</a><a href="/pricing">Explore pricing ↗</a></div></div></section></div>' +
     '<script src="/public-start.js"></script>';
   if (!/<div\s+id="root"\s*><\/div>/.test(html)) throw new Error("Missing public route root: " + pathname);
@@ -46,18 +46,10 @@ export function publicDocumentSummary(html: string, pathname: string) {
   const importedStudy = WORK_SAMPLES.find(item => pathname === "/portfolio/studies/" + item.id);
   if (importedStudy) body = "<h1>" + escapeHtml(importedStudy.title) + "</h1>" + paragraph("Independent concept study, not commissioned client work.") + paragraph(importedStudy.description) + section("The brief", importedStudy.challenge || "") + section("Design approach", importedStudy.approach || "") + '<p><a href="/portfolio">Browse portfolio</a> · <a href="/book-demo">Discuss a similar website</a></p>';
   if (pathname === "/portfolio") body = "<h1>Explore our website work.</h1>" + paragraph("Independent design studies, not commissioned client work.") + WORK_SAMPLES.map(item => '<h2><a href="/portfolio/studies/' + escapeHtml(item.id) + '">' + escapeHtml(item.title) + "</a></h2>" + paragraph(item.description)).join("") + '<p><a href="/examples">Managed website examples</a></p>';
-  if (pathname === "/ecommerce") body = "<h1>Build an online store you can manage.</h1>" + paragraph("A scoped WooCommerce build. The starting budget is RM 7,800 (MYR), subject to written scope and quotation.") + section("What we agree before the build", "Product catalogue size, payment provider, shipping regions, taxes, fulfilment, licences, hosting, integrations and acceptance criteria are agreed in writing. No payment is collected from this enquiry.") + '<p><a href="/book-demo?product=custom-wordpress&amp;market=MY&amp;package=online-store">Request a store quotation</a> · <a href="/custom-websites">Compare custom website projects</a></p>';
+  if (pathname === "/ecommerce") body = "<h1>Build an online store you can manage.</h1>" + paragraph("A scoped WooCommerce build. The starting budget is $3,000 USD, subject to written scope and quotation.") + section("What we agree before the build", "Product catalogue size, payment provider, shipping regions, taxes, fulfilment, licences, hosting, integrations and acceptance criteria are agreed in writing. No payment is collected from this enquiry.") + '<p><a href="/book-demo?product=custom-wordpress&amp;market=INTL&amp;service=online-store&amp;package=online-store">Request a store quotation</a> · <a href="/custom-websites">Compare custom website projects</a></p>';
   if (pathname === "/agency-partners") body = "<h1>Extend your agency\'s website delivery capacity.</h1>" + paragraph("Discuss scoped website builds, white-label delivery and ownership. Written terms and feasibility are confirmed before commitments.") + '<p><a href="/book-demo?product=agency-partner">Discuss a partnership</a></p>';
   if (pathname === "/custom-websites") {
-    const offers = projectOfferList.map(item => "<li><strong>" + escapeHtml(item.name) + " — from " + escapeHtml(item.displayPrice) + " (MYR)</strong><p>" + escapeHtml(item.summary) + "</p><a href=\"/book-demo?product=custom-wordpress&amp;market=MY&amp;package=" + encodeURIComponent(item.id) + "\">Discuss this project</a></li>").join("");
-    const starter = packageList.map(item => "<li><strong>" + escapeHtml(item.name) + " — " + escapeHtml(item.displayPrice) + " (MYR)</strong><p>" + escapeHtml(item.description) + "</p></li>").join("");
-    body = "<h1>Custom WordPress websites, scoped around your business.</h1>" +
-      paragraph("Custom WordPress design for businesses that need a distinct brand experience, more involved content structure, ecommerce or agreed integrations. Project enquiries are scoped and quoted in Malaysian ringgit (MYR).") +
-      "<h2>Custom project starting budgets</h2><ul>" + offers + "</ul>" +
-      "<h2>Smaller WordPress starter projects</h2><ul>" + starter + "</ul>" +
-      section("How the project works", "We review your brief, agree deliverables and exclusions, design and build the approved scope, test the agreed functions, obtain your approval and provide a documented handover.") +
-      section("What is agreed before payment", "Your written proposal defines pages, functionality, revisions, hosting and licences, payment milestones, acceptance criteria and any ongoing support. Domain registration, premium third-party services, complex migrations and advanced integrations are separate unless explicitly included.") +
-      '<p><a href="/book-demo?product=custom-wordpress&amp;market=MY">Request a scoped quotation</a> · <a href="/portfolio">Explore our portfolio</a> · <a href="/pricing">Compare managed website plans</a></p>';
+    body = "<h1>Custom websites and business systems</h1><ul>" + mainProjectServices.map(item=>'<li><a href="'+escapeHtml(customServiceQuotePath(item.id,"INTL")!)+'">'+escapeHtml(item.name)+' · '+escapeHtml(formatCustomServicePrice(item,"INTL"))+' USD</a></li>').join("")+"</ul>"+paragraph("Hosting, domains and third-party licences are purchased separately.");
   }
   if (pathname === "/resources") body = "<h1>Make better decisions about your website.</h1>" + RESOURCE_ARTICLES.map(item => '<h2><a href="/resources/' + escapeHtml(item.slug) + '">' + escapeHtml(item.title) + "</a></h2>" + paragraph(item.excerpt)).join("");
   if (pathname === "/design-lab") body = "<h1>One business brief. Three design directions.</h1>" + paragraph("Explore real renderer outputs across ten industries. These are illustrative concepts, not commissioned client projects or proof of commercial results.") + '<p><a href="/examples">Browse website examples</a> · <a href="/generate-preview">Request a free website preview</a></p>';
@@ -132,7 +124,7 @@ export function publicRouteHtml(fetcher: typeof fetch = fetch): Plugin {
         if (!template || template.type !== "asset") throw Error("Missing built resources entry");
         const pages = [
           { path: "/portfolio", title: "Website Design Portfolio | Bennie Studio", description: "Explore independent website concepts and approved published work from Bennie Studio." },
-          { path: "/custom-websites", title: "Custom WordPress Website Design in Malaysia | Bennie Studio", description: "Compare custom Brand, Growth and Online Store website starting budgets in MYR. Agree scope, milestones and WordPress handover before payment." },
+          { path: "/custom-websites", title: "Custom websites and business systems | Bennie Studio", description: "Compare one-time USD prices for WordPress websites, online stores and custom sales systems with project handover." },
           { path: "/ecommerce", title: "WooCommerce Website Development | Bennie Studio", description: "Custom WooCommerce stores with agreed products, payment, shipping and ownership scope." },
           { path: "/agency-partners", title: "Agency Website Delivery Partnerships | Bennie Studio", description: "Scoped website development and white-label partnerships with agreed project scope, review and handover." },
           ...WORK_SAMPLES.map(item=>({path:"/portfolio/studies/"+item.id,title:portfolioSeoTitle(item.id,item.title),description:item.description})),
