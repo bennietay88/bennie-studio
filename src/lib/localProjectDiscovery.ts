@@ -5,7 +5,7 @@ import {quickJobServices,mainProjectServices,recurringServices,formatCustomServi
 export const stages=["New","Applied","Follow-up","Won","Lost","Archived"];
 export const projectCountries=["GB","SG","MY","AU","US","CA"] as const;
 export type ProjectCountry=typeof projectCountries[number];
-export const keys=["url","source","title","buyer","brief","posted","deadline","budget","budgetCurrency","competition","location","country","access","fit","eligibility","stage","follow","draft","received"] as const;
+export const keys=["url","source","sourceId","listingStatus","title","buyer","brief","posted","deadline","budget","budgetCurrency","compensation","compensationPeriod","competition","location","country","access","fit","eligibility","stage","follow","draft","received"] as const;
 export type Project=Record<typeof keys[number],string>;
 export const today=(n=Date.now())=>new Date(n+28800000).toISOString().slice(0,10);
 const textOf=(...values:unknown[])=>values.map(v=>String(v??"")).join(" ");
@@ -37,7 +37,7 @@ export function project(input:Partial<Project>):Project|null{
   if(!projectCountries.includes(p.country as ProjectCountry))p.country=detectCountry(textOf(p.location,p.brief,p.title));
   if(!Number.isFinite(Date.parse(p.posted)))p.posted="";
   else if(!/^\d{4}-\d{2}-\d{2}/.test(p.posted))p.posted=new Date(p.posted).toISOString();
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(p.deadline))p.deadline="";
+  if(/^\d{4}-\d{2}-\d{2}T/i.test(p.deadline)&&Number.isFinite(Date.parse(p.deadline)))p.deadline=new Date(p.deadline).toISOString().slice(0,10);\n  else if(!/^\d{4}-\d{2}-\d{2}$/.test(p.deadline))p.deadline="";\n  if(!/^\d+$/.test(p.sourceId))p.sourceId="";\n  if(!["Active","Closed","Unknown","Unverified"].includes(p.listingStatus))p.listingStatus="Unverified";
   if(!/^\d{4}-\d{2}-\d{2}$/.test(p.follow))p.follow="";
   if(!/^\d{1,9}(\.\d{1,2})?$/.test(p.received))p.received="";
   p.budgetCurrency=p.budgetCurrency.toUpperCase().slice(0,3);
@@ -124,7 +124,7 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const offer=recurring?"Recurring":quick?"Individual":"Custom";
  const demo=/renovation|construction|contractor/.test(text.toLowerCase())?"Renovation contractor showcase":"";
  const portfolioUrl=demo?"/case-studies/showcase/renovation-contractor":"/portfolio";
- const eligibility=expired?"Ineligible · listing closed or past deadline":fitMismatch?"Ineligible · capability mismatch":paid?"Ineligible · application fee":outOfTarget?"Outside selected target countries":p.eligibility==="Eligible"?"Manually confirmed eligible":p.eligibility==="Ineligible"?"Manually marked ineligible":p.fit==="Confirmed"&&p.access==="Free"&&p.country!=="Unknown"?"Potentially eligible · confirm listing rules":"Manual review required";
+ const eligibility=expired?"Ineligible · listing closed or past deadline":sourceStatusUnknown?"Source status unknown · verify original listing":fitMismatch?"Ineligible · capability mismatch":paid?"Ineligible · application fee":outOfTarget?"Outside selected target countries":p.eligibility==="Eligible"?"Manually confirmed eligible":p.eligibility==="Ineligible"?"Manually marked ineligible":p.fit==="Confirmed"&&p.access==="Free"&&p.country!=="Unknown"?"Potentially eligible · confirm listing rules":"Manual review required";
  const hoursEstimate=id==="small-fix"?"0.5":recurring?"Confirm monthly allowance":id==="site-redesign"?"8–20":id==="workflow-automation"||id==="crm-integration"?"4–12":id==="enquiry-dashboard"?"6–18":quick?"2–8":id==="business-website"?"16–35":id==="premium-wordpress"?"25–45":id==="online-store"?"25–50":id==="custom-business-app"?"50–120+":"35–90+";
  const question=managed?"Which updates take up most of your time each month?":quick?"Can you share the page and the change you want visitors to see?":"What should happen after someone sends an enquiry?";
  const portfolioLine=demo?" I can point you to the related "+demo.toLowerCase()+" as a relevant design reference.":"";
