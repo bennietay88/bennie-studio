@@ -48,7 +48,7 @@ test("local frontend reuses canonical editor and imports without embedding servi
 
 test("local workspace lazy-loads route panels and gates private UI on MFA",()=>{
  const ui=readFileSync("src/localOutreachMain.tsx","utf8");
- for(const name of ["LocalCommandCenter","LocalCustomerInbox","LocalAdvancedStudio","LocalReportingTools","LocalOperationsCenter","LocalCampaignPerformancePanel","LocalCampaignAutomationPanel"]){
+ for(const name of ["LocalCommandCenter","LocalBusinessOverview","LocalResourcesWorkspace","UnifiedCrm","LocalCustomerInbox","LocalAdvancedStudio","LocalReportingTools","LocalOperationsCenter","LocalCampaignPerformancePanel","LocalCampaignAutomationPanel"]){
   assert.ok(ui.includes('React.lazy(()=>import("./components/SuperAdmin/'+name+'")'),name+" should be route-split");
  }
  assert.match(ui,/auth\.user && \(auth\.mfaRequired \|\| auth\.mfaError\)/);
@@ -63,14 +63,32 @@ test("architecture inventory starts from both hosted and local application entry
  }
 });
 
-test("local command centre exposes all four owner operating areas and dedicated Studio and Resources workspaces",()=>{
+test("local command centre has one portfolio summary and two complete business workspaces",()=>{
  const ui=readFileSync("src/localOutreachMain.tsx","utf8");
- const owner=readFileSync("src/components/SuperAdmin/OwnerOperations.tsx","utf8");
- for(const label of ["Marketing OS","Business OS","Bennie Studio","Bennie Resources"])assert.ok(ui.includes(label),label+" must be visible in local navigation");
- for(const route of ["/admin/marketing_os","/admin/business_os","/admin/studio","/admin/resources","/admin/local_studio_operations","/admin/local_resources_operations","/admin/local_finance"])assert.ok(ui.includes(route),route+" must resolve locally");
- assert.match(ui,/path="\*".*Navigate to="\/admin\/local_home"/);
- assert.match(ui,/initialWorkspace="resources"/);
- assert.match(owner,/initialWorkspace="studio"/);
- assert.match(owner,/React\.useState<Workspace>\(initialWorkspace\)/);
- assert.equal(localWorkspaceApiAllowed("GET","/api/owner-operations/agents"),true);
+ const nav=ui.slice(ui.indexOf("const navGroups=["),ui.indexOf("async function request"));
+ for(const label of ["Overall summary","Bennie Studio","Bennie Resources"])assert.ok(nav.includes(label),label+" must be a primary navigation section");
+ assert.doesNotMatch(nav,/Marketing OS|Business OS/);
+ for(const route of ["/admin/local_home","/admin/studio","/admin/studio/crm","/admin/studio/prospects","/admin/studio/outreach","/admin/studio/customers","/admin/studio/inbox","/admin/studio/followups","/admin/studio/campaigns","/admin/studio/automation","/admin/studio/research","/admin/studio/reports","/admin/studio/website","/admin/studio/operations","/admin/resources"])assert.ok(ui.includes(route),route+" must resolve locally");
+ for(const name of ["LocalBusinessOverview","LocalResourcesWorkspace","UnifiedCrm"])assert.ok(ui.includes('React.lazy(()=>import("./components/SuperAdmin/'+name+'")'),name+" must be lazy loaded");
+ assert.ok(ui.includes('path="/admin/marketing_os" element={<Navigate to="/admin/studio"'));
+ assert.ok(ui.includes('path="/admin/business_os" element={<Navigate to="/admin/local_home"'));
+});
+test("the local application exposes authenticated, read-only-first resources management and CRM routes",()=>{
+ const server=readFileSync("scripts/local-outreach-server.ts","utf8");
+ const boundary=readFileSync("server/localWorkspaceBoundary.ts","utf8");
+ const resourcesServer=readFileSync("server/localResourcesV7.mjs","utf8");
+ const resourcesUi=readFileSync("src/components/SuperAdmin/LocalResourcesWorkspace.tsx","utf8");
+ const crm=readFileSync("server/unifiedCrmRoutes.ts","utf8");
+ assert.match(server,/registerLocalResources\(/);
+ assert.match(server,/registerUnifiedCrmRoutes\(/);
+ assert.equal(localWorkspaceApiAllowed("GET","/api/local-workspace/resources-management"),true);
+ assert.equal(localWorkspaceApiAllowed("POST","/api/local-workspace/resources-management"),true);
+ assert.equal(localWorkspaceApiAllowed("GET","/api/admin/crm"),true);
+ assert.equal(localWorkspaceApiAllowed("PATCH","/api/admin/crm/labels"),true);
+ assert.ok(resourcesUi.includes("/api/local-workspace/resources-management"));
+ assert.match(resourcesUi,/action:"campaign",operation:"record"/);
+ assert.match(resourcesUi,/Optional read-only report sync/);
+ assert.ok(resourcesServer.includes("next=changeCampaign(s,{...a,action:a.operation},clock())"));
+ assert.doesNotMatch(resourcesServer,/Shared campaigns use the hosted publication register in hybrid mode/);
+ assert.match(crm,/studio_crm_list/);
 });

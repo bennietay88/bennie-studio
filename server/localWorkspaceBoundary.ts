@@ -39,6 +39,8 @@ const rules:[string,RegExp][]=[
  ["POST",/^\/api\/local-outreach\/automation$/],
  ["POST",/^\/api\/local-outreach\/run$/],
  ["GET",/^\/api\/admin\/sales-inbox$/],
+ ["GET",/^\/api\/admin\/crm$/],
+ ["PATCH",/^\/api\/admin\/crm\/labels$/],
  ["GET",new RegExp("^/api/jobs/"+id+"$")],
  ["POST",new RegExp("^/api/admin/prospects/"+id+"/preview/generate$")],
  ["GET",new RegExp("^/api/admin/prospects/"+id+"/engagement$")],
