@@ -101,6 +101,16 @@ The blueprint must distinguish:
 
 Do not describe a contact link as lead capture, a form as CRM, an analytics placeholder as tracking, or a WooCommerce theme as a fully configured store. Every capability included in agreed scope needs an actual destination-site test and evidence.
 
+### Current Growth Theme implementation increment
+
+- Generated WordPress output is a native block theme, recognised by its `templates/index.html` structure, with separate editable header/footer template parts under `parts/`.
+- Seeded page sections use native Gutenberg group, heading, paragraph, image, columns, buttons and shortcode blocks; customers can edit page content in the Block Editor rather than receiving a single opaque HTML page body.
+- `theme.json` exposes the approved brand/accent palette, typography and spacing presets; editor styles carry the same design tokens into editing. The theme includes reusable, namespaced Hero, Services and FAQ patterns registered under the Bennie Growth category.
+- The header uses a WordPress Navigation block with explicit editable Navigation Link blocks for the approved pages; the footer and top-level templates can be edited in Appearance → Editor. The package is independent of Bennie-hosted services; Growth Core remains a separate plugin.
+- Gutenberg is the default builder. An optional Elementor Pro builder mode exports editable Elementor page data plus Elementor-compatible theme locations and re-importable header/footer template JSON. The theme package never includes Elementor Core or Pro plugin files, licence keys or account credentials.
+- Elementor Pro is an optional customer/agency-licensed dependency. Elementor Core must also be installed and active. The delivery connector verifies both plugins are active before seeding Elementor pages. Header/footer Theme Builder JSON still needs to be imported and assigned to the agreed display conditions (normally Entire Site), then visually tested; a PHP fallback remains until that step is complete.
+- The disposable WordPress integration verifies the Gutenberg block content, Site Editor template API, rendered responsive pages and navigation. Elementor archive structure and builder JSON are unit-tested; a real Elementor Pro customer/agency-licensed site still needs installation-specific rendering, Theme Builder and responsive acceptance before those capabilities are marked configured.
+
 ### Current Growth Core implementation increment
 
 - The plugin is installed independently through WordPress Plugins; it is not bundled inside the theme and does not call Bennie servers.

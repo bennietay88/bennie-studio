@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SiteFoundry Connector
  * Description: Allows an authenticated SiteFoundry deployment to install and activate an approved generated theme.
- * Version: 1.4.0
+ * Version: 1.5.0
  */
 
 if (!defined('ABSPATH')) exit;
@@ -56,6 +56,11 @@ add_action('rest_api_init', function () {
     'permission_callback' => function () { return current_user_can('manage_options'); },
     'callback' => 'sitefoundry_connector_health',
   ]);
+  register_rest_route('sitefoundry/v1', '/builder', [
+    'methods' => 'GET',
+    'permission_callback' => function () { return current_user_can('manage_options'); },
+    'callback' => 'sitefoundry_connector_builder_status',
+  ]);
 });
 
 function sitefoundry_connector_provision(WP_REST_Request $request) {
@@ -104,11 +109,36 @@ function sitefoundry_connector_seed(WP_REST_Request $request) {
   if (!function_exists('sitefoundry_seed_pages')) {
     return new WP_Error('seed_missing', 'The active theme has no page seeding function.', ['status' => 409]);
   }
-  sitefoundry_seed_pages();
-  return ['ok' => true, 'activeTheme' => get_stylesheet(), 'homePageId' => (int) get_option('page_on_front')];
+  try {
+    sitefoundry_seed_pages();
+  } catch (Throwable $error) {
+    $message = $error->getMessage();
+    if (stripos($message, 'Elementor Core and Elementor Pro') !== false) {
+      return new WP_Error('elementor_dependencies_missing', 'Install and activate Elementor Core and Elementor Pro before seeding this Elementor delivery.', ['status' => 409]);
+    }
+    $diagnostic = sanitize_key(preg_replace('/[^a-zA-Z0-9_-]/', '_', substr($message, 0, 64)));
+    return new WP_Error('theme_seed_failed', 'The approved WordPress theme could not finish preparing its pages. Inspect the site before retrying.', ['status' => 409, 'diagnostic' => $diagnostic]);
+  }
+  $builder = function_exists('sitefoundry_elementor_builder_health')
+    ? sitefoundry_elementor_builder_health()
+    : ['mode' => 'gutenberg'];
+  return ['ok' => true, 'activeTheme' => get_stylesheet(), 'homePageId' => (int) get_option('page_on_front'), 'builder' => $builder];
 }
 function sitefoundry_connector_health() {
-  return ['ok' => true, 'siteUrl' => home_url('/'), 'activeTheme' => get_stylesheet(), 'connectorVersion' => '1.4.0', 'projectId' => (string) get_option('sitefoundry_last_provisioned_project', '')];
+  $builder = function_exists('sitefoundry_elementor_builder_health')
+    ? sitefoundry_elementor_builder_health()
+    : ['mode' => 'gutenberg'];
+  return ['ok' => true, 'siteUrl' => home_url('/'), 'activeTheme' => get_stylesheet(), 'connectorVersion' => '1.5.0', 'projectId' => (string) get_option('sitefoundry_last_provisioned_project', ''), 'builder' => $builder];
+}
+function sitefoundry_connector_builder_status() {
+  return [
+    'ok' => true,
+    'elementorCoreActive' => class_exists('Elementor\\Plugin'),
+    'elementorProActive' => defined('ELEMENTOR_PRO_VERSION'),
+    'elementorVersion' => defined('ELEMENTOR_VERSION') ? (string) ELEMENTOR_VERSION : null,
+    'elementorProVersion' => defined('ELEMENTOR_PRO_VERSION') ? (string) ELEMENTOR_PRO_VERSION : null,
+    'elementorLicenseStatus' => 'not_assessed'
+  ];
 }
 
 /* Only the active generated theme and page content/settings are captured.

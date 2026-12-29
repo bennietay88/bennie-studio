@@ -74,6 +74,15 @@ export function CustomProductionWorkspace({proposal,lead}:{proposal:any;lead?:an
  {planText&&<ProductionPlanEditor value={planText} onChange={setPlanText} disabled={!canDraft||busy}/>} {planText&&<details><summary className="cursor-pointer text-sm font-semibold">Advanced: edit full structured website plan (pages, copy, components and imagery)</summary><Textarea className="mt-2 min-h-[320px] font-mono text-xs" value={planText} disabled={!canDraft||busy} onChange={e=>setPlanText(e.target.value)} aria-label="Editable website plan JSON"/></details>}
  {planText&&<Button size="sm" variant="outline" disabled={busy} onClick={()=>void preview()}>Refresh preview and QA</Button>}
  <div className="rounded border p-2 space-y-1">
+  <label className="block space-y-1 text-xs font-medium">WordPress page editor
+   <select className="block w-full rounded border p-2" value={editableProductionPlan(planText)?.builderMode||"gutenberg"} disabled={!canDraft||busy||!planText} onChange={e=>{try{setPlanText(JSON.stringify({...getPlan(),builderMode:e.target.value},null,2));}catch(err:any){setError(err.message||"Fix the website plan before changing the editor.");}}}>
+    <option value="gutenberg">Gutenberg Block Editor (default)</option>
+    <option value="elementor_pro">Elementor Pro (customer/agency licence required)</option>
+   </select>
+  </label>
+  <p className="text-xs text-slate-500">Gutenberg creates native WordPress blocks and Site Editor templates. Elementor Pro creates editable Elementor page data and Pro Theme Builder-compatible header/footer locations. Elementor Core and Pro are not bundled or resold; install and activate both before the Elementor delivery, and use a licence controlled by the customer or your own authorised agency account.</p>
+ </div>
+ <div className="rounded border p-2 space-y-1">
   <label className="block space-y-1 text-xs font-medium">WordPress contact experience
    <select className="block w-full rounded border p-2" value={editableProductionPlan(planText)?.contactMode||"email_link"} disabled={!canDraft||busy||!planText} onChange={e=>{try{setPlanText(JSON.stringify({...getPlan(),contactMode:e.target.value},null,2));}catch(err:any){setError(err.message||"Fix the website plan before changing contact mode.");}}}>
     <option value="email_link">Email link only (no form or lead storage)</option>

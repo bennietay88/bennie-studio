@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {createCustomProjectAgreement} from "../src/lib/customProjectAgreement";
 import {quoteSignature,proposalCanShare} from "../server/commercialProposal";
-import {createNativeProjectCheckout,recordNativeProjectPayment,nativeProjectView,nativeProjectMode,advanceNativeProject,approveNativeProjectReview} from "../server/nativeCustomProjectRoutes";
+import {createNativeProjectCheckout,recordNativeProjectPayment,nativeProjectView,nativeProjectState,nativeProjectMode,advanceNativeProject,approveNativeProjectReview} from "../server/nativeCustomProjectRoutes";
 const secret="isolated-test-secret";
 function fixture(mode:"test"|"live"="test",plan:"deposit"|"full"="deposit"){
  const agreement=createCustomProjectAgreement("corporate",plan)!;
@@ -10,8 +10,13 @@ function fixture(mode:"test"|"live"="test",plan:"deposit"|"full"="deposit"){
  row.config.approvalSignature=quoteSignature(row,secret);
  row.config.acceptance={termsAcceptedAt:"2026-12-14T00:00:00Z",quoteSignature:quoteSignature(row,secret)};
  const sessions=new Map<string,any>(),keys=new Map<string,string>(),ledger=new Map<string,any>();
- let createCalls=0,guard=true,rejectAttachment=false,leadWrites=0;
+ let createCalls=0,guard=true,rejectAttachment=false,leadWrites=0,savedBuild:any=null;
  const db:any={rpc:async()=>({data:guard,error:null}),from(table:string){
+  if(table==="custom_project_builds"){
+   const filter:Record<string,any>={};
+   const q:any={select(){return q},eq(k:string,v:any){filter[k]=v;return q},async maybeSingle(){return {data:savedBuild&&savedBuild.proposal_id===filter.proposal_id&&savedBuild.artifact_sha256===filter.artifact_sha256?structuredClone(savedBuild):null,error:null}}};
+   return q;
+  }
   const filter:Record<string,any>={};let payload:any;
   const q:any={select(){return q},eq(k:string,v:any){filter[k]=v;return q},update(p:any){payload=p;return q},async maybeSingle(){
    if(table==="leads")return {data:{email:"buyer@example.invalid"},error:null};
@@ -39,8 +44,9 @@ function fixture(mode:"test"|"live"="test",plan:"deposit"|"full"="deposit"){
  };
  const view=()=>nativeProjectView(row,secret);
  const advance=(stage:string)=>advanceNativeProject(ctx,structuredClone(row),stage,"Actual fixture project evidence.");
+ const advanceWithArtifact=(artifact:unknown)=>advanceNativeProject(ctx,structuredClone(row),"review","Actual fixture project evidence.",artifact);
  const approve=(recipient="buyer@example.invalid",reviewAt?:string)=>approveNativeProjectReview(ctx,structuredClone(row),recipient,reviewAt);
- return {ctx,checkout,pay,view,advance,approve,sessions,ledger,get row(){return structuredClone(row)},get createCalls(){return createCalls},get leadWrites(){return leadWrites},setGuard(v:boolean){guard=v},failAttachment(){rejectAttachment=true},tamper(){row.config.nativeProject.state.stage="approved"}};
+ return {ctx,checkout,pay,view,advance,advanceWithArtifact,approve,sessions,ledger,get row(){return structuredClone(row)},get createCalls(){return createCalls},get leadWrites(){return leadWrites},setBuild(build:any){savedBuild=build?{proposal_id:"p1",...build}:null},setGuard(v:boolean){guard=v},failAttachment(){rejectAttachment=true},tamper(){row.config.nativeProject.state.stage="approved"}};
 }
 test("native payment mode is off unless explicitly scoped; test is isolated from production",()=>{
  assert.equal(nativeProjectMode({}),null);
@@ -110,3 +116,21 @@ test("signed accepted native project remains viewable after quote expiry for fin
  assert.equal(proposalCanShare(row,secret),true);
  row.status="Sent";assert.equal(proposalCanShare(row,secret),false);
 });
+
+test("a saved WordPress archive cannot be approved under a different page builder or page count",async()=>{
+ const f=fixture();
+ await f.checkout("initial");
+ await recordNativeProjectPayment(f.ctx,f.pay("initial"));
+ await f.advance("in_delivery");
+ const digest="a".repeat(64);
+ f.setBuild({theme_slug:"sitefoundry-project",artifact_sha256:digest,plan:{builderMode:"gutenberg",pages:[{slug:"home"},{slug:"services"},{slug:"contact"}]}});
+ const base={siteUrl:"https://client.example.invalid",themeSlug:"sitefoundry-project",sha256:digest};
+ await assert.rejects(f.advanceWithArtifact({...base,builderMode:"elementor_pro",pageCount:3}),/WP_APPROVAL_BUILDER_MISMATCH/);
+ await assert.rejects(f.advanceWithArtifact({...base,builderMode:"gutenberg",pageCount:4}),/WP_APPROVAL_PAGE_COUNT_MISMATCH/);
+ const result=await f.advanceWithArtifact({...base,builderMode:"gutenberg",pageCount:3});
+ const state=nativeProjectState(result,secret);
+ assert.equal(state?.stage,"review");
+ assert.equal(state?.review?.wordpress?.builderMode,"gutenberg");
+ assert.equal(state?.review?.wordpress?.pageCount,3);
+});
+

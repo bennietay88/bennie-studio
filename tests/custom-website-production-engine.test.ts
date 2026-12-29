@@ -4,6 +4,7 @@ import {createHash} from "node:crypto";
 import {ProductionBriefSchema,ProductionPlanSchema,ProductionMinutesSchema,createFoundation,assessProduction,emptyProductionMinutes,totalRecordedMinutes,validatePlanForBrief} from "../src/lib/customProductionPlan";
 import {buildProductionTheme,makeProductionZip,previewProductionPages} from "../server/customProductionTheme";
 import {approvedWordPressZip} from "../server/nativeWordPressProvisioning";
+import {parseWordPressArtifact} from "../src/lib/wordpressDelivery";
 const project="00000000-0000-4000-8000-000000000001";
 const brief=ProductionBriefSchema.parse({brand:"Orchid Advisory",industry:"Professional services",audience:"Business owners",goal:"Discuss your business requirements",services:[{title:"Consultation",body:"Discuss your project and agree its scope."}],facts:["We provide consultation by appointment."],tone:"Professional",email:"hello@example.com",primary:"#213b55",accent:"#ffcb77",style:"editorial",extraRequirements:"Review booking integration separately."});
 function unpack(zip:Buffer){
@@ -23,9 +24,41 @@ test("theme archives are deterministic, version-specific, bounded and compatible
  assert.equal(a.sha256,b.sha256);assert.notEqual(a.sha256,c.sha256);
  const zip=Buffer.from(a.zipBase64,"base64");assert.equal(createHash("sha256").update(zip).digest("hex"),a.sha256);
  const files=unpack(zip),slug=a.slug;
- assert.equal(files.size,5);assert.match(files.get(slug+"/style.css")!,/Theme Name: Bennie Custom/);
+ assert.equal(files.size,15);assert.match(files.get(slug+"/style.css")!,/Theme Name: Bennie Growth Custom/);
  assert.match(files.get(slug+"/functions.php")!,/function sitefoundry_seed_pages/);
+ assert.match(files.get(slug+"/functions.php")!,/register_block_pattern_category/);
+ assert.match(files.get(slug+"/parts/header.html")!,/<!-- wp:html -->[\s\S]*<nav aria-label="Main navigation"/);
+ assert.match(files.get(slug+"/parts/header.html")!,/<a href="\/">Home<\/a>/);
+ assert.match(files.get(slug+"/parts/header.html")!,/<a href="\/services\/">Services<\/a>/);
+ assert.match(files.get(slug+"/parts/header.html")!,/<a href="\/about\/">About<\/a>/);
+ assert.match(files.get(slug+"/parts/header.html")!,/<a href="\/contact\/">Contact<\/a>/);
+ assert.doesNotMatch(files.get(slug+"/parts/header.html")!,/<!-- wp:navigation(?:-link)?/);
+ assert.match(files.get(slug+"/parts/footer.html")!,/<!-- wp:paragraph/);
+ for(const template of ["front-page","page","index","404"]){
+  const templateFile=files.get(slug+"/templates/"+template+".html");
+  assert.ok(templateFile,"Missing block template: "+template);
+  assert.match(templateFile!,/<!-- wp:template-part/);
+  assert.match(templateFile!,/href="#main"/);
+  assert.match(templateFile!,/id="main"/);
+  assert.ok(templateFile!.includes('"slug":"header"'),"Template omits reusable header: "+template);
+ }
+ assert.match(files.get(slug+"/templates/page.html")!,/<!-- wp:post-content/);
+ const themeJson=JSON.parse(files.get(slug+"/theme.json")!);
+ assert.equal(themeJson.version,3);
+ assert.equal(themeJson.settings.color.palette.find((entry:any)=>entry.slug==="brand").color,plan.primary);
+ assert.equal(themeJson.settings.color.palette.find((entry:any)=>entry.slug==="accent").color,plan.accent);
+ assert.deepEqual(themeJson.templateParts.map((entry:any)=>entry.name),["header","footer"]);
+ assert.match(files.get(slug+"/editor-style.css")!,/editor-styles-wrapper/);
+ for(const pattern of ["hero","services","faq"]){
+  const patternFile=files.get(slug+"/patterns/"+pattern+".php");
+  assert.ok(patternFile,"Missing Growth pattern: "+pattern);
+  assert.match(patternFile!,/Categories: bennie-growth/);
+  assert.ok(patternFile!.includes(slug+"/"+pattern),"Pattern slug is not namespaced: "+pattern);
+ }
  const manifest=JSON.parse(files.get(slug+"/pages.json")!);assert.equal(manifest.pages.length,4);assert.equal(manifest.owner,project);
+ assert.match(manifest.pages[0].html,/<!-- wp:group/);
+ assert.match(manifest.pages[0].html,/<!-- wp:heading/);
+ assert.match(manifest.pages[0].html,/<!-- wp:columns/);
  assert.equal(approvedWordPressZip({siteUrl:"https://client.example.com",themeSlug:slug,sha256:a.sha256},a.zipBase64).length,zip.length);
  assert.throws(()=>makeProductionZip({"../bad.php":"bad"}),/Invalid generated ZIP path/);
 });
@@ -40,6 +73,58 @@ test("rendered components escape arbitrary content and reject unsafe assets and 
 });
 test("actual timing distinguishes missing stages from zero and stays separate from archive identity",()=>{
  const times=emptyProductionMinutes();times.brief=15;times.build=60;times.qa=0;assert.deepEqual(totalRecordedMinutes(times),{recordedStages:3,totalMinutes:75,complete:false});assert.equal(ProductionMinutesSchema.safeParse({...times,build:-1}).success,false);assert.equal(ProductionMinutesSchema.safeParse({...times,build:1.5}).success,false);
+});
+
+
+test("Elementor Pro option exports editable Elementor pages and Theme Builder templates without bundling plugins",()=>{
+ const defaultPlan=createFoundation(brief);
+ assert.equal(defaultPlan.builderMode,"gutenberg");
+ const plan=ProductionPlanSchema.parse({...defaultPlan,builderMode:"elementor_pro",logo:"https://assets.example.com/brand.svg"});
+ const a=buildProductionTheme(project,7,plan),b=buildProductionTheme(project,7,plan);
+ assert.equal(a.sha256,b.sha256,"Elementor ZIP should be deterministic");
+ const zip=Buffer.from(a.zipBase64,"base64");
+ assert.equal(createHash("sha256").update(zip).digest("hex"),a.sha256);
+ const files=unpack(zip),slug=a.slug;
+ assert.equal(files.size,16);
+ assert.match(files.get(slug+"/style.css")!,/Elementor Compatible/);
+ const functions=files.get(slug+"/functions.php")!;
+ assert.match(functions,/elementor\/theme\/register_locations/);
+ assert.match(functions,/ELEMENTOR_PRO_VERSION/);
+ assert.match(functions,/Elementor Core and Elementor Pro must both be installed and active/);
+ assert.match(files.get(slug+"/header.php")!,/elementor_theme_do_location\('header'\)/);
+ assert.match(files.get(slug+"/footer.php")!,/elementor_theme_do_location\('footer'\)/);
+ const manifest=JSON.parse(files.get(slug+"/pages.json")!);
+ assert.equal(manifest.builderMode,"elementor_pro");
+ assert.equal(manifest.logo,"https://assets.example.com/brand.svg");
+ assert.equal(manifest.pages.length,4);
+ const home=manifest.pages.find((page:any)=>page.slug==="home");
+ assert.ok(home.elementorContent.length>0);
+ const pageTemplate=JSON.parse(files.get(slug+"/elementor/pages/home.json")!);
+ assert.equal(pageTemplate.type,"page");
+ assert.equal(pageTemplate.version,"0.4");
+ assert.ok(Array.isArray(pageTemplate.content));
+ const header=JSON.parse(files.get(slug+"/elementor/templates/header.json")!);
+ const footer=JSON.parse(files.get(slug+"/elementor/templates/footer.json")!);
+ assert.equal(header.type,"header");
+ assert.equal(footer.type,"footer");
+ const headerWidgetTypes=new Set<string>();
+ const collectHeader=(nodes:any[])=>{for(const node of nodes){if(node.widgetType)headerWidgetTypes.add(node.widgetType);if(Array.isArray(node.elements))collectHeader(node.elements);}};
+ collectHeader(header.content);
+ assert.ok(headerWidgetTypes.has("image"),"Approved logo should appear as an editable Elementor image widget");
+ assert.ok(headerWidgetTypes.has("nav-menu"),"Header should use Elementor Pro Nav Menu widget");
+ assert.match(files.get(slug+"/header.php")!,/bs-site-logo/);
+ const ids:string[]=[];
+ const collect=(nodes:any[])=>{for(const node of nodes){assert.match(node.id,/^[a-f0-9]{8}$/);ids.push(node.id);if(Array.isArray(node.elements))collect(node.elements);}};
+ collect(pageTemplate.content);
+ assert.equal(new Set(ids).size,ids.length,"Every Elementor container/widget ID must be unique within a page");
+ const widgetTypes=new Set<string>();
+ const collectWidgets=(nodes:any[])=>{for(const node of nodes){if(node.widgetType)widgetTypes.add(node.widgetType);if(Array.isArray(node.elements))collectWidgets(node.elements);}};
+ collectWidgets(pageTemplate.content);
+ for(const widget of ["heading","text-editor","button"])assert.ok(widgetTypes.has(widget),"Missing native Elementor widget "+widget);
+ assert.match(files.get(slug+"/elementor/README.txt")!,/Elementor Core first/);
+ assert.match(files.get(slug+"/elementor/README.txt")!,/not bundle, resell, or include Elementor Pro/);
+ assert.ok(![...files.keys()].some(path=>/elementor-pro.*\.zip|license|licence-key/i.test(path)),"No Elementor Pro plugin or licence may be bundled");
+ assert.throws(()=>makeProductionZip({[slug+"/elementor/../escape.json"]:"bad"}),/Invalid generated ZIP path/);
 });
 
 test("Growth Core contact mode exports the shortcode while keeping preview and capability state truthful",()=>{
@@ -62,4 +147,13 @@ test("Growth Core contact mode exports the shortcode while keeping preview and c
  const emailFiles=unpack(Buffer.from(emailArchive.zipBase64,"base64"));
  const emailManifest=JSON.parse(emailFiles.get(emailArchive.slug+"/pages.json")!);
  assert.match(emailManifest.pages.find((p:any)=>p.slug==="contact").html,/mailto:hello@example.com/);
+});
+
+test("WordPress builder selection is retained in the approved deployment artifact",()=>{
+ const legacy=parseWordPressArtifact({siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"a".repeat(64)});
+ assert.deepEqual(legacy,{siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"a".repeat(64),builderMode:"gutenberg"});
+ const elementor=parseWordPressArtifact({siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"b".repeat(64),builderMode:"elementor_pro",pageCount:4});
+ assert.deepEqual(elementor,{siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"b".repeat(64),builderMode:"elementor_pro",pageCount:4});
+ assert.equal(parseWordPressArtifact({siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"c".repeat(64),builderMode:"wordpress_composer"}),null);
+ assert.equal(parseWordPressArtifact({siteUrl:"https://client.example.com",themeSlug:"sitefoundry-client",sha256:"d".repeat(64),builderMode:"elementor_pro",pageCount:99}),null);
 });
