@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useMemo,useState} from "react";
 import {useSearchParams} from "react-router-dom";
-import {Activity,ArrowDownToLine,BarChart3,BookOpen,CheckCircle2,Clock3,FileUp,Globe,Link2,Package,RefreshCw,Search,ShieldCheck,Target,UploadCloud,ClipboardList} from "lucide-react";
+import {Activity,ArrowDownToLine,BarChart3,BookOpen,CheckCircle2,Clock3,FileUp,Link2,RefreshCw,Search,Target,UploadCloud,ClipboardList} from "lucide-react";
 import {supabase} from "../../lib/supabase";
 import {resourcesOffers,taskKinds} from "../../lib/localResourcesV7.mjs";
 import {Button} from "../ui/button";
