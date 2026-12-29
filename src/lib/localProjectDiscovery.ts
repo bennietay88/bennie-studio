@@ -90,9 +90,9 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const price=formatCustomServicePrice({...item,prices:{...item.prices,INTL:{from:priceValue}}},"INTL")+(recurring?" / month":"")+" USD";
  const intent=/request for (proposal|quotation)|seeking (a |an )?(developer|agency|freelancer|supplier)|looking for (a |an )?(developer|agency|freelancer)|need (a |an )?(website|developer|agency|redesign)|hire|invitation to tender|subcontract(ing)? opportunity/i.test(text)?25:/freelance|contract|project brief|rfp|tender|supplier wanted/i.test(text)?18:10;
  const capability=p.fit==="Mismatch"?0:p.fit==="Confirmed"?20:capabilityMatch?12:0;
- const currency=p.budgetCurrency||(p.budget.match(/GBP|£|SGD|MYR|RM|AUD|CAD|USD|\\$/i)?.[0]||"").toUpperCase();
- const currencyAmount=/^(?:USD\\s*|\\$)\\s?([\\d,]+(?:\\.\\d+)?)$/i.exec(p.budget)?.[1];
- const plainUsdAmount=/^\\s*([\\d,]+(?:\\.\\d+)?)\\s*$/.exec(p.budget)?.[1];
+ const currency=p.budgetCurrency||(p.budget.match(/GBP|£|SGD|MYR|RM|AUD|CAD|USD|\$/i)?.[0]||"").toUpperCase();
+ const currencyAmount=/^(?:USD\s*|\$)\s?([\d,]+(?:\.\d+)?)$/i.exec(p.budget)?.[1];
+ const plainUsdAmount=/^\s*([\d,]+(?:\.\d+)?)\s*$/.exec(p.budget)?.[1];
  const rawAmount=currencyAmount||((currency==="USD"||currency==="$")&&!/^annual salary:/i.test(p.budget)?plainUsdAmount:undefined);
  const amount=rawAmount?Number(rawAmount.replaceAll(",","")):NaN;
  const hasProjectBudget=Boolean(p.budget.trim())&&!/^annual salary:/i.test(p.budget);
