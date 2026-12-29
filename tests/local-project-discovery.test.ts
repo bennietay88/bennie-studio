@@ -31,6 +31,9 @@ test("deduplicate and export without losing drafts or evaluating formulas",()=>{
 });
 test("project source is read-only and limited to local listing links",()=>{
  assert.ok(localWorkspaceApiAllowed("GET","/api/local-workspace/project-feed"));
+ assert.ok(localWorkspaceApiAllowed("GET","/api/local-workspace/projects"));
+ assert.ok(localWorkspaceApiAllowed("POST","/api/local-workspace/projects"));
+ assert.ok(localWorkspaceApiAllowed("POST","/api/local-workspace/project-discover"));
  assert.ok(!localWorkspaceApiAllowed("POST","/api/local-workspace/project-feed"));
  const result=wordpressListings('<a href="/job/wordpress-design/">WordPress design · Posted December 30, 2026</a><a href="https://elsewhere.example/job/x/">x</a>');
  assert.equal(result.length,1);assert.equal(result[0].posted,"December 30, 2026");
