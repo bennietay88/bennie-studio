@@ -27,7 +27,7 @@ test("theme archives are deterministic, version-specific, bounded and compatible
  assert.match(files.get(slug+"/functions.php")!,/function sitefoundry_seed_pages/);
  assert.match(files.get(slug+"/functions.php")!,/register_block_pattern_category/);
  assert.match(files.get(slug+"/parts/header.html")!,/<!-- wp:navigation/);
- assert.match(files.get(slug+"/parts/header.html")!,/ariaLabel":"Main navigation"/);
+ assert.ok(files.get(slug+"/parts/header.html")!.includes('"ariaLabel":"Main navigation"'));
  assert.match(files.get(slug+"/parts/header.html")!,/<!-- wp:page-list/);
  assert.match(files.get(slug+"/parts/footer.html")!,/<!-- wp:paragraph/);
  for(const template of ["front-page","page","index","404"]){
