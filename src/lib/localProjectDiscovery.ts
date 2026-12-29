@@ -37,7 +37,9 @@ export function project(input:Partial<Project>):Project|null{
   if(!projectCountries.includes(p.country as ProjectCountry))p.country=detectCountry(textOf(p.location,p.brief,p.title));
   if(!Number.isFinite(Date.parse(p.posted)))p.posted="";
   else if(!/^\d{4}-\d{2}-\d{2}/.test(p.posted))p.posted=new Date(p.posted).toISOString();
-  if(/^\d{4}-\d{2}-\d{2}T/i.test(p.deadline)&&Number.isFinite(Date.parse(p.deadline)))p.deadline=new Date(p.deadline).toISOString().slice(0,10);\n  else if(!/^\d{4}-\d{2}-\d{2}$/.test(p.deadline))p.deadline="";\n  if(!/^\d+$/.test(p.sourceId))p.sourceId="";\n  if(!["Active","Closed","Unknown","Unverified"].includes(p.listingStatus))p.listingStatus="Unverified";
+  if(/^\d{4}-\d{2}-\d{2}T/i.test(p.deadline)&&Number.isFinite(Date.parse(p.deadline)))p.deadline=new Date(p.deadline).toISOString().slice(0,10);\n  else if(!/^\d{4}-\d{2}-\d{2}$/.test(p.deadline))p.deadline="";
+  if(!/^\d+$/.test(p.sourceId))p.sourceId="";
+  if(!["Active","Closed","Unknown","Unverified"].includes(p.listingStatus))p.listingStatus="Unverified";
   if(!/^\d{4}-\d{2}-\d{2}$/.test(p.follow))p.follow="";
   if(!/^\d{1,9}(\.\d{1,2})?$/.test(p.received))p.received="";
   p.budgetCurrency=p.budgetCurrency.toUpperCase().slice(0,3);
