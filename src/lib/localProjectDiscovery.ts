@@ -92,7 +92,8 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const capability=p.fit==="Mismatch"?0:p.fit==="Confirmed"?20:capabilityMatch?12:0;
  const amount=/^(?:USD\s*|\$)\s?([\d,]+(?:\.\d+)?)$/i.exec(p.budget);
  const currency=p.budgetCurrency||(p.budget.match(/GBP|£|SGD|MYR|RM|AUD|CAD|USD|\$/i)?.[0]||"").toUpperCase();
- const budget=p.budget?8:0;\n const profitability=p.budget&&(currency==="USD"||currency==="$"||!currency)?(Number.isFinite(Number(amount?.[1]?.replaceAll(",","")))&&priceValue>0?(Number(amount![1].replaceAll(",",""))>=priceValue?7:Number(amount![1].replaceAll(",",""))>=priceValue*.7?5:0):0):0;
+ const budget=p.budget?8:0;
+ const profitability=p.budget&&(currency==="USD"||currency==="$"||!currency)?(Number.isFinite(Number(amount?.[1]?.replaceAll(",","")))&&priceValue>0?(Number(amount![1].replaceAll(",",""))>=priceValue?7:Number(amount![1].replaceAll(",",""))>=priceValue*.7?5:0):0):0;
  const freshness=fresh?15:recent?7:0;
  const competitionCount=Number(p.competition);
  const competition=p.competition.trim()&&Number.isFinite(competitionCount)&&competitionCount>=0?(competitionCount<=5?10:competitionCount<=15?7:competitionCount<=30?5:0):0;
