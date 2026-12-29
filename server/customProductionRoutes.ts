@@ -201,7 +201,7 @@ export function registerCustomProductionRoutes(d:Deps){
  d.app.post(prefix+"/build",...gate,async(req:any,res:any)=>{
   privateCache(res);const brief=ProductionBriefSchema.safeParse(req.body?.brief),plan=ProductionPlanSchema.safeParse(req.body?.plan),minutes=ProductionMinutesSchema.safeParse(req.body?.stageMinutes),expected=req.body?.expectedRevision;
   const note=typeof req.body?.revisionNote==="string"?req.body.revisionNote.trim():"";
-  if(!valid(req.params.id)||!brief.success||!plan.success||!minutes.success||!bounded(req.body)||!Number.isInteger(expected)||expected<0||expected>=1000000||req.body?.confirm!==true||note.length>2000||!validatePlanForBrief(brief.data,plan.data))return res.status(400).json({error:"Review identity, plan and timing data; confirm packaging"});
+  if(!valid(req.params.id)||!brief.success||!plan.success||!minutes.success||!bounded(req.body)||!Number.isInteger(expected)||expected<0||expected>=1000000||req.body?.confirm!==true||req.body?.operatorReviewed!==true||note.length>2000||!validatePlanForBrief(brief.data,plan.data))return res.status(400).json({error:"Complete the review attestation, identity, plan and timing checks before packaging"});
   try{
    const row=await proposal(req.params.id);if(!canDraft(row))return res.status(409).json({error:"Reopen the delivery stage before saving a new build"});
    const current=await latest(row.id);if((current?.revision??0)!==expected)return res.status(409).json({error:"Another build was saved; reload before saving"});
