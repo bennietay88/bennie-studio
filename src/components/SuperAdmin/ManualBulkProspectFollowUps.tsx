@@ -237,7 +237,6 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
   };
 
   return (
-    {/* A tab/window focus change must not dismiss this long-running review surface. */}
     <Dialog open={open} modal={false} disablePointerDismissal={true} onOpenChange={(next) => { if (next) onOpenChange(true); }}>
       <DialogContent showCloseButton={false} className="!flex h-[min(92dvh,920px)] w-[calc(100vw-2rem)] !max-w-4xl min-w-0 flex-col gap-0 overflow-hidden rounded-3xl p-0">
         <DialogHeader className="relative shrink-0 border-b border-slate-200 px-5 py-5 pr-14 sm:px-7">
