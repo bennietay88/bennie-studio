@@ -36,7 +36,7 @@ Country targets default to UK, Singapore, Malaysia, Australia, USA and Canada. K
 
 - Discovery prefers the last 24 hours. It falls back to seven days only when no 24-hour results are returned.
 - Jobicy listing availability is checked in batches no more than hourly. `Active`, `Closed` and `Unknown` are kept distinct. Unknown or unverified Jobicy records are not treated as eligible priorities until the owner opens the original listing and manually confirms its status. Manual confirmation is preserved over later automatic refreshes.
-- Other sources are not assumed active solely because they appeared in RSS, a search result or an email. Deadline dates and explicit closed/filled text are also checked; old records are marked stale for human verification.
+- All sources start unverified unless the source provides a verified active status. Open the original listing and manually mark it Active before it can become a Priority Opportunity. Manual status confirmation is preserved during later feed refreshes. Deadline dates and explicit closed/filled text are also checked; old records are marked stale for human verification.
 - Application access begins as Unknown. Paid application access is excluded from priority. The owner must manually confirm capability fit and free application access before a record can become a Priority Opportunity.
 - Maximum score is 100:
 
