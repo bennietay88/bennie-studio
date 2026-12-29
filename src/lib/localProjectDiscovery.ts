@@ -102,7 +102,7 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const freshness=fresh?15:recent?7:0;
  const competitionCount=Number(p.competition);
  const competition=p.competition.trim()&&Number.isFinite(competitionCount)&&competitionCount>=0?(competitionCount<=5?10:competitionCount<=15?7:competitionCount<=30?5:0):0;
- const portfolio=/renovation|construction|contractor/.test(text.toLowerCase())||/accounting|advisory|consulting|professional services/.test(text.toLowerCase())?10:capabilityMatch?5:0;
+ const portfolio=/renovation|construction|contractor/.test(text.toLowerCase())?10:0;
  const freeApplication=p.access==="Free"?5:0;
  const points={intent,capability,budget,profitability,freshness,competition,portfolio,freeApplication};
  const fitMismatch=p.fit==="Mismatch",paid=p.access==="Paid";
@@ -110,13 +110,14 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const skip=expired||fitMismatch||paid||outOfTarget;
  const score=skip?0:Object.values(points).reduce((a,b)=>a+b,0);
  const offer=recurring?"Recurring":quick?"Individual":"Custom";
- const demo=/renovation|construction|contractor/.test(text.toLowerCase())?"Renovation study":/accounting|advisory|consulting|professional services/.test(text.toLowerCase())?"Professional services study":"";
+ const demo=/renovation|construction|contractor/.test(text.toLowerCase())?"Renovation contractor showcase":"";
+ const portfolioUrl=demo?"/case-studies/showcase/renovation-contractor":"/portfolio";
  const eligibility=expired?"Ineligible · listing closed or past deadline":fitMismatch?"Ineligible · capability mismatch":paid?"Ineligible · application fee":outOfTarget?"Outside selected target countries":p.eligibility==="Eligible"?"Manually confirmed eligible":p.eligibility==="Ineligible"?"Manually marked ineligible":p.fit==="Confirmed"&&p.access==="Free"&&p.country!=="Unknown"?"Potentially eligible · confirm listing rules":"Manual review required";
  const hoursEstimate=id==="small-fix"?"0.5":recurring?"Confirm monthly allowance":quick?"2–8":id==="business-website"?"16–35":"35–90+";
  const question=managed?"Which updates take up most of your time each month?":quick?"Can you share the page and the change you want visitors to see?":"What should happen after someone sends an enquiry?";
  const portfolioLine=demo?" I can point you to the related "+demo.toLowerCase()+" as a relevant design reference.":"";
  const draft=(p.buyer?"Hi "+p.buyer+",":"Hello,")+"\n\nI came across your listing for "+p.title+". I can help with "+String(item.scope[0]||item.name).toLowerCase()+"."+portfolioLine+"\n\n"+question+"\n\nBennie Tay · Bennie Studio";
- return {offer,scope:item.name,price,points,score,expired,stale:!expired&&!recent,due:fresh,recent,capabilityMatch,demo,eligibility,hours:hoursEstimate,priority:!skip&&recent&&score>=70&&p.fit==="Confirmed"&&p.access==="Free"&&p.country!=="Unknown"&&capabilityMatch,draft};
+ return {offer,scope:item.name,price,points,score,expired,stale:!expired&&!recent,due:fresh,recent,capabilityMatch,demo,portfolioUrl,eligibility,hours:hoursEstimate,priority:!skip&&recent&&score>=70&&p.fit==="Confirmed"&&p.access==="Free"&&p.country!=="Unknown"&&capabilityMatch,draft};
 }
 export function exportProjects(rows:Project[]){
  return [keys.join(","),...rows.map(r=>keys.map(k=>'"'+String(r[k]??"").replace(/^[\s]*[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(","))].join("\r\n");
