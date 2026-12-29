@@ -3,6 +3,7 @@ import {evaluateWorldClassLaunchGate} from "../src/constants/deliveryStandards.j
 import {auditWebsiteButtons} from "../src/lib/websiteButtons.js";
 import {assessWebsiteDesign} from "../src/lib/designQa.js";
 import {releaseReviewBlockers,releaseDomainBlockers} from "../src/lib/siteReleasePolicy.js";
+import {evaluateManagedWebsiteBlueprint} from "../src/lib/websiteBlueprint.js";
 import type {Website} from "../src/types.js";
 
 const fields="id,business_id,name,status,theme,pages,seo,updated_at,release_revision,submitted_revision,internal_approved_revision,customer_approved_revision,internal_approved_by,customer_approved_by,internal_approved_at,customer_approved_at,released_at,custom_domain,custom_domain_status,custom_domain_verified_at,custom_domain_permission_confirmed,custom_domain_suspended,ssl_status";
@@ -13,8 +14,30 @@ function website(site:any):Website{return {id:site.id,businessId:site.business_i
 function review(site:any){return {revision:site.release_revision,internalRevision:site.internal_approved_revision,customerRevision:site.customer_approved_revision};}
 function checks(site:any,assumeApprovals=false){
  const w=website(site);
- const gate=evaluateWorldClassLaunchGate({website:w,buttonIssues:auditWebsiteButtons(w),designProductionReady:assessWebsiteDesign(w).productionReady,internalCreativeReviewApproved:assumeApprovals||site.internal_approved_revision===site.release_revision,responsiveQaApproved:assumeApprovals||site.internal_approved_revision===site.release_revision,customerApprovalRecorded:assumeApprovals||site.customer_approved_revision===site.release_revision});
- return {blockers:[...new Set([...gate.blockers,...releaseDomainBlockers(site),...(assumeApprovals?[]:releaseReviewBlockers(review(site)))])],warnings:gate.warnings};
+ const internalApproved=assumeApprovals||site.internal_approved_revision===site.release_revision;
+ const customerApproved=assumeApprovals||site.customer_approved_revision===site.release_revision;
+ const fulfillment=evaluateManagedWebsiteBlueprint(w,{
+  projectId:site.id,
+  revision:Number(site.release_revision)||1,
+  businessId:site.business_id,
+  internalReviewApproved:internalApproved,
+  responsiveReviewApproved:internalApproved,
+  customerApproved,
+ });
+ return {
+  blockers:[...new Set([...fulfillment.blockers,...releaseDomainBlockers(site),...(assumeApprovals?[]:releaseReviewBlockers(review(site)))])],
+  warnings:fulfillment.warnings,
+  blueprintSummary:{
+   schemaVersion:fulfillment.blueprint.schemaVersion,
+   deliveryTarget:fulfillment.blueprint.deliveryTarget,
+   projectId:fulfillment.blueprint.project.id,
+   revision:fulfillment.blueprint.project.revision,
+   pageCount:fulfillment.blueprint.pages.length,
+   sectionCount:fulfillment.blueprint.pages.reduce((sum,page)=>sum+page.sections.length,0),
+  },
+  decisionLog:fulfillment.decisionLog,
+  fulfillmentStatus:fulfillment.status,
+ };
 }
 function response(site:any,staff:boolean){
  return {enabled:true,siteId:site.id,businessId:site.business_id,name:site.name,status:site.status,staff,revision:site.release_revision,submitted:site.submitted_revision===site.release_revision,internalApproved:site.internal_approved_revision===site.release_revision,customerApproved:site.customer_approved_revision===site.release_revision,releasedAt:site.released_at, ...checks(site)};
