@@ -76,7 +76,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   const timer=setInterval(()=>{
    request("/api/local-workspace/projects").then(data=>{
     const incoming=Array.isArray(data.projects)?data.projects:[];
-    const latest=new Map(incoming.map((project:Project)=>[project.url,project]));
+    const latest=new Map(incoming.map((project:Project)=>[project.url,project] as const));
     set(current=>mergeProjects(current.map(project=>{
      const saved=latest.get(project.url);
      if(!saved)return project;
