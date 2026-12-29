@@ -12,6 +12,7 @@ test("custom website page keeps the original offer layout and defaults enquiry l
  assert.ok(page.includes("What we can scope"));
  assert.ok(page.includes("What may be quoted separately"));
  assert.ok(page.includes("customQuoteUsd(p.id)"));
+ assert.ok(!page.includes("customQuote("));
  assert.ok(pages.includes("market=INTL&source=custom-websites"));
  assert.ok(page.includes("usdProjectPrices[p.id]"));
  assert.ok(!page.includes("customServiceGroups"));
