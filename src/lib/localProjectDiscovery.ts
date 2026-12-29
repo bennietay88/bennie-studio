@@ -72,6 +72,12 @@ export function mergeProjects(rows:Project[],incoming:Partial<Project>[]){
  for(const item of incoming.slice(0,500)){const p=project(item);if(p&&!db.has(p.url)&&db.size<500)db.set(p.url,p);}
  return [...db.values()];
 }
+export function restoreLegacyScheduleHours(current:unknown,legacy:unknown){
+ const allowed=[0,1,3,6,12];
+ const saved=Number(current),previous=Number(legacy);
+ if(allowed.includes(saved)&&saved!==0)return saved;
+ return allowed.includes(previous)?previous:0;
+}
 const allServices=[...quickJobServices,...mainProjectServices,...recurringServices];
 export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly string[]=projectCountries){
  const text=textOf(p.title,p.brief,p.location);
