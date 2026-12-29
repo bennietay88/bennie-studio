@@ -5,7 +5,7 @@ import {selectDiscoveryWindow,csvProjects,exportProjects,mergeProjects,parseAler
 
 const input="w-full rounded-lg border bg-white p-2 text-slate-950";
 const btn="rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium text-slate-900";
-const links=["https://jobs.wordpress.net/","https://www.peopleperhour.com/freelance-wordpress-jobs","https://contra.com/","https://www.linkedin.com/search/results/content/?keywords=looking%20for%20a%20web%20designer","https://www.reddit.com/r/forhire/new/","https://www.facebook.com/groups/","https://www.google.com/search?q=website+redesign+request+for+proposals&tbs=qdr:w","https://www.gov.uk/contracts-finder","https://www.find-tender.service.gov.uk/Search","https://www.gebiz.gov.sg/","https://www.eperolehan.gov.my/","https://www.tenders.gov.au/","https://sam.gov/content/opportunities","https://canadabuys.canada.ca/en/tender-opportunities"];
+const links=["https://jobs.wordpress.net/","https://www.peopleperhour.com/freelance-wordpress-jobs","https://contra.com/","https://www.linkedin.com/search/results/content/?keywords=looking%20for%20a%20web%20designer","https://www.reddit.com/r/forhire/new/","https://www.facebook.com/groups/","https://www.google.com/search?q=website+redesign+request+for+proposals&tbs=qdr:w","https://www.gov.uk/contracts-finder","https://www.find-tender.service.gov.uk/Search","https://www.gebiz.gov.sg/","https://www.eperolehan.gov.my/","https://www.tenders.gov.au/","https://sam.gov/content/opportunities","https://canadabuys.canada.ca/en/tender-opportunities","https://www.google.com/search?q=agency+recruitment+WordPress+website+developer+contract+opportunities"];
 function importFeed(raw:string){
  if(!raw.trim().startsWith("<"))return csvProjects(raw);
  if(/<!DOCTYPE|<!ENTITY/i.test(raw))throw Error("Unsupported XML.");
@@ -72,6 +72,15 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   },350);
   return ()=>clearTimeout(timer);
  },[rows,interval,targets,loaded,request]);
+ useEffect(()=>{
+  const timer=setInterval(()=>{
+   request("/api/local-workspace/projects").then(data=>{
+    set(current=>mergeProjects(current,Array.isArray(data.projects)?data.projects:[]));
+    if(data.lastDiscoveryAt)setStatus("Local worker last refreshed "+new Date(data.lastDiscoveryAt).toLocaleString()+" · "+data.lastDiscoveryCount+" listings");
+   }).catch(()=>{});
+  },60_000);
+  return ()=>clearInterval(timer);
+ },[owner,request]);
  function add(items:Partial<Project>[]){
   set(prev=>mergeProjects(prev,items));select("All");search("");
  }
@@ -121,9 +130,13 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <label className="mt-3 block">Paste a job-alert email or search-result text<textarea className={input} rows={5} maxLength={20000} value={alertText} onChange={e=>setAlertText(e.target.value)} placeholder="Paste the alert, including its original listing URL…"/></label>
  <button type="button" className={btn} disabled={!loaded||!alertText.trim()} onClick={()=>{const parsed=parseAlertEmail(alertText);if(!parsed.url){note("No original HTTP(S) listing URL found. Add the URL manually and verify the source.");return}add([parsed]);note("Pasted alert imported. Verify date, buyer, currency and eligibility.");setAlertText("")}}>Import pasted job alert</button></details>
  <details><summary>Revenue analytics by source</summary>
- {[...new Set(rows.map(p=>new URL(p.url).hostname))].map(host=>{
- const list=rows.filter(p=>new URL(p.url).hostname===host),applied=list.filter(p=>["Applied","Follow-up","Won","Lost"].includes(p.stage)),won=list.filter(p=>p.stage==="Won");
- return <p key={host}>{host} · {applied.length} applications · {won.length} wins · {applied.length?Math.round(100*won.length/applied.length)+"%":"—"} · USD {won.reduce((n,p)=>n+Number(p.received||0),0).toFixed(2)} collected</p>})}</details>
+ {[...new Set(rows.map(p=>p.source||new URL(p.url).hostname))].map(source=>{
+  const list=rows.filter(p=>(p.source||new URL(p.url).hostname)===source);
+  const applied=list.filter(p=>["Applied","Follow-up","Won","Lost"].includes(p.stage));
+  const won=list.filter(p=>p.stage==="Won"),lost=list.filter(p=>p.stage==="Lost");
+  const follow=list.filter(p=>p.stage==="Follow-up");
+  return <p key={source}>{source} · {applied.length} applications · {won.length} won · {lost.length} lost · {follow.length} follow-ups · {applied.length?Math.round(100*won.length/applied.length)+"% conversion":"—"} · USD {won.reduce((n,p)=>n+Number(p.received||0),0).toFixed(2)} collected</p>;
+ })}</details>
  <div className="flex flex-wrap gap-2">{[["All","All active"],["Today","Today’s Projects"],["Priority","Priority Opportunities"],["Proposals","Proposal Centre"],["Applied","Applied"],["Due","Follow-ups"],["Won and Lost","Won and Lost"],["Archived","Archived"]].map(([v,label])=><button key={v} className={btn+" aria-pressed:!bg-blue-100"} aria-pressed={view===v} onClick={()=>select(v)}>{label}</button>)}</div>
  <div className="flex gap-3"><input className={input} placeholder="Search title, buyer, service or source" value={query} onChange={e=>search(e.target.value)}/><select aria-label="Sort results" className={btn} value={order} onChange={e=>sort(e.target.value)}><option>Score</option><option>Newest</option></select></div>
  <p>{filtered.length} matches · Priority requires a confirmed fit, free access and at least 70 points. Scores are estimates.</p>
@@ -135,7 +148,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <p>{r.eligibility}</p><p>{Object.entries(r.points).map(([k,v])=>k+" "+v).join(" · ")}</p>
  <p>Recommended scope and price · {r.scope} · {r.price} · Estimated delivery effort (hours) {r.hours} · Portfolio match: {r.demo||"No confirmed match; review portfolio manually"}</p>
  <a href="https://app.bennietay.com/portfolio" target="_blank" rel="noreferrer" className="underline">Review portfolio references</a>
- <div className="grid gap-3 sm:grid-cols-3">{([["stage",stages],["fit",["Check","Confirmed","Mismatch"]],["access",["Unknown","Free","Paid"]]] as const).map(([k,list])=><label key={k}>{k}<select className={input} value={p[k]} onChange={e=>update(p.url,{[k]:e.target.value})}>{list.map(v=><option key={v}>{v}</option>)}</select></label>)}
+ <div className="grid gap-3 sm:grid-cols-3">{([["stage",stages],["fit",["Check","Confirmed","Mismatch"]],["access",["Unknown","Free","Paid"]],["eligibility",["Review","Eligible","Ineligible"]]] as const).map(([k,list])=><label key={k}>{k}<select className={input} value={p[k]} onChange={e=>update(p.url,{[k]:e.target.value})}>{list.map(v=><option key={v}>{v}</option>)}</select></label>)}
  {(["deadline","follow","budget","competition","received"] as const).map(k=><label key={k}>{k==="received"?"Collected USD":k==="follow"?"Follow-up date":k}<input className={input} type={k==="deadline"||k==="follow"?"date":k==="received"||k==="competition"?"number":"text"} min="0" step="any" value={p[k]} onChange={e=>update(p.url,{[k]:e.target.value})}/></label>)}</div>
  <label>Proposal draft · edit and submit manually<textarea maxLength={2500} className={input} rows={7} value={p.draft||r.draft} onChange={e=>update(p.url,{draft:e.target.value})}/></label>
  <button type="button" className={btn} onClick={()=>update(p.url,{draft:p.draft||r.draft})}>Save to proposals</button>
