@@ -71,6 +71,51 @@ test("actual timing distinguishes missing stages from zero and stays separate fr
  const times=emptyProductionMinutes();times.brief=15;times.build=60;times.qa=0;assert.deepEqual(totalRecordedMinutes(times),{recordedStages:3,totalMinutes:75,complete:false});assert.equal(ProductionMinutesSchema.safeParse({...times,build:-1}).success,false);assert.equal(ProductionMinutesSchema.safeParse({...times,build:1.5}).success,false);
 });
 
+
+test("Elementor Pro option exports editable Elementor pages and Theme Builder templates without bundling plugins",()=>{
+ const defaultPlan=createFoundation(brief);
+ assert.equal(defaultPlan.builderMode,"gutenberg");
+ const plan=ProductionPlanSchema.parse({...defaultPlan,builderMode:"elementor_pro"});
+ const a=buildProductionTheme(project,7,plan),b=buildProductionTheme(project,7,plan);
+ assert.equal(a.sha256,b.sha256,"Elementor ZIP should be deterministic");
+ const zip=Buffer.from(a.zipBase64,"base64");
+ assert.equal(createHash("sha256").update(zip).digest("hex"),a.sha256);
+ const files=unpack(zip),slug=a.slug;
+ assert.equal(files.size,16);
+ assert.match(files.get(slug+"/style.css")!,/Elementor Compatible/);
+ const functions=files.get(slug+"/functions.php")!;
+ assert.match(functions,/elementor\/theme\/register_locations/);
+ assert.match(functions,/ELEMENTOR_PRO_VERSION/);
+ assert.match(functions,/Elementor Core and Elementor Pro must both be installed and active/);
+ assert.match(files.get(slug+"/header.php")!,/elementor_theme_do_location\('header'\)/);
+ assert.match(files.get(slug+"/footer.php")!,/elementor_theme_do_location\('footer'\)/);
+ const manifest=JSON.parse(files.get(slug+"/pages.json")!);
+ assert.equal(manifest.builderMode,"elementor_pro");
+ assert.equal(manifest.pages.length,4);
+ const home=manifest.pages.find((page:any)=>page.slug==="home");
+ assert.ok(home.elementorContent.length>0);
+ const pageTemplate=JSON.parse(files.get(slug+"/elementor/pages/home.json")!);
+ assert.equal(pageTemplate.type,"page");
+ assert.equal(pageTemplate.version,"0.4");
+ assert.ok(Array.isArray(pageTemplate.content));
+ const header=JSON.parse(files.get(slug+"/elementor/templates/header.json")!);
+ const footer=JSON.parse(files.get(slug+"/elementor/templates/footer.json")!);
+ assert.equal(header.type,"header");
+ assert.equal(footer.type,"footer");
+ const ids:string[]=[];
+ const collect=(nodes:any[])=>{for(const node of nodes){assert.match(node.id,/^[a-f0-9]{8}$/);ids.push(node.id);if(Array.isArray(node.elements))collect(node.elements);}};
+ collect(pageTemplate.content);
+ assert.equal(new Set(ids).size,ids.length,"Every Elementor container/widget ID must be unique within a page");
+ const widgetTypes=new Set<string>();
+ const collectWidgets=(nodes:any[])=>{for(const node of nodes){if(node.widgetType)widgetTypes.add(node.widgetType);if(Array.isArray(node.elements))collectWidgets(node.elements);}};
+ collectWidgets(pageTemplate.content);
+ for(const widget of ["heading","text-editor","button"])assert.ok(widgetTypes.has(widget),"Missing native Elementor widget "+widget);
+ assert.match(files.get(slug+"/elementor/README.txt")!,/Elementor Core first/);
+ assert.match(files.get(slug+"/elementor/README.txt")!,/not bundle, resell, or include Elementor Pro/);
+ assert.ok(![...files.keys()].some(path=>/elementor-pro.*\.zip|license|licence-key/i.test(path)),"No Elementor Pro plugin or licence may be bundled");
+ assert.throws(()=>makeProductionZip({[slug+"/elementor/../escape.json"]:"bad"}),/Invalid generated ZIP path/);
+});
+
 test("Growth Core contact mode exports the shortcode while keeping preview and capability state truthful",()=>{
  const plan=ProductionPlanSchema.parse({...createFoundation(brief),contactMode:"growth_core_form"});
  const contactPreview=previewProductionPages(plan).find(p=>p.slug==="contact");
