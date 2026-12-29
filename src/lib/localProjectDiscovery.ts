@@ -45,15 +45,16 @@ export function project(input:Partial<Project>):Project|null{
 }
 export function parseAlertEmail(raw:string):Partial<Project>{
  const value=(label:string)=>new RegExp("^"+label+"\\s*:\\s*(.+)$","im").exec(raw)?.[1]?.trim()||"";
- const urlMatch=raw.match(/https?:\/\/[^\s<>"')]+/i);
+ const urls=[...raw.matchAll(/https?:\/\/[^\s<>"')]+/gi)].map(match=>match[0].replace(/[.,;]+$/,""));
+ const candidates=urls.filter(url=>!/(unsubscribe|opt.?out|preferences|tracking|pixel|privacy|terms|manage.?email)/i.test(url));
+ const link=candidates.find(url=>/(job|project|listing|tender|opportunit|gig|hire|rfp|work)/i.test(url))||candidates[0]||"";
  const lines=raw.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
  const subject=value("subject");
  const title=subject||lines.find(line=>!/^from:|^to:|^date:|^subject:/i.test(line))||"";
  const budget=value("budget")||(/(?:USD|\$|GBP|£|SGD|MYR|RM|AUD|CAD)\s?[\d,.]+(?:\s?[-–]\s?(?:USD|\$|GBP|£|SGD|MYR|RM|AUD|CAD)?\s?[\d,.]+)?/i.exec(raw)?.[0]||"");
  const location=value("location")||value("country");
  const buyer=value("buyer")||value("company")||value("client");
- const posted=value("posted")||value("date");
- const link=urlMatch?.[0]?.replace(/[.,;]+$/,"")||"";
+ const posted=value("posted");
  return {url:link,title:title.slice(0,180),buyer,posted,budget,location,country:detectCountry(location),brief:raw.slice(0,2500),source:link?new URL(link).hostname:"Pasted job alert"};
 }
 export function selectDiscoveryWindow<T extends {posted?:string}>(items:T[],now=Date.now()){
