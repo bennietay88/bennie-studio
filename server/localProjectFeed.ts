@@ -89,5 +89,5 @@ export async function checkJobicyStatuses(ids:string[]){
   }
   statusCacheUntil=Date.now()+60*60_000;
  }
- return new Map(valid.map(id=>[id,statusCache.get(id)||"Unverified"]));
+ return new Map(valid.map(id=>[id,statusCache.get(id)||"Unverified"] as const));
 }
