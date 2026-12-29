@@ -79,7 +79,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   if(busy)return;wait(true);
   try{
    const result=await request("/api/local-workspace/project-feed");
-   const {items:candidates,window:period}=selectDiscoveryWindow<Partial<Project>>(result.items);
+   const {items:candidates,window:period}=result.window?{items:result.items||[],window:result.window}:selectDiscoveryWindow<Partial<Project>>(result.items||[]);
    add(candidates);
    note(new Date().toLocaleString()+" · "+candidates.length+" listings ("+period+") before deduplication. "+(result.unavailable.length?"Unavailable: "+result.unavailable.join(", "):""));
   }catch{note("Could not refresh. Check your local session and network. Saved projects are unchanged.")}
@@ -100,7 +100,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  const [limit,expand]=useState(25);
  return <section className="space-y-5 p-4 text-sm">
  <h1 className="text-2xl font-semibold">Project discovery</h1>
- <p>Private local database on this Mac · {rows.length}/500 saved · No Supabase project records, Vercel processing, automatic applications or messages.</p>
+ <p>Private file-backed local store on this Mac · {rows.length}/500 saved · No Supabase project records, Vercel processing, automatic applications or messages.</p>
  <p role="status">{saveStatus}</p>{loadError&&<p role="alert">Local records could not load: {loadError}. This module is read-only until the local worker is available.</p>}
  <div className="flex flex-wrap items-center gap-3"><button disabled={busy||!loaded} className={btn} onClick={scan}>{busy?"Checking…":"Discover now"}</button>
  <label>Scheduled local discovery <select value={interval} disabled={!loaded} onChange={e=>period(+e.target.value)} className={btn}>{[0,1,3,6,12].map(n=><option key={n} value={n}>{n?n+"h":"Off"}</option>)}</select></label>
@@ -128,7 +128,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <div className="flex gap-3"><input className={input} placeholder="Search title, buyer, service or source" value={query} onChange={e=>search(e.target.value)}/><select aria-label="Sort results" className={btn} value={order} onChange={e=>sort(e.target.value)}><option>Score</option><option>Newest</option></select></div>
  <p>{filtered.length} matches · Priority requires a confirmed fit, free access and at least 70 points. Scores are estimates.</p>
  {filtered.slice(0,limit).map(({p,r})=><details key={p.url} className="rounded-xl border p-4">
- <summary className="cursor-pointer break-words font-semibold">{r.expired?"Expired":r.skip?"Skip":r.score+"/100"} · {p.title} · {r.offer} · {p.stage} · {p.budget||"Budget unknown"}</summary>
+ <summary className="cursor-pointer break-words font-semibold">{r.expired?"Expired":r.skip?"Ineligible":r.stale?"Stale · verify active":r.score+"/100"} · {p.title} · {r.offer} · {p.stage} · {p.budget||"Budget unknown"}</summary>
  <div className="mt-4 grid gap-3"><a href={p.url} target="_blank" rel="noreferrer" className="underline">Open original at {new URL(p.url).hostname}</a>
  <p>{p.buyer||"Buyer not identified"} · {p.posted||"Date unknown"} · {p.country||"Country unknown"} · {p.source||new URL(p.url).hostname} · {r.recent?"Recent":"Verify listing"}</p>
  <p className="break-words whitespace-pre-line">{p.brief}</p>
