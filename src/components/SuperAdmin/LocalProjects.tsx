@@ -116,7 +116,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <label>Scheduled local discovery <select value={interval} disabled={!loaded} onChange={e=>period(+e.target.value)} className={btn}>{[0,1,3,6,12].map(n=><option key={n} value={n}>{n?n+"h":"Off"}</option>)}</select></label>
  <button className={btn} disabled={!loaded} onClick={()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([exportProjects(rows)],{type:"text/csv"}));a.download="projects-"+today()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}}>Export CSV</button>
  <Link className="underline" to="/admin/studio/crm">Studio CRM</Link></div>
- <p><b>Automatic public feeds:</b> WordPress Jobs and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a>. Latest 24 hours first, seven-day fallback if empty. The independent local worker runs on this Mac; scheduled refresh pauses when you quit that worker.</p>
+ <p><b>Automatic public feeds:</b> WordPress Jobs RSS and <a className="underline" href="https://jobicy.com/" target="_blank" rel="noreferrer">Jobicy</a>. Latest 24 hours first, seven-day fallback if empty. Jobicy’s public feed is delayed by about three hours. The independent local worker runs on this Mac; scheduled refresh pauses when you quit that worker.</p>
  <p><b>Manual-import only:</b> PeoplePerHour, Contra, LinkedIn, Facebook, Reddit, public RFP portals and agency recruitment pages. No scraping or restricted account access. Open the source, copy the public listing or job-alert email and import it below.</p>
  <p className="text-sm">{book?"Published service rates loaded.":"Using release estimates. Confirm live rates before quoting."}</p>
  <p className="text-xs text-slate-600">Profitability is compared with USD guide prices only when the opportunity provides a USD project budget. Other currencies are retained for manual review; no exchange rate is guessed.</p>
@@ -148,6 +148,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <div className="mt-4 grid gap-3"><a href={p.url} target="_blank" rel="noreferrer" className="underline">Open original at {new URL(p.url).hostname}</a>
  <p>{p.buyer||"Buyer not identified"} · {p.posted||"Date unknown"} · {p.country||"Country unknown"} · {p.source||new URL(p.url).hostname} · {r.recent?"Recent":"Verify listing"}</p>
  <p className="break-words whitespace-pre-line">{p.brief}</p>
+ <p>Listing status: {p.listingStatus} · Project budget: {p.budget||"Not disclosed"} {p.budgetCurrency} · Source-reported compensation: {p.compensation||"Not supplied"} {p.compensationPeriod}</p>
  <p>{r.eligibility}</p><p>{Object.entries(r.points).map(([k,v])=>k+" "+v).join(" · ")}</p>
  <p>Recommended scope and price · {r.scope} · {r.price} · Estimated delivery effort (hours) {r.hours} · Portfolio match: {r.demo||"No confirmed match; review portfolio manually"}</p>
  <Link to={r.portfolioUrl} className="underline">{r.demo?"Open matched renovation showcase":"Review portfolio for a possible match"}</Link>
