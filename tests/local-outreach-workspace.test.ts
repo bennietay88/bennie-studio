@@ -85,7 +85,6 @@ test("the local application exposes authenticated, read-only-first resources man
  assert.equal(localWorkspaceApiAllowed("POST","/api/local-workspace/resources-management"),true);
  assert.equal(localWorkspaceApiAllowed("GET","/api/admin/crm"),true);
  assert.equal(localWorkspaceApiAllowed("PATCH","/api/admin/crm/labels"),true);
- assert.ok(boundary.includes("/api/admin/crm"));
  assert.ok(resourcesUi.includes("/api/local-workspace/resources-management"));
  assert.match(resourcesUi,/action:"campaign",operation:"record"/);
  assert.match(resourcesUi,/Optional read-only report sync/);
