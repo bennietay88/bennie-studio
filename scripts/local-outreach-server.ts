@@ -110,7 +110,7 @@ async function main(){
  // Read-only loopback instance check, used by the launcher to reuse this exact server.
  app.get("/api/local-workspace/instance",(_req,res)=>res.json({workspace:"bennie-revenue-os-v10",...processLock.identity}));
  const normalJson=express.json({limit:"600kb"});
- const projectJson=express.json({limit:"4mb"});
+ const projectJson=express.json({limit:"6mb"});
  const backupJson=express.json({limit:"96mb"});
  // Project Discovery records are private files on this Mac, never Supabase rows.
  app.get("/api/local-workspace/projects",authenticate,async(req:any,res)=>{
