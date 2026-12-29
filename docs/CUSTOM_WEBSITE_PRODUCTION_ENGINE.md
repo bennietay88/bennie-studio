@@ -12,3 +12,15 @@ In Proposals & Deals open an existing custom quotation's **Custom website produc
 
 ## Release gates
 Disposable SQL privacy and append-only tests, unit tests, and a real generated-theme WordPress/Chromium integration must pass. Apply exact migration only after SQL checks and verify empty production baseline/access boundaries. A live authenticated custom customer journey, real AI provider response and actual live payment/WordPress activation remain external acceptance work. No sample production customer, charge, outreach, external deployment or invented measurements.
+
+## Shared Website Blueprint and fulfillment gates
+
+The custom WordPress build now normalizes its approved brief and production plan into the versioned `WebsiteBlueprint` contract before the build is retained. The immutable build QA snapshot includes the blueprint, summary, capability states, fulfillment status and per-gate decision log.
+
+The WordPress decision evaluator reuses the original design QA, premium composition, content-integrity and source-identity checks. It explicitly keeps platform capability verification and customer acceptance pending until the installed destination site has been tested and the exact revision is approved. Current email links are labelled as email-link-only; they are not represented as a configured lead form or CRM.
+
+Managed websites use the same blueprint contract and the existing `evaluateWorldClassLaunchGate` policy, including critical CTA, SEO, design, responsive, internal and customer approval checks. Existing managed renderer, release controls, domain/SSL controls and customer sites remain in place.
+
+The current implementation scope is **Managed Bennie Studio + customer-owned WordPress only**. Astro and additional output platforms are explicitly deferred. The complete agreed architecture, WordPress theme/core-plugin separation, customer independence, local/hosted responsibilities and release acceptance criteria are documented in `docs/WEBSITE_FULFILLMENT_ARCHITECTURE.md`.
+
+The existing WordPress provisioning connector remains a deployment connector. It is not the finished Bennie Growth Core plugin. Delivery of a complete independently-operable theme and core plugin, real form/lead functionality, optional revocable Bennie connection, and full platform-specific QA remain Release B/C work; do not mark these capabilities configured until installed-site tests pass.
