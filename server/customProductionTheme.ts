@@ -126,6 +126,7 @@ const functionsPhp=`<?php
 if (!defined('ABSPATH')) exit;
 function bennie_native_setup(){add_theme_support('title-tag');add_theme_support('post-thumbnails');add_theme_support('custom-logo');add_theme_support('align-wide');add_theme_support('wp-block-styles');add_theme_support('responsive-embeds');add_theme_support('editor-styles');add_editor_style('editor-style.css');register_nav_menus(['primary'=>'Primary Navigation']);}
 add_action('after_setup_theme','bennie_native_setup');
+add_action('init',function(){if(function_exists('register_block_pattern_category'))register_block_pattern_category('bennie-growth',['label'=>__('Bennie Growth','bennie-growth')]);});
 add_action('wp_enqueue_scripts',function(){wp_enqueue_style('bennie-native',get_stylesheet_uri(),[],wp_get_theme()->get('Version'));});
 function bennie_native_manifest(){
  $data=json_decode(file_get_contents(get_stylesheet_directory().'/pages.json'),true);
@@ -167,7 +168,7 @@ add_action('wp_head',function(){
 });
 `;
 
-const headerPhp=`<?php if(!defined('ABSPATH')) exit; $manifest=bennie_native_manifest(); ?><!doctype html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head><body <?php body_class(); ?>><?php wp_body_open(); ?><a class="bs-skip" href="#main">Skip to content</a><header class="bs-site-header"><strong><a href="<?php echo esc_url(home_url('/')); ?>"><?php if(!empty($manifest['logo'])){echo '<img class="bs-logo" src="'.esc_url($manifest['logo']).'" alt="'.esc_attr($manifest['brand']).'">';}else{echo esc_html($manifest['brand']);} ?></a></strong><?php $menu=wp_nav_menu(['theme_location'=>'primary','container'=>'nav','container_class'=>'bs-primary-navigation','echo'=>false,'fallback_cb'=>false]);if($menu){echo $menu;}else{?><nav class="bs-primary-navigation" aria-label="Main navigation"><?php foreach($manifest['pages'] as $page){$entry=get_page_by_path($page['slug'],OBJECT,'page');if($entry){echo '<a href="'.esc_url(get_permalink($entry->ID)).'">'.esc_html($page['title']).'</a>';}}?></nav><?php }?></header><main id="main">`;
+const headerPhp=`<?php if(!defined('ABSPATH')) exit; $manifest=bennie_native_manifest(); ?><!doctype html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head><body <?php body_class(); ?>><?php wp_body_open(); ?><a class="bs-skip" href="#main">Skip to content</a><header class="bs-site-header"><strong><a href="<?php echo esc_url(home_url('/')); ?>"><?php if(!empty($manifest['logo'])){echo '<img class="bs-logo" src="'.esc_url($manifest['logo']).'" alt="'.esc_attr($manifest['brand']).'">';}else{echo esc_html($manifest['brand']);} ?></a></strong><?php $menu=wp_nav_menu(['theme_location'=>'primary','container'=>false,'items_wrap'=>'<nav class="bs-primary-navigation" aria-label="Main navigation"><ul id="%1$s" class="%2$s">%3$s</ul></nav>','echo'=>false,'fallback_cb'=>false]);if($menu){echo $menu;}else{?><nav class="bs-primary-navigation" aria-label="Main navigation"><?php foreach($manifest['pages'] as $page){$entry=get_page_by_path($page['slug'],OBJECT,'page');if($entry){echo '<a href="'.esc_url(get_permalink($entry->ID)).'">'.esc_html($page['title']).'</a>';}}?></nav><?php }?></header><main id="main">`;
 const footerPhp=`<?php if(!defined('ABSPATH')) exit; $manifest=bennie_native_manifest(); ?></main><footer class="bs-site-footer"><p><?php echo esc_html($manifest['brand']); ?></p></footer><?php wp_footer(); ?></body></html>`;
 const indexPhp=`<?php if(!defined('ABSPATH')) exit;get_header();if(have_posts()){while(have_posts()){the_post();the_title('<h1 class="bs-entry-title">','</h1>');the_content();}}else{echo '<section class="bs-section"><h1>Page not found</h1><p><a href="'.esc_url(home_url('/')).'">Return home</a></p></section>';}get_footer();`;
 const pagePhp=`<?php if(!defined('ABSPATH')) exit;get_header();if(have_posts()){while(have_posts()){the_post();the_content();}}get_footer();`;
@@ -209,10 +210,10 @@ const editorStyle=(p:ProductionPlan)=>productionCss(p)+".editor-styles-wrapper{f
 function growthPatterns(slug:string){
  const header=(title:string,patternSlug:string,description:string)=>`<?php
 /**
- * Title: \${title}
- * Slug: \${slug}/\${patternSlug}
+ * Title: ${title}
+ * Slug: ${slug}/${patternSlug}
  * Categories: bennie-growth
- * Description: \${description}
+ * Description: ${description}
  */
 ?>`;
  return {
