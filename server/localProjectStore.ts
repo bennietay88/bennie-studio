@@ -2,7 +2,7 @@ import {mkdir,readFile,rename,writeFile,chmod,readdir} from "node:fs/promises";
 import path from "node:path";
 import {homedir} from "node:os";
 import {randomUUID} from "node:crypto";
-import {mergeProjects,project,type Project} from "../src/lib/localProjectDiscovery.js";
+import {mergeProjects,type Project} from "../src/lib/localProjectDiscovery.js";
 
 export const projectCountries=["GB","SG","MY","AU","US","CA"] as const;
 export type ProjectCountry=typeof projectCountries[number];
@@ -20,7 +20,7 @@ export type ProjectStore={
 const allowedIntervals=[0,1,3,6,12];
 const fresh=(ownerId:string):ProjectStore=>({version:1,ownerId,projects:[],scheduleHours:0,targetCountries:[...projectCountries],updatedAt:new Date().toISOString(),lastDiscoveryAt:null,lastDiscoveryCount:0,unavailableSources:[]});
 function fileFor(ownerId:string){
- if(!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(ownerId))throw Error("INVALID_PROJECT_OWNER");
+ if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ownerId))throw Error("INVALID_PROJECT_OWNER");
  return path.join(homedir(),".config","bennie-studio","project-discovery",ownerId+".json");
 }
 export async function readLocalProjectStore(ownerId:string):Promise<ProjectStore>{
@@ -52,7 +52,7 @@ export async function saveLocalProjectStore(ownerId:string,input:{projects:unkno
   if(!allowedIntervals.includes(scheduleHours))throw Error("INVALID_PROJECT_SCHEDULE");
   const targetCountries=input.targetCountries===undefined?current.targetCountries:Array.isArray(input.targetCountries)?projectCountries.filter(c=>(input.targetCountries as unknown[]).includes(c)):[];
   if(input.targetCountries!==undefined&&(!Array.isArray(input.targetCountries)||targetCountries.length!==(input.targetCountries as unknown[]).length))throw Error("INVALID_PROJECT_COUNTRIES");
-  const updated={...current,projects:rows,scheduleHours,targetCountries,updatedAt:new Date().toISOString()};
+  const updated={...current,projects:[...merged.values()],scheduleHours,targetCountries,updatedAt:new Date().toISOString()};
   await atomicWrite(ownerId,updated);return updated;
  });
  writes.set(ownerId,next);
@@ -74,6 +74,6 @@ export async function listLocalProjectOwners():Promise<string[]>{
  const dir=path.join(homedir(),".config","bennie-studio","project-discovery");
  try{
   const files=await readdir(dir,{withFileTypes:true});
-  return files.filter(entry=>entry.isFile()&&/^[0-9a-f]{8}-[0-9a-f-]{27}\.json$/i.test(entry.name)).map(entry=>entry.name.slice(0,-5));
+  return files.filter(entry=>entry.isFile()&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.json$/i.test(entry.name)).map(entry=>entry.name.slice(0,-5));
  }catch(error){if((error as NodeJS.ErrnoException).code==="ENOENT")return [];throw error;}
 }
