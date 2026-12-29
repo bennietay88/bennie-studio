@@ -23,17 +23,25 @@ test("theme archives are deterministic, version-specific, bounded and compatible
  assert.equal(a.sha256,b.sha256);assert.notEqual(a.sha256,c.sha256);
  const zip=Buffer.from(a.zipBase64,"base64");assert.equal(createHash("sha256").update(zip).digest("hex"),a.sha256);
  const files=unpack(zip),slug=a.slug;
- assert.equal(files.size,14);assert.match(files.get(slug+"/style.css")!,/Theme Name: Bennie Growth Custom/);
+ assert.equal(files.size,15);assert.match(files.get(slug+"/style.css")!,/Theme Name: Bennie Growth Custom/);
  assert.match(files.get(slug+"/functions.php")!,/function sitefoundry_seed_pages/);
- assert.match(files.get(slug+"/functions.php")!,/register_nav_menus/);
- assert.match(files.get(slug+"/functions.php")!,/wp_update_nav_menu_item/);
- assert.match(files.get(slug+"/header.php")!,/aria-label="Main navigation"/);
- assert.match(files.get(slug+"/header.php")!,/wp_nav_menu/);
- assert.match(files.get(slug+"/page.php")!,/the_content\(\)/);
+ assert.match(files.get(slug+"/functions.php")!,/register_block_pattern_category/);
+ assert.match(files.get(slug+"/parts/header.html")!,/<!-- wp:navigation/);
+ assert.match(files.get(slug+"/parts/header.html")!,/ariaLabel":"Main navigation"/);
+ assert.match(files.get(slug+"/parts/header.html")!,/<!-- wp:page-list/);
+ assert.match(files.get(slug+"/parts/footer.html")!,/<!-- wp:paragraph/);
+ for(const template of ["front-page","page","index","404"]){
+  const templateFile=files.get(slug+"/templates/"+template+".html");
+  assert.ok(templateFile,"Missing block template: "+template);
+  assert.match(templateFile!,/<!-- wp:template-part/);
+  assert.ok(templateFile!.includes("slug":"header"),"Template omits reusable header: "+template);
+ }
+ assert.match(files.get(slug+"/templates/page.html")!,/<!-- wp:post-content/);
  const themeJson=JSON.parse(files.get(slug+"/theme.json")!);
  assert.equal(themeJson.version,3);
  assert.equal(themeJson.settings.color.palette.find((entry:any)=>entry.slug==="brand").color,plan.primary);
  assert.equal(themeJson.settings.color.palette.find((entry:any)=>entry.slug==="accent").color,plan.accent);
+ assert.deepEqual(themeJson.templateParts.map((entry:any)=>entry.name),["header","footer"]);
  assert.match(files.get(slug+"/editor-style.css")!,/editor-styles-wrapper/);
  for(const pattern of ["hero","services","faq"]){
   const patternFile=files.get(slug+"/patterns/"+pattern+".php");
