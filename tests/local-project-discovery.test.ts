@@ -10,7 +10,7 @@ import {join} from "node:path";
 import {wordpressListings,checkJobicyStatuses} from "../server/localProjectFeed";
 import {localWorkspaceApiAllowed} from "../server/localWorkspaceBoundary";
 
-const lead=project({url:"https://example.org/jobs/12?utm_source=alert",title:"Request for proposal: website maintenance for renovation contractor",posted:"2026-12-30T00:00:00Z",fit:"Confirmed",access:"Free",location:"Kuala Lumpur, Malaysia",brief:"Ongoing website maintenance",budget:"$2000",competition:"4"})!;
+const lead=project({url:"https://example.org/jobs/12?utm_source=alert",title:"Request for proposal: website maintenance for renovation contractor",posted:"2026-12-30T00:00:00Z",fit:"Confirmed",access:"Free",listingStatus:"Active",statusOverride:"true",location:"Kuala Lumpur, Malaysia",brief:"Ongoing website maintenance",budget:"$2000",competition:"4"})!;
 const now=Date.parse("2026-12-30T02:00:00Z");
 test("local qualification and safety exclusions",()=>{
  const r=rank(lead,now);
