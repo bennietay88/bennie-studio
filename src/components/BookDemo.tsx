@@ -1,4 +1,5 @@
 import {isProjectOfferId,projectOffers} from "../lib/customProjectOffers";
+import {getCustomServiceInterest} from "../lib/customServiceCatalogue";
 import { packages as customPackages, customProjectQuoteInterest } from "../lib/customWebsitePackages";
 import { COMMERCIAL_PILOTS, INDUSTRY_SOLUTIONS,isSalesProduct } from "../lib/commercialExecution";
 import React from "react";
@@ -100,6 +101,7 @@ export default function BookDemo() {
   const pilot=COMMERCIAL_PILOTS.find(p=>p.id===requested);
   const customId=searchParams.get("package");
   const customOffer=pilot?.id==="custom-wordpress"&&isProjectOfferId(customId)?projectOffers[customId]:null;
+  const customService=pilot?.id==="custom-wordpress"?getCustomServiceInterest(searchParams.get("service")):null;
   const customPackage=pilot?.id==="custom-wordpress"&&(customId==="landing"||customId==="corporate"||customId==="ecommerce")?customPackages[customId]:null;
   const solution=INDUSTRY_SOLUTIONS.find(p=>p.id===searchParams.get("solution"));
   const requestedProduct = pilot?.id|| (isSalesProduct(requested)?requested:solution?.product||(isSalesProduct(saved.recommendedProduct)?saved.recommendedProduct:"managed-website"));
@@ -177,7 +179,7 @@ export default function BookDemo() {
       eventType: "consultation_form_submitted",
       label: form.company,
       target: "/book-demo",
-      metadata: { market: form.market, industry: form.industry, hasWebsite: Boolean(form.websiteUrl), selectedProduct:requestedProduct, customOffer:customOffer?.id||null },
+      metadata: { market: form.market, industry: form.industry, hasWebsite: Boolean(form.websiteUrl), selectedProduct:requestedProduct, customOffer:customOffer?.id||null, customService:customService?.id||null },
     });
 
     try {
@@ -193,13 +195,13 @@ export default function BookDemo() {
           industry: form.industry,
           country: form.market === "US" ? "INTL" : form.market,
           leadType: pilot?.id==="custom-wordpress"?"custom_website_consultation":isGrowthPartner ? "growth_partner_consultation" : "managed_website_review",
-          formName: pilot?(customOffer?.name||customPackage?.name||pilot.name)+" interest":solution?solution.name+" consultation":isGrowthPartner ? "Growth Partner Consultation" : "Managed Website Review",
-          sourcePage: "/book-demo",
+          formName: pilot?(customService?.name||customOffer?.name||customPackage?.name||pilot.name)+" interest":solution?solution.name+" consultation":isGrowthPartner ? "Growth Partner Consultation" : "Managed Website Review",
+          sourcePage: customService?"/custom-websites":"/book-demo",
           previewId: saved.previewId,
           market: form.market === "US" ? "INTL" : form.market,
           currency: requestedProduct === "custom-wordpress" && form.market === "MY" ? "MYR" : "USD",
           landingPage: saved.attribution?.landingPage || saved.attribution?.sourcePage,
-          service: saved.service,
+          service: customService?.name||saved.service,
           selectedProduct: requestedProduct,
           customPackage: customOffer?.id||customPackage?.id,
           customPaymentPlan: customQuoteReference?.paymentPlan,
@@ -215,6 +217,7 @@ export default function BookDemo() {
             requestFollowUp ? "No available calendar slot; personal follow-up requested, not a confirmed booking." : `Preferred slot (awaiting confirmation): ${form.selectedSlot}`,
             `Market: ${REVENUE_MARKETS[form.market].label}`,
             pilot?"Pilot interest: "+pilot.name+" — availability and individual quotation subject to approval.":null,
+            customService?"Requested custom service: "+customService.name+". Guide-price market: "+(form.market==="MY"?"MYR":"USD")+"; final scope and quotation confirmed in writing.":null,
             customOffer?"Requested custom project: "+customOffer.name+" (from "+customOffer.displayPrice+"); final quotation required.":customPackage?"Requested WordPress package: "+customPackage.name+" (reference "+customPackage.displayPrice+"); final quotation required.":null,
             solution?"Industry solution: "+solution.name:null,
             saved.location ? `Location: ${saved.location}` : null,
