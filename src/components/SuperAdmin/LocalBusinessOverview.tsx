@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useMemo,useState} from "react";
 import {Link} from "react-router-dom";
-import {Activity,ArrowRight,ArrowUpRight,BookOpen,BriefcaseBusiness,CalendarClock,CheckCircle2,ClipboardList,ExternalLink,RefreshCw,Users,Wallet} from "lucide-react";
+import {Activity,ArrowRight,ArrowUpRight,BookOpen,BriefcaseBusiness,CheckCircle2,RefreshCw,Users,Wallet} from "lucide-react";
 import {supabase} from "../../lib/supabase";
 import {Button} from "../ui/button";
 
