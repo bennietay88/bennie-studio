@@ -13,6 +13,7 @@ import {registerLocalDemandWorkbench} from "../server/localDemandWorkbench.js";
 import {registerLocalSalesOperating} from "../server/localSalesOperating.js";
 import {registerLocalCustomerWorkspace} from "../server/localCustomerWorkspace.js";
 import {registerAdminLeadMutationRoutes} from "../server/adminLeadOperationsRoutes.js";
+import {registerUnifiedCrmRoutes} from "../server/unifiedCrmRoutes.js";
 import {createLocalDocumentTools,LocalScreenshotInput,LocalPdfInput} from "../server/localDocumentTools.js";
 import {createLocalAdvancedTools,LocalResearchInput,LocalDiscoveryInput,LocalDraftInput,FinanceExportInput} from "../server/localAdvancedTools.js";
 import {createLocalOperationsWorker} from "../server/localOperationsWorker.js";
@@ -127,6 +128,7 @@ async function main(){
  registerSalesTaskRoutes({...common,uuidSchema:UUID_SCHEMA});
  registerLocalCustomerWorkspace({app,db,authenticate,rateLimit});
  const ownerOnly=(_req:any,_res:any,next:any)=>next();
+ registerUnifiedCrmRoutes(app,{authenticate,superAdminOnly:ownerOnly,supabaseAdmin:db});
  registerPlatformSiteCmsRoutes(app,{supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit,validateBody});
  registerPortfolioCmsRoutes(app,{supabaseAdmin:db,authenticate,superAdminOnly:ownerOnly,rateLimit});
  registerAdminCatalogueReadRoutes({app,authenticate,superAdminOnly:ownerOnly,supabaseAdmin:db,UUID_SCHEMA,validateBody,z,captureServerError:()=>{}});
