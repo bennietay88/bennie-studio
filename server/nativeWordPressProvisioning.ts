@@ -47,6 +47,11 @@ export async function provisionApprovedWordPress(d:Dependencies,input:any){
  const [health,user]=await Promise.all([call("sitefoundry/v1/health"),call("wp/v2/users/me?context=edit")]);
  const version=String(health.connectorVersion||"").split(".").map(Number);
  if(health.ok!==true||!((version[0]===1&&version[1]>=4)||version[0]>1)||new URL(health.siteUrl).origin!==artifact.siteUrl||health.projectId&&health.projectId!==d.proposalId||!user.id||!user.capabilities?.manage_options||!user.capabilities?.install_themes||!user.capabilities?.switch_themes||!user.capabilities?.edit_pages)return fail("WP_PREFLIGHT_FAILED");
+ if(artifact.builderMode==="elementor_pro"){
+  if(!((version[0]===1&&version[1]>=5)||version[0]>1))return fail("WP_ELEMENTOR_CONNECTOR_UPDATE_REQUIRED");
+  const builder=await call("sitefoundry/v1/builder");
+  if(builder.ok!==true||builder.elementorCoreActive!==true||builder.elementorProActive!==true)return fail("WP_ELEMENTOR_DEPENDENCIES_MISSING");
+ }
  // Unique hostname + project reservation prevents competing installations.
  const {error:claimError}=await d.db.from("native_wordpress_deployments").insert({proposal_id:d.proposalId,hostname:host,site_url:artifact.siteUrl,theme_slug:artifact.themeSlug,artifact_sha256:artifact.sha256,review_at:d.reviewAt,status:"running"});
  if(claimError)return fail("WP_DESTINATION_ALREADY_RESERVED");
