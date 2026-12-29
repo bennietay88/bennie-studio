@@ -90,11 +90,14 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const price=formatCustomServicePrice({...item,prices:{...item.prices,INTL:{from:priceValue}}},"INTL")+(recurring?" / month":"")+" USD";
  const intent=/request for (proposal|quotation)|seeking (a |an )?(developer|agency|freelancer|supplier)|looking for (a |an )?(developer|agency|freelancer)|need (a |an )?(website|developer|agency|redesign)|hire|invitation to tender|subcontract(ing)? opportunity/i.test(text)?25:/freelance|contract|project brief|rfp|tender|supplier wanted/i.test(text)?18:10;
  const capability=p.fit==="Mismatch"?0:p.fit==="Confirmed"?20:capabilityMatch?12:0;
- const amount=/^(?:USD\s*|\$)\s?([\d,]+(?:\.\d+)?)$/i.exec(p.budget);
- const currency=p.budgetCurrency||(p.budget.match(/GBP|£|SGD|MYR|RM|AUD|CAD|USD|\$/i)?.[0]||"").toUpperCase();
+ const currency=p.budgetCurrency||(p.budget.match(/GBP|£|SGD|MYR|RM|AUD|CAD|USD|\\$/i)?.[0]||"").toUpperCase();
+ const currencyAmount=/^(?:USD\\s*|\\$)\\s?([\\d,]+(?:\\.\\d+)?)$/i.exec(p.budget)?.[1];
+ const plainUsdAmount=/^\\s*([\\d,]+(?:\\.\\d+)?)\\s*$/.exec(p.budget)?.[1];
+ const rawAmount=currencyAmount||((currency==="USD"||currency==="$")&&!/^annual salary:/i.test(p.budget)?plainUsdAmount:undefined);
+ const amount=rawAmount?Number(rawAmount.replaceAll(",","")):NaN;
  const hasProjectBudget=Boolean(p.budget.trim())&&!/^annual salary:/i.test(p.budget);
  const budget=hasProjectBudget?8:0;
- const profitability=hasProjectBudget&&(currency==="USD"||currency==="$"||!currency)?(Number.isFinite(Number(amount?.[1]?.replaceAll(",","")))&&priceValue>0?(Number(amount![1].replaceAll(",",""))>=priceValue?7:Number(amount![1].replaceAll(",",""))>=priceValue*.7?5:0):0):0;
+ const profitability=hasProjectBudget&&(currency==="USD"||currency==="$")&&Number.isFinite(amount)&&priceValue>0?(amount>=priceValue?7:amount>=priceValue*.7?5:0):0;
  const freshness=fresh?15:recent?7:0;
  const competitionCount=Number(p.competition);
  const competition=p.competition.trim()&&Number.isFinite(competitionCount)&&competitionCount>=0?(competitionCount<=5?10:competitionCount<=15?7:competitionCount<=30?5:0):0;
