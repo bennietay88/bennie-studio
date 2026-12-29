@@ -247,6 +247,77 @@ function growthPatterns(slug:string){
  };
 }
 
+
+type ElementorNode={
+ id:string;elType:"container"|"widget";isInner:boolean;
+ settings:Record<string,unknown>;elements:ElementorNode[];widgetType?:string;
+};
+const elementorId=(key:string)=>createHash("sha256").update(key).digest("hex").slice(0,8);
+function elementorWidget(seed:string,widgetType:string,settings:Record<string,unknown>):ElementorNode{
+ return {id:elementorId(seed),elType:"widget",widgetType,isInner:false,settings,elements:[]};
+}
+function elementorContainer(seed:string,children:ElementorNode[],settings:Record<string,unknown>={}):ElementorNode{
+ return {id:elementorId(seed),elType:"container",isInner:false,settings:{content_width:"full",html_tag:"section",flex_direction:"column",padding:{unit:"px",top:"44",right:"24",bottom:"44",left:"24",isLinked:false},...settings},elements:children};
+}
+function elementorHeading(seed:string,title:string,level:"h1"|"h2"|"h3",color?:string){
+ return elementorWidget(seed,"heading",{title,header_size:level,align:"left",...(color?{title_color:color}:{})});
+}
+function elementorText(seed:string,value:string,color?:string){
+ const html=value.split(/\n+/).map(line=>line.trim()).filter(Boolean).map(line=>"<p>"+esc(line)+"</p>").join("");
+ return elementorWidget(seed,"text-editor",{editor:html,...(color?{text_color:color}:{})});
+}
+function elementorButton(seed:string,label:string,url:string){
+ return elementorWidget(seed,"button",{text:label,link:{url,is_external:false,nofollow:false},align:"left",size:"md"});
+}
+function elementorImage(seed:string,url:string,alt:string){
+ return elementorWidget(seed,"image",{image:{url,id:0},image_size:"full",image_alt:alt});
+}
+function elementorSectionContent(proposalId:string,revision:number,p:ProductionPlan,page:ProductionPlan["pages"][number]):ElementorNode[]{
+ const prefix=proposalId+":"+revision+":"+page.slug;
+ return page.sections.map((section,index)=>{
+  const key=prefix+":section:"+index;
+  const headingLevel=index===0?"h1":"h2";
+  if(section.kind==="hero"){
+   const copy=[elementorHeading(key+":heading",section.title,"h1",contrast(p.primary)),elementorText(key+":body",section.body,contrast(p.primary)),elementorButton(key+":cta",section.cta,"mailto:"+p.email)];
+   const columns=[elementorContainer(key+":copy",copy,{width:{unit:"%",size:section.image?58:100,sizes:[]},flex_direction:"column"})];
+   if(section.image)columns.push(elementorContainer(key+":image",[elementorImage(key+":image-widget",section.image,section.alt||"")],{width:{unit:"%",size:42,sizes:[]}}));
+   return elementorContainer(key,columns,{html_tag:"section",flex_direction:"row",flex_wrap:"wrap",align_items:"center",background_background:"classic",background_color:p.primary});
+  }
+  if(section.kind==="cards"){
+   const cards=section.items.map((item,itemIndex)=>elementorContainer(key+":card:"+itemIndex,[
+    elementorHeading(key+":card-title:"+itemIndex,item.title,"h3"),
+    elementorText(key+":card-body:"+itemIndex,item.body)
+   ],{width:{unit:"%",size:31,sizes:[]},background_background:"classic",background_color:"#ffffff",border_border:"solid",border_width:{unit:"px",top:"1",right:"1",bottom:"1",left:"1",isLinked:true},border_color:"#d7dee6"}));
+   return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel),elementorContainer(key+":cards",cards,{flex_direction:"row",flex_wrap:"wrap",background_background:"classic",background_color:"#f4f6f8"})],{html_tag:"section",background_background:"classic",background_color:"#f4f6f8"});
+  }
+  if(section.kind==="faq"){
+   const items=section.items.flatMap((item,itemIndex)=>[
+    elementorHeading(key+":question:"+itemIndex,item.title,"h3"),
+    elementorText(key+":answer:"+itemIndex,item.body)
+   ]);
+   return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel),...items],{html_tag:"section"});
+  }
+  if(section.kind==="image"){
+   return elementorContainer(key,[
+    elementorContainer(key+":copy",[elementorHeading(key+":heading",section.title,headingLevel),elementorText(key+":body",section.body)],{width:{unit:"%",size:58,sizes:[]}}),
+    elementorContainer(key+":image",[elementorImage(key+":image-widget",section.image,section.alt)],{width:{unit:"%",size:42,sizes:[]}})
+   ],{html_tag:"section",flex_direction:"row",flex_wrap:"wrap",align_items:"center"});
+  }
+  if(section.kind==="contact"){
+   const useGrowthForm=p.contactMode==="growth_core_form"&&page.slug==="contact";
+   const action=useGrowthForm
+    ?elementorWidget(key+":growth-form","shortcode",{shortcode:'[bennie_growth_form form_id="contact"]'})
+    :elementorButton(key+":cta",section.cta,"mailto:"+p.email);
+   const phone=p.phone?elementorText(key+":phone","Call "+p.phone):null;
+   return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel),elementorText(key+":body",section.body),action,...(phone?[phone]:[])],{html_tag:"section",background_background:"classic",background_color:p.primary});
+  }
+  return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel),elementorText(key+":body",section.body)],{html_tag:"section"});
+ });
+}
+function elementorTemplate(title:string,type:"page"|"header"|"footer",content:ElementorNode[],settings:Record<string,unknown>|unknown[]=[]){
+ return {title,type,version:"0.4",page_settings:settings,content};
+}
+
 export function buildProductionTheme(proposalId:string,revision:number,plan:ProductionPlan){
  if(!/^[a-f0-9-]{36}$/i.test(proposalId)||!Number.isSafeInteger(revision)||revision<1||revision>1000000)throw Error("Invalid build identity");
  const p=ProductionPlanSchema.parse(plan);const qa=assessProduction(p);if(qa.blockers.length)throw Error("Resolve automated QA blockers before packaging");
