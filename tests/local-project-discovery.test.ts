@@ -114,7 +114,7 @@ test("local scheduler persists only target-country listings without cloud storag
    {url:"https://source.example/my",title:"Website redesign project",posted:new Date(now-3600000).toISOString(),location:"Kuala Lumpur, Malaysia",source:"Test feed"},
    {url:"https://source.example/us",title:"Website redesign project",posted:new Date(now-3600000).toISOString(),location:"New York, USA",source:"Test feed"},
    {url:"https://source.example/unknown",title:"Website redesign project",posted:new Date(now-3600000).toISOString(),source:"Test feed"}
-  ],unavailable:["Jobicy"]})});
+  ],unavailable:["Jobicy"],notices:[]})});
   await worker.runNow();worker.stop();
   const restored=await readLocalProjectStore(owner);
   assert.equal(restored.projects.length,2);
