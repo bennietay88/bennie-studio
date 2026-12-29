@@ -7,7 +7,7 @@ import {startLocalProjectDiscoveryScheduler} from "../server/localProjectSchedul
 import {mkdtemp,readFile,stat,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {wordpressListings} from "../server/localProjectFeed";
+import {wordpressListings,checkJobicyStatuses} from "../server/localProjectFeed";
 import {localWorkspaceApiAllowed} from "../server/localWorkspaceBoundary";
 
 const lead=project({url:"https://example.org/jobs/12?utm_source=alert",title:"Request for proposal: website maintenance for renovation contractor",posted:"2026-12-30T00:00:00Z",fit:"Confirmed",access:"Free",location:"Kuala Lumpur, Malaysia",brief:"Ongoing website maintenance",budget:"$2000",competition:"4"})!;
@@ -40,8 +40,8 @@ test("project source is read-only and limited to local listing links",()=>{
  assert.ok(localWorkspaceApiAllowed("POST","/api/local-workspace/projects"));
  assert.ok(localWorkspaceApiAllowed("POST","/api/local-workspace/project-discover"));
  assert.ok(!localWorkspaceApiAllowed("POST","/api/local-workspace/project-feed"));
- const result=wordpressListings('<a href="/job/wordpress-design/">WordPress design · Posted December 30, 2026</a><a href="https://elsewhere.example/job/x/">x</a>');
- assert.equal(result.length,1);assert.equal(result[0].posted,"December 30, 2026");
+ const result=wordpressListings('<rss><channel><item><title>WordPress design</title><link>https://jobs.wordpress.net/job/wordpress-design/</link><pubDate>December 30, 2026</pubDate><description>Location: Kuala Lumpur, Malaysia</description></item><item><title>Other job</title><link>https://elsewhere.example/job/x/</link></item></channel></rss>');
+ assert.equal(result.length,1);assert.equal(result[0].posted,"December 30, 2026");assert.equal(result[0].country,"MY");
 });
 
 test("discovery prefers the last 24 hours and falls back to seven days only when empty",()=>{
@@ -139,4 +139,13 @@ test("opportunity service matching uses the correct published rates",()=>{
  assert.equal(rank({...lead,title:"Enquiry dashboard",brief:"Dashboard for website leads"},now).price,"From $350 USD");
  assert.equal(rank({...lead,title:"CRM and analytics support",brief:"Monthly CRM and analytics review"},now).price,"From $199 / month USD");
  assert.equal(rank({...lead,title:"Custom business application",brief:"Internal dashboard and workflow system"},now).price,"From $5,000 USD");
+});
+
+test("Jobicy public batch status is mapped without sending applications or using credentials",async()=>{
+ const original=globalThis.fetch;
+ globalThis.fetch=(async()=>new Response(JSON.stringify({jobs:[{id:123,status:"closed"}]}),{status:200,headers:{"content-type":"application/json"}})) as typeof fetch;
+ try{
+  const statuses=await checkJobicyStatuses(["123"]);
+  assert.equal(statuses.get("123"),"Closed");
+ }finally{globalThis.fetch=original;}
 });
