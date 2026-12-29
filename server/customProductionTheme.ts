@@ -340,7 +340,7 @@ function sitefoundry_elementor_builder_health(){
  $data=sitefoundry_manifest();
  $core=class_exists('Elementor\Plugin');$pro=defined('ELEMENTOR_PRO_VERSION');
  $edited=0;foreach($data['pages'] as $page){$id=get_page_by_path($page['slug'],OBJECT,'page');if($id&&get_post_meta($id->ID,'_elementor_edit_mode',true)==='builder')$edited++;}
- return ['mode'=>$data['builderMode']??'gutenberg','elementorCoreActive'=>$core,'elementorProActive'=>$pro,'elementorPagesSeeded'=>$edited];
+ return ['mode'=>$data['builderMode']??'gutenberg','elementorCoreActive'=>$core,'elementorProActive'=>$pro,'elementorLicenseStatus'=>'not_assessed','elementorThemeBuilderTemplates'=>'not_imported','elementorPagesSeeded'=>$edited];
 }
 function sitefoundry_seed_pages(){
  $data=sitefoundry_manifest();
