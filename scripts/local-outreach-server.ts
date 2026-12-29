@@ -1,4 +1,7 @@
-import {projectFeed} from "../server/localProjectFeed.js";
+import {projectFeed,checkJobicyStatuses} from "../server/localProjectFeed.js";
+import {readLocalProjectStore,saveLocalProjectStore,updateLocalProjectStore} from "../server/localProjectStore.js";
+import {detectCountry,mergeProjects,selectDiscoveryWindow,type Project} from "../src/lib/localProjectDiscovery.js";
+import {startLocalProjectDiscoveryScheduler} from "../server/localProjectScheduler.js";
 import {startLocalSnapshots} from '../server/localContinuity.mjs';
 import {acquireWorkspaceLock} from '../server/localWorkspaceLock.mjs';
 import {registerLocalResources} from "../server/localResourcesV7.mjs";
@@ -107,14 +110,62 @@ async function main(){
  // Read-only loopback instance check, used by the launcher to reuse this exact server.
  app.get("/api/local-workspace/instance",(_req,res)=>res.json({workspace:"bennie-revenue-os-v10",...processLock.identity}));
  const normalJson=express.json({limit:"600kb"});
+ const projectJson=express.json({limit:"6mb"});
  const backupJson=express.json({limit:"96mb"});
+ // Project Discovery records are private files on this Mac, never Supabase rows.
+ app.get("/api/local-workspace/projects",authenticate,async(req:any,res)=>{
+  try{return res.json(await readLocalProjectStore(req.user.id));}
+  catch{return res.status(503).json({error:"Local project records are unavailable."});}
+ });
+ app.post("/api/local-workspace/projects",authenticate,projectJson,async(req:any,res)=>{
+  try{
+   const body=req.body;
+   if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["projects","scheduleHours","targetCountries"].includes(k)))return res.status(400).json({error:"Invalid local project store request."});
+   const saved=await saveLocalProjectStore(req.user.id,{projects:body.projects,scheduleHours:body.scheduleHours,targetCountries:body.targetCountries});
+   return res.json(saved);
+  }catch(error){
+   const code=error instanceof Error?error.message:"LOCAL_PROJECT_SAVE_FAILED";
+   const status=["PROJECT_LIMIT_EXCEEDED","INVALID_OR_DUPLICATE_PROJECT_RECORD","INVALID_PROJECT_SCHEDULE","INVALID_PROJECT_COUNTRIES"].includes(code)?400:503;
+   return res.status(status).json({error:status===400?code:"Local project records could not be saved."});
+  }
+ });
  // Whole-store restoration can exceed 600 KB after a year. Authenticate first;
  // ordinary routes retain their previous request limit and loopback boundary.
  app.use((req,res,next)=>{
   if(req.method==='POST'&&['/api/local-workspace/revenue-os','/api/local-workspace/operating'].includes(req.path)&&req.headers['x-revenue-backup']==='restore')return authenticate(req,res,()=>backupJson(req,res,(err?:unknown)=>{if(err)return next(err);if(req.body?.kind!=='restore')return res.status(400).json({error:'Large request is reserved for backup restore.'});next();}));
   return normalJson(req,res,next);
  });
- app.get("/api/local-workspace/project-feed",authenticate,async(_req,res)=>{res.setHeader("Cache-Control","no-store");res.json(await projectFeed());});
+ app.get("/api/local-workspace/project-feed",authenticate,async(_req,res)=>{res.setHeader("Cache-Control","no-store");return res.json(await projectFeed());});
+ app.post("/api/local-workspace/project-discover",authenticate,async(req:any,res)=>{
+  res.setHeader("Cache-Control","no-store");
+  try{
+   const feed=await projectFeed();
+   const selected=selectDiscoveryWindow<Partial<Project>>(feed.items||[]);
+   const store=await readLocalProjectStore(req.user.id);
+   const items=selected.items.filter(item=>{
+    const country=item.country&&item.country!=="Unknown"?item.country:detectCountry([item.location,item.brief,item.title].filter(Boolean).join(" "));
+    return country==="Unknown"||store.targetCountries.includes(country as any);
+   });
+   await updateLocalProjectStore(req.user.id,current=>({
+    ...current,
+    projects:mergeProjects(current.projects,items),
+    lastDiscoveryAt:new Date().toISOString(),
+    lastDiscoveryCount:items.length,
+    unavailableSources:feed.unavailable||[]
+   }));
+   try{
+    const saved=await readLocalProjectStore(req.user.id);
+    const statuses=await checkJobicyStatuses(saved.projects.filter((p:Project)=>p.source==="Jobicy"&&p.sourceId).map((p:Project)=>p.sourceId));
+    if(statuses.size)await updateLocalProjectStore(req.user.id,current=>({...current,projects:current.projects.map((p:Project)=>{
+     const status=p.sourceId?statuses.get(p.sourceId):undefined;
+     return status&&status!=="Unverified"&&p.statusOverride!=="true"?{...p,listingStatus:status}:p;
+    })}));
+   }catch{/* A failed status lookup must not discard public listings. */}
+   const finalStore=await readLocalProjectStore(req.user.id);
+   const finalItems=items.map(item=>finalStore.projects.find((saved:Project)=>saved.url===item.url)||item);
+   return res.json({...feed,items:finalItems,window:selected.window});
+  }catch{return res.status(503).json({error:"Local discovery source check failed. Saved records are unchanged."});}
+ });
  const common={app,authenticate,supabaseAdmin:db,getProfileForUser,validateBody,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,getClientIp:()=>"127.0.0.1",publicAppUrl,processDueSalesMessages:blocked,sendDirectSalesEmail:sender.sendExplicitDirect,localDirectExecution:true,sendFunnelEmail:blocked,UNIFIED_FUNNEL_TIERS_ENABLED:false};
  // Existing direct-send route queues in local mode; cloud mode cannot dispatch
  // through this local server. Check mode before queue/approval actions.
@@ -210,10 +261,11 @@ async function main(){
  app.get("*",(_req,res)=>res.sendFile(html));
  app.use((_err:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{res.status(500).json({error:"Local request failed."});});
  let continuity:ReturnType<typeof startLocalSnapshots>|undefined;
- const listener=app.listen(port,"127.0.0.1",()=>{continuity=startLocalSnapshots(path.join(homedir(),'.config','bennie-studio'));automation.start();operations.start();ownerOperations.start();console.log("Bennie Business OS: "+origin);});
+ let projectScheduler:ReturnType<typeof startLocalProjectDiscoveryScheduler>|undefined;
+ const listener=app.listen(port,"127.0.0.1",()=>{continuity=startLocalSnapshots(path.join(homedir(),'.config','bennie-studio'));projectScheduler=startLocalProjectDiscoveryScheduler();automation.start();operations.start();ownerOperations.start();console.log("Bennie Business OS: "+origin);});
  listener.once('error',(err:NodeJS.ErrnoException)=>{console.error(err.code==='EADDRINUSE'?'LOCAL_PORT_IN_USE: stop the other local server, or configure a different private LOCAL_OUTREACH_PORT.':'LOCAL_WORKSPACE_LISTEN_FAILED');continuity?.stop();automation.close();operations.close();ownerOperations.close();process.exitCode=1;});
  let shuttingDown=false;
- const stop=()=>{if(shuttingDown)return;shuttingDown=true;continuity?.stop();automation.close();operations.close();ownerOperations.close();listener.close();};
+ const stop=()=>{if(shuttingDown)return;shuttingDown=true;continuity?.stop();projectScheduler?.stop();automation.close();operations.close();ownerOperations.close();listener.close();};
  for(const signal of ["SIGINT","SIGTERM",...(process.platform==="win32"?[]:["SIGHUP"])])process.on(signal,stop);
 }
 main().catch(e=>{console.error(e instanceof Error&&/^[A-Z0-9_]+$/.test(e.message)?e.message:"LOCAL_WORKSPACE_START_FAILED");process.exitCode=1;});
