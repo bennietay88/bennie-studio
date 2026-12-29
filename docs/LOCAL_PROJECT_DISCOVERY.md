@@ -8,7 +8,8 @@ Project Discovery is part of the local Bennie Command Centre. It is not a public
 - The directory is restricted to the local owner (0700); record files are restricted to the owner (0600) and written atomically.
 - Discovery records, schedules, source status and proposal drafts are not inserted into Supabase. Existing owner authentication and the existing service-catalogue read are reused.
 - The local worker refuses to start under Vercel, CI or a non-local configuration profile. Only the loopback worker imports the feed and scheduler modules.
-- Existing PR #178 browser-local records and refresh intervals are migrated to the file store on first load; the browser copy is removed only after a successful local save.\n- Export CSV before moving or reinstalling the Mac. The dashboard currently retains up to 500 opportunities per owner.
+- Existing PR #178 browser-local records and refresh intervals are migrated to the file store on first load; the browser copy is removed only after a successful local save.
+- Export CSV before moving or reinstalling the Mac. The dashboard currently retains up to 500 opportunities per owner.
 
 ## Discovery sources
 
