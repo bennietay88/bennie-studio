@@ -7,6 +7,7 @@ const rules:[string,RegExp][]=[
  ["POST",/^\/api\/admin\/prospect-duplicates$/],
  ["POST",/^\/api\/admin\/preview-manager$/],
  ["GET",/^\/api\/local-workspace\/(?:instance|project-feed|projects)$/],
+ ["POST",/^\/api\/local-workspace\/project-discover$/],
  ["POST",/^\/api\/local-workspace\/projects$/],
  ["GET",/^\/api\/local-workspace\/resources-management$/],
  ["POST",/^\/api\/local-workspace\/resources-management$/],
