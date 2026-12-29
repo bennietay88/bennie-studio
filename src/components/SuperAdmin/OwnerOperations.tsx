@@ -108,9 +108,9 @@ function StudioPriceDrafts({onMessage}:{onMessage:(v:string)=>void}){
    const draft=record&&["approved","draft"].includes(record.status)?record:null;
    const changes=(draft?.data.changes||{}) as Record<string,string|number>;
    const stale=draft&&draft.data.baseUpdatedAt!==p.updated_at;
-   return <details className="rounded-xl border p-4" key={p.id+record?.revision+p.updated_at}>
+   return <details className="rounded-xl border p-4" key={p.id}>
      <summary className="cursor-pointer font-semibold">{p.name} · {p.currency} {p.recurring_setup_fee??"—"} setup + {p.recurring_monthly_price??"—"}/month · {p.recurring_config_status} {draft&&"· "+draft.status}</summary>
-     <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();void save(p,new FormData(e.currentTarget));}}>
+     <form key={p.id+record?.revision+p.updated_at} className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();void save(p,new FormData(e.currentTarget));}}>
        <label>Monthly price<Input name="Monthly" type="number" min="0" step="0.01" defaultValue={changes.recurringMonthlyPrice??p.recurring_monthly_price??0} required/></label>
        <label>Monthly Stripe Price ID<Input name="MonthlyId" defaultValue={changes.recurringStripeMonthlyPriceId??p.recurring_stripe_monthly_price_id??""}/></label>
        <label>Setup fee<Input name="Setup" type="number" min="0" step="0.01" defaultValue={changes.recurringSetupFee??p.recurring_setup_fee??0} required/></label>

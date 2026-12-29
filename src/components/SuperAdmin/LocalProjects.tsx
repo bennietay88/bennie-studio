@@ -30,7 +30,8 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   };
   void sync();
   window.addEventListener("focus",sync);
-  return ()=>{active=false;window.removeEventListener("focus",sync)};
+  window.addEventListener("studio-rates-published",sync);
+  return ()=>{active=false;window.removeEventListener("focus",sync);window.removeEventListener("studio-rates-published",sync)};
  },[request]);
  const [rows,set]=useState<Project[]>(()=>mergeProjects([],JSON.parse(localStorage.getItem(key)||"[]")));
  const [status,note]=useState(""),[view,select]=useState("All"),[query,search]=useState(""),[order,sort]=useState("Score");
