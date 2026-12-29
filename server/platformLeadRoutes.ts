@@ -201,8 +201,8 @@ export function registerPlatformLeadRoutes({
         }
       }
 
-      const customQuoteReference = customProjectQuoteInterest({ selectedProduct, market, customPackage, customPaymentPlan });
-      const resolvedCurrency = selectedProduct === "custom-wordpress" && market === "MY" ? "MYR" : currency;
+      const customQuoteReference = currency === "USD" ? null : customProjectQuoteInterest({ selectedProduct, market, customPackage, customPaymentPlan });
+      const resolvedCurrency = selectedProduct === "custom-wordpress" ? (market === "MY" && currency !== "USD" ? "MYR" : "USD") : currency;
       const automationSnapshot = buildInboundLeadSnapshot({ message, leadType, source: sourcePage, phone });
 
       const salesMessage = [

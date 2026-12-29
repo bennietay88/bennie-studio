@@ -15,10 +15,10 @@ import { getPublicSiteConfig } from "../lib/publicSiteConfigCache";
 
 const publicNavItems = [
   { label: "Managed Websites", href: "/services" },
-  { label: "Pricing", href: "/pricing" },
-  { label: "Website Examples", href: "/examples" },
   { label: "Custom Websites", href: "/custom-websites" },
-  { label: "Website Builder", href: "/website-builder" },
+  { label: "Services", href: "/services?view=individual" },
+  { label: "Portfolio", href: "/portfolio" },
+  { label: "Pricing", href: "/pricing" },
 ] as const;
 
 const footerGroups = [
@@ -26,7 +26,7 @@ const footerGroups = [
     { label: "Website Builder", href: "/website-builder" },
     { label: "Managed Websites", href: "/services" },
     { label: "Templates", href: "/templates" },
-    { label: "Website Services", href: "/services" },
+    { label: "Individual Services", href: "/services?view=individual" },
     { label: "Portfolio & examples", href: "/portfolio" },
     { label: "Pricing", href: "/pricing" },
     { label: "How it works", href: "/how-it-works" },
@@ -210,6 +210,7 @@ export function PublicSiteFooter({ tagline, email, onManageCookies, showMobileCt
     Explore: [
       { label: "Website Builder", href: "/website-builder" },
       { label: "Managed Websites", href: "/services" },
+      { label: "Individual Services", href: "/services?view=individual" },
       { label: "Templates", href: "/templates" },
     ],
     Company: [

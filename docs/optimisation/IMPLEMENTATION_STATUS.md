@@ -331,3 +331,8 @@ Release checks on GitHub base 9e7fe81 passed npm run lint (TypeScript), npm run 
 - The additional quick jobs, CMS/CRM, custom application and recurring-support offers are moved to a separate sales rate card in `docs/sales/custom-site-rate-card-usd.md`; it is for sharing with prospects on request, not for public navigation.
 - The existing Malaysia-specific package pricing and payment calculations remain MYR-based. No checkout, Stripe/PayPal, schema or payment calculation was changed. Enquiry notes now avoid showing an MYR package reference when the enquiry is in USD.
 - Audit scores remain at the owner-provided baseline until sales, capacity, margin, proof and customer-outcome evidence is collected. Simpler presentation is not evidence of commercial score improvement.
+
+## Managed-first offer revision
+- Existing managed subscriptions, provisioning and USD price lookup remain authoritative. Custom projects, one-off services and optional care now use the shared service catalogue on pricing, enquiry and project pages. A USD enquiry stays in USD independently of buyer location. Prior agreements remain unchanged.
+- /portfolio and /custom-websites share an in-memory workflow demo. Switching industries resets inputs. No requests or personal records are submitted.
+- Local verification using restored workspace plus current GitHub sources: node --import tsx --test tests/{unified-offers,custom-service-catalogue,public-pricing-clarity,public-lead-capture-routes}.test.ts passed 15/15. Full repository CI and deployment verification pending.
