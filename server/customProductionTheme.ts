@@ -195,7 +195,7 @@ function blockSiteHeader(p:ProductionPlan){
   ?wpBlock("image",'<figure class="wp-block-image size-large"><img src="'+esc(p.logo)+'" alt="'+esc(p.brand)+'"></figure>',{sizeSlug:"large",linkDestination:"none"})
    +'<!-- wp:site-title {"level":0} /-->'
   :'<!-- wp:site-title {"level":0} /-->';
- const navigationLinks=p.pages.map(page=>"<!-- wp:navigation-link "+JSON.stringify({label:page.title,url:page.slug==="home"?"/":"/"+page.slug+"/",kind:"custom",type:"custom"})+" /-->").join("\n");
+ const navigationLinks=p.pages.map(page=>{const url=page.slug==="home"?"/":"/"+page.slug+"/";const attrs=JSON.stringify({label:page.title,url,kind:"custom",type:"custom"});return "<!-- wp:navigation-link "+attrs+" --><li class=\"wp-block-navigation-item wp-block-navigation-link\"><a class=\"wp-block-navigation-item__content\" href=\""+esc(url)+"\"><span class=\"wp-block-navigation-item__label\">"+esc(page.title)+"</span></a></li><!-- /wp:navigation-link -->";}).join("\n");
  const navigation='<!-- wp:navigation {"overlayMenu":"mobile","ariaLabel":"Main navigation","layout":{"type":"flex","justifyContent":"right"}} -->'+navigationLinks+'<!-- /wp:navigation -->';
  return wpBlock("group",'<header class="wp-block-group bs-site-header">'+brand+navigation+'</header>',{tagName:"header",className:"bs-site-header",layout:{type:"flex",justifyContent:"space-between",flexWrap:"wrap"}});
 }
@@ -345,7 +345,7 @@ function sitefoundry_elementor_builder_health(){
 }
 function sitefoundry_seed_pages(){
  $data=sitefoundry_manifest();
- if(($data['builderMode']??'gutenberg')==='elementor_pro'&&(!class_exists('Elementor\Plugin')||!defined('ELEMENTOR_PRO_VERSION')))throw new RuntimeException('Elementor Core and Elementor Pro must both be installed and active before seeding this site.');
+ if(($data['builderMode']??'gutenberg')==='elementor_pro'&&(!class_exists('Elementor\\Plugin')||!defined('ELEMENTOR_PRO_VERSION')))throw new RuntimeException('Elementor Core and Elementor Pro must both be installed and active before seeding this site.');
  $ids=[];
  foreach($data['pages'] as $page){
   $existing=get_page_by_path($page['slug'],OBJECT,'page');
