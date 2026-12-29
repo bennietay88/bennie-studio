@@ -126,3 +126,12 @@ test("local scheduler persists only target-country listings without cloud storag
   await rm(home,{recursive:true,force:true});
  }
 });
+
+test("opportunity service matching uses the correct published rates",()=>{
+ assert.equal(rank({...lead,title:"Website content updates",brief:"Update homepage copy"},now).price,"From $79 USD");
+ assert.equal(rank({...lead,title:"Mobile layout improvements",brief:"Responsive fixes"},now).price,"From $99 USD");
+ assert.equal(rank({...lead,title:"Website redesign",brief:"Refresh layout and navigation"},now).price,"From $499 USD");
+ assert.equal(rank({...lead,title:"Enquiry dashboard",brief:"Dashboard for website leads"},now).price,"From $350 USD");
+ assert.equal(rank({...lead,title:"CRM and analytics support",brief:"Monthly CRM and analytics review"},now).price,"From $199 / month USD");
+ assert.equal(rank({...lead,title:"Custom business application",brief:"Internal dashboard and workflow system"},now).price,"From $5,000 USD");
+});
