@@ -299,7 +299,7 @@ export default function BookDemo() {
               
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#1741ed]">Start with a conversation · Bennie Studio</p>
                <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-[1.08] tracking-tight text-[#15191f] sm:text-5xl">
-                {pilot? "Discuss "+(customOffer?.name||customPackage?.name||pilot.name)+".":solution?solution.name:isGrowthPartner ? "Plan the next stage of your website growth." : "Get clarity on your website, scope and costs."}
+                {pilot? "Discuss "+(customService?.name||customOffer?.name||customPackage?.name||pilot.name)+".":solution?solution.name:isGrowthPartner ? "Plan the next stage of your website growth." : "Get clarity on your website, scope and costs."}
               </h1>
               <p className="mt-6 max-w-2xl text-lg font-semibold leading-8 text-[#526071]">
                 {isGrowthPartner ? "Bring your current website, traffic sources, enquiry baseline and growth priorities. We’ll scope conversion work, landing pages, local SEO expansion, experiments, implementation priorities and commercial fit." : "Tell us a little about your business and website needs. We’ll discuss the scope, what we can manage for you, and the costs before you decide. No payment and no account are required to enquire."}
