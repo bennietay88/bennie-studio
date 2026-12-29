@@ -288,6 +288,11 @@ function upsertOpportunity(db: LocalDb, input: z.infer<typeof manualOpportunityS
     portfolioMatchUrl: input.portfolioMatchUrl,
   }, now);
   const id = randomUUID();
+  const proposal = buildPersonalizedProposal({
+    title: input.title, buyer: input.buyer, description: input.description, serviceId: input.serviceId,
+    recommendedPriceMin: recommended.min, recommendedPriceMax: recommended.max,
+    budgetMin: input.budgetMin, budgetMax: input.budgetMax, budgetCurrency: input.budgetCurrency,
+  });
   const values = [
     id, canonicalUrl, fingerprint, input.title, input.buyer || null, input.description, input.url,
     sourceId, input.sourceName, input.sourceType, input.sourceUrl || null, input.postedAt || null, input.deadline || null,
@@ -297,7 +302,7 @@ function upsertOpportunity(db: LocalDb, input: z.infer<typeof manualOpportunityS
     input.eligibilityNotes || "Verify original source, location, budget and application permissions.", input.portfolioMatchType || "none",
     input.portfolioMatchTitle || null, input.portfolioMatchUrl || null, score.total, JSON.stringify(score.breakdown),
     recommended.min, recommended.max, recommended.currency, recommended.label, recommended.effortMin, recommended.effortMax,
-    "discovered", 0, "", "", null, null, null, null, "", input.notes || "", now.toISOString(), null, now.toISOString(), now.toISOString(),
+    "discovered", 0, proposal, proposal, null, null, null, null, "", input.notes || "", now.toISOString(), null, now.toISOString(), now.toISOString(),
   ];
   db.prepare(`INSERT INTO opportunities (
     id,canonical_url,fingerprint,title,buyer,description,url,source_id,source_name,source_type,source_url,posted_at,deadline,
