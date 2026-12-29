@@ -16,6 +16,8 @@ on:
       - 'src/lib/wordpressDelivery.ts'
       - 'public/downloads/bennie-wordpress-connector.php.txt'
       - 'wordpress/bennie-growth-core/**'
+      - 'scripts/package-bennie-growth-core.mjs'
+      - 'tests/bennie-growth-core-package.test.mjs'
       - 'scripts/native-wordpress-pilot/**'
       - '.github/workflows/native-wordpress-integration.yml'
   workflow_dispatch:
@@ -68,6 +70,12 @@ jobs:
           echo "::add-mask::$app_password"
           printf 'PILOT_APP_PASSWORD=%s\n' "$app_password" >> "$GITHUB_ENV"
           (cd scripts/native-wordpress-pilot && zip -q -r /tmp/sitefoundry-pilot.zip sitefoundry-pilot)
+      - name: Cache Playwright Chromium binaries
+        if: matrix.theme == 'generated'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - name: Install disposable browser for generated-theme QA
         if: matrix.theme == 'generated'
         run: npx playwright install --with-deps chromium
