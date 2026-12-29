@@ -56,7 +56,7 @@ test("GitHub CI uses change-aware PR and main verification without duplicate dev
   }
   const shard = ci.split("\n  browser-e2e-shard:\n")[1]?.split("\n  browser-e2e:\n")[0] || "";
   assert.match(shard, /needs: \[scope, verify\]/);
-  assert.match(shard, /if: needs\.verify\.result == 'success' && needs\.scope\.outputs\.code_changed == 'true' && needs\.scope\.outputs\.reused != 'true'/);
+  assert.match(shard, /if: needs\.verify\.result == 'success' && needs\.scope\.outputs\.code_changed == 'true' && needs\.scope\.outputs\.unit_scope != 'wordpress' && needs\.scope\.outputs\.reused != 'true'/);
   assert.match(shard, /--project=chromium-desktop --project=mobile-chromium --shard=/);
   const gate = ci.split("\n  browser-e2e:\n")[1]?.split("\n  multi-site-sql:\n")[0] || "";
   assert.match(gate, /needs: \[scope, verify, browser-e2e-shard, multi-site-sql, secret-history\]/);
