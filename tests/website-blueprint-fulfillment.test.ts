@@ -96,7 +96,7 @@ test("managed output uses the same blueprint contract and existing launch policy
   });
   assert.ok(result.decisionLog.some((entry) => entry.gateId === "managed_launch_readiness"));
   assert.equal(result.decisionLog.find((entry) => entry.gateId === "customer_acceptance")?.status, "review_required");
-  assert.equal(result.decisionLog.find((entry) => entry.gateId === "internal_creative_review")?.status, "review_required");
+  assert.equal(result.decisionLog.find((entry) => entry.gateId === "internal_creative_and_responsive_review")?.status, "review_required");
 });
 
 test("blueprint schema rejects unsupported delivery targets and malformed page records", () => {
@@ -125,4 +125,19 @@ test("WordPress source redesign retains a required identity gate", () => {
     plan: sourcePlan,
   });
   assert.ok(result.blockers.some((item) => item.includes("source identity and typography review")));
+});
+test("blueprint schema enforces source-target pairing and unique page slugs", () => {
+  const blueprint = createWordPressWebsiteBlueprint({
+    projectId: "00000000-0000-4000-8000-000000000005",
+    brief,
+    plan,
+  });
+  assert.equal(WebsiteBlueprintSchema.safeParse({
+    ...blueprint,
+    source: "managed_website",
+  }).success, false);
+  assert.equal(WebsiteBlueprintSchema.safeParse({
+    ...blueprint,
+    pages: [blueprint.pages[0], { ...blueprint.pages[1], slug: blueprint.pages[0].slug }],
+  }).success, false);
 });
