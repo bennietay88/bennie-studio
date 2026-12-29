@@ -10,7 +10,7 @@ const ORIGIN = "https://app.bennietay.com";
 import { isActiveDemo } from "../portfolio-native/data/flagshipSelection";
 import { packageList, type PackageId } from "../lib/customWebsitePackages";
 import type { ProjectOfferId } from "../lib/customProjectOffers";
-import {projectOffers} from "../lib/customProjectOffers";
+import {projectOffers, projectOfferList} from "../lib/customProjectOffers";
 const customQuote=(id?:PackageId|ProjectOfferId)=>"/book-demo?product=custom-wordpress&market=MY"+(id?"&package="+id:"");
 const customQuoteUsd=(id?:PackageId|ProjectOfferId)=>"/book-demo?product=custom-wordpress&market=INTL&source=custom-websites"+(id?"&package="+id:"");
 const usdProjectPrices: Record<ProjectOfferId,string> = { brand: "$1,000–$1,500", growth: "$1,500–$2,500", "online-store": "USD quotation" };
@@ -65,23 +65,23 @@ export function CustomWebsiteServices(){
    <p className="brand-kicker text-xs font-semibold uppercase tracking-widest">Custom WordPress websites · Project-based delivery</p>
    <h1 className="mt-4 text-5xl font-semibold tracking-tight sm:text-6xl">A custom WordPress website, scoped around your business.</h1>
    <p className="mt-5 max-w-3xl brand-copy">For businesses that need a distinct brand experience, a more involved content structure, ecommerce or agreed integrations. We review your brief, define the deliverables and milestones, then build and review the website against a written scope before handover.</p>
-   <div className="mt-7 flex flex-wrap gap-3"><Link to={customQuoteUsd()} className={cta} onClick={()=>record("Custom WordPress consultation",customQuote())}>Request a scoped quotation</Link><Link to="/portfolio" className={outline}>Explore our portfolio</Link></div>
+   <div className="mt-7 flex flex-wrap gap-3"><Link to={customQuoteUsd()} className={cta} onClick={()=>record("Custom WordPress consultation",customQuoteUsd())}>Request a scoped quotation</Link><Link to="/portfolio" className={outline}>Explore our portfolio</Link></div>
   </div>
   <section className="mt-14" aria-labelledby="custom-project-options">
    <div className="max-w-3xl"><h2 id="custom-project-options" className="text-3xl font-semibold">Choose a starting project direction</h2><p className="mt-3 brand-copy">Guide prices are shown in USD. They are starting references for a written quotation, not instant checkout prices or a promise that every requirement is included.</p></div>
    <div className="mt-6 grid gap-5 md:grid-cols-3">{projectOfferList.map(p=><article key={p.id} className="flex flex-col bt-premium-card p-6">
-    <h3 className="text-2xl font-semibold">{p.name}</h3><p className="mt-4 text-3xl font-semibold"><span className="text-sm font-normal text-slate-500">From </span>{usdProjectPrices[p.id]}</p>
+    <h3 className="text-2xl font-semibold">{p.name}</h3><p className="mt-4 text-3xl font-semibold">{p.id === "online-store" ? "USD quotation" : <><span className="text-sm font-normal text-slate-500">From </span>{usdProjectPrices[p.id]}</>}</p>
     <p className="mt-3 leading-7 text-slate-600">{p.summary}</p><ul className="my-5 space-y-2 text-sm text-slate-700">{p.includes.map(f=><li key={f}>✓ {f}</li>)}</ul>
-    <Link className={cta+" mt-auto"} to={customQuoteUsd(p.id)} onClick={()=>record("Custom project: "+p.id,customQuote(p.id))}>Discuss this project</Link>
+    <Link className={cta+" mt-auto"} to={customQuoteUsd(p.id)} onClick={()=>record("Custom project: "+p.id,customQuoteUsd(p.id))}>Discuss this project</Link>
    </article>)}</div>
    <p className="mt-5 text-sm text-slate-600">No payment is collected from this enquiry. Final price, exclusions, revision rounds, hosting, licences, payment milestones and acceptance criteria are confirmed in your written proposal.</p>
   </section>
   <section className="mt-14" aria-labelledby="wordpress-starter-options">
-   <div className="max-w-3xl"><h2 id="wordpress-starter-options" className="text-3xl font-semibold">Smaller WordPress starter projects</h2><p className="mt-3 brand-copy">For a simpler brief with a tighter scope, these fixed starter references are also quoted in MYR. The written agreement confirms deliverables, payment milestones and any exclusions before payment.</p></div>
+   <div className="max-w-3xl"><h2 id="wordpress-starter-options" className="text-3xl font-semibold">Smaller WordPress starter projects</h2><p className="mt-3 brand-copy">For a simpler brief with a tighter scope, these starter projects are quoted in USD after we confirm the page count, content, hosting and functionality. The written agreement confirms deliverables, milestones and exclusions before payment.</p></div>
    <div className="mt-6 grid gap-5 md:grid-cols-3">{packageList.map(p=><article key={p.id} className="flex flex-col bt-premium-card p-6">
     <h3 className="text-xl font-semibold">{p.name}</h3><p className="mt-4 text-3xl font-semibold">USD quotation</p><p className="mt-3 leading-7 text-slate-600">{p.description}</p>
     <ul className="my-5 space-y-2 text-sm text-slate-700">{p.features.map(f=><li key={f}>✓ {f}</li>)}</ul>
-    <Link className={outline+" mt-auto"} to={customQuote(p.id)} onClick={()=>record("WordPress starter project: "+p.id,customQuote(p.id))}>Request a written quote</Link>
+    <Link className={outline+" mt-auto"} to={customQuoteUsd(p.id)} onClick={()=>record("WordPress starter project: "+p.id,customQuoteUsd(p.id))}>Request a written quote</Link>
    </article>)}</div>
   </section>
   <section className="mt-14 grid gap-5 md:grid-cols-2" aria-label="Custom website scope">
@@ -96,7 +96,7 @@ export function CustomWebsiteServices(){
    <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Can you build an online store?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Yes. Product catalogue size, payment provider, shipping rules, taxes, fulfilment and integrations must be reviewed and agreed before the project is accepted.</p></details>
   </div></section>
   <section className="mt-14 rounded-2xl border border-slate-200 p-6 sm:p-8"><h2 className="text-2xl font-semibold">Custom project or managed website?</h2><div className="mt-5 grid gap-6 md:grid-cols-2"><div><h3 className="font-semibold">Custom WordPress project</h3><p className="mt-2 text-sm leading-6 text-slate-600">A defined one-off build for specific requirements, with an agreed scope, project price, acceptance criteria and handover.</p></div><div><h3 className="font-semibold">Managed Website plan</h3><p className="mt-2 text-sm leading-6 text-slate-600">A managed service for businesses that want Bennie Studio to host, maintain and support the website under a recurring plan.</p><Link to="/pricing" className="mt-3 inline-block font-semibold text-[var(--brand-accent)] underline">Compare managed plans</Link></div></div></section>
-  <div className="mt-12 flex flex-wrap gap-3"><Link to={customQuote()} className={cta}>Discuss your custom website</Link><Link to="/ecommerce" className={outline}>Explore ecommerce delivery</Link><Link to="/portfolio" className={outline}>View portfolio</Link></div>
+  <div className="mt-12 flex flex-wrap gap-3"><Link to={customQuoteUsd()} className={cta}>Discuss your custom website</Link><Link to="/ecommerce" className={outline}>Explore ecommerce delivery</Link><Link to="/portfolio" className={outline}>View portfolio</Link></div>
   <ServicePathChooser current="custom-websites"/>
  </Shell>;
 }
