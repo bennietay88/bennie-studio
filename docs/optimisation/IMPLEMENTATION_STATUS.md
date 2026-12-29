@@ -322,3 +322,12 @@ Release checks on GitHub base 9e7fe81 passed npm run lint (TypeScript), npm run 
 - The owner-provided audit scores are retained as the baseline because the scoring rubric/evidence window was not supplied. Do not claim scores improved solely because page copy changed. Acquisition conversion, capacity, labour/margin, urgency, portfolio proof and customer outcomes must be measured before re-scoring.
 - Detailed audit baseline, implemented changes and evidence required for score uplift: `docs/COMMERCIAL_SCORE_REMEDIATION_2026_12_30.md`.
 - Verification and final CI status must be appended after the branch checks complete. No production data or payments changed; no production deployment performed.
+
+
+## Custom-site offer simplification (2026-12-30)
+
+- Restored the original `/custom-websites` page layout and core buying paths. The public page no longer renders the large quick-jobs / main-projects / recurring-support catalogue or a MYR/USD switch.
+- Public custom-site enquiry links now default to the international market (USD). The three existing project directions display USD guide references; starter package cards remain available but request a USD quotation rather than showing MYR-only package amounts.
+- The additional quick jobs, CMS/CRM, custom application and recurring-support offers are moved to a separate sales rate card in `docs/sales/custom-site-rate-card-usd.md`; it is for sharing with prospects on request, not for public navigation.
+- The existing Malaysia-specific package pricing and payment calculations remain MYR-based. No checkout, Stripe/PayPal, schema or payment calculation was changed. Enquiry notes now avoid showing an MYR package reference when the enquiry is in USD.
+- Audit scores remain at the owner-provided baseline until sales, capacity, margin, proof and customer-outcome evidence is collected. Simpler presentation is not evidence of commercial score improvement.

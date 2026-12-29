@@ -218,7 +218,7 @@ export default function BookDemo() {
             `Market: ${REVENUE_MARKETS[form.market].label}`,
             pilot?"Pilot interest: "+pilot.name+" — availability and individual quotation subject to approval.":null,
             customService?"Requested custom service: "+customService.name+". Guide-price market: "+(form.market==="MY"?"MYR":"USD")+"; final scope and quotation confirmed in writing.":null,
-            customOffer?"Requested custom project: "+customOffer.name+" (from "+customOffer.displayPrice+"); final quotation required.":customPackage?"Requested WordPress package: "+customPackage.name+" (reference "+customPackage.displayPrice+"); final quotation required.":null,
+            customOffer?"Requested custom project: "+customOffer.name+" ("+(form.market==="MY"?"MYR reference "+customOffer.displayPrice:"USD quotation")+"); final quotation required.":customPackage?"Requested WordPress package: "+customPackage.name+" ("+(form.market==="MY"?"MYR reference "+customPackage.displayPrice:"USD quotation")+"); final quotation required.":null,
             solution?"Industry solution: "+solution.name:null,
             saved.location ? `Location: ${saved.location}` : null,
             saved.service ? `Primary service: ${saved.service}` : null,

@@ -10,15 +10,10 @@ const ORIGIN = "https://app.bennietay.com";
 import { isActiveDemo } from "../portfolio-native/data/flagshipSelection";
 import { packageList, type PackageId } from "../lib/customWebsitePackages";
 import type { ProjectOfferId } from "../lib/customProjectOffers";
-import {projectOffers} from "../lib/customProjectOffers";
-import {
-  customServiceGroups,
-  customServiceQuotePath,
-  formatCustomServicePrice,
-  type CustomService,
-  type CustomServiceMarket,
-} from "../lib/customServiceCatalogue";
+import {projectOffers, projectOfferList} from "../lib/customProjectOffers";
 const customQuote=(id?:PackageId|ProjectOfferId)=>"/book-demo?product=custom-wordpress&market=MY"+(id?"&package="+id:"");
+const customQuoteUsd=(id?:PackageId|ProjectOfferId)=>"/book-demo?product=custom-wordpress&market=INTL&source=custom-websites"+(id?"&package="+id:"");
+const usdProjectPrices: Record<ProjectOfferId,string> = { brand: "$1,000–$1,500", growth: "$1,500–$2,500", "online-store": "USD quotation" };
 const cta = "c27-button";
 const outline = "c27-quiet";
 function record(label:string,target:string){trackPublicEvent({eventType:"sales_cta_clicked",label,target});}
@@ -64,68 +59,48 @@ export function UnifiedPortfolioProject(){
  if(!item)return <Shell title="Published project" path="/portfolio" description="Published portfolio work."><Helmet><meta name="robots" content="noindex,follow"/></Helmet><p role="status">{state==="loading"?"Loading project…":state==="error"?"Published project temporarily unavailable.":"Project not found."}</p><Link to="/portfolio">Return to portfolio</Link></Shell>;
  return <Shell title={item.title} description={item.description} path={"/portfolio/project/"+item.id}><Link to="/portfolio">← Portfolio</Link><p className="mt-6 text-sm font-bold text-[var(--brand-accent)]">{item.classification} · {item.industry}</p><h1 className="mt-3 text-5xl font-semibold">{item.title}</h1><p className="mt-4 text-lg">{item.description}</p>{item.image&&<img src={item.image} alt={item.title} className="mt-8 w-full rounded-xl"/>}<div className="mt-8 grid gap-6 md:grid-cols-2"><section><h2 className="text-xl font-semibold">Brief</h2><p className="mt-2">{item.challenge}</p></section><section><h2 className="text-xl font-semibold">Approach</h2><p className="mt-2">{item.solution}</p></section></div><Link className={cta+" mt-8"} to="/book-demo?product=custom-wordpress&market=MY&source=portfolio">Discuss your website</Link></Shell>;
 }
-function CustomServiceCards({ services, market, monthly = false }: { services: CustomService[]; market: CustomServiceMarket; monthly?: boolean }) {
- return <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{services.map(service=>{
-  const target=customServiceQuotePath(service.id,market) || "/book-demo?product=custom-wordpress";
-  return <article key={service.id} className="flex flex-col bt-premium-card p-6">
-   <p className="brand-kicker text-xs font-semibold uppercase tracking-widest">{monthly?"Monthly support":"Project service"}</p>
-   <h3 className="mt-3 text-xl font-semibold">{service.name}</h3>
-   <p className="mt-3 min-h-16 text-sm leading-6 text-slate-600">{service.summary}</p>
-   <p className="mt-5 text-2xl font-semibold">{formatCustomServicePrice(service,market)}{monthly?<span className="ml-1 text-xs font-normal text-slate-500">/ month</span>:null}</p>
-   <ul className="my-5 space-y-2 text-sm text-slate-700">{service.scope.map(item=><li key={item}>✓ {item}</li>)}</ul>
-   <p className="mt-auto text-xs leading-5 text-slate-500">Indicative guide only. Final scope, exclusions and quote are confirmed in writing.</p>
-   <Link className={cta+" mt-4"} to={target} onClick={()=>record("Custom service: "+service.id,target)}>Discuss this service</Link>
-  </article>;
- })}</div>;
-}
-
 export function CustomWebsiteServices(){
- const [market,setMarket]=React.useState<CustomServiceMarket>("MY");
- const marketLabel=market==="MY"?"Malaysia · MYR":"International · USD";
- return <Shell title="Custom website design, development and support" path="/custom-websites" description="Custom WordPress websites, focused website improvements, business applications and ongoing website support. View MYR or USD guide prices.">
-  <section className="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,.8fr)] lg:items-end">
-   <div className="max-w-4xl">
-    <p className="brand-kicker text-xs font-semibold uppercase tracking-widest">Custom websites · Development · Ongoing care</p>
-    <h1 className="mt-4 text-5xl font-semibold tracking-tight sm:text-6xl">Website help that fits the job you actually need done.</h1>
-    <p className="mt-5 max-w-3xl brand-copy">Need one important fix, a complete business website or a reliable team to look after the site? Choose a clear starting point. We confirm the requirements, deliverables and price in writing before work begins.</p>
-    <div className="mt-7 flex flex-wrap gap-3"><Link to={"/book-demo?product=custom-wordpress&market="+(market==="MY"?"MY":"INTL")+"&source=custom-websites"} className={cta} onClick={()=>record("Custom website consultation","/book-demo?product=custom-wordpress")}>Tell us what you need</Link><Link to="/portfolio" className={outline}>Explore design work</Link></div>
-   </div>
-   <aside className="bt-premium-card p-5 sm:p-6">
-    <p className="text-sm font-semibold">View guide prices for</p>
-    <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Choose pricing currency">
-     <button type="button" aria-pressed={market==="MY"} onClick={()=>setMarket("MY")} className={"min-h-11 rounded-lg border px-3 text-sm font-semibold "+(market==="MY"?"border-slate-900 bg-slate-900 text-white":"border-slate-300 bg-white text-slate-700")}>Malaysia · MYR</button>
-     <button type="button" aria-pressed={market==="INTL"} onClick={()=>setMarket("INTL")} className={"min-h-11 rounded-lg border px-3 text-sm font-semibold "+(market==="INTL"?"border-slate-900 bg-slate-900 text-white":"border-slate-300 bg-white text-slate-700")}>International · USD</button>
-    </div>
-    <p className="mt-3 text-xs leading-5 text-slate-500">Separate local and international price books. USD prices are not automatically converted from MYR. Your written proposal confirms the billing currency.</p>
-   </aside>
+ return <Shell title="Custom WordPress websites" path="/custom-websites" description="Custom WordPress website projects with clear USD guide prices, agreed scope and a written proposal before work begins.">
+  <div className="max-w-4xl">
+   <p className="brand-kicker text-xs font-semibold uppercase tracking-widest">Custom WordPress websites · Project-based delivery</p>
+   <h1 className="mt-4 text-5xl font-semibold tracking-tight sm:text-6xl">A custom WordPress website, scoped around your business.</h1>
+   <p className="mt-5 max-w-3xl brand-copy">For businesses that need a distinct brand experience, a more involved content structure, ecommerce or agreed integrations. We review your brief, define the deliverables and milestones, then build and review the website against a written scope before handover.</p>
+   <div className="mt-7 flex flex-wrap gap-3"><Link to={customQuoteUsd()} className={cta} onClick={()=>record("Custom WordPress consultation",customQuoteUsd())}>Request a scoped quotation</Link><Link to="/portfolio" className={outline}>Explore our portfolio</Link></div>
+  </div>
+  <section className="mt-14" aria-labelledby="custom-project-options">
+   <div className="max-w-3xl"><h2 id="custom-project-options" className="text-3xl font-semibold">Choose a starting project direction</h2><p className="mt-3 brand-copy">Guide prices are shown in USD. They are starting references for a written quotation, not instant checkout prices or a promise that every requirement is included.</p></div>
+   <div className="mt-6 grid gap-5 md:grid-cols-3">{projectOfferList.map(p=><article key={p.id} className="flex flex-col bt-premium-card p-6">
+    <h3 className="text-2xl font-semibold">{p.name}</h3><p className="mt-4 text-3xl font-semibold">{p.id === "online-store" ? "USD quotation" : <><span className="text-sm font-normal text-slate-500">From </span>{usdProjectPrices[p.id]}</>}</p>
+    <p className="mt-3 leading-7 text-slate-600">{p.summary}</p><ul className="my-5 space-y-2 text-sm text-slate-700">{p.includes.map(f=><li key={f}>✓ {f}</li>)}</ul>
+    <Link className={cta+" mt-auto"} to={customQuoteUsd(p.id)} onClick={()=>record("Custom project: "+p.id,customQuoteUsd(p.id))}>Discuss this project</Link>
+   </article>)}</div>
+   <p className="mt-5 text-sm text-slate-600">No payment is collected from this enquiry. Final price, exclusions, revision rounds, hosting, licences, payment milestones and acceptance criteria are confirmed in your written proposal.</p>
   </section>
-  <nav className="mt-12 grid gap-3 sm:grid-cols-3" aria-label="Custom website service categories">
-   {customServiceGroups.map(group=><a key={group.id} href={"#"+group.id} className="bt-premium-card p-5 transition hover:-translate-y-0.5"><h2 className="text-lg font-semibold">{group.title}</h2><p className="mt-2 text-sm leading-6 text-slate-600">{group.description}</p><span className="mt-4 inline-block text-sm font-semibold text-[var(--brand-accent)]">Explore services ↓</span></a>)}
-  </nav>
-  {customServiceGroups.map(group=><section key={group.id} id={group.id} className="mt-16 scroll-mt-24" aria-labelledby={group.id+"-title"}>
-   <div className="max-w-3xl"><p className="brand-kicker text-xs font-semibold uppercase tracking-widest">{marketLabel}</p><h2 id={group.id+"-title"} className="mt-3 text-3xl font-semibold">{group.title}</h2><p className="mt-3 brand-copy">{group.description}</p></div>
-   <CustomServiceCards services={group.services as unknown as CustomService[]} market={market} monthly={group.id==="recurring-support"}/>
-  </section>)}
-  <section className="mt-16" aria-labelledby="starter-website-options">
-   <div className="max-w-3xl"><p className="brand-kicker text-xs font-semibold uppercase tracking-widest">New WordPress websites</p><h2 id="starter-website-options" className="mt-3 text-3xl font-semibold">A smaller website built from the ground up.</h2><p className="mt-3 brand-copy">These starter builds are different from quick jobs, which improve an existing website. They are compact new WordPress websites with defined page limits and inclusions.</p></div>
-   {market==="MY"?<div className="mt-6 grid gap-5 md:grid-cols-3">{packageList.map(p=>{const target="/book-demo?product=custom-wordpress&market=MY&source=custom-websites&package="+p.id;return <article key={p.id} className="flex flex-col bt-premium-card p-6"><h3 className="text-xl font-semibold">{p.name}</h3><p className="mt-4 text-3xl font-semibold">{p.displayPrice}</p><p className="mt-3 text-sm leading-6 text-slate-600">{p.description}</p><ul className="my-5 space-y-2 text-sm text-slate-700">{p.features.map(f=><li key={f}>✓ {f}</li>)}</ul><Link className={outline+" mt-auto"} to={target} onClick={()=>record("WordPress starter: "+p.id,target)}>Request a written quote</Link></article>;})}</div>:<p className="mt-6 rounded-xl border border-slate-200 p-5 text-sm leading-6 text-slate-600">International starter-site projects are quoted in USD after we confirm your pages, content, hosting and functionality. <Link className="font-semibold underline" to="/book-demo?product=custom-wordpress&market=INTL&source=custom-websites">Request an international quotation</Link>.</p>}
+  <section className="mt-14" aria-labelledby="wordpress-starter-options">
+   <div className="max-w-3xl"><h2 id="wordpress-starter-options" className="text-3xl font-semibold">Smaller WordPress starter projects</h2><p className="mt-3 brand-copy">For a simpler brief with a tighter scope, these starter projects are quoted in USD after we confirm the page count, content, hosting and functionality. The written agreement confirms deliverables, milestones and exclusions before payment.</p></div>
+   <div className="mt-6 grid gap-5 md:grid-cols-3">{packageList.map(p=><article key={p.id} className="flex flex-col bt-premium-card p-6">
+    <h3 className="text-xl font-semibold">{p.name}</h3><p className="mt-4 text-3xl font-semibold">USD quotation</p><p className="mt-3 leading-7 text-slate-600">{p.description}</p>
+    <ul className="my-5 space-y-2 text-sm text-slate-700">{p.features.map(f=><li key={f}>✓ {f}</li>)}</ul>
+    <Link className={outline+" mt-auto"} to={customQuoteUsd(p.id)} onClick={()=>record("WordPress starter project: "+p.id,customQuoteUsd(p.id))}>Request a written quote</Link>
+   </article>)}</div>
   </section>
-  <section className="mt-16 grid gap-5 md:grid-cols-2" aria-label="How custom website projects are delivered">
-   <article className="bt-premium-card p-6"><h2 className="text-2xl font-semibold">Why work with Bennie Studio?</h2><ul className="mt-4 space-y-3 text-sm leading-6 text-slate-700">{["We start with your buyer, offer and business goals—not just a visual template.","The agreed website is editable in WordPress, with Gutenberg as the default and Elementor Pro available when specified.","Forms, links and enquiry paths are tested against the agreed scope.","A human review, customer approval and documented handover are part of the delivery process."].map(item=><li key={item}>✓ {item}</li>)}</ul></article>
-   <article className="bt-premium-card p-6"><h2 className="text-2xl font-semibold">What your quote will make clear</h2><ul className="mt-4 space-y-3 text-sm leading-6 text-slate-700">{["Pages, functionality, integrations and content responsibilities","Revision rounds, acceptance criteria and delivery milestones","Hosting, domain renewals, licences and third-party costs","Support allowance, exclusions and what happens after launch"].map(item=><li key={item}>✓ {item}</li>)}</ul><p className="mt-4 text-xs leading-5 text-slate-500">No guaranteed traffic, rankings or sales. Any launch date is confirmed against actual project capacity.</p></article>
+  <section className="mt-14 grid gap-5 md:grid-cols-2" aria-label="Custom website scope">
+   <article className="bt-premium-card p-6"><h2 className="text-2xl font-semibold">What we can scope</h2><ul className="mt-4 space-y-3 text-sm leading-6 text-slate-700">{["Brand-led design and responsive page layouts","Information architecture and service-page structure","Content refinement using verified business information","Contact and enquiry journeys agreed for the project","Technical SEO foundations and launch checks","Editable WordPress pages and documented handover"].map(x=><li key={x}>✓ {x}</li>)}</ul></article>
+   <article className="bt-premium-card p-6"><h2 className="text-2xl font-semibold">What may be quoted separately</h2><p className="mt-3 text-sm leading-6 text-slate-600">Unless specifically listed in your accepted proposal, these are not assumed to be included:</p><ul className="mt-3 space-y-3 text-sm leading-6 text-slate-700">{["Domain registration, hosting renewals and premium third-party licences","Professional photography, extensive copywriting or paid media","Complex data migration, custom plugins or external system integrations","WooCommerce catalogue entry, tax, shipping and payment-provider configuration","Ongoing maintenance or post-launch growth work"].map(x=><li key={x}>• {x}</li>)}</ul></article>
   </section>
-  <section className="mt-16" aria-labelledby="custom-project-process"><h2 id="custom-project-process" className="text-3xl font-semibold">A clear process, from brief to handover.</h2><div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{[["01","Understand","We review your buyer, offer, current site and the job to be done."],["02","Scope and quote","You receive agreed deliverables, exclusions, currency and payment milestones in writing."],["03","Build and review","We complete the agreed work, test the relevant pages and functions, and collect your approval."],["04","Handover or support","You receive the agreed access and handover. Recurring care is separately scoped and agreed."]].map(([n,t,d])=><article className="bt-premium-card p-5" key={n}><p className="brand-kicker">{n}</p><h3 className="mt-3 text-lg font-semibold">{t}</h3><p className="mt-3 text-sm leading-6 text-slate-600">{d}</p></article>)}</div></section>
-  <section className="mt-16" aria-labelledby="custom-project-faq"><h2 id="custom-project-faq" className="text-3xl font-semibold">Before you request a quote</h2><div className="mt-5 space-y-3">
-   <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Are these fixed prices?</summary><p className="mt-3 text-sm leading-6 text-slate-600">No. These are guide ranges for typical briefs. The final price depends on the website, existing setup, content, functionality, integrations and delivery requirements. We confirm the scope and total price in writing before work begins.</p></details>
-   <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Why are there separate MYR and USD prices?</summary><p className="mt-3 text-sm leading-6 text-slate-600">The MYR guide is for Malaysia and the USD guide is for international projects. They are independently set market prices, not a live currency conversion. Your proposal and invoice will state one agreed currency.</p></details>
-   <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Are quick jobs suitable for a brand-new website?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Quick jobs are for focused work on an existing site. For a new site, compare the starter WordPress builds or the main project options above.</p></details>
-   <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Can you build custom apps as well as websites?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Yes. Application work starts with discovery and technical feasibility. We confirm users, workflows, integrations, security, hosting and acceptance criteria before issuing a fixed scope or phased proposal.</p></details>
-   <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Is monthly support the same as a managed website plan?</summary><p className="mt-3 text-sm leading-6 text-slate-600">No. These custom-site support services are separately scoped for existing WordPress sites. Managed Website plans are a distinct recurring service with their own inclusions and pricing. <Link to="/pricing" className="font-semibold underline">Compare managed plans</Link>.</p></details>
+  <section className="mt-14" aria-labelledby="custom-project-process"><h2 id="custom-project-process" className="text-3xl font-semibold">A clear project, from brief to handover</h2><div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{[["01","Scope and quote","We review your business, audience, required pages, functionality and budget. You receive written deliverables, exclusions and milestones."],["02","Design and build","We create the agreed WordPress foundation and prepare the content and responsive layouts for review."],["03","Test and approve","We check the agreed pages and functions, resolve scoped revisions and obtain your approval before launch."],["04","Handover","We verify the agreed deployment and provide the documented handover. Ongoing care is agreed separately."]].map(([n,t,d])=><article className="bt-premium-card p-5" key={n}><p className="brand-kicker">{n}</p><h3 className="mt-3 text-lg font-semibold">{t}</h3><p className="mt-3 text-sm leading-6 text-slate-600">{d}</p></article>)}</div></section>
+  <section className="mt-14" aria-labelledby="custom-project-faq"><h2 id="custom-project-faq" className="text-3xl font-semibold">Questions before requesting a quote</h2><div className="mt-5 space-y-3">
+   <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Are the guide prices fixed prices?</summary><p className="mt-3 text-sm leading-6 text-slate-600">No. The USD amounts are guide prices. Final pricing depends on the approved pages, content, functionality, integrations, assets and delivery requirements in your written proposal.</p></details>
+   <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Will I be able to edit my WordPress website?</summary><p className="mt-3 text-sm leading-6 text-slate-600">The agreed pages are delivered as editable WordPress content. Your handover document explains the verified deployment and access arrangements. Bennie Studio's reusable platform code and tools are not transferred as part of a normal website project.</p></details>
+   <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Does a custom project include ongoing maintenance?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Only where it is specifically included in the written proposal. If you want continuing hosting, updates and support, we can scope a separate managed service.</p></details>
+   <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Can you build an online store?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Yes. Product catalogue size, payment provider, shipping rules, taxes, fulfilment and integrations must be reviewed and agreed before the project is accepted.</p></details>
   </div></section>
-  <div className="mt-12 flex flex-wrap gap-3"><Link to="/book-demo?product=custom-wordpress&market=MY&source=custom-websites" className={cta}>Discuss your requirements</Link><Link to="/ecommerce" className={outline}>Explore ecommerce delivery</Link><Link to="/portfolio" className={outline}>View portfolio</Link></div>
+  <section className="mt-14 rounded-2xl border border-slate-200 p-6 sm:p-8"><h2 className="text-2xl font-semibold">Custom project or managed website?</h2><div className="mt-5 grid gap-6 md:grid-cols-2"><div><h3 className="font-semibold">Custom WordPress project</h3><p className="mt-2 text-sm leading-6 text-slate-600">A defined one-off build for specific requirements, with an agreed scope, project price, acceptance criteria and handover.</p></div><div><h3 className="font-semibold">Managed Website plan</h3><p className="mt-2 text-sm leading-6 text-slate-600">A managed service for businesses that want Bennie Studio to host, maintain and support the website under a recurring plan.</p><Link to="/pricing" className="mt-3 inline-block font-semibold text-[var(--brand-accent)] underline">Compare managed plans</Link></div></div></section>
+  <div className="mt-12 flex flex-wrap gap-3"><Link to={customQuoteUsd()} className={cta}>Discuss your custom website</Link><Link to="/ecommerce" className={outline}>Explore ecommerce delivery</Link><Link to="/portfolio" className={outline}>View portfolio</Link></div>
   <ServicePathChooser current="custom-websites"/>
  </Shell>;
 }
+
 export function EcommerceServices(){
  const p=projectOffers["online-store"];
  return <Shell title="WooCommerce website development" path="/ecommerce" description="Custom WooCommerce online stores for businesses worldwide, with agreed product, payment, shipping and ownership scope.">
