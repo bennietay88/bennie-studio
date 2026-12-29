@@ -17,7 +17,7 @@
  */
 import process from "node:process";
 
-const base = process.env.WP_STAGING_URL;
+const base = process.env.WP_STAGING_URL || "https://esspace.bennietay.com";
 const username = process.env.WP_STAGING_USER;
 const appPassword = process.env.WP_STAGING_APP_PASSWORD;
 const expectedProject = process.env.WP_EXPECTED_PROJECT_ID;
