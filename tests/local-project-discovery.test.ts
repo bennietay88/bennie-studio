@@ -18,6 +18,9 @@ test("local qualification and safety exclusions",()=>{
  assert.equal(rank({...lead,access:"Unknown"},now).priority,false);
  assert.equal(rank({...lead,fit:"Mismatch"},now).score,0);
  assert.equal(rank({...lead,eligibility:"Ineligible"},now).score,0);
+ assert.equal(rank({...lead,listingStatus:"Closed"},now).expired,true);
+ assert.equal(rank({...lead,listingStatus:"Unknown"},now).score,0);
+ assert.equal(rank({...lead,listingStatus:"Active"},now).priority,true);
  assert.equal(rank({...lead,deadline:"2026-12-29"},now).expired,true);
  assert.equal(rank({...lead,title:"Landing page",brief:"Website"},now).offer,"Individual");
  assert.equal(rank({...lead,title:"CRM dashboard build",brief:"CRM"},now).offer,"Custom");
@@ -68,6 +71,7 @@ test("small fixes use the published rate and a thirty-minute cap",()=>{
 test("country detection and pasted job-alert parsing retain the original URL",()=>{
  assert.equal(detectCountry("Sydney, Australia"),"AU");
  assert.equal(detectCountry("Singapore"),"SG");
+ assert.equal(detectCountry("Remote · US"),"US");
  assert.equal(detectCountry("Malaysia and Australia"),"Unknown");
  const parsed=parseAlertEmail("From: Alerts\nSubject: Looking for a WordPress redesign\nBuyer: Example Ltd\nLocation: Toronto, Canada\nBudget: USD 1200\nPosted: 2026-12-30T01:00:00Z\nhttps://jobs.example.test/listing/42");
  assert.equal(parsed.url,"https://jobs.example.test/listing/42");
