@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {createCustomProjectAgreement} from "../src/lib/customProjectAgreement";
 import {quoteSignature,proposalCanShare} from "../server/commercialProposal";
-import {createNativeProjectCheckout,recordNativeProjectPayment,nativeProjectView,nativeProjectMode,advanceNativeProject,approveNativeProjectReview} from "../server/nativeCustomProjectRoutes";
+import {createNativeProjectCheckout,recordNativeProjectPayment,nativeProjectView,nativeProjectState,nativeProjectMode,advanceNativeProject,approveNativeProjectReview} from "../server/nativeCustomProjectRoutes";
 const secret="isolated-test-secret";
 function fixture(mode:"test"|"live"="test",plan:"deposit"|"full"="deposit"){
  const agreement=createCustomProjectAgreement("corporate",plan)!;
@@ -128,8 +128,9 @@ test("a saved WordPress archive cannot be approved under a different page builde
  await assert.rejects(f.advanceWithArtifact({...base,builderMode:"elementor_pro",pageCount:3}),/WP_APPROVAL_BUILDER_MISMATCH/);
  await assert.rejects(f.advanceWithArtifact({...base,builderMode:"gutenberg",pageCount:4}),/WP_APPROVAL_PAGE_COUNT_MISMATCH/);
  const result=await f.advanceWithArtifact({...base,builderMode:"gutenberg",pageCount:3});
- assert.equal(result.stage,"review");
- assert.equal(result.review.wordpress.builderMode,"gutenberg");
- assert.equal(result.review.wordpress.pageCount,3);
+ const state=nativeProjectState(result,secret);
+ assert.equal(state?.stage,"review");
+ assert.equal(state?.review?.wordpress?.builderMode,"gutenberg");
+ assert.equal(state?.review?.wordpress?.pageCount,3);
 });
 
