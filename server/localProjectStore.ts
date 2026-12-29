@@ -42,7 +42,7 @@ async function atomicWrite(ownerId:string,data:ProjectStore){
  }catch(error){throw error;}
 }
 export async function saveLocalProjectStore(ownerId:string,input:{projects:unknown;scheduleHours?:unknown;targetCountries?:unknown}):Promise<ProjectStore>{
- const previous=writes.get(ownerId)||Promise.resolve();
+ const previous=writes.get(ownerId)?.catch(()=>undefined)||Promise.resolve();
  const next=previous.then(async()=>{
   const current=await readLocalProjectStore(ownerId);
   if(!Array.isArray(input.projects)||input.projects.length>500)throw Error("PROJECT_LIMIT_EXCEEDED");
