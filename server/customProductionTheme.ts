@@ -111,7 +111,7 @@ function crc32(b:Buffer){let c=0xffffffff;for(const x of b){c^=x;for(let k=0;k<8
 export function makeProductionZip(files:Record<string,string>){
  const locals:Buffer[]=[],centrals:Buffer[]=[];let offset=0;
  for(const [path,content] of Object.entries(files).sort(([a],[b])=>a.localeCompare(b,"en"))){
-  if(!/^[a-z0-9_-]+\/(?:[a-z0-9_.-]+\/)?[a-z0-9_.-]+$/.test(path)||path.includes(".."))throw Error("Invalid generated ZIP path");
+  if(!/^[a-z0-9_-]+\/(?:[a-z0-9_.-]+\/)*[a-z0-9_.-]+$/.test(path)||path.includes(".."))throw Error("Invalid generated ZIP path");
   const name=Buffer.from(path),bytes=Buffer.from(content),crc=crc32(bytes);
   const l=Buffer.alloc(30);l.writeUInt32LE(0x04034b50);l.writeUInt16LE(20,4);l.writeUInt16LE(33,12);l.writeUInt32LE(crc,14);l.writeUInt32LE(bytes.length,18);l.writeUInt32LE(bytes.length,22);l.writeUInt16LE(name.length,26);
   const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(33,14);c.writeUInt32LE(crc,16);c.writeUInt32LE(bytes.length,20);c.writeUInt32LE(bytes.length,24);c.writeUInt16LE(name.length,28);c.writeUInt32LE(offset,42);
@@ -318,10 +318,117 @@ function elementorTemplate(title:string,type:"page"|"header"|"footer",content:El
  return {title,type,version:"0.4",page_settings:settings,content};
 }
 
+
+const elementorThemeFunctionsPhp=`<?php
+if (!defined('ABSPATH')) exit;
+function sitefoundry_elementor_theme_setup(){
+ add_theme_support('title-tag');add_theme_support('post-thumbnails');add_theme_support('custom-logo');add_theme_support('elementor');
+ register_nav_menus(['primary'=>'Primary Navigation']);
+}
+add_action('after_setup_theme','sitefoundry_elementor_theme_setup');
+function sitefoundry_register_elementor_locations($manager){
+ if(!is_object($manager))return;
+ foreach(['header','footer','single','archive'] as $location){if(method_exists($manager,'register_location'))$manager->register_location($location);}
+}
+add_action('elementor/theme/register_locations','sitefoundry_register_elementor_locations');
+function sitefoundry_manifest(){
+ $data=json_decode(file_get_contents(get_stylesheet_directory().'/pages.json'),true);
+ if(!is_array($data)||empty($data['pages']))throw new RuntimeException('Theme manifest unavailable');
+ return $data;
+}
+function sitefoundry_elementor_builder_health(){
+ $data=sitefoundry_manifest();
+ $core=class_exists('Elementor\Plugin');$pro=defined('ELEMENTOR_PRO_VERSION');
+ $edited=0;foreach($data['pages'] as $page){$id=get_page_by_path($page['slug'],OBJECT,'page');if($id&&get_post_meta($id->ID,'_elementor_edit_mode',true)==='builder')$edited++;}
+ return ['mode'=>$data['builderMode']??'gutenberg','elementorCoreActive'=>$core,'elementorProActive'=>$pro,'elementorPagesSeeded'=>$edited];
+}
+function sitefoundry_seed_pages(){
+ $data=sitefoundry_manifest();
+ if(($data['builderMode']??'gutenberg')==='elementor_pro'&&(!class_exists('Elementor\Plugin')||!defined('ELEMENTOR_PRO_VERSION')))throw new RuntimeException('Elementor Core and Elementor Pro must both be installed and active before seeding this site.');
+ $ids=[];
+ foreach($data['pages'] as $page){
+  $existing=get_page_by_path($page['slug'],OBJECT,'page');
+  if($existing&&get_post_meta($existing->ID,'_bennie_native_owner',true)!==$data['owner'])throw new RuntimeException('Existing unrelated page');
+ }
+ foreach($data['pages'] as $page){
+  $existing=get_page_by_path($page['slug'],OBJECT,'page');
+  $post=['post_type'=>'page','post_status'=>'publish','post_title'=>$page['title'],'post_name'=>$page['slug'],'post_content'=>(($data['builderMode']??'gutenberg')==='elementor_pro'?'':$page['html'])];
+  if($existing)$post['ID']=$existing->ID;
+  $id=wp_insert_post(wp_slash($post),true);
+  if(is_wp_error($id)||!$id)throw new RuntimeException('Page seed failed');
+  update_post_meta($id,'_bennie_native_owner',$data['owner']);
+  update_post_meta($id,'_bennie_native_description',$page['description']);
+  if(($data['builderMode']??'gutenberg')==='elementor_pro'){
+   if(empty($page['elementorContent'])||!is_array($page['elementorContent']))throw new RuntimeException('Elementor page data missing');
+   update_post_meta($id,'_elementor_data',wp_slash(wp_json_encode($page['elementorContent'])));
+   update_post_meta($id,'_elementor_edit_mode','builder');
+   update_post_meta($id,'_elementor_version',defined('ELEMENTOR_VERSION')?ELEMENTOR_VERSION:'');
+   update_post_meta($id,'_elementor_page_settings',wp_slash(wp_json_encode(['template'=>'elementor_full_width','content_wrapper_html_tag'=>'main'])));
+  }
+  $ids[$page['slug']]=$id;
+ }
+ if(empty($ids['home']))throw new RuntimeException('Home missing');
+ $currentTitle=trim((string)get_option('blogname'));
+ if(!$currentTitle||in_array($currentTitle,['WordPress','My WordPress'],true))update_option('blogname',$data['brand']);
+ $menu=wp_get_nav_menu_object('Primary Navigation');
+ $menuId=$menu?(int)$menu->term_id:wp_create_nav_menu('Primary Navigation');
+ if(is_wp_error($menuId)||!$menuId)throw new RuntimeException('Primary menu creation failed');
+ $existing=wp_get_nav_menu_items($menuId);$existingUrls=[];
+ foreach($existing?:[] as $item)$existingUrls[(string)$item->url]=true;
+ foreach($data['pages'] as $page){
+  $url=get_permalink($ids[$page['slug']]);
+  if($url&&!isset($existingUrls[$url])){
+   $itemId=wp_update_nav_menu_item($menuId,0,['menu-item-title'=>$page['title'],'menu-item-url'=>$url,'menu-item-type'=>'custom','menu-item-status'=>'publish']);
+   if(is_wp_error($itemId)||!$itemId)throw new RuntimeException('Primary menu item creation failed');
+  }
+ }
+ $locations=get_theme_mod('nav_menu_locations',[]);$locations['primary']=(int)$menuId;set_theme_mod('nav_menu_locations',$locations);
+ update_option('show_on_front','page');update_option('page_on_front',$ids['home']);
+ update_option('sitefoundry_builder_mode','elementor_pro');
+}
+add_action('wp_head',function(){
+ if(is_singular('page')){$description=get_post_meta(get_queried_object_id(),'_bennie_native_description',true);if($description)echo '<meta name="description" content="'.esc_attr($description).'">'.PHP_EOL;}
+});
+`;
+const elementorHeaderPhp=`<?php if(!defined('ABSPATH'))exit;?><!doctype html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head><body <?php body_class(); ?>><?php wp_body_open(); ?><a class="bs-skip" href="#main">Skip to content</a><?php if(!function_exists('elementor_theme_do_location')||!elementor_theme_do_location('header')){?><header class="bs-site-header"><a class="bs-site-brand" href="<?php echo esc_url(home_url('/')); ?>"><?php if(has_custom_logo()){the_custom_logo();}else{echo esc_html(get_bloginfo('name'));} ?></a><?php wp_nav_menu(['theme_location'=>'primary','container'=>'nav','container_class'=>'bs-primary-navigation','fallback_cb'=>false]); ?></header><?php } ?><main id="main">`;
+const elementorFooterPhp=`<?php if(!defined('ABSPATH'))exit;?></main><?php if(!function_exists('elementor_theme_do_location')||!elementor_theme_do_location('footer')){?><footer class="bs-site-footer"><p><?php echo esc_html(get_bloginfo('name')); ?></p></footer><?php } ?><?php wp_footer(); ?></body></html>`;
+const elementorPagePhp=`<?php if(!defined('ABSPATH'))exit;get_header();if(!function_exists('elementor_theme_do_location')||!elementor_theme_do_location('single')){if(have_posts()){while(have_posts()){the_post();the_content();}}}get_footer();`;
+const elementorIndexPhp=`<?php if(!defined('ABSPATH'))exit;get_header();if(!function_exists('elementor_theme_do_location')||!elementor_theme_do_location('archive')){if(have_posts()){while(have_posts()){the_post();?><article <?php post_class(); ?>><h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2><?php the_excerpt(); ?></article><?php }}else{echo '<p>No posts found.</p>';}}get_footer();`;
+const elementor404Php=`<?php if(!defined('ABSPATH'))exit;get_header();?><section class="bs-section"><h1>Page not found</h1><p>The requested page could not be found.</p><p><a href="<?php echo esc_url(home_url('/')); ?>">Return home</a></p></section><?php get_footer();`;
+function buildElementorProductionTheme(proposalId:string,revision:number,p:ProductionPlan,qa:ReturnType<typeof assessProduction>){
+ const slug="sitefoundry-"+proposalId.replaceAll("-","").toLowerCase();
+ const files:Record<string,string>={};
+ const css=productionCss(p)+".elementor-widget-heading .elementor-heading-title{color:var(--ink)}.elementor-widget-button .elementor-button{background:var(--accent);color:var(--on-accent);border-radius:var(--radius);font-weight:700}.bs-site-header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px max(6vw,20px);background:var(--surface)}.bs-site-header .menu{display:flex;flex-wrap:wrap;gap:18px;list-style:none;margin:0;padding:0}.bs-site-header a{text-decoration:none;font-weight:650}.bs-site-footer{padding:28px max(6vw,20px);background:var(--surface)}.bs-skip{position:absolute;left:-9999px}.bs-skip:focus{position:fixed;left:10px;top:10px;background:#fff;color:#000;padding:10px;z-index:100}";
+ files[slug+"/style.css"]="/*\nTheme Name: Bennie Elementor Compatible\nDescription: Bennie Studio classic theme with Elementor Pro Theme Builder locations.\nVersion: 1."+revision+"\nText Domain: "+slug+"\n*/\n"+css;
+ files[slug+"/functions.php"]=elementorThemeFunctionsPhp;
+ files[slug+"/header.php"]=elementorHeaderPhp;
+ files[slug+"/footer.php"]=elementorFooterPhp;
+ files[slug+"/page.php"]=elementorPagePhp;
+ files[slug+"/index.php"]=elementorIndexPhp;
+ files[slug+"/404.php"]=elementor404Php;
+ files[slug+"/pages.json"]=JSON.stringify({builderMode:"elementor_pro",brand:p.brand,owner:proposalId,pages:p.pages.map(page=>({slug:page.slug,title:page.title,description:page.description,html:renderPage(p,page,"preview"),elementorContent:elementorSectionContent(proposalId,revision,p,page)}))});
+ for(const page of p.pages){
+  const content=elementorSectionContent(proposalId,revision,p,page);
+  files[slug+"/elementor/pages/"+page.slug+".json"]=JSON.stringify(elementorTemplate(p.brand+" — "+page.title,"page",content,{template:"elementor_full_width",content_wrapper_html_tag:"main"}),null,2);
+ }
+ const headerContent=[elementorContainer(proposalId+":header",[
+  elementorHeading(proposalId+":header-brand",p.brand,"h2"),
+  elementorText(proposalId+":header-links",'<nav aria-label="Main navigation">'+p.pages.map(page=>'<a href="'+(page.slug==="home"?"/":"/"+esc(page.slug)+"/")+'">'+esc(page.title)+'</a>').join(" · ")+'</nav>')
+ ],{html_tag:"header",flex_direction:"row",align_items:"center"})];
+ const footerContent=[elementorContainer(proposalId+":footer",[elementorText(proposalId+":footer-brand",p.brand)],{html_tag:"footer"})];
+ files[slug+"/elementor/templates/header.json"]=JSON.stringify(elementorTemplate(p.brand+" — Header","header",headerContent,{content_wrapper_html_tag:"header",background_background:"classic",background_color:p.primary}),null,2);
+ files[slug+"/elementor/templates/footer.json"]=JSON.stringify(elementorTemplate(p.brand+" — Footer","footer",footerContent,{content_wrapper_html_tag:"footer",background_background:"classic",background_color:"#f4f6f8"}),null,2);
+ files[slug+"/elementor/README.txt"]="Elementor Pro delivery option.\n\n1. Install and activate Elementor Core first, then install and activate Elementor Pro.\n2. Connect the customer's own Elementor subscription or a separately authorised agency subscription. Bennie Studio does not bundle, resell, or include Elementor Pro plugin files or licence credentials.\n3. The approved pages are seeded directly as Elementor editable page data. JSON files under elementor/pages/ are retained as re-importable page templates.\n4. Import elementor/templates/header.json and footer.json, then open Elementor > Theme Builder and assign each to Entire Site. Review the navigation menu and mobile breakpoints.\n5. Confirm the Pro licence is connected on the final customer domain and test all pages before launch. Theme Builder display conditions are an owner/operator action and are not silently enabled by the theme.\n";
+ files[slug+"/readme.txt"]="Bennie Studio Elementor-compatible website theme. Elementor Core and Elementor Pro are separate customer/agency-managed plugins. This package contains theme source and Elementor JSON layout data; no plugin ZIP, licence key or account credentials are included. See elementor/README.txt for setup and Theme Builder instructions.";
+ const zip=makeProductionZip(files);
+ return {slug,sha256:createHash("sha256").update(zip).digest("hex"),zipBase64:zip.toString("base64"),previews:previewProductionPages(p),qa};
+}
+
 export function buildProductionTheme(proposalId:string,revision:number,plan:ProductionPlan){
  if(!/^[a-f0-9-]{36}$/i.test(proposalId)||!Number.isSafeInteger(revision)||revision<1||revision>1000000)throw Error("Invalid build identity");
  const p=ProductionPlanSchema.parse(plan);const qa=assessProduction(p);if(qa.blockers.length)throw Error("Resolve automated QA blockers before packaging");
  if(p.pages.some(x=>["wp-admin","wp-json","feed","author","wp-login","xmlrpc","robots","sitemap"].includes(x.slug)))throw Error("Reserved WordPress slug");
+ if(p.builderMode==="elementor_pro")return buildElementorProductionTheme(proposalId,revision,p,qa);
  const slug="sitefoundry-"+proposalId.replaceAll("-","").toLowerCase();
  const files:Record<string,string>={};
  files[slug+"/style.css"]="/*\nTheme Name: Bennie Growth Custom "+proposalId.slice(0,8)+"\nDescription: Bespoke, editable WordPress site powered by the Bennie Growth Theme system.\nVersion: 1."+revision+"\nText Domain: "+slug+"\n*/\n"+productionCss(p);
