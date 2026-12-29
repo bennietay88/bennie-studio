@@ -1,3 +1,4 @@
+import {defaults, rateKey, validRates} from "../src/lib/serviceRates.js";
 import type { Express } from "express";
 import { getMinimumTermMonths } from "../src/lib/commercialPricing.js";
 
@@ -14,6 +15,15 @@ export function registerPublicCommercialRoutes({
   app, supabaseAdmin, rateLimit, refreshLaunchFlags, resolveOtcWaiver,
   commercialCurrencyForMarket,
 }: Dependencies) {
+  app.get("/api/public/service-rates", rateLimit({windowMs:60000,max:90,keyPrefix:"service-rates"}), async (_req,res) => {
+    res.setHeader("Cache-Control","no-store");
+    if (process.env.E2E_TEST === "true") return res.json({rates:defaults});
+    const {data,error} = await supabaseAdmin.from("owner_workspace_records")
+      .select("live:data->live").eq("workspace","studio").eq("record_type","catalogue_item")
+      .eq("record_key",rateKey).maybeSingle();
+    if (error || (data && !validRates(data.live))) return res.status(503).json({error:"Service rates unavailable"});
+    return res.json({rates:data ? data.live : defaults});
+  });
   app.get("/api/public/pricing", rateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "public-pricing" }), async (_req, res) => {
     // All published offer prices come from the verified international USD catalogue.
     const market = "INTL" as const;

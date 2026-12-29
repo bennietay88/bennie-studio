@@ -1,3 +1,4 @@
+import {nextRateState, rateKey} from "../src/lib/serviceRates.js";
 import { randomUUID } from "node:crypto";
 import type { Express, Response } from "express";
 import { z } from "zod";
@@ -50,12 +51,14 @@ export async function executeOwnerOperationsJob(db:any,job:any,getStripe?:()=>Pr
     const draftId=String(job.payload?.priceDraftRecordId||"");
     const {data:draft,error:draftError}=await db.from("owner_workspace_records").select("*").eq("id",draftId).eq("workspace","studio").eq("record_type","price_draft").maybeSingle();
     if(draftError||!draft||draft.status!=="approved")throw new Error("PRICE_DRAFT_NOT_APPROVED");
+    if(job.payload?.priceRevision!==undefined && job.payload.priceRevision!==draft.revision)throw new Error("PRICE_DRAFT_SUPERSEDED");
     const changes=draft.data?.changes;const priceId=String(draft.data?.marketPriceId||"");
     const allowed=["monthlyPrice","setupFee","annualPrice","stripeMonthlyPriceId","stripeAnnualPriceId","stripeSetupPriceId","recurringMonthlyPrice","recurringSetupFee","recurringAnnualPrice","minimumTermMonths","recurringStripeMonthlyPriceId","recurringStripeAnnualPriceId","recurringStripeSetupPriceId","recurringConfigStatus","active"];
     if(draft.record_key!==priceId)throw new Error("PRICE_DRAFT_KEY_MISMATCH");
     if(!/^[0-9a-f-]{36}$/i.test(priceId)||!changes||typeof changes!=="object"||Array.isArray(changes)||!Object.keys(changes).length||Object.keys(changes).some((k)=>!allowed.includes(k)))throw new Error("PRICE_CHANGE_INVALID");
     const {data:current,error:currentError}=await db.from("commercial_market_prices").select("*").eq("id",priceId).maybeSingle();
     if(currentError||!current)throw new Error("PRICE_RECORD_NOT_FOUND");
+    if(draft.data?.baseUpdatedAt && current.updated_at!==draft.data.baseUpdatedAt)throw new Error("PRICE_CHANGED_REFRESH_REQUIRED");
     const stripe=await getStripe();const currency=String(current.currency||"usd").toLowerCase();
     const checks:[string,string,string,string,string|null][]=[
       ["monthlyPrice","stripeMonthlyPriceId","monthly_price","stripe_monthly_price_id","month"],
@@ -72,13 +75,13 @@ export async function executeOwnerOperationsJob(db:any,job:any,getStripe?:()=>Pr
       if(amount==null&&stripeId==null)continue;
       if(typeof amount!=="number"||!Number.isFinite(amount)||amount<0||typeof stripeId!=="string"||!/^price_[A-Za-z0-9_]+$/.test(stripeId))throw new Error("MATCHING_STRIPE_PRICE_REQUIRED:"+amountKey);
       const obj=await stripe.prices.retrieve(stripeId);const cents=Math.round(amount*100);
-      if(!obj.active||obj.unit_amount!==cents||obj.currency!==currency||(interval?obj.recurring?.interval!==interval:Boolean(obj.recurring)))throw new Error("STRIPE_PRICE_DOES_NOT_MATCH:"+amountKey);
+      if(Math.abs(amount*100-cents)>0.000001||!obj.active||obj.unit_amount!==cents||obj.currency!==currency||(interval?obj.recurring?.interval!==interval||(obj.recurring.interval_count??1)!==1||obj.recurring.usage_type==="metered":Boolean(obj.recurring)))throw new Error("STRIPE_PRICE_DOES_NOT_MATCH:"+amountKey);
     }
     if(changes.minimumTermMonths!==undefined&&(!Number.isInteger(changes.minimumTermMonths)||changes.minimumTermMonths<0||changes.minimumTermMonths>120))throw new Error("MINIMUM_TERM_INVALID");
     if(changes.recurringConfigStatus!==undefined&&!["draft","preview","live","disabled"].includes(changes.recurringConfigStatus))throw new Error("RECURRING_STATUS_INVALID");
     if(changes.active!==undefined&&typeof changes.active!=="boolean")throw new Error("PRICE_ACTIVE_FLAG_INVALID");
     const patch:Record<string,unknown>={updated_at:new Date().toISOString()};for(const [k,v] of Object.entries(changes))patch[fieldMap[k]]=v;
-    const {data:updated,error:writeError}=await db.from("commercial_market_prices").update(patch).eq("id",priceId).select("id,market,currency,monthly_price,setup_fee,annual_price,updated_at").single();
+    const {data:updated,error:writeError}=await db.from("commercial_market_prices").update(patch).eq("id",priceId).eq("updated_at",current.updated_at).select("id,market,currency,recurring_monthly_price,recurring_setup_fee,updated_at").single();
     if(writeError||!updated)throw new Error("PRICE_CHANGE_WRITE_FAILED");
     const {error:auditError}=await db.from("admin_action_audit_logs").insert({actor_user_id:job.created_by||null,action_type:"commercial_market_price.approved_change",target_type:"commercial_market_price",target_id:priceId,target_label:updated.market+" "+updated.currency,metadata:{priceDraftRecordId:draft.id,changedFields:Object.keys(changes).sort()}});
     if(auditError)throw new Error("PRICE_CHANGE_AUDIT_WRITE_FAILED");
@@ -95,6 +98,7 @@ export function registerOwnerOperationsRoutes({app,supabaseAdmin:db,authenticate
   app.get("/api/owner-operations/records",...admin,limit("owner-records-read"),async(req,res)=>{
     const workspace=String(req.query.workspace||"");if(!spaces.includes(workspace as any))return err(res,400,"Workspace must be studio or resources.");
     let q=db.from("owner_workspace_records").select("*").eq("workspace",workspace).order("updated_at",{ascending:false}).limit(1000);
+    if(typeof req.query.recordKey==="string")q=q.eq("record_key",req.query.recordKey.slice(0,160));
     if(req.query.recordType&&recordTypes.includes(String(req.query.recordType) as any))q=q.eq("record_type",String(req.query.recordType));
     if(req.query.includeArchived!=="true")q=q.neq("status","archived");
     const {data,error}=await q;if(error)return err(res,503,"Shared owner records are unavailable. Apply the workspace migration first.");
@@ -103,9 +107,15 @@ export function registerOwnerOperationsRoutes({app,supabaseAdmin:db,authenticate
   app.post("/api/owner-operations/records",...admin,limit("owner-records-write",30),async(req:any,res)=>{
     const b=validateBody(z.object({workspace:z.enum(spaces),recordType:z.enum(recordTypes),recordKey:z.string().trim().min(1).max(160).regex(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/),title:z.string().trim().min(1).max(240),status:z.enum(["draft","review","approved","published","active","paused","archived"]).default("draft"),data:z.record(z.string(),z.unknown()),expectedRevision:z.number().int().min(0)}).strict(),req,res);if(!b)return;
     if(!bytes(b.data,350_000))return err(res,413,"Record exceeds 350 KB.");
-    const lookup=await db.from("owner_workspace_records").select("id,revision").eq("workspace",b.workspace).eq("record_type",b.recordType).eq("record_key",b.recordKey).maybeSingle();
+    const lookup=await db.from("owner_workspace_records").select("id,revision,data").eq("workspace",b.workspace).eq("record_type",b.recordType).eq("record_key",b.recordKey).maybeSingle();
     if(lookup.error)return err(res,503,"Shared owner records are unavailable.");
     if(!lookup.data&&b.expectedRevision!==0||lookup.data&&lookup.data.revision!==b.expectedRevision)return err(res,409,"Record changed in another session. Refresh before saving.");
+    if(b.workspace==="studio" && b.recordType==="catalogue_item" && b.recordKey===rateKey){
+      try {
+        // Publishing always uses the saved draft under the revision checked below.
+        b.data=nextRateState(lookup.data?.data,b.status,b.data.draft);
+      } catch {return err(res,400,"Save a complete, valid rate draft before publishing.");}
+    }
     const row={workspace:b.workspace,record_type:b.recordType,record_key:b.recordKey,title:b.title,status:b.status,data:b.data,revision:b.expectedRevision+1,updated_by:req.user.id,updated_at:new Date().toISOString()};
     const q=lookup.data?db.from("owner_workspace_records").update(row).eq("id",lookup.data.id).eq("revision",b.expectedRevision):db.from("owner_workspace_records").insert(row);
     const {data,error}=await q.select("*").maybeSingle();if(error||!data)return err(res,409,"Record could not be saved. Refresh and retry.");
@@ -113,7 +123,7 @@ export function registerOwnerOperationsRoutes({app,supabaseAdmin:db,authenticate
   });
   app.post("/api/owner-operations/records/:id/archive",...admin,limit("owner-records-archive",20),async(req:any,res)=>{
     const b=validateBody(z.object({expectedRevision:z.number().int().min(1)}).strict(),req,res);if(!b)return;
-    const {data,error}=await db.from("owner_workspace_records").update({status:"archived",revision:b.expectedRevision+1,updated_by:req.user.id,updated_at:new Date().toISOString()}).eq("id",req.params.id).eq("revision",b.expectedRevision).select("*").maybeSingle();
+    const {data,error}=await db.from("owner_workspace_records").update({status:"archived",revision:b.expectedRevision+1,updated_by:req.user.id,updated_at:new Date().toISOString()}).eq("id",req.params.id).neq("record_key",rateKey).eq("revision",b.expectedRevision).select("*").maybeSingle();
     if(error||!data)return err(res,409,"Record changed before archive.");
     return res.json({record:data});
   });
@@ -144,8 +154,10 @@ export function registerOwnerOperationsRoutes({app,supabaseAdmin:db,authenticate
     if(b.jobType==="apply_studio_price"||b.jobType==="publish_studio_platform_cms"){
       if(b.workspace!=="studio")return err(res,400,"Studio-only job cannot run in Resources.");
       if(b.jobType==="apply_studio_price"){
-        const id=String(b.payload.priceDraftRecordId||"");const {data:d,error}=await db.from("owner_workspace_records").select("id,status,record_key,data").eq("id",id).eq("workspace","studio").eq("record_type","price_draft").maybeSingle();
+        const id=String(b.payload.priceDraftRecordId||"");const {data:d,error}=await db.from("owner_workspace_records").select("id,status,record_key,data,revision").eq("id",id).eq("workspace","studio").eq("record_type","price_draft").maybeSingle();
         if(error||!d||d.status!=="approved"||d.record_key!==d.data?.marketPriceId)return err(res,409,"Approve a valid price draft before queueing.");
+        if(b.payload.priceRevision!==undefined && b.payload.priceRevision!==d.revision)return err(res,409,"Price draft changed. Refresh before queueing.");
+        b.payload.priceRevision=d.revision;
       }else{
         const id=String(b.payload.recordId||"");const {data:d,error}=await db.from("owner_workspace_records").select("id,status,record_key").eq("id",id).eq("workspace","studio").eq("record_type","cms_document").maybeSingle();
         if(error||!d||d.status!=="approved"||d.record_key!=="platform_site_cms")return err(res,409,"Approve the Studio CMS record before queueing.");

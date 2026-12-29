@@ -1,3 +1,4 @@
+import {useServiceRates} from "../lib/useServiceRates";
 import "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Check, Globe2, MonitorSmartphone, ShieldCheck, Sparkles } from "lucide-react";
@@ -10,6 +11,7 @@ import "../styles/conversionHomepage.css";
 
 /** Editorial sales layout with concise copy and interactive design demonstrations. */
 export function ConversionHomepage({ onCta }: { onCta: (path: string, label: string) => void }) {
+const rates=useServiceRates();
   const cta = (label: string) => onCta("/generate-preview", label);
   const showcases = useStudioShowcaseCatalog(STUDIO_SHOWCASES);
   return (
@@ -32,7 +34,7 @@ export function ConversionHomepage({ onCta }: { onCta: (path: string, label: str
         <div className="mx-auto max-w-3xl text-center"><h2 id="website-options-title">Choose how you want your website handled</h2><p className="mt-3 text-slate-600">Choose ongoing care or a one-time build with handover.</p></div>
         <div className="mt-7 grid gap-5 md:grid-cols-2">
           <article className="bt-premium-card flex flex-col border-blue-200 bg-blue-50/40 p-6 sm:p-8"><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Recommended for busy businesses</p><h3 className="mt-2 text-2xl font-semibold">Managed Websites</h3><p className="mt-3 text-slate-600">We plan, design, launch, host and maintain your website, with a clear customer enquiry path and defined support.</p><Link to="/services" className="c27-button mt-6 self-start">Explore Managed Websites <ArrowRight className="ml-2 h-4 w-4"/></Link></article>
-          <article className="bt-premium-card flex flex-col p-6 sm:p-8"><h3 className="text-2xl font-semibold">Custom Websites</h3><p className="mt-3 text-slate-600">Need your own WordPress site, a quote workflow or a sales dashboard? Projects start at $1,500 USD with handover to your team.</p><Link to="/custom-websites" className="c27-quiet mt-6 self-start">Explore custom projects <ArrowRight size={16}/></Link></article><Link className="underline md:col-span-2" to="/services?view=individual">Already have a site? Individual tasks from $100 USD</Link>
+          <article className="bt-premium-card flex flex-col p-6 sm:p-8"><h3 className="text-2xl font-semibold">Custom Websites</h3><p className="mt-3 text-slate-600">Need your own WordPress site, a quote workflow or a sales dashboard? Projects start at {rates.projects} USD with handover to your team.</p><Link to="/custom-websites" className="c27-quiet mt-6 self-start">Explore custom projects <ArrowRight size={16}/></Link></article><Link className="underline md:col-span-2" to="/services?view=individual">Already have a site? Individual tasks from {rates.tasks} USD</Link>
         </div>
       </section>
 

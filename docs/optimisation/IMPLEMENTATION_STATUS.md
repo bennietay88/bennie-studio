@@ -345,3 +345,11 @@ Release checks on GitHub base 9e7fe81 passed npm run lint (TypeScript), npm run 
 ### Retain existing managed setup fees
 The live USD price records and the local fallback now agree on setup fees of $49 (Profile), $99 (Managed), $149 (Growth) and $249 (Partner). No Stripe, waiver, subscription, entitlement or live database changes. The 15 commercial pricing tests passed locally. Local Vite build passed and an isolated browser exercise of a fixture listing verified scoring, proposal saving, won stage, persistence and revenue. Browser coverage now checks the new heading, preview label and navigation in both responsive menus.
 - Local discovery verification: both public sources responded after correcting Jobicy to its supported contract filter. The read-only scan returned 11 dated entries before time filtering. Five discovery tests passed, including 24-hour and seven-day selection. Scores screen opportunities using suggested starting budgets. Verify net margin and buyer currency before quoting.
+
+## 2026-12-30 · Service prices and sales freeze
+
+Plans & Pricing now edits a revisioned Studio catalogue record. The public service-rates endpoint reads its live book only. USD drives the homepage, cards, store and enquiry form. MYR is a separate quote reference. Project discovery syncs published service rates on focus and labels its offline fallback. Build-time summaries and the private rate card use release defaults. Confirm the live rate before quoting. The one-issue fix covers up to 30 minutes.
+
+Managed drafts use recurring setup and monthly fields, separate Stripe IDs, revision checks and the hosted approval queue. Confirm completion under Jobs before relying on a new managed rate. No existing subscription changes, migration or live transaction required.
+
+Local node --import tsx --test checks passed across the service rates, custom catalogue, unified offers, public SEO, managed pricing and discovery suites (38 tests). Targeted TypeScript passed. Browser coverage in e2e/service-pricing.spec.ts uses test data. Require full CI before release and check public rates after deployment. Freeze feature work following verification.

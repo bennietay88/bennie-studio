@@ -1,3 +1,4 @@
+import {defaults} from "../src/lib/serviceRates";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {project,rank,mergeProjects,exportProjects,csvProjects,selectDiscoveryWindow} from "../src/lib/localProjectDiscovery";
@@ -44,4 +45,13 @@ test("score breakdown keeps budget and profitability inside the 15-point commerc
  assert.equal(r.points.budget+r.points.profitability,15);
  assert.equal(Object.values(r.points).reduce((a,b)=>a+b,0),100);
  assert.ok(r.eligibility.includes("Eligible"));
+});
+
+test("small fixes use the published rate and a thirty-minute cap",()=>{
+ const fix={...lead,title:"Small website fix",brief:"Change a label"};
+ assert.equal(rank(fix,now).price,"From $59 USD");
+ assert.equal(rank(fix,now).hours,"0.5");
+ const book=structuredClone(defaults);
+ book["small-fix"].usd=65;
+ assert.equal(rank(fix,now,book).price,"From $65 USD");
 });

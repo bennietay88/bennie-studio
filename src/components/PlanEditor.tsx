@@ -394,7 +394,7 @@ const PlanEditor = () => {
             Subscription Plans
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Configure global pricing tiers and feature access.
+            Legacy plans and feature access. Use Managed website checkout above for public setup fees and monthly prices.
           </p>
           <p className="mt-1 text-xs font-bold text-indigo-600">
             Source: {planSource === "plans_table" ? "Supabase plans table" : "settings fallback"}
@@ -762,3 +762,4 @@ const PlanEditor = () => {
 };
 
 export default PlanEditor;
+

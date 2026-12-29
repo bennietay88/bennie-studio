@@ -1,3 +1,4 @@
+import {useServiceRates} from "../lib/useServiceRates";
 import React from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useParams } from "react-router-dom";
@@ -9,7 +10,7 @@ import { WORK_SAMPLES } from "../lib/unifiedPortfolioStudies";
 const ORIGIN = "https://app.bennietay.com";
 import { isActiveDemo } from "../portfolio-native/data/flagshipSelection";
 import {projectOffers} from "../lib/customProjectOffers";
-import {customServiceQuotePath, getCustomServiceInterest, formatCustomServicePrice} from "../lib/customServiceCatalogue";
+import {customServiceQuotePath, getCustomServiceInterest} from "../lib/customServiceCatalogue";
 import {OfferMenu} from "./OfferMenu";
 import {WorkflowDemo} from "./WorkflowDemo";
 const cta = "c27-button";
@@ -61,9 +62,11 @@ export function CustomWebsiteServices(){
  return <Shell title="Custom websites and business systems" path="/custom-websites" description="Compare USD prices for WordPress, ecommerce and custom sales systems with project handover."><OfferMenu/><WorkflowDemo/></Shell>;
 }
 export function EcommerceServices(){
+ const rates=useServiceRates();
+
  const p=projectOffers["online-store"];
  return <Shell title="WooCommerce website development" path="/ecommerce" description="Custom WooCommerce online stores for businesses worldwide, with agreed product, payment, shipping and ownership scope.">
- <div className="grid gap-10 lg:grid-cols-2 lg:items-center"><div><p className="brand-kicker text-xs font-semibold uppercase tracking-widest">E-commerce / Bennie Studio</p><h1 className="mt-4">Build an online store you can manage.</h1><p className="mt-5 brand-copy">A scoped WooCommerce build for businesses ready to sell online. We agree your products, checkout, fulfilment requirements and handover before accepting payment.</p><div className="mt-7 flex flex-wrap gap-3"><Link className={cta} to={customServiceQuotePath("online-store","INTL")!}>Request a bespoke store quotation</Link><Link className={outline} to="/portfolio/studies/bloom-and-root-florist">See an illustrative concept</Link></div></div><article className="bt-premium-card p-7"><p className="brand-kicker text-sm font-semibold">Starting budget · USD</p><p className="mt-3 text-4xl font-semibold">{formatCustomServicePrice(getCustomServiceInterest("online-store")!,"INTL")}</p><p className="mt-3 text-slate-600">Final written quote required. No automatic payment or guaranteed sales.</p><ul className="mt-5 space-y-3">{p.includes.map(f=><li key={f}>✓ {f}</li>)}</ul><p className="mt-5 text-sm text-slate-600">The displayed amount is a starting budget, not a fixed checkout price. Catalogue size, payment and shipping requirements are confirmed in a written quotation.</p></article></div>
+ <div className="grid gap-10 lg:grid-cols-2 lg:items-center"><div><p className="brand-kicker text-xs font-semibold uppercase tracking-widest">E-commerce / Bennie Studio</p><h1 className="mt-4">Build an online store you can manage.</h1><p className="mt-5 brand-copy">A scoped WooCommerce build for businesses ready to sell online. We agree your products, checkout, fulfilment requirements and handover before accepting payment.</p><div className="mt-7 flex flex-wrap gap-3"><Link className={cta} to={customServiceQuotePath("online-store","INTL")!}>Request a bespoke store quotation</Link><Link className={outline} to="/portfolio/studies/bloom-and-root-florist">See an illustrative concept</Link></div></div><article className="bt-premium-card p-7"><p className="brand-kicker text-sm font-semibold">Starting budget · USD</p><p className="mt-3 text-4xl font-semibold">{rates.format(getCustomServiceInterest("online-store")!)}</p><p className="mt-3 text-slate-600">Final written quote required. No automatic payment or guaranteed sales.</p><ul className="mt-5 space-y-3">{p.includes.map(f=><li key={f}>✓ {f}</li>)}</ul><p className="mt-5 text-sm text-slate-600">The displayed amount is a starting budget, not a fixed checkout price. Catalogue size, payment and shipping requirements are confirmed in a written quotation.</p></article></div>
  <section className="mt-16"><h2>From product catalogue to handover</h2><div className="mt-6 grid gap-5 md:grid-cols-3">{[["01","Scope","Agree the product catalogue, payment provider, shipping rules and customer journey."],["02","Build and review","Develop the agreed storefront, product pages, cart and checkout. Test using non-production payments."],["03","Launch and own","Confirm approvals, connect the agreed live services and hand over access. Ongoing care is separately agreed."]].map(([n,t,b])=><article className="bt-premium-card p-6" key={n}><p className="brand-kicker">{n}</p><h3 className="mt-3">{t}</h3><p className="mt-3 text-slate-600">{b}</p></article>)}</div></section><section className="mt-12"><h2>What your quote confirms</h2><p className="mt-4 brand-copy">Product limits, payment gateway eligibility, shipping regions, taxes, licences, hosting renewal and any integrations must be agreed in writing. Card-processing and third-party costs are not automatically included.</p><Link className={cta+" mt-6"} to={customServiceQuotePath("online-store","INTL")!}>Discuss your store</Link></section></Shell>;
 }
 export function AgencyPartners(){

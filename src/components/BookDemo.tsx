@@ -1,5 +1,6 @@
+import {useServiceRates} from "../lib/useServiceRates";
 import {isProjectOfferId,projectOffers} from "../lib/customProjectOffers";
-import {formatCustomServicePrice,recurringServices,getCustomServiceInterest} from "../lib/customServiceCatalogue";
+import {recurringServices,getCustomServiceInterest} from "../lib/customServiceCatalogue";
 import { packages as customPackages } from "../lib/customWebsitePackages";
 import { COMMERCIAL_PILOTS, INDUSTRY_SOLUTIONS,isSalesProduct } from "../lib/commercialExecution";
 import React from "react";
@@ -94,6 +95,8 @@ const normalizeWebsiteUrl = (value: string) => {
 };
 
 export default function BookDemo() {
+ const rates=useServiceRates();
+
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const saved = React.useMemo(readSavedContext, []);
@@ -214,7 +217,7 @@ export default function BookDemo() {
             requestFollowUp ? "No available calendar slot; personal follow-up requested, not a confirmed booking." : `Preferred slot (awaiting confirmation): ${form.selectedSlot}`,
             `Market: ${REVENUE_MARKETS[form.market].label}`,
             pilot?"Pilot interest: "+pilot.name+" — availability and individual quotation subject to approval.":null,
-            customService?"Requested service: "+customService.name+" · "+formatCustomServicePrice(customService,"INTL")+" USD"+(recurringServices.includes(customService)?"/month":""):null,
+            customService?"Requested service: "+customService.name+" · "+rates.format(customService)+" USD"+(recurringServices.includes(customService)?"/month":""):null,
             solution?"Industry solution: "+solution.name:null,
             saved.location ? `Location: ${saved.location}` : null,
             saved.service ? `Primary service: ${saved.service}` : null,
@@ -300,7 +303,7 @@ export default function BookDemo() {
               <p className="mt-6 max-w-2xl text-lg font-semibold leading-8 text-[#526071]">
                 {isGrowthPartner ? "Bring your current website, traffic sources, enquiry baseline and growth priorities. We’ll scope conversion work, landing pages, local SEO expansion, experiments, implementation priorities and commercial fit." : "Tell us about your project. We’ll review your requirements and send a written quotation with the scope, timing and costs. There’s no obligation to proceed."}
               </p>
-              {customService?<p className="mt-5 rounded-xl border bg-white p-4 font-semibold">{formatCustomServicePrice(customService,"INTL")} USD{recurringServices.includes(customService)?" / month":""} · Written quote before work begins</p>:solution?<p>{solution.description}</p>:null}
+              {customService?<p className="mt-5 rounded-xl border bg-white p-4 font-semibold">{rates.format(customService)} USD{recurringServices.includes(customService)?" / month":""} · Written quote before work begins</p>:solution?<p>{solution.description}</p>:null}
               <div className="mt-8 grid gap-3 sm:grid-cols-2" aria-label="What to expect from the conversation">
                 {[
                   "A practical review of the current enquiry journey",

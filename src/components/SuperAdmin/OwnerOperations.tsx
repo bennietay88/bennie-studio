@@ -1,3 +1,4 @@
+import {ServiceRateEditor} from "./ServiceRateEditor";
 import React from "react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -40,29 +41,91 @@ function StudioCmsRelease(){
  return <Card><CardHeader><CardTitle>Studio CMS release</CardTitle><p className="text-sm text-muted-foreground">Edit in the CMS below, save the draft, then optionally queue a one-time approved cloud release.</p></CardHeader><CardContent className="space-y-3">{error&&<p role="alert" className="text-sm text-red-600">{error}</p>}{notice&&<p role="status" className="text-sm">{notice}</p>}<label className="block text-xs font-semibold">Optional publication time (local)<Input className="mt-1" type="datetime-local" value={runAt} onChange={e=>setRunAt(e.target.value)}/></label><Button disabled={busy} onClick={()=>void queue()}>{busy?"Queueing…":runAt?"Approve and schedule CMS release":"Approve and publish on next cloud run"}</Button></CardContent></Card>;
 }
 
+type PriceRow={id:string;product_id:string;market:string;currency:string;name:string;updated_at:string;
+ recurring_monthly_price:number;recurring_setup_fee:number;recurring_stripe_monthly_price_id:string;
+ recurring_stripe_setup_price_id:string;recurring_config_status:string;minimum_term_months:number};
 function StudioPriceDrafts({onMessage}:{onMessage:(v:string)=>void}){
- const [prices,setPrices]=React.useState<any[]>([]);const [drafts,setDrafts]=React.useState<Record<string,RecordRow>>({});const [error,setError]=React.useState("");const [busy,setBusy]=React.useState("");const [runAt,setRunAt]=React.useState("");
- const load=React.useCallback(async()=>{setError("");try{
-  const [catalogue,records]=await Promise.all([api<any>("/api/admin/commercial-catalogue"),api<{records:RecordRow[]}>("/api/owner-operations/records?workspace=studio&recordType=price_draft")]);
-  setPrices(catalogue.prices||[]);setDrafts(Object.fromEntries((records.records||[]).map(r=>[r.record_key,r])));
- }catch(e){setError(e instanceof Error?e.message:"Catalogue could not be loaded.");}},[]);
- React.useEffect(()=>{void load();},[load]);
- const createDraft=async(p:any)=>{setBusy(p.id);setError("");try{
-   const current=drafts[p.id];const amountText=window.prompt("New monthly price ("+p.currency+"). Enter the existing amount if unchanged, or cancel.",String(p.monthly_price??""));
-   if(amountText===null)return;const amount=Number(amountText);
-   if(!Number.isFinite(amount)||amount<0)throw new Error("Enter a valid non-negative monthly price.");
-   const stripeId=window.prompt("Matching Stripe Price ID (price_...). A new Stripe Price must exist before applying.",p.stripe_monthly_price_id||"");
-   if(stripeId===null)return;if(!/^price_[A-Za-z0-9_]+$/.test(stripeId))throw new Error("A valid matching Stripe Price ID is required.");
-   const result=await api<{record:RecordRow}>("/api/owner-operations/records","POST",{workspace:"studio",recordType:"price_draft",recordKey:p.id,title:"Price draft · "+p.market+" "+p.currency,status:"draft",data:{marketPriceId:p.id,changes:{monthlyPrice:amount,stripeMonthlyPriceId:stripeId}},expectedRevision:current?.revision||0});
-   onMessage("Saved shared price draft for "+p.market+". Live checkout is unchanged until approval and cloud validation.");
-   await load();
-  }catch(e){setError(e instanceof Error?e.message:"Price draft failed.");}finally{setBusy("");}};
- const approve=async(p:any)=>{const draft=drafts[p.id];if(!draft)return; if(!window.confirm("Approve and queue the "+p.market+" "+p.currency+" monthly price change?"))return;setBusy(p.id);setError("");try{
-   const approved= draft.status==="approved"?draft:(await api<{record:RecordRow}>("/api/owner-operations/records","POST",{workspace:"studio",recordType:"price_draft",recordKey:draft.record_key,title:draft.title,status:"approved",data:draft.data,expectedRevision:draft.revision})).record;
-   const job=await api<{job:Job}>("/api/owner-operations/jobs","POST",{workspace:"studio",jobType:"apply_studio_price",payload:{priceDraftRecordId:approved.id},...(runAt?{runAt:new Date(runAt).toISOString()}:{})});
-   onMessage("Approved price job "+job.job.id.slice(0,8)+" queued for hosted validation and application.");await load();
-  }catch(e){setError(e instanceof Error?e.message:"Price change could not be queued.");}finally{setBusy("");}};
- return <Card><CardHeader><CardTitle>Studio commercial catalogue</CardTitle><p className="text-sm text-muted-foreground">Create shared price drafts locally or online. Live checkout changes require approval and hosted verification against Stripe. Existing subscriptions are not retroactively changed.</p></CardHeader><CardContent className="space-y-3"><label className="block text-xs font-semibold">Optional change time (local)<Input className="mt-1" type="datetime-local" value={runAt} onChange={e=>setRunAt(e.target.value)}/></label>{error&&<p role="alert" className="text-sm text-red-600">{error}</p>}{prices.map(p=>{const draft=drafts[p.id];return <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-semibold">{p.market} · {p.currency}</p><p className="text-xs text-muted-foreground">Monthly {p.monthly_price??"—"} · Setup {p.setup_fee??"—"} · Draft {draft?.status||"none"}</p></div><div className="flex gap-2"><Button size="sm" variant="outline" disabled={!!busy} onClick={()=>void createDraft(p)}>{busy===p.id?"Saving…":"Edit price draft"}</Button>{draft&&["draft","approved"].includes(draft.status)&&<Button size="sm" disabled={!!busy} onClick={()=>void approve(p)}>{busy===p.id?"Queuing…":"Approve & apply"}</Button>}</div></div>;})}</CardContent></Card>;
+ const [prices,setPrices]=React.useState<PriceRow[]>([]);
+ const [drafts,setDrafts]=React.useState<Record<string,RecordRow>>({});
+ const [error,setError]=React.useState("");
+ const [busy,setBusy]=React.useState(false);
+ const [runAt,setRunAt]=React.useState("");
+ const [market,setMarket]=React.useState("INTL");
+ const load=React.useCallback(async()=>{
+   const [catalogue,records]=await Promise.all([
+     api<{prices:PriceRow[];products:{name:string;slug:string;id:string}[]}>("/api/admin/commercial-catalogue"),
+     api<{records:RecordRow[]}>("/api/owner-operations/records?workspace=studio&recordType=price_draft&includeArchived=true")
+   ]);
+   const names=new Map(catalogue.products.filter(p=>["personal-profile","managed-website","website-growth","growth-partner"].includes(p.slug)).map(p=>[p.id,p.name]));
+   setPrices(catalogue.prices.filter(p=>names.has(p.product_id)).map(p=>({...p,name:names.get(p.product_id)!})));
+   setDrafts(Object.fromEntries(records.records.map(r=>[r.record_key,r])));
+ },[]);
+ async function perform(work:()=>Promise<void>){
+   setBusy(true);setError("");
+   try{await work();}catch(e){setError(e instanceof Error?e.message:"Catalogue unavailable");}finally{setBusy(false);}
+ }
+ React.useEffect(()=>{void perform(load);},[load]);
+ const save=(p:PriceRow,form:FormData)=>perform(async()=>{
+   const changes:Record<string,number|string>={};
+   for(const kind of ["Monthly","Setup"] as const){
+     const amount=Number(form.get(kind));
+     const id=String(form.get(kind+"Id")||"").trim();
+     const setup=kind==="Setup";
+     const old=setup?p.recurring_setup_fee:p.recurring_monthly_price;
+     const oldId=setup?p.recurring_stripe_setup_price_id:p.recurring_stripe_monthly_price_id;
+     if(amount===Number(old)&&id===(oldId||""))continue;
+     if(!Number.isFinite(amount)||amount<=0||!/^price_[A-Za-z0-9_]+$/.test(id))throw Error("Enter a positive amount and the corresponding Stripe Price ID.");
+     changes[setup?"recurringSetupFee":"recurringMonthlyPrice"]=amount;
+     changes[setup?"recurringStripeSetupPriceId":"recurringStripeMonthlyPriceId"]=id;
+   }
+   const term=Number(form.get("term"));
+   if(term!==Number(p.minimum_term_months??0))changes.minimumTermMonths=term;
+   if(!Object.keys(changes).length)throw Error("Change an amount, Stripe price or term before saving.");
+   await api("/api/owner-operations/records","POST",{workspace:"studio",recordType:"price_draft",recordKey:p.id,
+     title:p.name+" · "+p.currency,status:"draft",data:{marketPriceId:p.id,baseUpdatedAt:p.updated_at,changes},expectedRevision:drafts[p.id]?.revision||0});
+   onMessage("Draft saved. Review the changes before approval.");await load();
+ });
+ const approve=(p:PriceRow,draft:RecordRow)=>perform(async()=>{
+   if(!window.confirm("Approve the displayed "+p.name+" changes for "+p.currency+" and queue Stripe validation?"))return;
+   const approved=draft.status==="approved"?draft:(await api<{record:RecordRow}>("/api/owner-operations/records","POST",{workspace:"studio",recordType:"price_draft",recordKey:p.id,title:draft.title,status:"approved",data:draft.data,expectedRevision:draft.revision})).record;
+   try{
+     const {job}=await api<{job:Job}>("/api/owner-operations/jobs","POST",{workspace:"studio",jobType:"apply_studio_price",payload:{priceDraftRecordId:approved.id,priceRevision:approved.revision},...(runAt?{runAt:new Date(runAt).toISOString()}:{})});
+     onMessage("Queued "+job.id.slice(0,8)+". Check Jobs for the Stripe validation result before quoting.");
+   } finally {await load();}
+ });
+ return <>
+ <ServiceRateEditor api={api}/>
+ <Card><CardHeader><CardTitle>Managed website checkout</CardTitle>
+ <p className="text-sm">Live USD pricing applies to new sales. Prices in draft markets stay inactive. Existing subscriptions are unchanged. Supply a matching monthly Stripe price and a one-time setup price for any fees you change.</p>
+ </CardHeader><CardContent className="space-y-4">
+ <div className="flex flex-wrap gap-3 items-end">
+ <label>Market<select className={input} value={market} onChange={e=>setMarket(e.target.value)}><option value="INTL">USD</option><option value="MY">MYR</option><option value="SG">SGD</option><option value="GB">GBP</option></select></label>
+ <label>Optional change time (local)<Input type="datetime-local" value={runAt} onChange={e=>setRunAt(e.target.value)}/></label>
+ <Button variant="outline" disabled={busy} onClick={()=>void perform(load)}>Refresh checkout</Button></div>
+ {error&&<p role="alert" className="text-red-700">{error}</p>}
+ {prices.filter(p=>p.market===market).map(p=>{
+   const record=drafts[p.id];
+   const draft=record&&["approved","draft"].includes(record.status)?record:null;
+   const changes=(draft?.data.changes||{}) as Record<string,string|number>;
+   const stale=draft&&draft.data.baseUpdatedAt!==p.updated_at;
+   return <details className="rounded-xl border p-4" key={p.id}>
+     <summary className="cursor-pointer font-semibold">{p.name} · {p.currency} {p.recurring_setup_fee??"—"} setup + {p.recurring_monthly_price??"—"}/month · {p.recurring_config_status} {draft&&"· "+draft.status}</summary>
+     <form key={p.id+record?.revision+p.updated_at} className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();void save(p,new FormData(e.currentTarget));}}>
+       <label>Monthly price<Input name="Monthly" type="number" min="0" step="0.01" defaultValue={changes.recurringMonthlyPrice??p.recurring_monthly_price??0} required/></label>
+       <label>Monthly Stripe Price ID<Input name="MonthlyId" defaultValue={changes.recurringStripeMonthlyPriceId??p.recurring_stripe_monthly_price_id??""}/></label>
+       <label>Setup fee<Input name="Setup" type="number" min="0" step="0.01" defaultValue={changes.recurringSetupFee??p.recurring_setup_fee??0} required/></label>
+       <label>Setup Stripe Price ID<Input name="SetupId" defaultValue={changes.recurringStripeSetupPriceId??p.recurring_stripe_setup_price_id??""}/></label>
+       <label>Minimum term (months)<Input name="term" type="number" min="0" max="120" step="1" required defaultValue={changes.minimumTermMonths??p.minimum_term_months??0}/></label>
+       <Button type="submit" disabled={busy} className="self-end">Save checkout draft</Button>
+     </form>
+     {draft&&<div className="mt-4 rounded-lg bg-slate-50 p-4 text-slate-900">
+       <strong>Saved changes for approval</strong>
+       {Object.entries(changes).map(([key,value])=><p className="break-all text-sm" key={key}>{key.replace(/([A-Z])/g," $1")} · {String(value)}</p>)}
+       {stale?<p>Refresh and save a new draft against the current rates.</p>:<Button className="mt-3" disabled={busy} onClick={()=>void approve(p,draft)}>Approve saved changes and queue</Button>}
+     </div>}
+   </details>;
+ })}
+ </CardContent></Card></>;
 }
 
 export function OwnerOperations({local=false,initialView="records",initialWorkspace="studio"}:{local?:boolean;initialView?:"records"|"schedules"|"jobs"|"studio-cms"|"studio-pricing";initialWorkspace?:Workspace}){
