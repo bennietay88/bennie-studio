@@ -158,7 +158,7 @@ async function main(){
     const statuses=await checkJobicyStatuses(saved.projects.filter((p:Project)=>p.source==="Jobicy"&&p.sourceId).map((p:Project)=>p.sourceId));
     if(statuses.size)await updateLocalProjectStore(req.user.id,current=>({...current,projects:current.projects.map((p:Project)=>{
      const status=p.sourceId?statuses.get(p.sourceId):undefined;
-     return status&&status!=="Unverified"?{...p,listingStatus:status}:p;
+     return status&&status!=="Unverified"&&p.statusOverride!=="true"?{...p,listingStatus:status}:p;
     })}));
    }catch{/* A failed status lookup must not discard public listings. */}
    const finalStore=await readLocalProjectStore(req.user.id);
