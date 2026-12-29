@@ -202,18 +202,22 @@ function blockSiteHeader(p:ProductionPlan){
 function blockSiteFooter(p:ProductionPlan){
  return wpBlock("group",'<footer class="wp-block-group bs-site-footer">'+wpBlock("paragraph",'<p>'+esc(p.brand)+'</p>')+'</footer>',{tagName:"footer",className:"bs-site-footer",layout:{type:"constrained"}});
 }
+function blockMain(inner:string){
+ return wpBlock("group",'<main id="main" class="wp-block-group bs-site-main">'+inner+'</main>',{tagName:"main",className:"bs-site-main",anchor:"main",layout:{type:"constrained"}});
+}
 function blockTemplate(kind:"front-page"|"page"|"index"|"404"){
+ const skip='<!-- wp:html --><a class="bs-skip" href="#main">Skip to content</a><!-- /wp:html -->';
  const header='<!-- wp:template-part {"slug":"header","tagName":"header","area":"header"} /-->';
  const footer='<!-- wp:template-part {"slug":"footer","tagName":"footer","area":"footer"} /-->';
  if(kind==="404"){
   const content=wpGroup("bs-section bs-not-found",wpHeading("Page not found",1)+wpParagraphs("The page may have moved or is no longer available.")+wpButton("Return home","/"));
-  return header+wpGroup("bs-site-main",content,"main")+footer;
+  return skip+header+blockMain(content)+footer;
  }
  if(kind==="index"){
   const loop='<!-- wp:query {"query":{"perPage":10,"pages":0,"offset":0,"postType":"post","order":"desc","orderBy":"date","inherit":true},"layout":{"type":"default"}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- /wp:post-template --><!-- wp:query-no-results --><!-- wp:paragraph --><p>No posts found.</p><!-- /wp:paragraph --><!-- /wp:query-no-results --></div><!-- /wp:query -->';
-  return header+wpGroup("bs-site-main",loop,"main")+footer;
+  return skip+header+blockMain(loop)+footer;
  }
- return header+wpGroup("bs-site-main",'<!-- wp:post-content {"layout":{"type":"constrained"}} /-->',"main")+footer;
+ return skip+header+blockMain('<!-- wp:post-content {"layout":{"type":"constrained"}} /-->')+footer;
 }
 const editorStyle=(p:ProductionPlan)=>productionCss(p)+".editor-styles-wrapper{font-family:system-ui,-apple-system,sans-serif;color:#17212c}.editor-styles-wrapper .bs-section{margin-block:18px}";
 function growthPatterns(slug:string){
