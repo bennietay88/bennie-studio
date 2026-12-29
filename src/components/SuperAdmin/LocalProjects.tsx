@@ -154,7 +154,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  <div className="mt-4 grid gap-3"><a href={p.url} target="_blank" rel="noreferrer" className="underline">Open original at {new URL(p.url).hostname}</a>
  <p>{p.buyer||"Buyer not identified"} · {p.posted||"Date unknown"} · {p.country||"Country unknown"} · {p.source||new URL(p.url).hostname} · {r.recent?"Recent":"Verify listing"}</p>
  <p className="break-words whitespace-pre-line">{p.brief}</p>
- <p>Listing status: {p.listingStatus} · Project budget: {p.budget||"Not disclosed"} {p.budgetCurrency} · Source-reported compensation: {p.compensation||"Not supplied"} {p.compensationPeriod}</p>
+ <p>Listing status: {p.listingStatus}{p.statusOverride==="true"?" (manually verified)":""} · Project budget: {p.budget||"Not disclosed"} {p.budgetCurrency} · Source-reported compensation: {p.compensation||"Not supplied"} {p.compensationPeriod}</p>
  <p>{r.eligibility}</p><p>{Object.entries(r.points).map(([k,v])=>k+" "+v).join(" · ")}</p>
  <p>Recommended scope and price · {r.scope} · {r.price} · Estimated delivery effort (hours) {r.hours} · Portfolio match: {r.demo||"No confirmed match; review portfolio manually"}</p>
  <Link to={r.portfolioUrl} className="underline">{r.demo?"Open matched renovation showcase":"Review portfolio for a possible match"}</Link>
