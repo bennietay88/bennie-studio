@@ -13,8 +13,7 @@ async function read(url:string) {
  return body+decoder.decode();
 }
 function xmlValue(item:string,tag:string){
- const escaped=tag.replace(/[.*+?^$\{\}()|[\]\\]/g,"\\$&");
- const match=new RegExp("<"+escaped+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+escaped+">","i").exec(item);
+ const match=new RegExp("<"+tag+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+tag+">","i").exec(item);
  return trimText(match?.[1]||"");
 }
 export function wordpressListings(xml:string){
