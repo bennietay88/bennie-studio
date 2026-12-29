@@ -40,7 +40,7 @@ export async function provisionApprovedWordPress(d:Dependencies,input:any){
  const call=async(path:string,body?:Record<string,any>)=>{
   const r=await request(artifact.siteUrl+"/wp-json/"+path,{method:body?"POST":"GET",headers:{Authorization:auth,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:"error",signal:AbortSignal.timeout(body?25000:10000)});
   const result=await r.json().catch(()=>null);
-  if(!r.ok||!result||typeof result!=="object")return fail("WP_REMOTE_REQUEST_FAILED");
+  if(!r.ok||!result||typeof result!=="object"){const remoteCode=typeof result?.code==="string"?result.code.replace(/[^a-z0-9_-]/gi,"").slice(0,48):"unknown";const diagnostic=typeof result?.data?.diagnostic==="string"?result.data.diagnostic.replace(/[^a-z0-9_-]/gi,"").slice(0,64):"";return fail("WP_REMOTE_REQUEST_FAILED_"+remoteCode+(diagnostic?"_"+diagnostic:""));}
   return result as any;
  };
  await d.assertApproved();
@@ -79,10 +79,11 @@ export async function provisionApprovedWordPress(d:Dependencies,input:any){
   await d.assertApproved();
   await update({status:"verified",result:{homePageId:seeded.homePageId,connectorVersion:after.connectorVersion,builderMode:artifact.builderMode,...(artifact.builderMode==="elementor_pro"?{elementorPagesSeeded:seededBuilder.elementorPagesSeeded,elementorLicenseStatus:seededBuilder.elementorLicenseStatus||"not_assessed",elementorThemeBuilderTemplates:seededBuilder.elementorThemeBuilderTemplates||"not_imported"}:{}),verifiedAt:new Date().toISOString()}});
   return {siteUrl:artifact.siteUrl,themeSlug:artifact.themeSlug,status:"verified"};
- }catch{
+ }catch(error){
   // After the reservation, a crash or network error cannot be safely replayed.
-  // Preserve the destination lock and recovery record for human inspection.
-  await update({status:"review_required",result:{code:"WP_INSPECTION_REQUIRED"}}).catch(()=>undefined);
-  return fail("WP_INSPECTION_REQUIRED");
+  // Preserve the destination lock and a bounded, non-secret diagnostic code.
+  const diagnostic=error instanceof Error?error.message.replace(/[^a-z0-9_-]/gi,"").slice(0,120):"UNKNOWN";
+  await update({status:"review_required",result:{code:"WP_INSPECTION_REQUIRED",diagnostic}}).catch(()=>undefined);
+  return fail("WP_INSPECTION_REQUIRED_"+diagnostic);
  }
 }
