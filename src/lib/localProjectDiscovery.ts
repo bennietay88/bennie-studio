@@ -76,21 +76,32 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const expired=Boolean(p.deadline&&p.deadline<today(now))||closed;
  const fresh=hours>=-1&&hours<=24,recent=fresh||hours>=0&&hours<=168;
  const capabilityMatch=/wordpress|website|web design|web development|redesign|landing page|cms|crm|dashboard|quotation|quote system|automation|subcontract|woocommerce|elementor|website maintenance|website management/i.test(text);
- const managed=/managed website|monthly support|ongoing (care|maintenance|updates|support)|manage (our|my) site/i.test(text);
- const quick=/small (website )?fix|minor (website )?fix|landing page|homepage|contact form|migration|analytics|content updates|fix\b|setup|integration|automation/i.test(text);
+ const managed=/managed website|monthly support|ongoing (care|maintenance|updates|support)|website maintenance|website management|manage (our|my|existing) (site|website)|monthly retainer/i.test(text);
+ const quick=/small (website )?fix|minor (website )?fix|landing page|homepage|contact form|migration|analytics|content updates|mobile (layout )?improvements|fix\b|setup|integration|automation|site redesign|website redesign/i.test(text);
  const id=/small (website )?fix|minor (website )?fix/i.test(text)?"small-fix":
-  /landing page/i.test(text)?"landing-page":/homepage/i.test(text)?"homepage-redesign":/contact form/i.test(text)?"contact-form-setup":
-  /migration/i.test(text)?"wordpress-migration":/analytics/i.test(text)?"analytics-setup":
-  /automation/i.test(text)?"workflow-automation":/integration/i.test(text)?"crm-integration":
-  /maintenance|monthly support/i.test(text)?"website-maintenance":
-  /management|manage our site/i.test(text)?"website-management":
-  /crm|dashboard|cms|quotation|quote system/i.test(text)?"cms-crm-website":
-  /store|commerce/i.test(text)?"online-store":/premium/i.test(text)?"premium-wordpress":"business-website";
+  /landing page/i.test(text)?"landing-page":
+  /homepage/i.test(text)?"homepage-redesign":
+  /mobile (layout )?improvements|responsive (layout )?fix/i.test(text)?"mobile-improvements":
+  /contact form/i.test(text)?"contact-form-setup":
+  /content updates|copy updates|website content/i.test(text)?"content-updates":
+  /migration/i.test(text)?"wordpress-migration":
+  /crm.{0,30}analytics|analytics.{0,30}crm/i.test(text)?"crm-analytics-support":
+  /enquiry dashboard|lead dashboard/i.test(text)?"enquiry-dashboard":
+  /workflow automation|automation/i.test(text)?"workflow-automation":
+  /crm integration|integrate.{0,20}crm/i.test(text)?"crm-integration":
+  /website redesign|site redesign|redesign.{0,20}(website|site)/i.test(text)?"site-redesign":
+  /wordpress setup|install.{0,20}wordpress/i.test(text)?"wordpress-setup":
+  /maintenance/i.test(text)?"website-maintenance":
+  /management|manage our site|manage our website/i.test(text)?"website-management":
+  /custom (business )?app|business application|web application/i.test(text)?"custom-business-app":
+  /woocommerce|online store|e-?commerce/i.test(text)?"online-store":
+  /premium wordpress/i.test(text)?"premium-wordpress":
+  /crm|dashboard|cms|quotation|quote system/i.test(text)?"cms-crm-website":"business-website";
  const item=allServices.find(s=>s.id===id)||allServices.find(s=>s.id==="business-website")!;
  const priceValue=rates?.[item.id]?.usd??item.prices.INTL.from??0;
  const recurring=recurringServices.some(s=>s.id===item.id);
  const price=formatCustomServicePrice({...item,prices:{...item.prices,INTL:{from:priceValue}}},"INTL")+(recurring?" / month":"")+" USD";
- const intent=/request for (proposal|quotation)|seeking (a |an )?(developer|agency|freelancer|supplier)|looking for (a |an )?(developer|agency|freelancer)|need (a |an )?(website|developer|agency|redesign)|hire|invitation to tender|subcontract(ing)? opportunity/i.test(text)?25:/freelance|contract|project brief|rfp|tender|supplier wanted/i.test(text)?18:10;
+ const intent=/request for (proposal|quotation)|seeking (a |an )?(developer|designer|agency|freelancer|supplier)|looking for (a |an )?(developer|designer|agency|freelancer|wordpress|website|web designer|web developer)|need (a |an )?(website|developer|designer|agency|redesign)|hire|invitation to tender|subcontract(ing)? opportunity/i.test(text)?25:/freelance|contract|project brief|rfp|tender|supplier wanted/i.test(text)?18:10;
  const capability=p.fit==="Mismatch"?0:p.fit==="Confirmed"?20:capabilityMatch?12:0;
  const currency=p.budgetCurrency||(p.budget.match(/GBP|£|SGD|MYR|RM|AUD|CAD|USD|\$/i)?.[0]||"").toUpperCase();
  const currencyAmount=/^(?:USD\s*|\$)\s?([\d,]+(?:\.\d+)?)$/i.exec(p.budget)?.[1];
@@ -114,7 +125,7 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const demo=/renovation|construction|contractor/.test(text.toLowerCase())?"Renovation contractor showcase":"";
  const portfolioUrl=demo?"/case-studies/showcase/renovation-contractor":"/portfolio";
  const eligibility=expired?"Ineligible · listing closed or past deadline":fitMismatch?"Ineligible · capability mismatch":paid?"Ineligible · application fee":outOfTarget?"Outside selected target countries":p.eligibility==="Eligible"?"Manually confirmed eligible":p.eligibility==="Ineligible"?"Manually marked ineligible":p.fit==="Confirmed"&&p.access==="Free"&&p.country!=="Unknown"?"Potentially eligible · confirm listing rules":"Manual review required";
- const hoursEstimate=id==="small-fix"?"0.5":recurring?"Confirm monthly allowance":quick?"2–8":id==="business-website"?"16–35":"35–90+";
+ const hoursEstimate=id==="small-fix"?"0.5":recurring?"Confirm monthly allowance":id==="site-redesign"?"8–20":id==="workflow-automation"||id==="crm-integration"?"4–12":id==="enquiry-dashboard"?"6–18":quick?"2–8":id==="business-website"?"16–35":id==="premium-wordpress"?"25–45":id==="online-store"?"25–50":id==="custom-business-app"?"50–120+":"35–90+";
  const question=managed?"Which updates take up most of your time each month?":quick?"Can you share the page and the change you want visitors to see?":"What should happen after someone sends an enquiry?";
  const portfolioLine=demo?" I can point you to the related "+demo.toLowerCase()+" as a relevant design reference.":"";
  const draft=(p.buyer?"Hi "+p.buyer+",":"Hello,")+"\n\nI came across your listing for "+p.title+". I can help with "+String(item.scope[0]||item.name).toLowerCase()+"."+portfolioLine+"\n\n"+question+"\n\nBennie Tay · Bennie Studio";
