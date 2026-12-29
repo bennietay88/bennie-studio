@@ -38,6 +38,7 @@ export function project(input:Partial<Project>):Project|null{
   if(!Number.isFinite(Date.parse(p.posted)))p.posted="";
   else if(!/^\d{4}-\d{2}-\d{2}/.test(p.posted))p.posted=new Date(p.posted).toISOString();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(p.deadline))p.deadline="";
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(p.follow))p.follow="";
   if(!/^\d{1,9}(\.\d{1,2})?$/.test(p.received))p.received="";
   p.budgetCurrency=p.budgetCurrency.toUpperCase().slice(0,3);
   return p;
