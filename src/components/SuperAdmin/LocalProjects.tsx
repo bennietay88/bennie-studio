@@ -75,7 +75,13 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
  useEffect(()=>{
   const timer=setInterval(()=>{
    request("/api/local-workspace/projects").then(data=>{
-    set(current=>mergeProjects(current,Array.isArray(data.projects)?data.projects:[]));
+    const incoming=Array.isArray(data.projects)?data.projects:[];
+    const latest=new Map(incoming.map((project:Project)=>[project.url,project]));
+    set(current=>mergeProjects(current.map(project=>{
+     const saved=latest.get(project.url);
+     if(!saved)return project;
+     return {...project,sourceId:saved.sourceId||project.sourceId,listingStatus:saved.listingStatus&&saved.listingStatus!=="Unverified"?saved.listingStatus:project.listingStatus,deadline:saved.deadline||project.deadline,compensation:saved.compensation||project.compensation,compensationPeriod:saved.compensationPeriod||project.compensationPeriod};
+    }),incoming));
     if(data.lastDiscoveryAt)setStatus("Local worker last refreshed "+new Date(data.lastDiscoveryAt).toLocaleString()+" · "+data.lastDiscoveryCount+" listings");
    }).catch(()=>{});
   },60_000);
