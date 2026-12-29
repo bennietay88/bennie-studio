@@ -161,7 +161,9 @@ async function main(){
      return status&&status!=="Unverified"?{...p,listingStatus:status}:p;
     })}));
    }catch{/* A failed status lookup must not discard public listings. */}
-   return res.json({...feed,items,window:selected.window});
+   const finalStore=await readLocalProjectStore(req.user.id);
+   const finalItems=items.map(item=>finalStore.projects.find((saved:Project)=>saved.url===item.url)||item);
+   return res.json({...feed,items:finalItems,window:selected.window});
   }catch{return res.status(503).json({error:"Local discovery source check failed. Saved records are unchanged."});}
  });
  const common={app,authenticate,supabaseAdmin:db,getProfileForUser,validateBody,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,getClientIp:()=>"127.0.0.1",publicAppUrl,processDueSalesMessages:blocked,sendDirectSalesEmail:sender.sendExplicitDirect,localDirectExecution:true,sendFunnelEmail:blocked,UNIFIED_FUNNEL_TIERS_ENABLED:false};
