@@ -135,7 +135,8 @@ async function main(){
   if(req.method==='POST'&&['/api/local-workspace/revenue-os','/api/local-workspace/operating'].includes(req.path)&&req.headers['x-revenue-backup']==='restore')return authenticate(req,res,()=>backupJson(req,res,(err?:unknown)=>{if(err)return next(err);if(req.body?.kind!=='restore')return res.status(400).json({error:'Large request is reserved for backup restore.'});next();}));
   return normalJson(req,res,next);
  });
- app.get("/api/local-workspace/project-feed",authenticate,async(req:any,res)=>{
+ app.get("/api/local-workspace/project-feed",authenticate,async(_req,res)=>{res.setHeader("Cache-Control","no-store");return res.json(await projectFeed());});
+ app.post("/api/local-workspace/project-discover",authenticate,async(req:any,res)=>{
   res.setHeader("Cache-Control","no-store");
   try{
    const feed=await projectFeed();
