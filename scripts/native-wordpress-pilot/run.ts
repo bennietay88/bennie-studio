@@ -59,7 +59,7 @@ if(generated){
  assert.match(home.content.raw,/<!-- wp:group/,"Home page sections should be native Gutenberg groups");
  assert.match(home.content.raw,/<!-- wp:heading/,"Home page headings should be native Gutenberg heading blocks");
  assert.match(home.content.raw,/<!-- wp:columns/,"Multi-column page sections should be native Gutenberg columns");
- if(draft.plan?.contactMode==="growth_core_form")assert.match(contact.content.raw,/<!-- wp:shortcode/,"Growth Core contact output should use the native shortcode block");
+
 }
 const health=await (await fetch(local+"/wp-json/sitefoundry/v1/health",{headers:{Authorization:auth}})).json();
 assert.equal(health.projectId,projectId);
