@@ -197,6 +197,18 @@ export async function advanceNativeProject(ctx:Context,row:any,next:string,evide
  if(next==="review"){
   const artifact=wordpress===undefined?null:parseWordPressArtifact(wordpress);
   if(wordpress!==undefined&&!artifact)return fail("WP_APPROVAL_ARTIFACT_INVALID");
+  if(artifact){
+   const {data:build,error:buildError}=await ctx.db.from("custom_project_builds")
+    .select("theme_slug,artifact_sha256,plan")
+    .eq("proposal_id",row.id).eq("artifact_sha256",artifact.sha256).maybeSingle();
+   if(buildError)return fail("WP_APPROVAL_BUILD_LOOKUP_FAILED");
+   if(build){
+    const expectedBuilder=build.plan?.builderMode==="elementor_pro"?"elementor_pro":"gutenberg";
+    const expectedPages=Array.isArray(build.plan?.pages)?build.plan.pages.length:undefined;
+    if(build.theme_slug!==artifact.themeSlug||artifact.builderMode!==expectedBuilder)return fail("WP_APPROVAL_BUILDER_MISMATCH");
+    if(artifact.pageCount!==undefined&&expectedPages!==artifact.pageCount)return fail("WP_APPROVAL_PAGE_COUNT_MISMATCH");
+   }
+  }
   updated.review={evidence:evidence.trim(),at,...(artifact?{wordpress:artifact}:{})};
  }
  if((next==="handed_over"||next==="closed")&&state.review?.wordpress){
