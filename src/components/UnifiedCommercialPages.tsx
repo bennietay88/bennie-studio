@@ -88,7 +88,7 @@ export function CustomWebsiteServices(){
     <p className="brand-kicker text-xs font-semibold uppercase tracking-widest">Custom websites · Development · Ongoing care</p>
     <h1 className="mt-4 text-5xl font-semibold tracking-tight sm:text-6xl">Website help that fits the job you actually need done.</h1>
     <p className="mt-5 max-w-3xl brand-copy">Need one important fix, a complete business website or a reliable team to look after the site? Choose a clear starting point. We confirm the requirements, deliverables and price in writing before work begins.</p>
-    <div className="mt-7 flex flex-wrap gap-3"><Link to="/book-demo?product=custom-wordpress&market=MY&source=custom-websites" className={cta} onClick={()=>record("Custom website consultation","/book-demo?product=custom-wordpress")}>Tell us what you need</Link><Link to="/portfolio" className={outline}>Explore design work</Link></div>
+    <div className="mt-7 flex flex-wrap gap-3"><Link to={"/book-demo?product=custom-wordpress&market="+(market==="MY"?"MY":"INTL")+"&source=custom-websites"} className={cta} onClick={()=>record("Custom website consultation","/book-demo?product=custom-wordpress")}>Tell us what you need</Link><Link to="/portfolio" className={outline}>Explore design work</Link></div>
    </div>
    <aside className="bt-premium-card p-5 sm:p-6">
     <p className="text-sm font-semibold">View guide prices for</p>
