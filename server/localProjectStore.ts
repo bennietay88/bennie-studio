@@ -59,7 +59,7 @@ export async function saveLocalProjectStore(ownerId:string,input:{projects:unkno
  try{return await next;}finally{if(writes.get(ownerId)===next)writes.delete(ownerId);}
 }
 export async function updateLocalProjectStore(ownerId:string,mutate:(current:ProjectStore)=>ProjectStore|Promise<ProjectStore>){
- const previous=writes.get(ownerId)||Promise.resolve();
+ const previous=writes.get(ownerId)?.catch(()=>undefined)||Promise.resolve();
  const next=previous.then(async()=>{
   const current=await readLocalProjectStore(ownerId),changed=await mutate(current);
   if(changed.ownerId!==ownerId||changed.version!==1||changed.projects.length>500)throw Error("INVALID_PROJECT_STORE_UPDATE");
