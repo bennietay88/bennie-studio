@@ -1,4 +1,4 @@
-import {projectFeed} from "../server/localProjectFeed.js";
+import {projectFeed,checkJobicyStatuses} from "../server/localProjectFeed.js";
 import {readLocalProjectStore,saveLocalProjectStore,updateLocalProjectStore} from "../server/localProjectStore.js";
 import {detectCountry,mergeProjects,selectDiscoveryWindow,type Project} from "../src/lib/localProjectDiscovery.js";
 import {startLocalProjectDiscoveryScheduler} from "../server/localProjectScheduler.js";
@@ -153,6 +153,14 @@ async function main(){
     lastDiscoveryCount:items.length,
     unavailableSources:feed.unavailable||[]
    }));
+   try{
+    const saved=await readLocalProjectStore(req.user.id);
+    const statuses=await checkJobicyStatuses(saved.projects.filter((p:Project)=>p.source==="Jobicy"&&p.sourceId).map((p:Project)=>p.sourceId));
+    if(statuses.size)await updateLocalProjectStore(req.user.id,current=>({...current,projects:current.projects.map((p:Project)=>{
+     const status=p.sourceId?statuses.get(p.sourceId):undefined;
+     return status&&status!=="Unverified"?{...p,listingStatus:status}:p;
+    })}));
+   }catch{/* A failed status lookup must not discard public listings. */}
    return res.json({...feed,items,window:selected.window});
   }catch{return res.status(503).json({error:"Local discovery source check failed. Saved records are unchanged."});}
  });
