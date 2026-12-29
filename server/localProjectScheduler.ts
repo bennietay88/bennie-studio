@@ -1,4 +1,4 @@
-import {projectFeed} from "./localProjectFeed.js";
+import {projectFeed,checkJobicyStatuses} from "./localProjectFeed.js";
 import {listLocalProjectOwners,readLocalProjectStore,updateLocalProjectStore} from "./localProjectStore.js";
 import {detectCountry,selectDiscoveryWindow,mergeProjects,type Project} from "../src/lib/localProjectDiscovery.js";
 
@@ -33,6 +33,14 @@ export function startLocalProjectDiscoveryScheduler(options:{intervalMs?:number;
       const incoming=filtered.map(item=>({...item,source:item.source||"Public feed"}));
       return {...current,projects:mergeProjects(current.projects,incoming),lastDiscoveryAt:new Date(now()).toISOString(),lastDiscoveryCount:incoming.length,unavailableSources:result.unavailable||[]};
      });
+     try{
+      const saved=await readLocalProjectStore(owner);
+      const statuses=await checkJobicyStatuses(saved.projects.filter(p=>p.source==="Jobicy"&&p.sourceId).map(p=>p.sourceId));
+      if(statuses.size)await updateLocalProjectStore(owner,current=>({...current,projects:current.projects.map(p=>{
+       const status=p.sourceId?statuses.get(p.sourceId):undefined;
+       return status&&status!=="Unverified"?{...p,listingStatus:status}:p;
+      })}));
+     }catch{/* Availability checks are best-effort; never lose discovered listings. */}
     }
    }catch(error){
     const message=error instanceof Error?error.message:"LOCAL_DISCOVERY_FAILED";
