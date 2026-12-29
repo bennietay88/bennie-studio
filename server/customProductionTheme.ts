@@ -194,7 +194,7 @@ function blockSiteHeader(p:ProductionPlan){
   ?wpBlock("image",'<figure class="wp-block-image size-large"><img src="'+esc(p.logo)+'" alt="'+esc(p.brand)+'"></figure>',{sizeSlug:"large",linkDestination:"none"})
    +'<!-- wp:site-title {"level":0} /-->'
   :'<!-- wp:site-title {"level":0} /-->';
- const navigationLinks=p.pages.map(page=>wpBlock("navigation-link","",{label:page.title,url:page.slug==="home"?"/":"/"+page.slug+"/",kind:"custom"})).join("");
+ const navigationLinks=p.pages.map(page=>"<!-- wp:navigation-link "+JSON.stringify({label:page.title,url:page.slug==="home"?"/":"/"+page.slug+"/",kind:"custom"})+" -->\n<!-- /wp:navigation-link -->").join("\n");
  const navigation='<!-- wp:navigation {"overlayMenu":"mobile","ariaLabel":"Main navigation","layout":{"type":"flex","justifyContent":"right"}} -->'+navigationLinks+'<!-- /wp:navigation -->';
  return wpBlock("group",'<header class="wp-block-group bs-site-header">'+brand+navigation+'</header>',{tagName:"header",className:"bs-site-header",layout:{type:"flex",justifyContent:"space-between",flexWrap:"wrap"}});
 }
@@ -308,7 +308,8 @@ function elementorSectionContent(proposalId:string,revision:number,p:ProductionP
    const action=useGrowthForm
     ?elementorWidget(key+":growth-form","shortcode",{shortcode:'[bennie_growth_form form_id="contact"]'})
     :elementorButton(key+":cta",section.cta,"mailto:"+p.email);
-   return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel,contrast(p.primary)),elementorText(key+":body",section.body,contrast(p.primary)),action,...(phone?[elementorText(key+":phone", "Call "+p.phone,contrast(p.primary))]:[])],{html_tag:"section",background_background:"classic",background_color:p.primary});
+   const phoneWidget=p.phone?elementorText(key+":phone","Call "+p.phone,contrast(p.primary)):null;
+   return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel,contrast(p.primary)),elementorText(key+":body",section.body,contrast(p.primary)),action,...(phoneWidget?[phoneWidget]:[])],{html_tag:"section",background_background:"classic",background_color:p.primary});
   }
   return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel),elementorText(key+":body",section.body)],{html_tag:"section"});
  });
