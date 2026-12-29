@@ -84,7 +84,34 @@ export const WebsiteBlueprintSchema = z.object({
     booking: capabilityState,
     analytics: capabilityState,
   }).strict(),
-}).strict();
+}).strict().superRefine((blueprint, context) => {
+  const expectedSource = blueprint.deliveryTarget === "managed"
+    ? "managed_website"
+    : "wordpress_production_plan";
+  if (blueprint.source !== expectedSource) {
+    context.addIssue({
+      code: "custom",
+      path: ["source"],
+      message: "Blueprint source must match its delivery target.",
+    });
+  }
+  const slugs = blueprint.pages.map((page) => page.slug);
+  if (new Set(slugs).size !== slugs.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["pages"],
+      message: "Page slugs must be unique within a website blueprint.",
+    });
+  }
+  const pageIds = blueprint.pages.map((page) => page.id);
+  if (new Set(pageIds).size !== pageIds.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["pages"],
+      message: "Page IDs must be unique within a website blueprint.",
+    });
+  }
+});
 
 export type WebsiteBlueprint = z.infer<typeof WebsiteBlueprintSchema>;
 export type WebsiteDeliveryTarget = WebsiteBlueprint["deliveryTarget"];
@@ -314,23 +341,15 @@ export function evaluateManagedWebsiteBlueprint(
       recordedAt,
     ),
     decision(
-      "internal_creative_review",
-      context.internalReviewApproved ? "passed" : "review_required",
-      context.internalReviewApproved ? "operator" : "system",
-      context.internalReviewApproved ? "INTERNAL_REVIEW_RECORDED" : "INTERNAL_REVIEW_PENDING",
-      context.internalReviewApproved
-        ? ["Current website revision has an internal approval record."]
-        : ["A human reviewer must inspect the rendered website and current revision."],
-      recordedAt,
-    ),
-    decision(
-      "responsive_visual_review",
-      context.responsiveReviewApproved ? "passed" : "review_required",
-      context.responsiveReviewApproved ? "operator" : "system",
-      context.responsiveReviewApproved ? "RESPONSIVE_REVIEW_RECORDED" : "RESPONSIVE_REVIEW_PENDING",
-      context.responsiveReviewApproved
-        ? ["Responsive review is recorded for the current revision."]
-        : ["Inspect actual desktop, tablet and mobile renders before approval."],
+      "internal_creative_and_responsive_review",
+      context.internalReviewApproved && context.responsiveReviewApproved ? "passed" : "review_required",
+      context.internalReviewApproved && context.responsiveReviewApproved ? "operator" : "system",
+      context.internalReviewApproved && context.responsiveReviewApproved
+        ? "INTERNAL_CREATIVE_AND_RESPONSIVE_REVIEW_RECORDED"
+        : "INTERNAL_CREATIVE_AND_RESPONSIVE_REVIEW_PENDING",
+      context.internalReviewApproved && context.responsiveReviewApproved
+        ? ["The existing internal approval records creative and responsive QA for this exact website revision."]
+        : ["An authorised reviewer must inspect creative direction and actual desktop, tablet and mobile renders for this revision."],
       recordedAt,
     ),
     decision(
