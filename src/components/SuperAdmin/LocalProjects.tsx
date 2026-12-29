@@ -1,7 +1,7 @@
 import {defaults,rateKey,validRates,type Rates} from "../../lib/serviceRates";
-import React,{useEffect,useState} from "react";
+import React,{useEffect,useRef,useState} from "react";
 import {Link} from "react-router-dom";
-import {selectDiscoveryWindow,csvProjects,exportProjects,mergeProjects,parseAlertEmail,projectCountries,rank,stages,today,type Project} from "../../lib/localProjectDiscovery";
+import {selectDiscoveryWindow,csvProjects,exportProjects,mergeProjects,parseAlertEmail,project,projectCountries,rank,restoreLegacyScheduleHours,stages,today,type Project} from "../../lib/localProjectDiscovery";
 
 const input="w-full rounded-lg border bg-white p-2 text-slate-950";
 const btn="rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium text-slate-900";
@@ -17,6 +17,8 @@ function importFeed(raw:string){
  });
 }
 export default function LocalProjects({owner,request}:{owner:string;request:(url:string,body?:unknown)=>Promise<any>}){
+ const legacyKey="bennie.projects.v1."+owner;
+ const legacyMigrationPending=useRef(false);
  const [book,setBook]=useState<Rates>();
  useEffect(()=>{
   let active=true;
@@ -43,13 +45,44 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   let active=true;
   request("/api/local-workspace/projects").then(data=>{
    if(!active)return;
-   set(mergeProjects([],Array.isArray(data.projects)?data.projects:[]));
-   period(Number(data.scheduleHours)||0);
+   const existing=mergeProjects([],Array.isArray(data.projects)?data.projects:[]);
+   let legacyRows:Partial<Project>[]=[];
+   let legacyHours:unknown=undefined;
+   let canRemoveLegacy=false;
+   let legacyNotice="";
+   try{
+    const raw=window.localStorage.getItem(legacyKey);
+    const rawHours=window.localStorage.getItem(legacyKey+".hours");
+    if(raw!==null||rawHours!==null){
+     let valid=true;
+     if(raw!==null){
+      const parsed:unknown=JSON.parse(raw);
+      if(!Array.isArray(parsed)||parsed.length>500||parsed.some((row:unknown)=>!row||typeof row!=="object"||Array.isArray(row)||!project(row as Partial<Project>)))valid=false;
+      else legacyRows=parsed as Partial<Project>[];
+     }
+     if(rawHours!==null){
+      const parsedHours=Number(rawHours);
+      if(![0,1,3,6,12].includes(parsedHours))valid=false;
+      else legacyHours=parsedHours;
+     }
+     canRemoveLegacy=valid&&existing.length+legacyRows.length<=500;
+     if(!canRemoveLegacy)legacyNotice="Older browser data was retained as a backup because it could not be migrated completely.";
+    }
+   }catch{
+    legacyNotice="Older browser data could not be read; the original browser backup was retained.";
+   }
+   set(mergeProjects(existing,legacyRows));
+   period(restoreLegacyScheduleHours(data.scheduleHours,legacyHours));
    setTargets(Array.isArray(data.targetCountries)?data.targetCountries:[...projectCountries]);
    setSaveStatus("Local records loaded.");
    setLoadError("");
-   note(data.lastDiscoveryAt?"Scheduled discovery last ran "+new Date(data.lastDiscoveryAt).toLocaleString()+" · "+data.lastDiscoveryCount+" listings":"No scheduled discovery run recorded yet.");
-   if(data.unavailableSources?.length)note("Unavailable sources: "+data.unavailableSources.join(", "));
+   legacyMigrationPending.current=canRemoveLegacy;
+   const discoveryStatus=data.unavailableSources?.length
+    ?"Unavailable sources: "+data.unavailableSources.join(", ")
+    :data.lastDiscoveryAt
+     ?"Scheduled discovery last ran "+new Date(data.lastDiscoveryAt).toLocaleString()+" · "+data.lastDiscoveryCount+" listings"
+     :"No scheduled discovery run recorded yet.";
+   note(legacyNotice||discoveryStatus);
    setLoaded(true);
   }).catch(error=>{
    if(!active)return;
@@ -57,7 +90,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
    setSaveStatus("No changes will be saved until local records load.");
   });
   return ()=>{active=false};
- },[owner,request]);
+ },[legacyKey,request]);
  useEffect(()=>{
   if(!loaded)return;
   const timer=setTimeout(()=>{
@@ -65,13 +98,23 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
    request("/api/local-workspace/projects",{projects:rows,scheduleHours:interval,targetCountries:targets}).then(()=>{
     setSaveStatus("Saved on this Mac · "+new Date().toLocaleTimeString());
     warn("");
+    if(legacyMigrationPending.current){
+     try{
+      window.localStorage.removeItem(legacyKey);
+      window.localStorage.removeItem(legacyKey+".hours");
+      legacyMigrationPending.current=false;
+      note("Previous browser-saved projects and refresh interval were migrated to this Mac.");
+     }catch{
+      note("Local records saved; the original browser backup was retained because browser storage could not be cleared.");
+     }
+    }
    }).catch(error=>{
     setSaveStatus("Local save failed. Export a backup before closing.");
     warn(error instanceof Error?error.message:"Local save failed.");
    });
   },350);
   return ()=>clearTimeout(timer);
- },[rows,interval,targets,loaded,request]);
+ },[rows,interval,targets,loaded,request,legacyKey]);
  useEffect(()=>{
   const timer=setInterval(()=>{
    request("/api/local-workspace/projects").then(data=>{
