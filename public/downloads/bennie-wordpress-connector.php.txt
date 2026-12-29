@@ -135,7 +135,8 @@ function sitefoundry_connector_builder_status() {
     'elementorCoreActive' => class_exists('Elementor\\Plugin'),
     'elementorProActive' => defined('ELEMENTOR_PRO_VERSION'),
     'elementorVersion' => defined('ELEMENTOR_VERSION') ? (string) ELEMENTOR_VERSION : null,
-    'elementorProVersion' => defined('ELEMENTOR_PRO_VERSION') ? (string) ELEMENTOR_PRO_VERSION : null
+    'elementorProVersion' => defined('ELEMENTOR_PRO_VERSION') ? (string) ELEMENTOR_PRO_VERSION : null,
+    'elementorLicenseStatus' => 'not_assessed'
   ];
 }
 
