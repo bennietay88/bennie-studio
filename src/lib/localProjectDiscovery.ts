@@ -16,7 +16,7 @@ export function detectCountry(value:string):ProjectCountry|"Unknown"{
   ["SG",/\b(singapore)\b/],
   ["MY",/\b(malaysia|kuala lumpur|penang|johor|selangor)\b/],
   ["AU",/\b(australia|sydney|melbourne|brisbane|perth|adelaide)\b/],
-  ["US",/\b(united states|usa|u\.s\.)\b/],
+  ["US",/\b(united states|usa|us|u\.s\.)\b/],
   ["CA",/\b(canada|toronto|vancouver|montreal|calgary|ottawa)\b/]
  ];
  const found=matches.filter(([,pattern])=>pattern.test(s));
