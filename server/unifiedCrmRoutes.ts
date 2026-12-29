@@ -13,7 +13,13 @@ export function registerUnifiedCrmRoutes(app:Express,{authenticate,superAdminOnl
  });
  app.patch("/api/admin/crm/labels",authenticate,superAdminOnly,async(req:any,res)=>{
   res.setHeader("Cache-Control","private, no-store");
-  const origin=req.get("origin");if(origin&&origin!=="https://app.bennietay.com"&&!(process.env.NODE_ENV!=="production"&&origin===req.protocol+"://"+req.get("host")))return res.status(403).json({error:"Invalid origin."});
+  const origin=req.get("origin");
+  const localAddress=["127.0.0.1","::1","::ffff:127.0.0.1"].includes(req.socket.remoteAddress||"");
+  const localHost=["127.0.0.1","localhost","[::1]"].includes(req.hostname);
+  const sameLocalOrigin=origin===req.protocol+"://"+req.get("host");
+  const allowedLocalOrigin=localAddress&&localHost&&sameLocalOrigin;
+  const allowedDevelopmentOrigin=process.env.NODE_ENV!=="production"&&sameLocalOrigin;
+  if(origin&&origin!=="https://app.bennietay.com"&&!allowedDevelopmentOrigin&&!allowedLocalOrigin)return res.status(403).json({error:"Invalid origin."});
   const parsed=labelInput.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:"Invalid package or labels."});
   try{const {data,error}=await supabaseAdmin.rpc("studio_crm_label",{p_owner:req.user.id,p_kind:parsed.data.kind,p_id:parsed.data.id,p_package:parsed.data.package,p_tags:parsed.data.tags});if(error||!data)return res.status(503).json({error:"Could not save labels."});return res.status(data.status).json(data.body);}catch{return res.status(503).json({error:"Could not save labels."});}
  });
