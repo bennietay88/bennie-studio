@@ -195,8 +195,8 @@ function blockSiteHeader(p:ProductionPlan){
   ?wpBlock("image",'<figure class="wp-block-image size-large"><img src="'+esc(p.logo)+'" alt="'+esc(p.brand)+'"></figure>',{sizeSlug:"large",linkDestination:"none"})
    +'<!-- wp:site-title {"level":0} /-->'
   :'<!-- wp:site-title {"level":0} /-->';
- const navigationLinks=p.pages.map(page=>{const url=page.slug==="home"?"/":"/"+page.slug+"/";const attrs=JSON.stringify({label:page.title,url,kind:"custom",type:"custom"});return "<!-- wp:navigation-link "+attrs+" --><li class=\"wp-block-navigation-item wp-block-navigation-link\"><a class=\"wp-block-navigation-item__content\" href=\""+esc(url)+"\"><span class=\"wp-block-navigation-item__label\">"+esc(page.title)+"</span></a></li><!-- /wp:navigation-link -->";}).join("\n");
- const navigation='<!-- wp:navigation {"overlayMenu":"mobile","ariaLabel":"Main navigation","layout":{"type":"flex","justifyContent":"right"}} -->'+navigationLinks+'<!-- /wp:navigation -->';
+ const navigationLinks=p.pages.map(page=>{const url=page.slug==="home"?"/":"/"+page.slug+"/";return '<a href="'+esc(url)+'">'+esc(page.title)+'</a>';}).join("");
+ const navigation=wpBlock("html",'<nav aria-label="Main navigation" class="bs-primary-navigation">'+navigationLinks+'</nav>');
  return wpBlock("group",'<header class="wp-block-group bs-site-header">'+brand+navigation+'</header>',{tagName:"header",className:"bs-site-header",layout:{type:"flex",justifyContent:"space-between",flexWrap:"wrap"}});
 }
 function blockSiteFooter(p:ProductionPlan){
