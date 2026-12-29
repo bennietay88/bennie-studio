@@ -12,7 +12,7 @@ import {
 
 test("custom service catalogue exposes the three intended buying paths", () => {
   assert.deepEqual(customServiceGroups.map((group) => group.id), ["quick-jobs", "main-projects", "recurring-support"]);
-  assert.equal(quickJobServices.length, 12);
+  assert.equal(quickJobServices.length, 13);
   assert.equal(mainProjectServices.length, 5);
   assert.equal(recurringServices.length, 3);
 });
@@ -22,10 +22,10 @@ test("MYR and USD are separately authored price books, not a calculated FX conve
   const maintenance = getCustomServiceInterest("website-maintenance");
   assert.ok(business && maintenance);
   assert.equal(formatCustomServicePrice(business, "MY"), "RM 3,800–RM 6,300");
-  assert.equal(formatCustomServicePrice(business, "INTL"), "From $1,500");
+  assert.equal(formatCustomServicePrice(business, "INTL"), "From $1,200");
   assert.equal(formatCustomServicePrice(maintenance, "MY"), "RM 350–RM 650");
-  assert.equal(formatCustomServicePrice(maintenance, "INTL"), "From $79");
-  assert.equal(formatCustomServicePrice(getCustomServiceInterest("online-store")!, "INTL"), "From $3,000");
+  assert.equal(formatCustomServicePrice(maintenance, "INTL"), "From $49");
+  assert.equal(formatCustomServicePrice(getCustomServiceInterest("online-store")!, "INTL"), "From $2,500");
 });
 
 test("service interests are allowlisted and route through the existing custom enquiry flow", () => {

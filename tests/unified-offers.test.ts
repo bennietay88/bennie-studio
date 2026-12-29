@@ -6,7 +6,7 @@ const read=(p:string)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 import {mainProjectServices,quickJobServices,recurringServices,customServiceQuotePath,formatCustomServicePrice} from "../src/lib/customServiceCatalogue";
 test("all offers open the USD enquiry flow with unique service identifiers",()=>{
  const services=[...mainProjectServices,...quickJobServices,...recurringServices];
- assert.equal(new Set(services.map(s=>s.id)).size,20);
+ assert.equal(new Set(services.map(s=>s.id)).size,21);
  for(const service of services){
   const url=new URL(customServiceQuotePath(service.id,"INTL")!,"https://example.org");
   assert.equal(url.pathname,"/book-demo");

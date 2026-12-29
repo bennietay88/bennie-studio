@@ -1,6 +1,7 @@
+import {useServiceRates} from "../lib/useServiceRates";
 import React from "react";
 import {Link, useLocation} from "react-router-dom";
-import {mainProjectServices, quickJobServices, recurringServices, customServiceQuotePath, formatCustomServicePrice, type CustomService} from "../lib/customServiceCatalogue";
+import {mainProjectServices, quickJobServices, recurringServices, customServiceQuotePath,  type CustomService} from "../lib/customServiceCatalogue";
 import {trackPublicEvent} from "../lib/publicTracking";
 
 export function useOfferView(){
@@ -15,11 +16,12 @@ export function PriceLinks(){
  </nav>
 }
 function Offer({service,monthly=false,compact=false}:{service:CustomService;monthly?:boolean;compact?:boolean}){
+const rates=useServiceRates();
  const url=customServiceQuotePath(service.id,"INTL")!;
  const featured=service.id==="cms-crm-website";
  return <article className={"flex min-w-0 flex-col rounded-2xl border p-6 "+(featured?"border-blue-400 bg-blue-50":"border-slate-200 bg-white")}>
  <h3 className="!text-xl font-semibold">{service.name}</h3>
- <p className="my-4 text-2xl font-semibold text-blue-800">{formatCustomServicePrice(service,"INTL")} USD{monthly?" / month":""}</p>
+ <p className="my-4 text-2xl font-semibold text-blue-800">{rates.format(service)} USD{monthly?" / month":""}</p>
  <p className="mb-5 leading-7 text-slate-700">{service.summary}</p>
  {!compact&&<ul className="mb-6 list-disc space-y-2 pl-5 text-sm text-slate-700">{service.scope.map(item=><li key={item}>{item}</li>)}</ul>}
  <Link className="mt-auto self-start rounded-full bg-blue-700 px-5 py-3 text-sm font-semibold !text-white" to={url} onClick={()=>trackPublicEvent({eventType:"sales_cta_clicked",label:service.name,target:url})}>{compact?"Request this service":"Discuss your project"}</Link></article>

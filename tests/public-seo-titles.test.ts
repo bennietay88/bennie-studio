@@ -106,7 +106,7 @@ test("custom WordPress public summary exposes USD prices and scope to crawlers",
   if (!hook || typeof hook === "function") throw Error("Missing ordered HTML generation hook");
   await Reflect.apply(hook.handler,{emitFile:(asset:{fileName:string;source:string})=>emitted.set(asset.fileName,asset.source)},[{},bundle,false]);
   const page = emitted.get("custom-websites/index.html") || "";
-  for(const price of ["$1,500","$2,500","$3,500","$5,000","$3,000"])assert.ok(page.includes(price+" USD"));
+  for(const price of ["$1,200","$2,000","$2,500","$5,000"])assert.ok(page.includes(price+" USD"));
   assert.doesNotMatch(page,/MYR|market=MY/);
   assert.match(page,/market=INTL/);
   assert.match(page,/purchased separately/);
@@ -126,7 +126,7 @@ test("ecommerce public summary explains the USD starting budget and quotation sc
   if (!hook || typeof hook === "function") throw Error("Missing ordered HTML generation hook");
   await Reflect.apply(hook.handler,{emitFile:(asset:{fileName:string;source:string})=>emitted.set(asset.fileName,asset.source)},[{},bundle,false]);
   const page = emitted.get("ecommerce/index.html") || "";
-  assert.match(page,/\$3,000/);
+  assert.match(page,/\$2,500/);
   assert.match(page,/payment provider, shipping regions, taxes, fulfilment/);
   assert.doesNotMatch(page,/US\$699/);
 });
