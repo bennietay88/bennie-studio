@@ -106,9 +106,9 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const portfolio=/renovation|construction|contractor/.test(text.toLowerCase())?10:0;
  const freeApplication=p.access==="Free"?5:0;
  const points={intent,capability,budget,profitability,freshness,competition,portfolio,freeApplication};
- const fitMismatch=p.fit==="Mismatch",paid=p.access==="Paid";
+ const fitMismatch=p.fit==="Mismatch",paid=p.access==="Paid",manuallyIneligible=p.eligibility==="Ineligible";
  const outOfTarget=p.country!=="Unknown"&&!targets.includes(p.country);
- const skip=expired||fitMismatch||paid||outOfTarget;
+ const skip=expired||fitMismatch||paid||outOfTarget||manuallyIneligible;
  const score=skip?0:Object.values(points).reduce((a,b)=>a+b,0);
  const offer=recurring?"Recurring":quick?"Individual":"Custom";
  const demo=/renovation|construction|contractor/.test(text.toLowerCase())?"Renovation contractor showcase":"";
