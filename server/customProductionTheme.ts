@@ -167,11 +167,11 @@ add_action('wp_head',function(){
 });
 `;
 
-const headerPhp=\`<?php if(!defined('ABSPATH')) exit; $manifest=bennie_native_manifest(); ?><!doctype html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head><body <?php body_class(); ?>><?php wp_body_open(); ?><a class="bs-skip" href="#main">Skip to content</a><header class="bs-site-header"><strong><a href="<?php echo esc_url(home_url('/')); ?>"><?php if(!empty($manifest['logo'])){echo '<img class="bs-logo" src="'.esc_url($manifest['logo']).'" alt="'.esc_attr($manifest['brand']).'">';}else{echo esc_html($manifest['brand']);} ?></a></strong><?php $menu=wp_nav_menu(['theme_location'=>'primary','container'=>'nav','container_class'=>'bs-primary-navigation','echo'=>false,'fallback_cb'=>false]);if($menu){echo $menu;}else{?><nav class="bs-primary-navigation" aria-label="Main navigation"><?php foreach($manifest['pages'] as $page){$entry=get_page_by_path($page['slug'],OBJECT,'page');if($entry){echo '<a href="'.esc_url(get_permalink($entry->ID)).'">'.esc_html($page['title']).'</a>';}}?></nav><?php }?></header><main id="main">\`;
-const footerPhp=\`<?php if(!defined('ABSPATH')) exit; $manifest=bennie_native_manifest(); ?></main><footer class="bs-site-footer"><p><?php echo esc_html($manifest['brand']); ?></p></footer><?php wp_footer(); ?></body></html>\`;
-const indexPhp=\`<?php if(!defined('ABSPATH')) exit;get_header();if(have_posts()){while(have_posts()){the_post();the_title('<h1 class="bs-entry-title">','</h1>');the_content();}}else{echo '<section class="bs-section"><h1>Page not found</h1><p><a href="'.esc_url(home_url('/')).'">Return home</a></p></section>';}get_footer();\`;
-const pagePhp=\`<?php if(!defined('ABSPATH')) exit;get_header();if(have_posts()){while(have_posts()){the_post();the_content();}}get_footer();\`;
-const notFoundPhp=\`<?php if(!defined('ABSPATH')) exit;get_header();?><section class="bs-section bs-not-found"><h1><?php esc_html_e('Page not found','bennie-growth'); ?></h1><p><?php esc_html_e('The page may have moved or is no longer available.','bennie-growth'); ?></p><p><a href="<?php echo esc_url(home_url('/')); ?>"><?php esc_html_e('Return home','bennie-growth'); ?></a></p></section><?php get_footer();\`;
+const headerPhp=`<?php if(!defined('ABSPATH')) exit; $manifest=bennie_native_manifest(); ?><!doctype html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head><body <?php body_class(); ?>><?php wp_body_open(); ?><a class="bs-skip" href="#main">Skip to content</a><header class="bs-site-header"><strong><a href="<?php echo esc_url(home_url('/')); ?>"><?php if(!empty($manifest['logo'])){echo '<img class="bs-logo" src="'.esc_url($manifest['logo']).'" alt="'.esc_attr($manifest['brand']).'">';}else{echo esc_html($manifest['brand']);} ?></a></strong><?php $menu=wp_nav_menu(['theme_location'=>'primary','container'=>'nav','container_class'=>'bs-primary-navigation','echo'=>false,'fallback_cb'=>false]);if($menu){echo $menu;}else{?><nav class="bs-primary-navigation" aria-label="Main navigation"><?php foreach($manifest['pages'] as $page){$entry=get_page_by_path($page['slug'],OBJECT,'page');if($entry){echo '<a href="'.esc_url(get_permalink($entry->ID)).'">'.esc_html($page['title']).'</a>';}}?></nav><?php }?></header><main id="main">`;
+const footerPhp=`<?php if(!defined('ABSPATH')) exit; $manifest=bennie_native_manifest(); ?></main><footer class="bs-site-footer"><p><?php echo esc_html($manifest['brand']); ?></p></footer><?php wp_footer(); ?></body></html>`;
+const indexPhp=`<?php if(!defined('ABSPATH')) exit;get_header();if(have_posts()){while(have_posts()){the_post();the_title('<h1 class="bs-entry-title">','</h1>');the_content();}}else{echo '<section class="bs-section"><h1>Page not found</h1><p><a href="'.esc_url(home_url('/')).'">Return home</a></p></section>';}get_footer();`;
+const pagePhp=`<?php if(!defined('ABSPATH')) exit;get_header();if(have_posts()){while(have_posts()){the_post();the_content();}}get_footer();`;
+const notFoundPhp=`<?php if(!defined('ABSPATH')) exit;get_header();?><section class="bs-section bs-not-found"><h1><?php esc_html_e('Page not found','bennie-growth'); ?></h1><p><?php esc_html_e('The page may have moved or is no longer available.','bennie-growth'); ?></p><p><a href="<?php echo esc_url(home_url('/')); ?>"><?php esc_html_e('Return home','bennie-growth'); ?></a></p></section><?php get_footer();`;
 function growthThemeJson(p:ProductionPlan){
  return JSON.stringify({
   "$schema":"https://schemas.wp.org/wp/6.6/theme.json",
@@ -207,30 +207,30 @@ function growthThemeJson(p:ProductionPlan){
 }
 const editorStyle=(p:ProductionPlan)=>productionCss(p)+".editor-styles-wrapper{font-family:system-ui,-apple-system,sans-serif;color:#17212c}.editor-styles-wrapper .bs-section{margin-block:18px}";
 function growthPatterns(slug:string){
- const header=(title:string,patternSlug:string,description:string)=>\`<?php
+ const header=(title:string,patternSlug:string,description:string)=>`<?php
 /**
  * Title: \${title}
  * Slug: \${slug}/\${patternSlug}
  * Categories: bennie-growth
  * Description: \${description}
  */
-?>\`;
+?>`;
  return {
-  hero:header("Bennie Growth — Hero","hero","An editable introduction with a clear next step.")+\`
+  hero:header("Bennie Growth — Hero","hero","An editable introduction with a clear next step.")+`
 <!-- wp:group {"tagName":"section","className":"bs-section bs-hero","layout":{"type":"constrained"}} -->
 <section class="wp-block-group bs-section bs-hero"><!-- wp:heading {"level":1} --><h1 class="wp-block-heading">Add your headline</h1><!-- /wp:heading --><!-- wp:paragraph --><p>Explain who you help and what visitors can do next.</p><!-- /wp:paragraph --><!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button {"url":"/contact/"} --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="/contact/">Contact us</a></div><!-- /wp:button --></div><!-- /wp:buttons --></section>
 <!-- /wp:group -->
-\`,
-  services:header("Bennie Growth — Service cards","services","A reusable grid for accurately described services.")+\`
+`,
+  services:header("Bennie Growth — Service cards","services","A reusable grid for accurately described services.")+`
 <!-- wp:group {"tagName":"section","className":"bs-section bs-cards","layout":{"type":"constrained"}} -->
 <section class="wp-block-group bs-section bs-cards"><!-- wp:heading {"level":2} --><h2 class="wp-block-heading">Our services</h2><!-- /wp:heading --><!-- wp:columns {"className":"bs-grid"} --><div class="wp-block-columns bs-grid"><!-- wp:column --><div class="wp-block-column"><!-- wp:group {"tagName":"article","className":"bs-card","layout":{"type":"constrained"}} --><article class="wp-block-group bs-card"><!-- wp:heading {"level":3} --><h3 class="wp-block-heading">Service title</h3><!-- /wp:heading --><!-- wp:paragraph --><p>Describe this service using verified details.</p><!-- /wp:paragraph --></article><!-- /wp:group --></div><!-- /wp:column --><!-- wp:column --><div class="wp-block-column"><!-- wp:group {"tagName":"article","className":"bs-card","layout":{"type":"constrained"}} --><article class="wp-block-group bs-card"><!-- wp:heading {"level":3} --><h3 class="wp-block-heading">Service title</h3><!-- /wp:heading --><!-- wp:paragraph --><p>Describe this service using verified details.</p><!-- /wp:paragraph --></article><!-- /wp:group --></div><!-- /wp:column --></div><!-- /wp:columns --></section>
 <!-- /wp:group -->
-\`,
-  faq:header("Bennie Growth — FAQ","faq","Editable question and answer pairs.")+\`
+`,
+  faq:header("Bennie Growth — FAQ","faq","Editable question and answer pairs.")+`
 <!-- wp:group {"tagName":"section","className":"bs-section bs-faq","layout":{"type":"constrained"}} -->
 <section class="wp-block-group bs-section bs-faq"><!-- wp:heading {"level":2} --><h2 class="wp-block-heading">Frequently asked questions</h2><!-- /wp:heading --><!-- wp:group {"tagName":"article","className":"bs-faq-item","layout":{"type":"constrained"}} --><article class="wp-block-group bs-faq-item"><!-- wp:heading {"level":3} --><h3 class="wp-block-heading">Add a common customer question</h3><!-- /wp:heading --><!-- wp:paragraph --><p>Write an accurate answer based on your actual service and policies.</p><!-- /wp:paragraph --></article><!-- /wp:group --></section>
 <!-- /wp:group -->
-\`
+`
  };
 }
 
