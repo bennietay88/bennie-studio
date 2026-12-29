@@ -70,8 +70,8 @@ test("local command centre has one portfolio summary and two complete business w
  assert.doesNotMatch(nav,/Marketing OS|Business OS/);
  for(const route of ["/admin/local_home","/admin/studio","/admin/studio/crm","/admin/studio/prospects","/admin/studio/outreach","/admin/studio/customers","/admin/studio/inbox","/admin/studio/followups","/admin/studio/campaigns","/admin/studio/automation","/admin/studio/research","/admin/studio/reports","/admin/studio/website","/admin/studio/operations","/admin/resources"])assert.ok(ui.includes(route),route+" must resolve locally");
  for(const name of ["LocalBusinessOverview","LocalResourcesWorkspace","UnifiedCrm"])assert.ok(ui.includes('React.lazy(()=>import("./components/SuperAdmin/'+name+'")'),name+" must be lazy loaded");
- assert.match(ui,/path="\\/admin\\/marketing_os" element=\{<Navigate to="\\/admin\\/studio"/);
- assert.match(ui,/path="\\/admin\\/business_os" element=\{<Navigate to="\\/admin\\/local_home"/);
+ assert.ok(ui.includes('path="/admin/marketing_os" element={<Navigate to="/admin/studio"'));
+ assert.ok(ui.includes('path="/admin/business_os" element={<Navigate to="/admin/local_home"'));
 });
 test("the local application exposes authenticated, read-only-first resources management and CRM routes",()=>{
  const server=readFileSync("scripts/local-outreach-server.ts","utf8");
@@ -85,11 +85,11 @@ test("the local application exposes authenticated, read-only-first resources man
  assert.equal(localWorkspaceApiAllowed("POST","/api/local-workspace/resources-management"),true);
  assert.equal(localWorkspaceApiAllowed("GET","/api/admin/crm"),true);
  assert.equal(localWorkspaceApiAllowed("PATCH","/api/admin/crm/labels"),true);
- assert.match(boundary,/api\\/admin\\/crm/);
- assert.match(resourcesUi,/api\\/local-workspace\\/resources-management/);
+ assert.ok(boundary.includes("/api/admin/crm"));
+ assert.ok(resourcesUi.includes("/api/local-workspace/resources-management"));
  assert.match(resourcesUi,/action:"campaign",operation:"record"/);
  assert.match(resourcesUi,/Optional read-only report sync/);
- assert.match(resourcesServer,/next=changeCampaign\(s,\{\.\.\.a,action:a\.operation\},clock\(\)\)/);
+ assert.ok(resourcesServer.includes("next=changeCampaign(s,{...a,action:a.operation},clock())"));
  assert.doesNotMatch(resourcesServer,/Shared campaigns use the hosted publication register in hybrid mode/);
  assert.match(crm,/studio_crm_list/);
 });
