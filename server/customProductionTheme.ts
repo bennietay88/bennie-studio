@@ -309,7 +309,7 @@ function elementorSectionContent(proposalId:string,revision:number,p:ProductionP
     ?elementorWidget(key+":growth-form","shortcode",{shortcode:'[bennie_growth_form form_id="contact"]'})
     :elementorButton(key+":cta",section.cta,"mailto:"+p.email);
    const phone=p.phone?elementorText(key+":phone","Call "+p.phone):null;
-   return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel),elementorText(key+":body",section.body),action,...(phone?[phone]:[])],{html_tag:"section",background_background:"classic",background_color:p.primary});
+   return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel,contrast(p.primary)),elementorText(key+":body",section.body,contrast(p.primary)),action,...(phone?[elementorText(key+":phone", "Call "+p.phone,contrast(p.primary))]:[])],{html_tag:"section",background_background:"classic",background_color:p.primary});
   }
   return elementorContainer(key,[elementorHeading(key+":heading",section.title,headingLevel),elementorText(key+":body",section.body)],{html_tag:"section"});
  });
@@ -390,7 +390,7 @@ add_action('wp_head',function(){
  if(is_singular('page')){$description=get_post_meta(get_queried_object_id(),'_bennie_native_description',true);if($description)echo '<meta name="description" content="'.esc_attr($description).'">'.PHP_EOL;}
 });
 `;
-const elementorHeaderPhp=`<?php if(!defined('ABSPATH'))exit;?><!doctype html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head><body <?php body_class(); ?>><?php wp_body_open(); ?><a class="bs-skip" href="#main">Skip to content</a><?php if(!function_exists('elementor_theme_do_location')||!elementor_theme_do_location('header')){?><header class="bs-site-header"><a class="bs-site-brand" href="<?php echo esc_url(home_url('/')); ?>"><?php if(has_custom_logo()){the_custom_logo();}else{echo esc_html(get_bloginfo('name'));} ?></a><?php wp_nav_menu(['theme_location'=>'primary','container'=>false,'items_wrap'=>'<nav class="bs-primary-navigation" aria-label="Main navigation"><ul id="%1$s" class="%2$s">%3$s</ul></nav>','fallback_cb'=>false]); ?></header><?php } ?><main id="main">`;
+const elementorHeaderPhp=`<?php if(!defined('ABSPATH'))exit;$manifest=sitefoundry_manifest();?><!doctype html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head><body <?php body_class(); ?>><?php wp_body_open(); ?><a class="bs-skip" href="#main">Skip to content</a><?php if(!function_exists('elementor_theme_do_location')||!elementor_theme_do_location('header')){?><header class="bs-site-header"><a class="bs-site-brand" href="<?php echo esc_url(home_url('/')); ?>"><?php if(!empty($manifest['logo'])){echo '<img class="bs-site-logo" src="'.esc_url($manifest['logo']).'" alt="'.esc_attr($manifest['brand']).'">';}elseif(has_custom_logo()){the_custom_logo();}else{echo esc_html($manifest['brand']);} ?></a><?php wp_nav_menu(['theme_location'=>'primary','container'=>false,'items_wrap'=>'<nav class="bs-primary-navigation" aria-label="Main navigation"><ul id="%1$s" class="%2$s">%3$s</ul></nav>','fallback_cb'=>false]); ?></header><?php } ?><main id="main">`;
 const elementorFooterPhp=`<?php if(!defined('ABSPATH'))exit;?></main><?php if(!function_exists('elementor_theme_do_location')||!elementor_theme_do_location('footer')){?><footer class="bs-site-footer"><p><?php echo esc_html(get_bloginfo('name')); ?></p></footer><?php } ?><?php wp_footer(); ?></body></html>`;
 const elementorPagePhp=`<?php if(!defined('ABSPATH'))exit;get_header();if(!function_exists('elementor_theme_do_location')||!elementor_theme_do_location('single')){if(have_posts()){while(have_posts()){the_post();the_content();}}}get_footer();`;
 const elementorIndexPhp=`<?php if(!defined('ABSPATH'))exit;get_header();if(!function_exists('elementor_theme_do_location')||!elementor_theme_do_location('archive')){if(have_posts()){while(have_posts()){the_post();?><article <?php post_class(); ?>><h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2><?php the_excerpt(); ?></article><?php }}else{echo '<p>No posts found.</p>';}}get_footer();`;
@@ -398,7 +398,7 @@ const elementor404Php=`<?php if(!defined('ABSPATH'))exit;get_header();?><section
 function buildElementorProductionTheme(proposalId:string,revision:number,p:ProductionPlan,qa:ReturnType<typeof assessProduction>){
  const slug="sitefoundry-"+proposalId.replaceAll("-","").toLowerCase();
  const files:Record<string,string>={};
- const css=productionCss(p)+".elementor-widget-heading .elementor-heading-title{color:var(--ink)}.elementor-widget-button .elementor-button{background:var(--accent);color:var(--on-accent);border-radius:var(--radius);font-weight:700}.bs-site-header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px max(6vw,20px);background:var(--surface)}.bs-site-header .menu{display:flex;flex-wrap:wrap;gap:18px;list-style:none;margin:0;padding:0}.bs-site-header a{text-decoration:none;font-weight:650}.bs-site-footer{padding:28px max(6vw,20px);background:var(--surface)}.bs-skip{position:absolute;left:-9999px}.bs-skip:focus{position:fixed;left:10px;top:10px;background:#fff;color:#000;padding:10px;z-index:100}";
+ const css=productionCss(p)+".elementor-widget-heading .elementor-heading-title{color:var(--ink)}.elementor-widget-button .elementor-button{background:var(--accent);color:var(--on-accent);border-radius:var(--radius);font-weight:700}.bs-site-header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px max(6vw,20px);background:var(--surface)}.bs-site-header .menu{display:flex;flex-wrap:wrap;gap:18px;list-style:none;margin:0;padding:0}.bs-site-header a{text-decoration:none;font-weight:650}.bs-site-logo{display:block;max-width:220px;max-height:72px;object-fit:contain}.bs-site-footer{padding:28px max(6vw,20px);background:var(--surface)}.bs-skip{position:absolute;left:-9999px}.bs-skip:focus{position:fixed;left:10px;top:10px;background:#fff;color:#000;padding:10px;z-index:100}";
  files[slug+"/style.css"]="/*\nTheme Name: Bennie Elementor Compatible\nDescription: Bennie Studio classic theme with Elementor Pro Theme Builder locations.\nVersion: 1."+revision+"\nText Domain: "+slug+"\n*/\n"+css;
  files[slug+"/functions.php"]=elementorThemeFunctionsPhp;
  files[slug+"/header.php"]=elementorHeaderPhp;
@@ -406,13 +406,16 @@ function buildElementorProductionTheme(proposalId:string,revision:number,p:Produ
  files[slug+"/page.php"]=elementorPagePhp;
  files[slug+"/index.php"]=elementorIndexPhp;
  files[slug+"/404.php"]=elementor404Php;
- files[slug+"/pages.json"]=JSON.stringify({builderMode:"elementor_pro",brand:p.brand,owner:proposalId,pages:p.pages.map(page=>({slug:page.slug,title:page.title,description:page.description,html:renderPage(p,page,"preview"),elementorContent:elementorSectionContent(proposalId,revision,p,page)}))});
+ files[slug+"/pages.json"]=JSON.stringify({builderMode:"elementor_pro",brand:p.brand,logo:p.logo||null,owner:proposalId,pages:p.pages.map(page=>({slug:page.slug,title:page.title,description:page.description,html:renderPage(p,page,"preview"),elementorContent:elementorSectionContent(proposalId,revision,p,page)}))});
  for(const page of p.pages){
   const content=elementorSectionContent(proposalId,revision,p,page);
   files[slug+"/elementor/pages/"+page.slug+".json"]=JSON.stringify(elementorTemplate(p.brand+" — "+page.title,"page",content,{template:"elementor_full_width",content_wrapper_html_tag:"main"}),null,2);
  }
+ const headerBrand=p.logo
+  ?elementorImage(proposalId+":header-logo",p.logo,p.brand)
+  :elementorHeading(proposalId+":header-brand",p.brand,"h2");
  const headerContent=[elementorContainer(proposalId+":header",[
-  elementorHeading(proposalId+":header-brand",p.brand,"h2"),
+  headerBrand,
   elementorWidget(proposalId+":header-navigation","nav-menu",{menu:"primary-navigation",layout:"horizontal",align:"right",pointer:"underline"})
  ],{html_tag:"header",flex_direction:"row",align_items:"center"})];
  const footerContent=[elementorContainer(proposalId+":footer",[elementorText(proposalId+":footer-brand",p.brand)],{html_tag:"footer"})];
