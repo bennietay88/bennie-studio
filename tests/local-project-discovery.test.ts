@@ -1,7 +1,7 @@
 import {defaults} from "../src/lib/serviceRates";
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {project,rank,mergeProjects,exportProjects,csvProjects,selectDiscoveryWindow,detectCountry,parseAlertEmail} from "../src/lib/localProjectDiscovery";
+import {project,rank,mergeProjects,exportProjects,csvProjects,selectDiscoveryWindow,detectCountry,parseAlertEmail,restoreLegacyScheduleHours} from "../src/lib/localProjectDiscovery";
 import {readLocalProjectStore,saveLocalProjectStore} from "../server/localProjectStore";
 import {startLocalProjectDiscoveryScheduler} from "../server/localProjectScheduler";
 import {mkdtemp,readFile,stat,rm} from "node:fs/promises";
@@ -33,6 +33,17 @@ test("deduplicate and export without losing drafts or evaluating formulas",()=>{
  assert.equal(rows.length,1);
  const [copy]=csvProjects(exportProjects(rows));
  assert.equal(copy.draft,rows[0].draft);assert.equal(copy.buyer,"'=1+1");
+});
+test("PR178 browser records merge into the local store and retain the prior schedule",()=>{
+ const legacy={url:"https://example.org/jobs/13",title:"Old browser-saved website project",stage:"Applied",follow:"2026-12-31",draft:"Existing proposal draft"};
+ const rows=mergeProjects([lead],[legacy,lead]);
+ assert.equal(rows.length,2);
+ const migrated=rows.find(row=>row.url===legacy.url);
+ assert.equal(migrated?.stage,"Applied");assert.equal(migrated?.follow,"2026-12-31");assert.equal(migrated?.draft,"Existing proposal draft");
+ assert.equal(restoreLegacyScheduleHours(0,3),3);
+ assert.equal(restoreLegacyScheduleHours(6,3),6);
+ assert.equal(restoreLegacyScheduleHours(0,0),0);
+ assert.equal(restoreLegacyScheduleHours(0,99),0);
 });
 test("project source is read-only and limited to local listing links",()=>{
  assert.ok(localWorkspaceApiAllowed("GET","/api/local-workspace/project-feed"));
