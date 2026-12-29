@@ -5,7 +5,7 @@ import {quickJobServices,mainProjectServices,recurringServices,formatCustomServi
 export const stages=["New","Applied","Follow-up","Won","Lost","Archived"];
 export const projectCountries=["GB","SG","MY","AU","US","CA"] as const;
 export type ProjectCountry=typeof projectCountries[number];
-export const keys=["url","source","sourceId","listingStatus","title","buyer","brief","posted","deadline","budget","budgetCurrency","compensation","compensationPeriod","competition","location","country","access","fit","eligibility","stage","follow","draft","received"] as const;
+export const keys=["url","source","sourceId","listingStatus","statusOverride","title","buyer","brief","posted","deadline","budget","budgetCurrency","compensation","compensationPeriod","competition","location","country","access","fit","eligibility","stage","follow","draft","received"] as const;
 export type Project=Record<typeof keys[number],string>;
 export const today=(n=Date.now())=>new Date(n+28800000).toISOString().slice(0,10);
 const textOf=(...values:unknown[])=>values.map(v=>String(v??"")).join(" ");
@@ -41,6 +41,7 @@ export function project(input:Partial<Project>):Project|null{
   else if(!/^\d{4}-\d{2}-\d{2}$/.test(p.deadline))p.deadline="";
   if(!/^\d+$/.test(p.sourceId))p.sourceId="";
   if(!["Active","Closed","Unknown","Unverified"].includes(p.listingStatus))p.listingStatus="Unverified";
+  p.statusOverride=p.statusOverride==="true"?"true":"";
   if(!/^\d{4}-\d{2}-\d{2}$/.test(p.follow))p.follow="";
   if(!/^\d{1,9}(\.\d{1,2})?$/.test(p.received))p.received="";
   p.budgetCurrency=p.budgetCurrency.toUpperCase().slice(0,3);
