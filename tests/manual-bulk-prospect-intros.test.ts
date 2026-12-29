@@ -195,6 +195,7 @@ test("bulk email composers ignore automatic close requests and close only from e
     // into parent state changes. Explicit Cancel/Close and the dedicated X remain.
     assert.match(source, /onOpenChange=\{\(next\) => \{ if \(next\) onOpenChange\(true\); \}\}/);
     assert.match(source, /modal=\{false\}/);
+    assert.match(source, /disablePointerDismissal=\{true\}/);
     assert.match(source, /showCloseButton=\{false\}/);
     assert.match(source, /aria-label="Close email composer"/);
     assert.match(source, /onClick=\{\(\) => onOpenChange\(false\)\}/);
