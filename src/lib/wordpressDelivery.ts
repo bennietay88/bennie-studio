@@ -1,5 +1,5 @@
 export type WordPressBuilderMode="gutenberg"|"elementor_pro";
-export type WordPressArtifact={siteUrl:string;themeSlug:string;sha256:string;builderMode:WordPressBuilderMode;pageCount?:number};
+export type WordPressArtifact={siteUrl:string;themeSlug:string;sha256:string;builderMode?:WordPressBuilderMode;pageCount?:number};
 export const MAX_WORDPRESS_THEME_BYTES=2*1024*1024;
 export function parseWordPressArtifact(value:any):WordPressArtifact|null{
  if(!value||typeof value.siteUrl!=="string"||typeof value.themeSlug!=="string"||typeof value.sha256!=="string")return null;
