@@ -122,7 +122,9 @@ export function rank(p:Project,now=Date.now(),rates?:Rates,targets:readonly stri
  const points={intent,capability,budget,profitability,freshness,competition,portfolio,freeApplication};
  const fitMismatch=p.fit==="Mismatch",paid=p.access==="Paid",manuallyIneligible=p.eligibility==="Ineligible";
  const outOfTarget=p.country!=="Unknown"&&!targets.includes(p.country);
- const skip=expired||fitMismatch||paid||outOfTarget||manuallyIneligible;
+ const sourceStatusUnknown=p.listingStatus==="Unknown";
+ const needsSourceVerification=p.source==="Jobicy"&&p.listingStatus==="Unverified";
+ const skip=expired||fitMismatch||paid||outOfTarget||manuallyIneligible||sourceStatusUnknown||needsSourceVerification;
  const score=skip?0:Object.values(points).reduce((a,b)=>a+b,0);
  const offer=recurring?"Recurring":quick?"Individual":"Custom";
  const demo=/renovation|construction|contractor/.test(text.toLowerCase())?"Renovation contractor showcase":"";
