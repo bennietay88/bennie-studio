@@ -184,3 +184,19 @@ test("bulk drafts pass first-contact validation without a preview and retain ver
   assert.equal(previewIntroContentError("preview_existing_intro",p,"",row.bodyText!),"OUTREACH_PREVIEW_OR_IMPROVEMENT_REQUIRED");
  }
 });
+
+
+test("bulk email composers ignore automatic close requests and close only from explicit controls", () => {
+  const intro = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
+  const followUp = readFileSync("src/components/SuperAdmin/ManualBulkProspectFollowUps.tsx", "utf8");
+  for (const source of [intro, followUp]) {
+    // Controlled dialogs must not translate focus/visibility-driven close requests
+    // into parent state changes. Explicit Cancel/Close and the dedicated X remain.
+    assert.match(source, /onOpenChange=\{\(next\) => \{ if \(next\) onOpenChange\(true\); \}\}/);
+    assert.match(source, /showCloseButton=\{false\}/);
+    assert.match(source, /aria-label="Close email composer"/);
+    assert.match(source, /onClick=\{\(\) => onOpenChange\(false\)\}/);
+    assert.match(source, /disabled=\{sending\}/);
+    assert.doesNotMatch(source, /onOpenChange=\{\(next\) => \{ if \(!sending\) onOpenChange\(next\); \}\}/);
+  }
+});
