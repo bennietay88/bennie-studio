@@ -48,7 +48,7 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
    setTargets(Array.isArray(data.targetCountries)?data.targetCountries:[...projectCountries]);
    setSaveStatus("Local records loaded.");
    setLoadError("");
-   setStatus(data.lastDiscoveryAt?"Scheduled discovery last ran "+new Date(data.lastDiscoveryAt).toLocaleString()+" · "+data.lastDiscoveryCount+" listings":"No scheduled discovery run recorded yet.");
+   note(data.lastDiscoveryAt?"Scheduled discovery last ran "+new Date(data.lastDiscoveryAt).toLocaleString()+" · "+data.lastDiscoveryCount+" listings":"No scheduled discovery run recorded yet.");
    if(data.unavailableSources?.length)note("Unavailable sources: "+data.unavailableSources.join(", "));
    setLoaded(true);
   }).catch(error=>{
@@ -76,13 +76,13 @@ export default function LocalProjects({owner,request}:{owner:string;request:(url
   const timer=setInterval(()=>{
    request("/api/local-workspace/projects").then(data=>{
     const incoming=Array.isArray(data.projects)?data.projects:[];
-    const latest=new Map(incoming.map((project:Project)=>[project.url,project] as const));
+    const latest=new Map<string,Project>(incoming.map((project:Project)=>[project.url,project] as const));
     set(current=>mergeProjects(current.map(project=>{
      const saved=latest.get(project.url);
      if(!saved)return project;
      return {...project,sourceId:saved.sourceId||project.sourceId,listingStatus:saved.listingStatus&&saved.listingStatus!=="Unverified"?saved.listingStatus:project.listingStatus,deadline:saved.deadline||project.deadline,compensation:saved.compensation||project.compensation,compensationPeriod:saved.compensationPeriod||project.compensationPeriod};
     }),incoming));
-    if(data.lastDiscoveryAt)setStatus("Local worker last refreshed "+new Date(data.lastDiscoveryAt).toLocaleString()+" · "+data.lastDiscoveryCount+" listings");
+    if(data.lastDiscoveryAt)note("Local worker last refreshed "+new Date(data.lastDiscoveryAt).toLocaleString()+" · "+data.lastDiscoveryCount+" listings");
    }).catch(()=>{});
   },60_000);
   return ()=>clearInterval(timer);
