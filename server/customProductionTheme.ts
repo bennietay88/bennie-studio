@@ -111,7 +111,8 @@ function crc32(b:Buffer){let c=0xffffffff;for(const x of b){c^=x;for(let k=0;k<8
 export function makeProductionZip(files:Record<string,string>){
  const locals:Buffer[]=[],centrals:Buffer[]=[];let offset=0;
  for(const [path,content] of Object.entries(files).sort(([a],[b])=>a.localeCompare(b,"en"))){
-  if(!/^[a-z0-9_-]+\/(?:[a-z0-9_.-]+\/)*[a-z0-9_.-]+$/.test(path)||path.includes(".."))throw Error("Invalid generated ZIP path");
+  const segments=path.split("/");
+  if(!/^[a-z0-9_-]+$/.test(segments[0])||segments.length<2||segments.some(segment=>!segment||segment==="."||segment===".."||!/^[A-Za-z0-9_.-]+$/.test(segment)))throw Error("Invalid generated ZIP path");
   const name=Buffer.from(path),bytes=Buffer.from(content),crc=crc32(bytes);
   const l=Buffer.alloc(30);l.writeUInt32LE(0x04034b50);l.writeUInt16LE(20,4);l.writeUInt16LE(33,12);l.writeUInt32LE(crc,14);l.writeUInt32LE(bytes.length,18);l.writeUInt32LE(bytes.length,22);l.writeUInt16LE(name.length,26);
   const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(33,14);c.writeUInt32LE(crc,16);c.writeUInt32LE(bytes.length,20);c.writeUInt32LE(bytes.length,24);c.writeUInt16LE(name.length,28);c.writeUInt32LE(offset,42);
