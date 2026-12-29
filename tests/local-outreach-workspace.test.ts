@@ -48,7 +48,7 @@ test("local frontend reuses canonical editor and imports without embedding servi
 
 test("local workspace lazy-loads route panels and gates private UI on MFA",()=>{
  const ui=readFileSync("src/localOutreachMain.tsx","utf8");
- for(const name of ["LocalCommandCenter","LocalCustomerInbox","LocalAdvancedStudio","LocalReportingTools","LocalOperationsCenter","LocalCampaignPerformancePanel","LocalCampaignAutomationPanel"]){
+ for(const name of ["LocalCommandCenter","LocalBusinessOverview","LocalResourcesWorkspace","UnifiedCrm","LocalCustomerInbox","LocalAdvancedStudio","LocalReportingTools","LocalOperationsCenter","LocalCampaignPerformancePanel","LocalCampaignAutomationPanel"]){
   assert.ok(ui.includes('React.lazy(()=>import("./components/SuperAdmin/'+name+'")'),name+" should be route-split");
  }
  assert.match(ui,/auth\.user && \(auth\.mfaRequired \|\| auth\.mfaError\)/);
