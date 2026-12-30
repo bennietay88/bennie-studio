@@ -31,6 +31,7 @@ BEGIN
   END IF;
 
   IF NOT has_column_privilege('anon','public.websites','theme','SELECT')
+     OR NOT has_column_privilege('anon','public.websites','updated_at','SELECT')
      OR NOT has_column_privilege('anon','public.websites','pages','SELECT')
      OR NOT has_column_privilege('anon','public.websites','seo','SELECT')
      OR NOT has_column_privilege('anon','public.websites','archived_at','SELECT') THEN
