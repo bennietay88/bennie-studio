@@ -94,7 +94,29 @@ const toTitle = (value: string) =>
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 const LOCAL_OUTREACH_WORKSPACE = String(import.meta.env.VITE_LOCAL_OUTREACH_WORKSPACE) === "true";
+type BulkComposerKind = "intro" | "followup";
+type BulkComposerLaunch = { kind: BulkComposerKind; token: string; ids: string[] };
+const BULK_COMPOSER_STORAGE_PREFIX = "bennie.studio.prospect-bulk-popup.";
+function readBulkComposerLaunch(): BulkComposerLaunch | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const kind = params.get("bennieBulkComposer");
+    const token = params.get("bennieBulkLaunch") || "";
+    if ((kind !== "intro" && kind !== "followup") || !/^[0-9a-f-]{36}$/i.test(token)) return null;
+    const raw = window.localStorage.getItem(BULK_COMPOSER_STORAGE_PREFIX + token);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as { ids?: unknown; createdAt?: unknown };
+    if (!Array.isArray(value.ids) || value.ids.length < 1 || value.ids.length > 25
+      || value.ids.some(id => typeof id !== "string" || !id.trim() || id.length > 128)
+      || typeof value.createdAt !== "number" || Date.now() - value.createdAt > 30 * 60 * 1000
+      || value.createdAt > Date.now() + 60_000) return null;
+    return { kind, token, ids: Array.from(new Set(value.ids as string[])) };
+  } catch {
+    return null;
+  }
+}
 export function ProspectExplorer() {
+  const [detachedBulkLaunch] = useState<BulkComposerLaunch | null>(() => readBulkComposerLaunch());
   const [prospects, setProspects] = useState<any[]>([]);
   const [preparingPreviewId,setPreparingPreviewId]=useState<string|null>(null);
   const [previewVisitorsOpen,setPreviewVisitorsOpen]=useState(false);
@@ -152,7 +174,7 @@ export function ProspectExplorer() {
   const [importingCsv, setImportingCsv] = useState(false);
   const csvFileInputRef = useRef<HTMLInputElement | null>(null);
   const [saving, setSaving] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => detachedBulkLaunch?.ids || []);
   const [scheduleProspect, setScheduleProspect] = useState<any | null>(null);
   const [followUpDays, setFollowUpDays] = useState("2,5,7");
   const [followUpStartDate, setFollowUpStartDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
@@ -160,8 +182,66 @@ export function ProspectExplorer() {
   const [bulkAction, setBulkAction] = useState<"stop_follow_up" | "delete" | null>(null);
   const [bulkSaving, setBulkSaving] = useState(false);
   const [reactivatingId, setReactivatingId] = useState<string | null>(null);
-  const [manualBulkOpen, setManualBulkOpen] = useState(false);
-  const [manualBulkIntroOpen, setManualBulkIntroOpen] = useState(false);
+  const [manualBulkOpen, setManualBulkOpen] = useState(detachedBulkLaunch?.kind === "followup");
+  const [manualBulkIntroOpen, setManualBulkIntroOpen] = useState(detachedBulkLaunch?.kind === "intro");
+
+  useEffect(() => {
+    if (!detachedBulkLaunch) return;
+    const key = BULK_COMPOSER_STORAGE_PREFIX + detachedBulkLaunch.token;
+    const cleanup = () => { try { window.localStorage.removeItem(key); } catch { /* Private browsing may block storage cleanup. */ } };
+    window.addEventListener("beforeunload", cleanup);
+    return () => window.removeEventListener("beforeunload", cleanup);
+  }, [detachedBulkLaunch]);
+
+  const openBulkComposerWindow = (kind: BulkComposerKind) => {
+    const limit = kind === "intro" ? MAX_MANUAL_BULK_INTRO : MAX_MANUAL_BULK_FOLLOW_UP;
+    if (!selectedIds.length || selectedIds.length > limit) {
+      toast.error("Select between 1 and " + limit + " prospects before opening this composer.");
+      return;
+    }
+    const token = crypto.randomUUID();
+    const key = BULK_COMPOSER_STORAGE_PREFIX + token;
+    try {
+      window.localStorage.setItem(key, JSON.stringify({ kind, ids: selectedIds, createdAt: Date.now() }));
+      const url = new URL(window.location.href);
+      url.searchParams.set("bennieBulkComposer", kind);
+      url.searchParams.set("bennieBulkLaunch", token);
+      const popup = window.open(
+        url.toString(),
+        "bennie-bulk-" + kind,
+        "popup=yes,width=1120,height=900,resizable=yes,scrollbars=yes",
+      );
+      if (!popup) {
+        window.localStorage.removeItem(key);
+        if (kind === "intro") setManualBulkIntroOpen(true);
+        else setManualBulkOpen(true);
+        toast.warning("Your browser blocked the separate composer window. The composer has opened in this tab instead; allow pop-ups for this local app to use a separate window.");
+        return;
+      }
+      popup.focus();
+      toast.info("The composer is open in its own window. It stays open while you switch browser tabs and closes when you choose Close.");
+    } catch {
+      try { window.localStorage.removeItem(key); } catch { /* Ignore unavailable storage. */ }
+      if (kind === "intro") setManualBulkIntroOpen(true);
+      else setManualBulkOpen(true);
+      toast.warning("The separate composer window could not be opened. The composer has opened in this tab instead.");
+    }
+  };
+
+  const closeBulkComposer = (kind: BulkComposerKind, open: boolean) => {
+    if (open) {
+      if (kind === "intro") setManualBulkIntroOpen(true);
+      else setManualBulkOpen(true);
+      return;
+    }
+    if (detachedBulkLaunch?.kind === kind) {
+      try { window.localStorage.removeItem(BULK_COMPOSER_STORAGE_PREFIX + detachedBulkLaunch.token); } catch { /* Ignore unavailable storage. */ }
+      window.close();
+      return;
+    }
+    if (kind === "intro") setManualBulkIntroOpen(false);
+    else setManualBulkOpen(false);
+  };
 
 
   const personalizedIntro = (prospect: any, overrides: ProspectEmailOverrides = outreachEmailOverrides) =>
@@ -1413,7 +1493,7 @@ export function ProspectExplorer() {
   };
 
   return (
-    <div className="space-y-8 pt-4">
+    <div className={detachedBulkLaunch ? "hidden" : "space-y-8 pt-4"}>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
@@ -1640,10 +1720,10 @@ export function ProspectExplorer() {
               {allVisibleSelected ? "Unselect visible" : `Select all ${visibleIds.length} visible`}
             </Button>
             <Button size="sm" variant="outline" className="rounded-xl bg-white" onClick={() => setSelectedIds([])}>Clear selection</Button>
-            <Button size="sm" className="rounded-xl bg-indigo-600 text-white hover:bg-indigo-700" disabled={selectedIds.length > MAX_MANUAL_BULK_INTRO} onClick={() => setManualBulkIntroOpen(true)}>
+            <Button size="sm" className="rounded-xl bg-indigo-600 text-white hover:bg-indigo-700" disabled={selectedIds.length > MAX_MANUAL_BULK_INTRO} onClick={() => openBulkComposerWindow("intro")}>
               <Mail className="mr-1.5 h-4 w-4" /> Send selected introductions
             </Button>
-            <Button size="sm" variant="outline" className="rounded-xl border-indigo-200 bg-white text-indigo-700" disabled={selectedIds.length > MAX_MANUAL_BULK_FOLLOW_UP} onClick={() => setManualBulkOpen(true)}>
+            <Button size="sm" variant="outline" className="rounded-xl border-indigo-200 bg-white text-indigo-700" disabled={selectedIds.length > MAX_MANUAL_BULK_FOLLOW_UP} onClick={() => openBulkComposerWindow("followup")}>
               <Send className="mr-1.5 h-4 w-4" /> Send selected follow-ups
             </Button>
             {selectedIds.length > MAX_MANUAL_BULK_FOLLOW_UP && <span className="text-xs font-medium text-amber-800">Review at most {MAX_MANUAL_BULK_FOLLOW_UP} prospects per send.</span>}
@@ -1892,7 +1972,7 @@ export function ProspectExplorer() {
       <ManualBulkProspectIntros
         open={manualBulkIntroOpen}
         selectedIds={selectedIds}
-        onOpenChange={setManualBulkIntroOpen}
+        onOpenChange={(open) => closeBulkComposer("intro", open)}
         onCompleted={(sentIds) => {
           const sent = new Set(sentIds);
           setSelectedIds((current) => current.filter((id) => !sent.has(id)));
@@ -1903,7 +1983,7 @@ export function ProspectExplorer() {
       <ManualBulkProspectFollowUps
         open={manualBulkOpen}
         selectedIds={selectedIds}
-        onOpenChange={setManualBulkOpen}
+        onOpenChange={(open) => closeBulkComposer("followup", open)}
         onCompleted={(sentIds) => {
           const sent = new Set(sentIds);
           setSelectedIds((current) => current.filter((id) => !sent.has(id)));
