@@ -63,15 +63,15 @@ test("architecture inventory starts from both hosted and local application entry
  }
 });
 
-test("local command centre has one portfolio summary and two complete business workspaces",()=>{
+test("local command centre separates Portfolio, Marketing OS, Business OS, Studio and Resources navigation",()=>{
  const ui=readFileSync("src/localOutreachMain.tsx","utf8");
  const nav=ui.slice(ui.indexOf("const navGroups=["),ui.indexOf("async function request"));
- for(const label of ["Overall summary","Bennie Studio","Bennie Resources"])assert.ok(nav.includes(label),label+" must be a primary navigation section");
- assert.doesNotMatch(nav,/Marketing OS|Business OS/);
- for(const route of ["/admin/local_home","/admin/studio","/admin/studio/crm","/admin/studio/prospects","/admin/studio/outreach","/admin/studio/customers","/admin/studio/inbox","/admin/studio/followups","/admin/studio/campaigns","/admin/studio/automation","/admin/studio/research","/admin/studio/reports","/admin/studio/website","/admin/studio/operations","/admin/resources"])assert.ok(ui.includes(route),route+" must resolve locally");
+ for(const label of ["Portfolio","Overview","Operating systems","Marketing OS","Business OS","Bennie Studio","Bennie Resources"])assert.ok(nav.includes(label),label+" must be represented in primary navigation");
+ for(const route of ["/admin/local_home","/admin/marketing_os","/admin/business_os","/admin/studio","/admin/studio/crm","/admin/studio/prospects","/admin/studio/outreach","/admin/studio/customers","/admin/studio/inbox","/admin/studio/followups","/admin/studio/campaigns","/admin/studio/automation","/admin/studio/research","/admin/studio/reports","/admin/studio/website","/admin/studio/operations","/admin/resources"])assert.ok(ui.includes(route),route+" must resolve locally");
  for(const name of ["LocalBusinessOverview","LocalResourcesWorkspace","UnifiedCrm"])assert.ok(ui.includes('React.lazy(()=>import("./components/SuperAdmin/'+name+'")'),name+" must be lazy loaded");
- assert.ok(ui.includes('path="/admin/marketing_os" element={<Navigate to="/admin/studio"'));
- assert.ok(ui.includes('path="/admin/business_os" element={<Navigate to="/admin/local_home"'));
+ assert.ok(ui.includes('path="/admin/marketing_os" element={<LocalMarketingOS/>}'));
+ assert.ok(ui.includes('path="/admin/business_os" element={<LocalBusinessOS/>}'));
+ assert.doesNotMatch(ui,/path="\/admin\/(marketing_os|business_os)" element={<Navigate/);
 });
 test("the local application exposes authenticated, read-only-first resources management and CRM routes",()=>{
  const server=readFileSync("scripts/local-outreach-server.ts","utf8");
