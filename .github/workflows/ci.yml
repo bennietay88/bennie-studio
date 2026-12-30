@@ -425,6 +425,15 @@ jobs:
             exit 1
           fi
 
+          createdb -h 127.0.0.1 -U postgres public_business_role_split_test
+          for file in supabase/rollout/tests/public_business_role_split_fixture.sql supabase/migrations/20261230150950_split_business_select_rls_policies_by_client_role_20261230.sql supabase/rollout/tests/public_business_role_split_assertions.sql; do
+            psql -h 127.0.0.1 -U postgres -d public_business_role_split_test -v ON_ERROR_STOP=1 -f "$file"
+          done
+          public_business_rows=$(psql -h 127.0.0.1 -U postgres -d public_business_role_split_test -v ON_ERROR_STOP=1 -Atq -c "SET ROLE anon; SELECT count(*) FROM public.public_businesses;")
+          test "$public_business_rows" = "1"
+          authenticated_owned_rows=$(psql -h 127.0.0.1 -U postgres -d public_business_role_split_test -v ON_ERROR_STOP=1 -Atq -c "SET ROLE authenticated; SELECT count(*) FROM public.businesses WHERE id='20000000-0000-4000-8000-000000000002'::uuid;")
+          test "$authenticated_owned_rows" = "1"
+
   production-access-smoke:
     # Read-only production access check after full CI, with no credentials.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.scope.outputs.code_changed == 'true'
