@@ -18,7 +18,7 @@ test("candidate identity and status are isolated by business stream",()=>{
 
 test("watch cooldown uses only runs belonging to the same business",()=>{
  const now=Date.parse("2026-12-30T12:00:00.000Z");
- const due=dueWatches([watch("Bennie Studio"),watch("Bennie Resources")],[run("Bennie Studio","2026-12-30T11:00:00.000Z")],now);
+ const due=dueWatches([watch("Bennie Studio"),watch("Bennie Resources")],[run("Bennie Studio","2026-12-30T11:45:00.000Z")],now);
  assert.deepEqual(due.map(x=>x.stream),["Bennie Resources"]);
 });
 
