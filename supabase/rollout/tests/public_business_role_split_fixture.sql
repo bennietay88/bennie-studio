@@ -66,12 +66,12 @@ CREATE FUNCTION public.has_platform_permission(p_permission text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog
 AS $$ SELECT false $$;
 
-REVOKE ALL ON FUNCTION private.is_super_admin() FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION private.is_super_admin() FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.is_business_owner(uuid) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION private.business_id_matches(uuid) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.has_platform_permission(text) FROM PUBLIC,anon;
-GRANT USAGE ON SCHEMA private TO authenticated;
-GRANT EXECUTE ON FUNCTION private.is_super_admin() TO authenticated;
+GRANT USAGE ON SCHEMA private TO anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.is_super_admin() TO anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.is_business_owner(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.business_id_matches(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.has_platform_permission(text) TO authenticated;
