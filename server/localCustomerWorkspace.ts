@@ -6,7 +6,7 @@ import {auditReportPath,isAuditShareCode} from "./auditShareLinks.js";
 const pageSize=25;
 const reviewFilter="raw_fields->>leadType.eq.website_audit,source_page.ilike.%website-audit%";
 const openStatuses="(won,lost,closed)";
-const activeLeadFilter=(query:any)=>query.is("raw_fields->adminArchive->>archivedAt",null).is("raw_fields->adminDelete->>deletedAt",null).is("raw_fields->adminDelete->>deletedAt",null);
+const activeLeadFilter=(query:any)=>query.is("raw_fields->adminArchive->>archivedAt",null).is("raw_fields->adminDelete->>deletedAt",null);
 const leadFields="id,business_id,name,email,phone,message,status,created_at,source_platform,source_page,form_name,raw_fields,first_response_at,response_channel,last_follow_up_at,next_follow_up_at,automation_next_action";
 const taskFields="id,lead_id,status,due_at,notes,metadata,updated_at";
 const fields=["businessName","companyName","websiteUrl","industry","country","service","websiteGoal","intent","preferredContactMethod","recommendedPackage","selectedProduct","pageTitle","sourceBrand","campaign"] as const;
