@@ -185,13 +185,6 @@ export function ProspectExplorer() {
   const [manualBulkOpen, setManualBulkOpen] = useState(detachedBulkLaunch?.kind === "followup");
   const [manualBulkIntroOpen, setManualBulkIntroOpen] = useState(detachedBulkLaunch?.kind === "intro");
 
-  useEffect(() => {
-    if (!detachedBulkLaunch) return;
-    const key = BULK_COMPOSER_STORAGE_PREFIX + detachedBulkLaunch.token;
-    const cleanup = () => { try { window.localStorage.removeItem(key); } catch { /* Private browsing may block storage cleanup. */ } };
-    window.addEventListener("beforeunload", cleanup);
-    return () => window.removeEventListener("beforeunload", cleanup);
-  }, [detachedBulkLaunch]);
 
   const openBulkComposerWindow = (kind: BulkComposerKind) => {
     const limit = kind === "intro" ? MAX_MANUAL_BULK_INTRO : MAX_MANUAL_BULK_FOLLOW_UP;
