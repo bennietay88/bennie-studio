@@ -97,6 +97,7 @@ export function registerPublicFunnelCheckoutRoutes({
           success_url: `${publicAppUrl()}/f/${funnel.business_id}/${funnel.slug}/${successSlug}?checkout=returned&session_id={CHECKOUT_SESSION_ID}`,
           cancel_url: `${publicAppUrl()}/f/${funnel.business_id}/${funnel.slug}/${step.slug}?checkout_cancelled=1`,
           metadata: {
+            businessLine: "bennie_studio",
             type: "funnel_sale",
             businessId: funnel.business_id,
             funnelId: funnel.id,
