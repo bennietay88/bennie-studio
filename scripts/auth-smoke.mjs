@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:3000";
+const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:4318";
 const supabaseUrl = process.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY;
 
