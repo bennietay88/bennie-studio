@@ -10,7 +10,7 @@ type Watch={id:string;kind:"watch";stream:string;title:string;day:string;notes:s
 type Candidate={key:string;stream?:string;source:string;title:string;buyer:string;url:string;day:string;evidence:string;deadline:string;budget:number|null;currency:string;status:string;query:string};
 type Run={at:string;stream?:string;provider:string;query:string;count:number;error:string};
 type RevenueStore={revision:number;rows:any[];candidates?:Candidate[];runs?:Run[]};
-type Payload={store:RevenueStore;monitorEnabled?:boolean;monitorExpires?:string|null};
+type Payload={store:RevenueStore;monitorEnabled?:boolean;monitorExpires?:string|number|null};
 const providers:Array<{id:Provider;label:string;detail:string}>=[
  {id:"hn",label:"Hacker News posts",detail:"Public discussions and requests"},
  {id:"hn-comments",label:"Hacker News comments",detail:"Public comments and requests"},
@@ -20,7 +20,7 @@ const providers:Array<{id:Provider;label:string;detail:string}>=[
  {id:"freelancer",label:"Freelancer.com",detail:"Requires a separately configured owner token"}
 ];
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kuala_Lumpur",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-const dt=(s?:string)=>s?new Date(s).toLocaleString("en-MY"):"Not recorded";
+const dt=(s?:string|number|null)=>{if(s===undefined||s===null||s==="")return "Not recorded";const d=typeof s==="number"?new Date(s):new Date(s);return Number.isNaN(d.valueOf())?"Not recorded":d.toLocaleString("en-MY");};
 async function call(path:string,body?:Record<string,unknown>){
  const {data:{session}}=await supabase.auth.getSession();
  if(!session?.access_token)throw Error("Sign in again to use the local Resources research engine.");
