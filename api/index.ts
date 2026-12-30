@@ -575,7 +575,7 @@ app.use(async (req, res, next) => {
     return res.status(503).json({ error: "Published public content could not be verified." });
   }
 });
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT || 4318);
 const HOST = process.env.HOST || "0.0.0.0";
 const STATE_MAX_AGE_MS = 10 * 60 * 1000;
 const UUID_SCHEMA = z.string().uuid();
