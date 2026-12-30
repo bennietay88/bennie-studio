@@ -80,7 +80,7 @@ export function LocalBusinessOverview(){
    <Metric label="Studio prospects" value={loading?"…":numberLabel(data?.counts.prospects)} detail="Active prospect records" icon={Users} href="/admin/studio/prospects"/>
    <Metric label="Studio customer enquiries" value={loading?"…":numberLabel(data?.customers?.awaiting)} detail="Awaiting first personal response" icon={Activity} href="/admin/studio/customers"/>
    <Metric label="Resources recorded orders" value={loading?"…":numberLabel(resourcePlan?.snapshotFresh?resourcePlan.orders:null)} detail={resourcePlan?.snapshotFresh?"From the latest verified monthly report":"No fresh financial snapshot"} icon={BookOpen} href="/admin/resources"/>
-   <Metric label="Resources published posts" value={loading?"…":numberLabel(campaignCounts.published)} detail={campaignCounts.total?campaignCounts.total+" tracked campaign entries":"No local campaign register yet"} icon={CheckCircle2} href="/admin/resources"/>
+   <Metric label="Resources publication URLs recorded" value={loading?"…":numberLabel(campaignCounts.published)} detail={campaignCounts.total?campaignCounts.total+" local campaign records; links are manually recorded":"No local campaign register yet"} icon={CheckCircle2} href="/admin/resources"/>
   </div>
   <div className="grid gap-5 xl:grid-cols-2">
    <SectionCard title="Bennie Studio" description="Website service, prospect acquisition, CRM, customer delivery and operations." href="/admin/studio">
