@@ -15,7 +15,8 @@ import {normalizeLocalRecords,type LocalRecord,type LocalRecordKind} from "./lib
 
 const LocalCommandCenter=React.lazy(()=>import("./components/SuperAdmin/LocalCommandCenter").then(m=>({default:m.LocalCommandCenter})));
 const LocalBusinessOverview=React.lazy(()=>import("./components/SuperAdmin/LocalBusinessOverview").then(m=>({default:m.LocalBusinessOverview})));
-const {LocalMarketingOS,LocalBusinessOS}=await import("./components/SuperAdmin/LocalOsLaunchpad");
+const LocalMarketingOS=React.lazy(()=>import("./components/SuperAdmin/LocalOsLaunchpad").then(m=>({default:m.LocalMarketingOS})));
+const LocalBusinessOS=React.lazy(()=>import("./components/SuperAdmin/LocalOsLaunchpad").then(m=>({default:m.LocalBusinessOS})));
 const LocalResourcesWorkspace=React.lazy(()=>import("./components/SuperAdmin/LocalResourcesWorkspace").then(m=>({default:m.LocalResourcesWorkspace})));
 const UnifiedCrm=React.lazy(()=>import("./components/SuperAdmin/UnifiedCrm").then(m=>({default:m.UnifiedCrm})));
 const LocalCustomerInbox=React.lazy(()=>import("./components/SuperAdmin/LocalCustomerInbox").then(m=>({default:m.LocalCustomerInbox})));
