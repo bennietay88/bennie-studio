@@ -203,3 +203,19 @@ test("bulk email composers ignore automatic close requests and close only from e
     assert.doesNotMatch(source, /onOpenChange=\{\(next\) => \{ if \(!sending\) onOpenChange\(next\); \}\}/);
   }
 });
+
+ 
+test("bulk outreach opens a separate persistent composer window and closes only on explicit exit", () => {
+  const explorer = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
+  const intro = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
+  const followUp = readFileSync("src/components/SuperAdmin/ManualBulkProspectFollowUps.tsx", "utf8");
+  assert.match(explorer, /window\.open\([\s\S]*?popup=yes,width=1120,height=900,resizable=yes,scrollbars=yes/);
+  assert.match(explorer, /bennieBulkComposer/);
+  assert.match(explorer, /BULK_COMPOSER_STORAGE_PREFIX/);
+  assert.match(explorer, /detachedBulkLaunch \? "hidden"/);
+  assert.match(explorer, /window\.close\(\)/);
+  for (const source of [intro, followUp]) {
+    assert.match(source, /modal=\{false\} disablePointerDismissal=\{true\}/);
+    assert.match(source, /onOpenChange=\{\(next\) => \{ if \(next\) onOpenChange\(true\); \}\}/);
+  }
+});
