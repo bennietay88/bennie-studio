@@ -62,6 +62,13 @@ BEGIN
     RAISE EXCEPTION 'Unexpected anonymous website columns remain readable: %', unexpected_columns;
   END IF;
 
+  IF has_column_privilege('anon', 'public.websites', 'domain_challenge', 'SELECT')
+     OR has_column_privilege('anon', 'public.websites', 'internal_approved_by', 'SELECT')
+     OR has_column_privilege('anon', 'public.websites', 'customer_approved_by', 'SELECT')
+     OR has_column_privilege('anon', 'public.websites', 'generator_config', 'SELECT') THEN
+    RAISE EXCEPTION 'Sensitive website metadata is still readable by anon';
+  END IF;
+
   IF NOT has_table_privilege('authenticated', 'public.websites', 'SELECT') THEN
     RAISE EXCEPTION 'Authenticated website preview access was changed';
   END IF;
