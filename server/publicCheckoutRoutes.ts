@@ -179,6 +179,7 @@ export function registerPublicCheckoutRoutes({app,supabaseAdmin,authenticate,UUI
           success_url: `${publicAppUrl()}/checkout/success?session_id={CHECKOUT_SESSION_ID}&public_order=1&preview_id=${encodeURIComponent(checkoutRef)}&direct_checkout=1`,
           cancel_url: `${publicAppUrl()}/pricing?product=${encodeURIComponent(product.slug)}&cancelled=1`,
           metadata: {
+            businessLine: "bennie_studio",
             businessId: business.id,
             productSlug: product.slug,
             market,
@@ -197,6 +198,7 @@ export function registerPublicCheckoutRoutes({app,supabaseAdmin,authenticate,UUI
           },
           subscription_data: {
             metadata: {
+              businessLine: "bennie_studio",
               businessId: business.id,
               productSlug: product.slug,
               previewId: checkoutRef,
