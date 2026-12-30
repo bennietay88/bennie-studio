@@ -317,6 +317,7 @@ export function registerCustomerCheckoutRoutes(deps: Dependencies) {
           success_url: `${publicAppUrl()}/checkout/success?session_id={CHECKOUT_SESSION_ID}&business_id=${encodeURIComponent(businessId)}`,
           cancel_url: `${publicAppUrl()}/checkout/cancel?plan=${encodeURIComponent(resolvedProductSlug || planId || "")}&billing=${billingCycle}`,
           metadata: {
+            businessLine: "bennie_studio",
             businessId,
             ...(creditSnapshot || {}),
             planId: planId || "",
@@ -344,6 +345,7 @@ export function registerCustomerCheckoutRoutes(deps: Dependencies) {
               ...(sessionOptions.subscription_data || {}),
               metadata: {
                 ...(sessionOptions.subscription_data?.metadata || {}),
+                businessLine: "bennie_studio",
                 businessId,
                 productSlug: resolvedProductSlug || "",
                 market,

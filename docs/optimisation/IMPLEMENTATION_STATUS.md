@@ -353,3 +353,11 @@ Plans & Pricing now edits a revisioned Studio catalogue record. The public servi
 Managed drafts use recurring setup and monthly fields, separate Stripe IDs, revision checks and the hosted approval queue. Confirm completion under Jobs before relying on a new managed rate. No existing subscription changes, migration or live transaction required.
 
 Local node --import tsx --test checks passed across the service rates, custom catalogue, unified offers, public SEO, managed pricing and discovery suites (38 tests). Targeted TypeScript passed. Browser coverage in e2e/service-pricing.spec.ts uses test data. Require full CI before release and check public rates after deployment. Freeze feature work following verification.
+
+
+## 2026-12-30 · Shared Stripe revenue attribution
+
+- Studio-owned customer checkout, public plan checkout and funnel checkout now stamp Stripe Checkout Session metadata with `businessLine=bennie_studio`; subscription metadata carries the same label and product slug where applicable.
+- Successful checkout finance transactions persist business line and product slug in their metadata. Recurring invoice receipts inherit the subscription metadata and fall back to the Studio business's current commercial product slug. Refund receipts are labelled as Studio-originated.
+- This is accounting attribution metadata only. It does not change Stripe account selection, customer tenant ownership, checkout amounts, subscription terms, payment links, product catalogue entries or live records.
+- Added source-contract regression coverage for all checkout entry points and finance receipt paths. Run focused tests, TypeScript lint, production build and full CI before merge/deploy. No live payment, customer communication, production database mutation or deployment performed.

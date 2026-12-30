@@ -283,7 +283,12 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
               net_amount: stripePaymentFacts.netAmount ?? Number(session.amount_total || 0) / 100,
               status: "posted",
               category: type === "credits" ? "AI credit top-ups" : type === "one_time_package" ? "Website services" : type === "funnel_sale" ? "Funnel revenue" : "Subscription revenue",
-              metadata: { stripeSessionId: session.id, checkoutType: type || "subscription" },
+              metadata: {
+                businessLine: session.metadata?.businessLine || "bennie_studio",
+                productSlug: session.metadata?.productSlug || null,
+                stripeSessionId: session.id,
+                checkoutType: type || "subscription",
+              },
             });
 
             try {
@@ -949,7 +954,14 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
                 net_amount: -Number(refund.amount || 0) / 100,
                 status: "posted",
                 category: "Refunds",
-                metadata: { stripeEventId: event.id, chargeId: charge.id, refundId: refund.id, paymentIntentId: charge.payment_intent || null, reason: refund.reason || null },
+                metadata: {
+                  businessLine: "bennie_studio",
+                  stripeEventId: event.id,
+                  chargeId: charge.id,
+                  refundId: refund.id,
+                  paymentIntentId: charge.payment_intent || null,
+                  reason: refund.reason || null,
+                },
               });
             }
           }
@@ -1020,7 +1032,13 @@ export function registerStripeWebhookRoutes({app,supabaseAdmin,refreshPlatformSe
                 net_amount: Number(invoice.amount_paid || 0) / 100,
                 status: "posted",
                 category: "Subscription revenue",
-                metadata: { stripeEventId: event.id, invoiceId: invoice.id, billingReason: invoice.billing_reason || null },
+                metadata: {
+                  businessLine: invoice.parent?.subscription_details?.metadata?.businessLine || invoice.subscription_details?.metadata?.businessLine || "bennie_studio",
+                  productSlug: invoice.parent?.subscription_details?.metadata?.productSlug || invoice.subscription_details?.metadata?.productSlug || business.commercial_product_slug || null,
+                  stripeEventId: event.id,
+                  invoiceId: invoice.id,
+                  billingReason: invoice.billing_reason || null,
+                },
               });
             }
           }
