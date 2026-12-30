@@ -34,7 +34,8 @@ CREATE TABLE public.businesses (
   owner_id uuid,
   stripe_secret_key text,
   stripe_webhook_secret text,
-  private_notes text
+  private_notes text,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE public.websites (
@@ -79,26 +80,28 @@ CREATE POLICY multi_site_public_primary_only
 ON public.websites FOR SELECT TO anon
 USING (is_primary IS TRUE AND status='published' AND is_internal_pilot IS FALSE AND archived_at IS NULL);
 
-CREATE POLICY "business_public_projection"
-ON public.businesses FOR SELECT TO anon
+-- The combined pre-fix policy is intentionally installed in the fixture.
+-- The migration under test must replace it with role-separated policies.
+CREATE POLICY "policy_compact_select_6861f8d068"
+ON public.businesses FOR SELECT TO public
 USING (
-  EXISTS (
-    SELECT 1 FROM public.websites
-    WHERE websites.business_id=businesses.id
-      AND websites.status='published'
-      AND websites.is_primary IS TRUE
-      AND websites.is_internal_pilot IS FALSE
-      AND websites.archived_at IS NULL
+  (
+    pg_has_role(CURRENT_USER, 'anon'::name, 'member'::text)
+    AND EXISTS (
+      SELECT 1 FROM public.websites
+      WHERE websites.business_id=businesses.id
+        AND websites.status='published'
+    )
   )
-);
-
-CREATE POLICY "business_authenticated_members"
-ON public.businesses FOR SELECT TO authenticated
-USING (
-  private.is_super_admin()
-  OR private.is_business_owner(id)
-  OR private.business_id_matches(id)
-  OR public.has_platform_permission('prospects')
+  OR private.is_super_admin()
+  OR (
+    pg_has_role(CURRENT_USER, 'authenticated'::name, 'member'::text)
+    AND (
+      private.is_business_owner(id)
+      OR private.business_id_matches(id)
+      OR public.has_platform_permission('prospects')
+    )
+  )
 );
 
 CREATE VIEW public.public_businesses
@@ -107,13 +110,10 @@ AS
 SELECT id,name,plan,status,industry,business_nature,location,subdomain,custom_domain,
        business_type,ga_measurement_id,meta_pixel_id,chatbot_enabled,
        chatbot_welcome_message,chatbot_model,created_at
-FROM (
-  SELECT b.*, now() AS created_at
-  FROM public.businesses b
-) AS business_projection
+FROM public.businesses
 WHERE EXISTS (
   SELECT 1 FROM public.websites w
-  WHERE w.business_id=business_projection.id
+  WHERE w.business_id=businesses.id
     AND w.status='published'
 );
 
