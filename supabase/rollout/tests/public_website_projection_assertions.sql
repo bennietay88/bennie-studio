@@ -56,3 +56,8 @@ BEGIN
   END IF;
 END
 $verify$;
+
+-- Exercise the real role boundary. Expected public ID is checked by CI.
+SET ROLE anon;
+SELECT id FROM public.websites ORDER BY id;
+RESET ROLE;
