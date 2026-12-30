@@ -17,7 +17,8 @@ test("public business website routes use the server delivery API; editing previe
   assert.match(renderer, /\/api\/public\/websites\/"\+encodeURIComponent\(businessId\)/);
   assert.match(renderer, /\/api\/custom-domain\/resolve\?host=/);
   assert.match(renderer, /else if\(!draftPreview&&!requestedWebsiteId\)/);
-  assert.match(renderer, /let query = supabase\.from\("websites"\)\.select\("\*"\)/);
+  assert.match(renderer, /let query = supabase\.from\("websites"\)\.select\("id,business_id,theme,pages,seo,status,updated_at,is_primary,is_internal_pilot,archived_at"\)/);
+  assert.doesNotMatch(renderer, /let query = supabase\.from\("websites"\)\.select\("\*"\)/);
   assert.match(renderer, /if \(initialData\) return/);
 });
 
