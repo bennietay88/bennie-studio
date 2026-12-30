@@ -827,7 +827,7 @@ export function WebsiteRenderer({
           if(!response.ok||payload.businessId!==businessId||payload.website?.business_id!==businessId)throw Error("Website unavailable");
           selected=payload.website;
         }else{
-          let query = supabase.from("websites").select("*").eq("business_id", businessId);
+          let query = supabase.from("websites").select("id,business_id,theme,pages,seo,status,updated_at,is_primary,is_internal_pilot,archived_at").eq("business_id", businessId);
           if (requestedWebsiteId) query = query.eq("id", requestedWebsiteId);
           const { data: rows, error } = await query.order("is_primary", { ascending: false }).limit(2);
           if (error) throw error;
