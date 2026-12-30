@@ -120,7 +120,7 @@ WHERE EXISTS (
 GRANT SELECT (
   id,name,plan,status,industry,business_nature,location,subdomain,custom_domain,
   business_type,ga_measurement_id,meta_pixel_id,chatbot_enabled,
-  chatbot_welcome_message,chatbot_model
+  chatbot_welcome_message,chatbot_model,created_at
 ) ON public.businesses TO anon;
 GRANT SELECT ON public.businesses TO authenticated,service_role;
 GRANT SELECT (id,business_id,status,is_primary,is_internal_pilot,archived_at)
