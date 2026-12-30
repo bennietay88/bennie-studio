@@ -5,7 +5,7 @@ import test from "node:test";
 const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 const renderer = readFileSync(new URL("../src/components/WebsiteRenderer.tsx", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129140000_published_website_cache_version.sql", import.meta.url), "utf8");
-const publicProjectionMigration = readFileSync(new URL("../supabase/migrations/20261230171500_public_website_anonymous_column_projection.sql", import.meta.url), "utf8");
+const publicProjectionMigration = readFileSync(new URL("../supabase/migrations/20261230145820_public_website_anonymous_column_projection_20261230.sql", import.meta.url), "utf8");
 
 test("custom-domain resolution fetches the eligible website content once and passes it into rendering", () => {
   assert.match(app, /custom-domain\/resolve\?host=.*&content=1/);
