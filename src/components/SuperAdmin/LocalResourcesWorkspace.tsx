@@ -4,16 +4,17 @@ import {Activity,ArrowDownToLine,BarChart3,BookOpen,CheckCircle2,Clock3,FileUp,L
 import {supabase} from "../../lib/supabase";
 import {resourcesOffers,taskKinds} from "../../lib/localResourcesV7.mjs";
 import {LocalResourcesBusinessRecords} from "./LocalResourcesBusinessRecords";
+import {LocalResourcesAcquisition} from "./LocalResourcesAcquisition";
 import {Button} from "../ui/button";
 import {Input} from "../ui/input";
 import {Textarea} from "../ui/textarea";
 import {Badge} from "../ui/badge";
 
-type ResourceTab="overview"|"campaigns"|"tasks"|"business"|"search"|"finance"|"activity";
+type ResourceTab="overview"|"acquisition"|"campaigns"|"tasks"|"business"|"search"|"finance"|"activity";
 type ResourceCampaign={id:string;channel:string;funnel:string;headline:string;copy:string;url:string;status:string;remoteStatus:string;evidence:string;handoffEligible:boolean;conflict:boolean;publicationSource?:string;updatedAt?:string};
 type ResourceTask={id:string;kind:string;title:string;notes:string;status:string;evidence:string;updatedAt:string};
 type ResourceView={store:any;campaigns:ResourceCampaign[];plan:any;search:any;monitorActive:boolean;hybrid:any};
-const tabs:{id:ResourceTab;label:string;icon:React.ElementType}[]=[{id:"overview",label:"Overview",icon:Activity},{id:"campaigns",label:"Campaigns",icon:Target},{id:"tasks",label:"Work queue",icon:ClipboardList},{id:"business",label:"Business records",icon:Package},{id:"search",label:"Search insights",icon:Search},{id:"finance",label:"Financial evidence",icon:BarChart3},{id:"activity",label:"History & backup",icon:Clock3}];
+const tabs:{id:ResourceTab;label:string;icon:React.ElementType}[]=[{id:"overview",label:"Overview",icon:Activity},{id:"acquisition",label:"Demand research",icon:Search},{id:"campaigns",label:"Campaign drafts",icon:Target},{id:"tasks",label:"Work queue",icon:ClipboardList},{id:"business",label:"Business records",icon:Package},{id:"search",label:"Search insights",icon:Search},{id:"finance",label:"Financial evidence",icon:BarChart3},{id:"activity",label:"History & backup",icon:Clock3}];
 const taskTypeOptions=taskKinds as string[];
 const dateToday=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kuala_Lumpur",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const monthToday=()=>dateToday().slice(0,7);
@@ -76,7 +77,7 @@ export function LocalResourcesWorkspace(){
  const contribution=data?.plan?.snapshotFresh?data?.plan?.recordedContributionUsd:null;
  const counts={draft:(data?.campaigns||[]).filter(c=>c.status==="draft").length,approved:(data?.campaigns||[]).filter(c=>c.status==="approved").length,published:(data?.campaigns||[]).filter(c=>c.status==="published_recorded").length};
  return <section className="mx-auto max-w-[1480px] space-y-6">
-  <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">Bennie Resources · Local management</p><h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Resources workspace</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Manage the Resources operating plan, campaigns, tasks, search evidence and financial snapshots from this Mac. Local records are stored privately; the online admin screen is not needed for routine planning.</p></div><div className="flex flex-wrap gap-2"><Badge variant="outline">Private local store</Badge><Button variant="outline" onClick={()=>void refresh()} disabled={busy}><RefreshCw className={"mr-2 h-4 w-4 "+(busy?"animate-spin":"")}/>Refresh</Button><Button variant="outline" onClick={exportBackup} disabled={!data}><ArrowDownToLine className="mr-2 h-4 w-4"/>Export backup</Button></div></header>
+  <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">Bennie Resources · Local management</p><h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Resources workspace</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Manage Bennie Resources planning and demand research for resources.bennietay.com. This is a private local control panel: it does not change the public site, pricing or checkout. Campaign approval is not publication; traffic and orders must be verified from their own sources.</p></div><div className="flex flex-wrap gap-2"><Badge variant="outline">Private local store</Badge><Button variant="outline" onClick={()=>void refresh()} disabled={busy}><RefreshCw className={"mr-2 h-4 w-4 "+(busy?"animate-spin":"")}/>Refresh</Button><Button variant="outline" onClick={exportBackup} disabled={!data}><ArrowDownToLine className="mr-2 h-4 w-4"/>Export backup</Button></div></header>
   {error&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
   <nav className="flex flex-wrap gap-2 rounded-xl border bg-card p-2" aria-label="Resources workspace">{tabs.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" onClick={()=>setActiveTab(item.id)} aria-current={tab===item.id?"page":undefined} className={"inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium "+(tab===item.id?"bg-indigo-600 text-white":"text-muted-foreground hover:bg-muted hover:text-foreground")}><Icon className="h-4 w-4"/>{item.label}</button>;})}</nav>
@@ -89,6 +90,7 @@ export function LocalResourcesWorkspace(){
    </div>
    <Panel title="Offer catalogue" description="The current Resources offer register used by campaign planning. Public product prices and fulfilment remain controlled by the Resources service."><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{resourcesOffers.map((offer:any)=><div key={offer.id} className="rounded-xl border p-3"><p className="text-sm font-semibold">{offer.name}</p><p className="mt-2 text-lg font-semibold">{usd(offer.price)}</p><p className="mt-1 truncate text-xs text-muted-foreground">{offer.path}</p></div>)}</div></Panel>
   </div>}
+  {tab==="acquisition"&&<LocalResourcesAcquisition/>}
   {tab==="campaigns"&&data&&<div className="space-y-5">
    <Panel title="Campaign register" description="Edit and approve local drafts, publish manually on the selected channel, then record the actual post URL as evidence. No automatic publication occurs here.">
     <div className="mb-4 grid gap-3 md:grid-cols-[1fr_220px]"><Input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search campaign headline, copy or offer"/><select className="h-10 rounded-md border bg-background px-3 text-sm" value={channel} onChange={e=>setChannel(e.target.value)}><option value="all">All channels</option>{["pinterest","linkedin","x","youtube"].map(c=><option key={c} value={c}>{label(c)}</option>)}</select></div>
