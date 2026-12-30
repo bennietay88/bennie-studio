@@ -18,6 +18,8 @@ const rules:[string,RegExp][]=[
  ["GET",/^\/api\/local-workspace\/seo-health$/],
  ["POST",/^\/api\/local-workspace\/seo-health$/],
  ["GET",new RegExp("^/api/local-workspace/customers/"+id+"/mail$")],
+ ["PATCH",new RegExp("^/api/local-workspace/customers/"+id+"/archive$")],
+ ["DELETE",new RegExp("^/api/local-workspace/customers/"+id+"$")],
  ["POST",new RegExp("^/api/local-workspace/customers/"+id+"/(prepare-review|send|reconcile)$")],
  ["GET",/^\/api\/local-workspace\/(summary|customers|tasks)$/],
  ["GET",/^\/api\/local-workspace\/sprint\/(journal|metrics)$/],

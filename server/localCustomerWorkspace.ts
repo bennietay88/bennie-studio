@@ -6,7 +6,7 @@ import {auditReportPath,isAuditShareCode} from "./auditShareLinks.js";
 const pageSize=25;
 const reviewFilter="raw_fields->>leadType.eq.website_audit,source_page.ilike.%website-audit%";
 const openStatuses="(won,lost,closed)";
-const activeLeadFilter=(query:any)=>query.is("raw_fields->adminArchive->>archivedAt",null);
+const activeLeadFilter=(query:any)=>query.is("raw_fields->adminArchive->>archivedAt",null).is("raw_fields->adminDelete->>deletedAt",null);
 const leadFields="id,business_id,name,email,phone,message,status,created_at,source_platform,source_page,form_name,raw_fields,first_response_at,response_channel,last_follow_up_at,next_follow_up_at,automation_next_action";
 const taskFields="id,lead_id,status,due_at,notes,metadata,updated_at";
 const fields=["businessName","companyName","websiteUrl","industry","country","service","websiteGoal","intent","preferredContactMethod","recommendedPackage","selectedProduct","pageTitle","sourceBrand","campaign"] as const;
@@ -52,9 +52,9 @@ export async function listCustomerWorkspace(db:SupabaseClient,input:z.infer<type
   const r=await db.from("sales_tasks").select(taskFields,{count:"exact"}).eq("task_type","review_request_delivery").eq("status","open").order("due_at",{ascending:true,nullsFirst:true}).order("id").range(start,end);
   if(r.error)throw r.error;deliveryTasks=r.data||[];total=r.count??0;
   const ids=deliveryTasks.map(t=>t.lead_id).filter(Boolean);
-  if(ids.length){const l=await db.from("leads").select(leadFields).in("id",ids).is("raw_fields->adminArchive->>archivedAt",null);if(l.error)throw l.error;leads=ids.map(id=>(l.data||[]).find(row=>row.id===id)).filter(Boolean);}
+  if(ids.length){const l=await db.from("leads").select(leadFields).in("id",ids).is("raw_fields->adminArchive->>archivedAt",null).is("raw_fields->adminDelete->>deletedAt",null);if(l.error)throw l.error;leads=ids.map(id=>(l.data||[]).find(row=>row.id===id)).filter(Boolean);}
  }else{
-  let q=db.from("leads").select(leadFields,{count:"exact"}).is("raw_fields->adminArchive->>archivedAt",null);
+  let q=db.from("leads").select(leadFields,{count:"exact"}).is("raw_fields->adminArchive->>archivedAt",null).is("raw_fields->adminDelete->>deletedAt",null);
   if(input.lead)q=q.eq("id",input.lead);
   else{
    if(input.view==="reviews")q=q.or(reviewFilter);
@@ -78,5 +78,42 @@ export function registerLocalCustomerWorkspace({app,db,authenticate,rateLimit}:{
  app.get("/api/local-workspace/customers",authenticate,rateLimit({windowMs:60000,max:60,keyPrefix:"local-workspace-customers"}),async(req,res)=>{
   const input=listSchema.safeParse(req.query);if(!input.success)return res.status(400).json({error:"Invalid customer inbox filter."});
   try{return res.json(await listCustomerWorkspace(db,input.data));}catch{return res.status(503).json({error:"Customer submissions could not be loaded. Refresh or check the hosted inbox."});}
+ });
+ app.patch("/api/local-workspace/customers/:leadId/archive",authenticate,rateLimit({windowMs:60000,max:30,keyPrefix:"local-customer-archive"}),async(req,res)=>{
+  if(!z.string().uuid().safeParse(req.params.leadId).success)return res.status(400).json({error:"Invalid enquiry ID."});
+  try{
+   const {data:lead,error}=await db.from("leads").select("id,business_id,status,raw_fields").eq("id",req.params.leadId).is("business_id",null).maybeSingle();
+   if(error)throw error;if(!lead)return res.status(404).json({error:"Platform enquiry not found."});
+   if(lead.raw_fields?.adminDelete?.deletedAt)return res.status(409).json({error:"This enquiry has already been deleted."});
+   if(lead.raw_fields?.adminArchive?.archivedAt)return res.json({success:true,archived:true,alreadyArchived:true});
+   const now=new Date().toISOString();
+   const {data:updated,error:updateError}=await db.from("leads").update({status:"closed",next_follow_up_at:null,automation_next_action:null,updated_at:now,raw_fields:{...(lead.raw_fields||{}),adminArchive:{archivedAt:now,archivedBy:"local-admin",previousStatus:lead.status||"new",reason:"Archived from local customer workspace."}}}).eq("id",lead.id).is("business_id",null).select("id").maybeSingle();
+   if(updateError)throw updateError;if(!updated)return res.status(404).json({error:"Enquiry not found."});
+   const cleanup=await Promise.allSettled([
+    db.from("outreach_enrollments").update({status:"stopped",stop_reason:"Platform enquiry archived",next_run_at:null,updated_at:now}).eq("lead_id",lead.id).in("status",["pending","active","paused"]),
+    db.from("sales_messages").update({status:"cancelled",error:"Platform enquiry archived; no further outreach will be sent.",updated_at:now}).eq("lead_id",lead.id).eq("direction","outbound").in("status",["draft","approved","queued"]),
+    db.from("sales_tasks").update({status:"dismissed",updated_at:now}).eq("lead_id",lead.id).eq("status","open")
+   ]);
+   const cleanupPending=cleanup.some(x=>x.status==="rejected"||Boolean(x.value?.error));
+   return res.status(cleanupPending?202:200).json({success:true,archived:true,cleanupPending});
+  }catch{return res.status(503).json({error:"Enquiry could not be archived. Refresh and retry."});}
+ });
+ app.delete("/api/local-workspace/customers/:leadId",authenticate,rateLimit({windowMs:60000,max:10,keyPrefix:"local-customer-delete"}),async(req,res)=>{
+  if(!z.string().uuid().safeParse(req.params.leadId).success)return res.status(400).json({error:"Invalid enquiry ID."});
+  try{
+   const {data:lead,error}=await db.from("leads").select("id,business_id,raw_fields").eq("id",req.params.leadId).is("business_id",null).maybeSingle();
+   if(error)throw error;if(!lead)return res.status(404).json({error:"Platform enquiry not found."});
+   if(lead.raw_fields?.adminDelete?.deletedAt)return res.json({success:true,deleted:true,alreadyDeleted:true});
+   const now=new Date().toISOString();
+   const {data:updated,error:updateError}=await db.from("leads").update({status:"closed",next_follow_up_at:null,automation_next_action:null,updated_at:now,raw_fields:{...(lead.raw_fields||{}),adminDelete:{deletedAt:now,deletedBy:"local-admin",reason:"Deleted from local customer workspace; retained as restricted audit record."}}}).eq("id",lead.id).is("business_id",null).select("id").maybeSingle();
+   if(updateError)throw updateError;if(!updated)return res.status(404).json({error:"Enquiry not found."});
+   const cleanup=await Promise.allSettled([
+    db.from("outreach_enrollments").update({status:"stopped",stop_reason:"Platform enquiry deleted",next_run_at:null,updated_at:now}).eq("lead_id",lead.id).in("status",["pending","active","paused"]),
+    db.from("sales_messages").update({status:"cancelled",error:"Platform enquiry deleted; no further outreach will be sent.",updated_at:now}).eq("lead_id",lead.id).eq("direction","outbound").in("status",["draft","approved","queued"]),
+    db.from("sales_tasks").update({status:"dismissed",updated_at:now}).eq("lead_id",lead.id).eq("status","open")
+   ]);
+   const cleanupPending=cleanup.some(x=>x.status==="rejected"||Boolean(x.value?.error));
+   return res.status(cleanupPending?202:200).json({success:true,deleted:true,softDeleted:true,cleanupPending});
+  }catch{return res.status(503).json({error:"Enquiry could not be deleted. Refresh and retry."});}
  });
 }
