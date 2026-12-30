@@ -24,11 +24,11 @@ test("public business website routes use the server delivery API; editing previe
 });
 
 test("anonymous website reads are restricted to the public renderer projection", () => {
-  assert.match(publicProjectionMigration, /REVOKE SELECT ON TABLE public\\.websites FROM PUBLIC, anon/);
-  assert.match(publicProjectionMigration, /GRANT SELECT \\([\\s\\S]*?theme,[\\s\\S]*?pages,[\\s\\S]*?seo,[\\s\\S]*?is_primary,[\\s\\S]*?archived_at[\\s\\S]*?\\) ON TABLE public\\.websites TO anon/);
-  assert.match(publicProjectionMigration, /has_table_privilege\\('anon', 'public\\.websites', 'SELECT'\\)/);
-  assert.match(publicProjectionMigration, /has_column_privilege\\('anon', 'public\\.websites', 'domain_challenge', 'SELECT'\\)/);
-  assert.match(publicProjectionMigration, /has_table_privilege\\('authenticated', 'public\\.websites', 'SELECT'\\)/);
+  assert.match(publicProjectionMigration, /REVOKE SELECT ON TABLE public\.websites FROM PUBLIC, anon/);
+  assert.match(publicProjectionMigration, /GRANT SELECT \([\s\S]*?theme,[\s\S]*?pages,[\s\S]*?seo,[\s\S]*?is_primary,[\s\S]*?archived_at[\s\S]*?\) ON TABLE public\.websites TO anon/);
+  assert.match(publicProjectionMigration, /has_table_privilege\('anon', 'public\.websites', 'SELECT'\)/);
+  assert.match(publicProjectionMigration, /has_column_privilege\('anon', 'public\.websites', 'domain_challenge', 'SELECT'\)/);
+  assert.match(publicProjectionMigration, /has_table_privilege\('authenticated', 'public\.websites', 'SELECT'\)/);
 });
 
 test("website updates advance the timestamp that versions published-content cache entries", () => {
