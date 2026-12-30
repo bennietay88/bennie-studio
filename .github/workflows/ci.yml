@@ -415,7 +415,7 @@ jobs:
           done
 
           createdb -h 127.0.0.1 -U postgres public_website_projection_test
-          for file in supabase/rollout/tests/public_website_projection_fixture.sql supabase/migrations/20261230171500_public_website_anonymous_column_projection.sql supabase/rollout/tests/public_website_projection_assertions.sql; do
+          for file in supabase/rollout/tests/public_website_projection_fixture.sql supabase/migrations/20261230145820_public_website_anonymous_column_projection_20261230.sql supabase/rollout/tests/public_website_projection_assertions.sql; do
             psql -h 127.0.0.1 -U postgres -d public_website_projection_test -v ON_ERROR_STOP=1 -f "$file"
           done
           visible_rows=$(psql -h 127.0.0.1 -U postgres -d public_website_projection_test -v ON_ERROR_STOP=1 -Atq -c "SET ROLE anon; SELECT id FROM public.websites ORDER BY id;")
