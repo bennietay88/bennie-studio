@@ -35,6 +35,7 @@ export function LocalResourcesWorkspace(){
  const [searchParams,setSearchParams]=useSearchParams();
  const requested=searchParams.get("tab") as ResourceTab|null;
  const [tab,setTab]=useState<ResourceTab>(tabs.some(t=>t.id===requested)?requested!:"overview");
+ useEffect(()=>{if(tabs.some(t=>t.id===requested)&&requested)setTab(requested);},[requested]);
  const [data,setData]=useState<ResourceView|null>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const [query,setQuery]=useState(""),[channel,setChannel]=useState("all");
