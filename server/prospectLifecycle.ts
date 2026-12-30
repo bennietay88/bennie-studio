@@ -108,13 +108,12 @@ export async function scheduleNoReplyArchive(db: Db, prospectId: string, now: st
  * reactivated historical records are not silently archived again. */
 export async function archiveDueNoReplyProspects(db: Db, now: string): Promise<number> {
   const candidates = checked(await db.from("prospects")
-    .select("id,next_follow_up_at,final:sales_messages!sales_messages_prospect_id_fkey!inner(sent_at),inbound:sales_messages!sales_messages_prospect_id_fkey(id)")
+    .select("id,next_follow_up_at,final:sales_messages!sales_messages_prospect_id_fkey!inner(sent_at)")
     .is("outreach_exhausted_at", null).eq("outreach_status", "contacted")
     .eq("final.direction", "outbound").eq("final.channel", "email")
     .is("final.reply_to_message_id", null).in("final.status", ["sent", "delivered", "opened", "clicked"])
     .in("final.provider_payload->>followUpStage", ["FOLLOW_UP_3_OF_3","FOLLOW_UP_2_OF_2"])
     .not("final.sent_at", "is", null).lte("final.sent_at", new Date(Date.parse(now) - NO_REPLY_GRACE_MS).toISOString())
-    .eq("inbound.direction", "inbound").is("inbound", null)
     .order("sent_at", { referencedTable: "final", ascending: false }).limit(1, { referencedTable: "final" })
     .order("next_follow_up_at", { ascending: true }).limit(100)) || [];
   let archived = 0;
