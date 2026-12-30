@@ -26,19 +26,26 @@ test("local inbox routes preserve owner boundary and cannot delete leads or forg
  assert.equal(localWorkspaceApiAllowed("GET","/api/local-workspace/customers"),true);
  assert.equal(localWorkspaceApiAllowed("PATCH","/api/admin/leads/"+id+"/status"),true);
  assert.equal(localWorkspaceApiAllowed("PATCH","/api/admin/leads/"+id+"/archive"),true);
+ assert.equal(localWorkspaceApiAllowed("PATCH","/api/local-workspace/customers/"+id+"/archive"),true);
+ assert.equal(localWorkspaceApiAllowed("DELETE","/api/local-workspace/customers/"+id),true);
  assert.equal(localWorkspaceApiAllowed("DELETE","/api/admin/leads/"+id),false);
+ assert.equal(localWorkspaceApiAllowed("DELETE","/api/local-workspace/customers/not-a-uuid"),false);
  assert.equal(localWorkspaceApiAllowed("POST","/api/local-workspace/customers"),false);
  const server=read("scripts/local-outreach-server.ts");
  assert.match(server,/registerLocalCustomerWorkspace\(\{app,db,authenticate,rateLimit\}\)/);
  const ui=read("src/components/SuperAdmin/LocalCustomerInbox.tsx");
  assert.match(ui,/I have actually contacted this customer/);
  assert.match(ui,/No email was sent by this action/);
+ assert.match(ui,/Archive enquiry/);
+ assert.match(ui,/Delete enquiry/);
  assert.doesNotMatch(ui,/sendConfiguredEmail\(|\.emails\.send\(/);
 });
 test("dashboard links and paginated review tasks use real shared records",()=>{
  const backend=read("server/localCustomerWorkspace.ts"),shell=read("src/localOutreachMain.tsx"),crm=read("src/components/LeadCRM.tsx");
  assert.match(backend,/count:"exact"/);assert.match(backend,/\.range\(start,end\)/);
  assert.match(backend,/raw_fields->adminArchive->>archivedAt/);
+ assert.match(backend,/adminDelete/);
+ assert.match(backend,/softDeleted:true/);
  assert.match(crm,/raw_fields->adminArchive->>archivedAt/);
  assert.match(backend,/\.eq\("task_type","review_request_delivery"\)\.eq\("status","open"\)/);
  assert.match(shell,/path="\/admin\/local_home"/);
