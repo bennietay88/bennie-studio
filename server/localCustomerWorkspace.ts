@@ -52,9 +52,9 @@ export async function listCustomerWorkspace(db:SupabaseClient,input:z.infer<type
   const r=await db.from("sales_tasks").select(taskFields,{count:"exact"}).eq("task_type","review_request_delivery").eq("status","open").order("due_at",{ascending:true,nullsFirst:true}).order("id").range(start,end);
   if(r.error)throw r.error;deliveryTasks=r.data||[];total=r.count??0;
   const ids=deliveryTasks.map(t=>t.lead_id).filter(Boolean);
-  if(ids.length){const l=await db.from("leads").select(leadFields).in("id",ids).is("raw_fields->adminArchive->>archivedAt",null);if(l.error)throw l.error;leads=ids.map(id=>(l.data||[]).find(row=>row.id===id)).filter(Boolean);}
+  if(ids.length){const l=await db.from("leads").select(leadFields).in("id",ids).is("raw_fields->adminArchive->>archivedAt",null).is("raw_fields->adminDelete->>deletedAt",null);if(l.error)throw l.error;leads=ids.map(id=>(l.data||[]).find(row=>row.id===id)).filter(Boolean);}
  }else{
-  let q=db.from("leads").select(leadFields,{count:"exact"}).is("raw_fields->adminArchive->>archivedAt",null);
+  let q=db.from("leads").select(leadFields,{count:"exact"}).is("raw_fields->adminArchive->>archivedAt",null).is("raw_fields->adminDelete->>deletedAt",null);
   if(input.lead)q=q.eq("id",input.lead);
   else{
    if(input.view==="reviews")q=q.or(reviewFilter);
