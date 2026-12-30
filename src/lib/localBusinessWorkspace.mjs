@@ -17,7 +17,7 @@ export function businessDefaultStream(id){return businessFor(id).stream||streams
 
 // Server and browser use the same scope contract. Unknown requested IDs fail closed on the server.
 export function requestedBusiness(value){if(value===undefined||value==='all')return 'all';if(typeof value!=='string'||!isActiveBusiness(value))throw Error('Unknown business workspace.');return value;}
-const editableKinds=new Set(['allocation','market','offer','experiment','content','knowledge','brief','workspaceContact','workspaceTask','workspaceAutomation']);
+const editableKinds=new Set(['allocation','market','offer','experiment','content','knowledge','watch','brief','workspaceContact','workspaceTask','workspaceAutomation']);
 const rowSources=new Set(['retainer','account','partner','capacity']);
 function effectivePacketStream(record,byId){if(record.kind!=='executionPacket')return record.stream;const prefix=String(record.workKey||'').split(':')[0];if(!rowSources.has(prefix))return record.stream;const source=byId.get(record.sourceRef);return source?.stream||null;}
 export function businessStore(store,id){if(id==='all')return focusedStore(store);const stream=businessFor(id).stream,byId=new Map(store.rows.map(r=>[r.id,r]));return {revision:store.revision,rows:store.rows.filter(r=>r.kind!=='growthPlan'&&effectivePacketStream(r,byId)===stream).map(r=>r.kind==='executionPacket'&&r.stream!==stream?{...r,stream,status:['prepared','reviewed'].includes(r.status)?'superseded':r.status,legacyScopeCorrected:true}:r),candidates:[],runs:[]};}
