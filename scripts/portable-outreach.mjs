@@ -20,7 +20,7 @@ const configPath=join(dir,"worker.env");
 const startupLog=join(dir,"last-startup.log");
 const allowed=new Set(["NODE_ENV","APP_CONFIG_PROFILE","SUPABASE_URL","VITE_SUPABASE_URL","VITE_SUPABASE_ANON_KEY","SUPABASE_SERVICE_ROLE_KEY","LOCAL_WORKER_PROJECT_REF","LOCAL_OUTREACH_PORT","RESEND_API_KEY","RESEND_FROM_EMAIL","SALES_REPLY_TO","APP_PUBLIC_URL","LOCAL_REVENUE_GOOGLE_OWNER_ID","LOCAL_REVENUE_GOOGLE_ACCESS_TOKEN","LOCAL_REVENUE_GOOGLE_REFRESH_TOKEN","LOCAL_REVENUE_GOOGLE_CLIENT_ID","LOCAL_REVENUE_GOOGLE_CLIENT_SECRET","LOCAL_REVENUE_FREELANCER_OWNER_ID","LOCAL_REVENUE_FREELANCER_TOKEN","LOCAL_REVENUE_LINKEDIN_OWNER_ID","LOCAL_REVENUE_LINKEDIN_AUTHOR","LOCAL_REVENUE_LINKEDIN_VERSION","LOCAL_REVENUE_LINKEDIN_TOKEN"]);
 const template=[
- "# Bennie Outreach private configuration. Do not share or commit.",
+ "# Bennie Studio & Resources Local Workspace private configuration. Do not share or commit.",
  "# Use the existing Supabase project and public anon/publishable key.",
  "NODE_ENV=production","APP_CONFIG_PROFILE=production",
  "LOCAL_WORKER_PROJECT_REF="+projectRef,"SUPABASE_URL="+projectUrl,"VITE_SUPABASE_URL="+projectUrl,
@@ -49,13 +49,28 @@ function safeEnvironment(){
  const names=["PATH","HOME","USER","USERPROFILE","TMPDIR","TEMP","TMP","SYSTEMROOT","SystemRoot","ComSpec","PATHEXT","WINDIR","windir","APPDATA","LOCALAPPDATA","HOMEDRIVE","HOMEPATH","LANG","LC_ALL","SHELL"];
  return {...Object.fromEntries(names.filter(k=>process.env[k]!==undefined).map(k=>[k,process.env[k]])),PATH:dirname(process.execPath)+delimiter+(process.env.PATH||"")};
 }
+
+const requiredPackages=["tsx","vite","express","@supabase/supabase-js","react","react-dom","zod","lucide-react","@vitejs/plugin-react","@tailwindcss/vite"];
+function inspectDependencies(env){
+ const npm=spawnSync(process.platform==="win32"?"cmd.exe":"npm",process.platform==="win32"?["/d","/s","/c","npm --version"]:["--version"],{cwd:root,env,encoding:"utf8",timeout:15000,maxBuffer:1024*1024});
+ if(npm.error||npm.status!==0)throw Error("npm is unavailable. Reinstall Node.js 26 (including npm) and relaunch.");
+ const npmVersion=String(npm.stdout||"").trim();
+ const npmMajor=Number(npmVersion.split(".")[0]);
+ if(!Number.isInteger(npmMajor)||npmMajor<10)throw Error("npm 10 or newer is required. Update Node.js 26 and relaunch.");
+ const packages=spawnSync(process.platform==="win32"?"cmd.exe":"npm",process.platform==="win32"?["/d","/s","/c","npm ls --depth=0 --json"]:["ls","--depth=0","--json"],{cwd:root,env,encoding:"utf8",timeout:90000,maxBuffer:4*1024*1024});
+ let report=null;try{report=JSON.parse(packages.stdout||"{}");}catch{}
+ const listed=report?.dependencies&&typeof report.dependencies==="object"?report.dependencies:{};
+ const missing=requiredPackages.filter(name=>!existsSync(join(root,"node_modules",name,"package.json"))||!listed[name]);
+ const problems=Array.isArray(report?.problems)?report.problems:[];
+ return {npmVersion,ok:packages.status===0&&missing.length===0&&problems.length===0,missing,problems:problems.slice(0,20),status:packages.status};
+}
 async function main(){
  if(version!=="26")throw Error("Node.js 26 is required by this release. Install it once, then reopen the launcher.");
  if(process.env.VERCEL||process.env.VERCEL_ENV||process.env.CI)throw Error("This launcher is for a trusted local computer only.");
  mkdirSync(dir,{recursive:true,mode:0o700});
  if(!existsSync(configPath)){
   writeFileSync(configPath,template,{flag:"wx",mode:0o600});
-  console.log("First-time setup: enter your existing public Supabase key and private server key. Save the file, close it and double-click the launcher again. No email has been sent.");
+  console.log("First-time setup: enter the existing public Supabase key and private server key in this private file. Save it, close it and double-click Start Bennie Studio.command again. No email is sent or automation enabled.");
   if(!background)openFile(configPath);process.exitCode=2;return;
  }
  if(platform!=="win32"&&(statSync(configPath).mode&0o077))chmodSync(configPath,0o600);
@@ -69,7 +84,7 @@ async function main(){
  const lock=inspectWorkspaceLock(dir);
  if(lock.state==="active"){
   if(await verifyRunningWorkspace(dir,port)){
-   console.log("Bennie Outreach Workspace: http://127.0.0.1:"+port);
+   console.log("Bennie Studio & Resources Local Workspace: http://127.0.0.1:"+port);
    console.log("Reusing the running workspace. No additional server or worker started.");
    if(!background)openBrowser("http://127.0.0.1:"+port);return;
   }
@@ -78,18 +93,23 @@ async function main(){
  if(lock.state==="unknown")throw Error("Workspace process lock cannot be verified. Preserve it and inspect via maintenance; do not remove it while another server may be running.");
  if(lock.state==="stale")console.log("Previous session ended without releasing its lock. The server will automatically preserve and recover the dead-process lock when it starts.");
  console.log("[1/3] Runtime and private configuration validated (Node "+process.version+").");
+ const dependencyEnv={...safeEnvironment(),NODE_ENV:"development"};
  const fingerprint=createHash("sha256").update(readFileSync("package-lock.json")).update(platform+":"+process.arch+":"+version).digest("hex");
- const marker=join(root,"node_modules",".bennie-outreach-install");
- if(!existsSync(marker)||readFileSync(marker,"utf8")!==fingerprint||!existsSync(join(root,"node_modules","tsx","package.json"))||!existsSync(join(root,"node_modules","vite","bin","vite.js"))){
-  console.log("Preparing dependencies for this computer. Internet access is required on first launch or after an update.");
-  const env={...safeEnvironment(),NODE_ENV:"development"};
+ const marker=join(root,"node_modules",".bennie-studio-local-install");
+ let dependencyState=inspectDependencies(dependencyEnv);
+ const markerMatches=existsSync(marker)&&readFileSync(marker,"utf8")===fingerprint;
+ if(!markerMatches||!dependencyState.ok){
+  console.log("[2/4] Installing locked dependencies for this computer. Internet access is required on first launch or after a lockfile/platform update.");
   const cmd=platform==="win32"?"cmd.exe":"npm";
   const args=platform==="win32"?["/d","/s","/c","npm ci --include=dev"]:["ci","--include=dev"];
-  const installed=spawnSync(cmd,args,{cwd:root,env,stdio:"inherit"});
-  if(installed.status!==0)throw Error("Dependency installation failed. Check Node.js/npm and internet connectivity, then relaunch.");
+  const installed=spawnSync(cmd,args,{cwd:root,env:dependencyEnv,stdio:"inherit",timeout:15*60*1000});
+  if(installed.error||installed.status!==0)throw Error("Dependency installation failed. Check Node.js 26, npm and internet connectivity, then relaunch.");
+  dependencyState=inspectDependencies(dependencyEnv);
+  if(!dependencyState.ok)throw Error("Dependency verification failed after npm ci. Missing: "+dependencyState.missing.join(", ")+"; npm problems: "+dependencyState.problems.join("; "));
   writeFileSync(marker,fingerprint,{mode:0o600});
  }
- console.log("[2/3] Locked dependencies ready. Building local interface...");
+ console.log("[1/4] Runtime, Node.js "+process.version+", npm "+dependencyState.npmVersion+" and locked dependencies validated.");
+ console.log("[2/4] Dependency tree verified. Building local interface...");
  const env={...safeEnvironment(),...config};
  const child=spawn(process.execPath,["scripts/start-local-outreach.mjs"],{cwd:root,env,stdio:["inherit","pipe","pipe"]});
  let opened=false,finished=false,buffered={stdout:"",stderr:""},recent=[],recentBytes=0;
@@ -98,7 +118,7 @@ async function main(){
  const remember=(stream,line)=>{
   const safe=redact(line);recent.push("["+stream+"] "+safe);recentBytes+=safe.length;
   while(recentBytes>80000&&recent.length>1)recentBytes-=recent.shift().length;
-  if(stream==="stdout"&&!opened&&safe.includes("Bennie Outreach Workspace: http://127.0.0.1:"+port)){opened=true;if(!background)openBrowser("http://127.0.0.1:"+port);}
+  if(stream==="stdout"&&!opened&&safe.includes("Bennie Studio & Resources Local Workspace: http://127.0.0.1:"+port)){opened=true;if(!background)openBrowser("http://127.0.0.1:"+port);}
   (stream==="stdout"?process.stdout:process.stderr).write(safe);
  };
  const consume=(stream,chunk,flush=false)=>{
@@ -116,7 +136,7 @@ async function main(){
   if(message)remember("launcher",message+"\n");
   const detail="\nStartup time: "+new Date().toISOString()+"\nRuntime: "+process.version+"\nExit: "+(signal?"signal "+signal:"code "+code)+"\n";
   try{if(existsSync(startupLog)){const st=lstatSync(startupLog);if(!st.isFile()||st.isSymbolicLink())throw Error("Unsafe startup log path.");}writeFileSync(startupLog,detail+recent.join(""),{mode:0o600});chmodSync(startupLog,0o600);}catch{console.error("Could not save the private startup log.");}
-  console.error("Startup stopped before the workspace became ready. Run Diagnose Revenue OS.command to see the redacted error summary.");
+  console.error("Startup stopped before the workspace became ready. Run the local diagnosis command for a redacted error summary.");
   process.exitCode=code&&code!==0?code:1;
  };
  child.once("error",error=>finishFailure(1,null,"Could not launch the local server: "+(error?.message||"unknown spawn error")));
@@ -130,6 +150,6 @@ async function main(){
   if(child.exitCode!==null||child.signalCode!==null)return;
   try{child.kill(signal);}catch{process.exitCode=1;}
  });
- console.log("Keep this window open while working. Closing it stops the local server; approved requests remain in Supabase.");
+ console.log("Keep this window open while working. Closing it stops the local server; approved requests remain in Supabase. Local startup never activates email sends, campaign automation or publishing.");
 }
 try{await main();}catch(e){console.error(e instanceof Error?e.message:"Local launcher failed.");process.exitCode=1;}
