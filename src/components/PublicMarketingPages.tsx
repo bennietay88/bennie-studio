@@ -1181,6 +1181,14 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     setGeneratedWebsite(concepts[0]);
     setGenerated(true);
     setShareablePreviewUrl("");
+    // Measure the anonymous first-value moment without sending business names,
+    // email addresses, URLs, or other visitor-entered content to analytics.
+    trackPublicEvent({
+      eventType: "preview_generated",
+      label: "Instant website concept generated",
+      target: "/generate-preview",
+      metadata: { mode: "instant", businessTypeId: selectedBusinessType.id, designOptions: concepts.length },
+    });
     window.setTimeout(() => document.getElementById("generated-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
 
@@ -1194,6 +1202,12 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     const previewService = form.mainService.trim() || businessTypeLabel;
     if (!turnstileToken) { setDesignSaveError("Complete the human-verification check before saving your website."); return; }
     setSavingDesign(true); setDesignSaveError("");
+    trackPublicEvent({
+      eventType: "preview_save_started",
+      label: "Visitor chose to save an instant concept",
+      target: "/generate-preview",
+      metadata: { mode: "instant", businessTypeId: selectedBusinessType?.id || "unspecified" },
+    });
     try {
       const previewId = "preview_" + (globalThis.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2)));
       const lead = await submitPlatformLead({
@@ -2678,13 +2692,13 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                 <div className="sticky bottom-4 z-20 mt-5 flex flex-col gap-4 rounded-2xl border border-indigo-300/20 bg-[#08101f]/95 p-4 shadow-2xl backdrop-blur sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="font-semibold text-white">Ready to refine this website?</p>
-                    <p className="mt-1 max-w-xl text-sm leading-6 text-slate-300">{quickConcept ? "Save this concept to continue with a plan. It will be ready for you to customize in your dashboard." : "Your saved preview carries into checkout and account setup. Customize it yourself or have Bennie Studio help refine it."}</p>
+                    <p className="mt-1 max-w-xl text-sm leading-6 text-slate-300">{quickConcept ? "Your concept is free to explore and is not saved yet. Add your email only if you want to save it and continue to plan selection; this does not subscribe you to marketing updates." : "Your saved preview carries into checkout and account setup. Customize it yourself or have Bennie Studio help refine it."}</p>
                   </div>
                   <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
                     <Button onClick={() => action("preview_consultation_clicked", "Preview website review", "/book-demo")} className="min-h-12 bg-white px-5 font-semibold text-slate-950 hover:bg-indigo-100">
                       Request a website review <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
-                    {quickConcept ? <div className="min-w-0 rounded-xl border border-white/15 bg-white/[0.06] p-3 sm:min-w-[20rem]"><label htmlFor="preview-save-email" className="mb-2 block text-xs font-semibold text-slate-200">Email to save your website</label><Input id="preview-save-email" type="email" autoComplete="email" value={form.email} onChange={(event)=>setForm({...form,email:event.target.value})} placeholder="you@business.com" className="h-11 border-white/20 bg-white text-[#141821]" /><div className="mt-2"><TurnstileWidget siteKey={String(import.meta.env.VITE_TURNSTILE_SITE_KEY || "")} onToken={setTurnstileToken} onExpire={()=>setTurnstileToken("")}/></div><Button type="button" disabled={savingDesign||!form.email.trim()||!turnstileToken} onClick={saveQuickConcept} className="mt-2 min-h-11 w-full bg-white px-4 font-semibold text-slate-950 hover:bg-violet-100">{savingDesign ? "Saving website…" : "Save website & choose a plan"} <ArrowRight className="ml-2 h-4 w-4" /></Button></div> : <Button variant="outline" disabled={savingDesign||Boolean(comparedDesign)||!shareablePreviewUrl} onClick={() => action("click_launch_after_preview","Continue with website","/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">{shareablePreviewUrl ? "Review plan & payment" : "Saving website…"}</Button>}
+                    {quickConcept ? <div className="min-w-0 rounded-xl border border-white/15 bg-white/[0.06] p-3 sm:min-w-[20rem]"><label htmlFor="preview-save-email" className="mb-2 block text-xs font-semibold text-slate-200">Email address (only needed to save)</label><Input id="preview-save-email" type="email" autoComplete="email" value={form.email} onChange={(event)=>setForm({...form,email:event.target.value})} placeholder="you@business.com" className="h-11 border-white/20 bg-white text-[#141821]" /><div className="mt-2"><TurnstileWidget siteKey={String(import.meta.env.VITE_TURNSTILE_SITE_KEY || "")} onToken={setTurnstileToken} onExpire={()=>setTurnstileToken("")}/></div><Button type="button" disabled={savingDesign||!form.email.trim()||!turnstileToken} onClick={saveQuickConcept} className="mt-2 min-h-11 w-full bg-white px-4 font-semibold text-slate-950 hover:bg-violet-100">{savingDesign ? "Saving website…" : "Save website & choose a plan"} <ArrowRight className="ml-2 h-4 w-4" /></Button></div> : <Button variant="outline" disabled={savingDesign||Boolean(comparedDesign)||!shareablePreviewUrl} onClick={() => action("click_launch_after_preview","Continue with website","/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">{shareablePreviewUrl ? "Review plan & payment" : "Saving website…"}</Button>}
                   </div>
                 </div>
                 <details className="s33-preview-optional-newsletter mt-6 max-w-3xl"><summary>Optional: receive website improvement tips and a checklist <span aria-hidden="true">+</span></summary><div><StudioEmailOptIn sourcePage="/generate-preview" title="Want more ideas for your website?" description="Get the 7-point website conversion checklist and optional follow-up tips. Your unsaved instant design is not emailed or stored by this signup." /></div></details>
