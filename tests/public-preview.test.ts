@@ -850,11 +850,11 @@ test("brand-led five-page previews give each subpage its own content and useful 
       ctaPreference: "Request Consultation",
     });
     assert.equal(websitePages.length, 5);
-    const byName = Object.fromEntries(websitePages.map(page => [page.name.toLowerCase(), page]));
-    const servicePage = websitePages.find(page => /services|treatments|menu/i.test(page.name));
-    const aboutPage = websitePages.find(page => /about/i.test(page.name));
-    const faqPage = websitePages.find(page => /faq|patient info/i.test(page.name));
-    const contactPage = websitePages.find(page => /contact|appointment|quote/i.test(page.name));
+    const byName = Object.fromEntries(websitePages.map(page => [page.title.toLowerCase(), page]));
+    const servicePage = websitePages.find(page => /services|treatments|menu/i.test(page.title));
+    const aboutPage = websitePages.find(page => /about/i.test(page.title));
+    const faqPage = websitePages.find(page => /faq|patient info/i.test(page.title));
+    const contactPage = websitePages.find(page => /contact|appointment|quote/i.test(page.title));
     const requiredPages = [
       ["services", servicePage],
       ["about", aboutPage],
@@ -862,7 +862,7 @@ test("brand-led five-page previews give each subpage its own content and useful 
       ["contact", contactPage],
     ] as const;
     for (const [label, page] of requiredPages) {
-      assert.ok(page, `${item.businessName} missing ${label} page (actual pages: ${websitePages.map(candidate => candidate.name).join(", ")})`);
+      assert.ok(page, `${item.businessName} missing ${label} page (actual pages: ${websitePages.map(candidate => candidate.title).join(", ")})`);
       assert.ok(page.sections.length >= 4, `${item.businessName} ${label} page is too thin: ${page.sections.map(section => section.type).join(", ")}`);
       assert.ok(page.sections.some(section => section.type === "hero"));
       assert.ok(page.sections.some(section => section.type === "final_cta" || section.type === "contact_form" || section.type === "faq"));
