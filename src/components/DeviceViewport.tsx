@@ -6,6 +6,15 @@ import React from "react";
 // browser's 980px fallback layout width and keep desktop breakpoints active.
 export function DeviceViewport({ children }: React.PropsWithChildren) {
   const [mount, setMount] = React.useState<HTMLElement | null>(null);
+  const styleObserver = React.useRef<MutationObserver | null>(null);
+  const styleClones = React.useRef(new Map<Node, Node>());
+
+  React.useEffect(() => () => {
+    styleObserver.current?.disconnect();
+    styleObserver.current = null;
+    styleClones.current.clear();
+  }, []);
+
   const attach = React.useCallback((frame: HTMLIFrameElement | null) => {
     const doc = frame?.contentDocument;
     if (!doc || !doc.body || doc.body.dataset.previewMounted) return;
@@ -28,8 +37,41 @@ export function DeviceViewport({ children }: React.PropsWithChildren) {
     }
     viewport.content = "width=device-width, initial-scale=1, viewport-fit=cover";
 
-    document.head.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => {
-      doc.head.appendChild(node.cloneNode(true));
+    // The website renderer is lazy-loaded inside this iframe. Copying the
+    // document head only once misses its CSS (and any later theme styles).
+    // Mirror stylesheet links and style tags as they arrive so the isolated
+    // preview always renders with the same design system as the host page.
+    const syncStyles = () => {
+      document.head.querySelectorAll<HTMLLinkElement | HTMLStyleElement>('link[rel="stylesheet"], style').forEach((source) => {
+        let clone = styleClones.current.get(source) as HTMLLinkElement | HTMLStyleElement | undefined;
+        if (!clone) {
+          clone = source.cloneNode(true) as HTMLLinkElement | HTMLStyleElement;
+          styleClones.current.set(source, clone);
+          doc.head.appendChild(clone);
+          return;
+        }
+
+        if (source instanceof HTMLStyleElement && clone instanceof HTMLStyleElement) {
+          if (clone.textContent !== source.textContent) clone.textContent = source.textContent;
+        } else if (source instanceof HTMLLinkElement && clone instanceof HTMLLinkElement) {
+          ["href", "media", "disabled", "crossorigin", "integrity", "referrerpolicy"].forEach((attribute) => {
+            const value = source.getAttribute(attribute);
+            if (value === null) clone?.removeAttribute(attribute);
+            else if (clone?.getAttribute(attribute) !== value) clone?.setAttribute(attribute, value);
+          });
+        }
+      });
+    };
+
+    syncStyles();
+    styleObserver.current?.disconnect();
+    styleObserver.current = new MutationObserver(syncStyles);
+    styleObserver.current.observe(document.head, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["href", "media", "disabled", "crossorigin", "integrity", "referrerpolicy"],
     });
 
     const reset = doc.createElement("style");
