@@ -31,7 +31,7 @@ import {
 import { evaluateGeneratedDesign } from "../lib/designQa";
 import { DESIGN_PACK_LIST, DESIGN_PACKS, recommendDesignPack } from "../lib/designPacks";
 import { composeDesignConcept, getDesignPackId, designFingerprint } from "../lib/designConcepts";
-import { applyPremiumHeroComposition, getPremiumHeroComposition, getPreviewDesignPackIds, PREMIUM_HERO_COMPOSITIONS } from "../lib/previewDesignOptions";
+import { applyInteriorHeroComposition, applyPremiumHeroComposition, getPremiumHeroComposition, getPreviewDesignPackIds, PREMIUM_HERO_COMPOSITIONS } from "../lib/previewDesignOptions";
 import { buildInstantPreviewContent } from "../lib/instantPreviewContent";
 import type {
   BrandPersonality,
@@ -1167,7 +1167,10 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     setTurnstileToken("");
     const preferred = getDesignPackId(form.designPack) || recommendDesignPack({industry:selectedBusinessType.label}).pack.id;
     const choices = getPreviewDesignPackIds(preferred);
-    const concepts = choices.map((pack,i)=>composeDesignConcept({...website, id:"preview", businessId:"preview", pages:buildPagesFromBlueprint({...input,compositionSeed:i % 4})}, pack, form.brandColorMode==="custom"));
+    const concepts = choices.map((pack,i)=>{
+      const concept = composeDesignConcept({...website, id:"preview", businessId:"preview", pages:buildPagesFromBlueprint({...input,compositionSeed:i % 4})}, pack, form.brandColorMode==="custom");
+      return applyInteriorHeroComposition(concept, PREMIUM_HERO_COMPOSITIONS[i % PREMIUM_HERO_COMPOSITIONS.length].id);
+    });
     setQuickDesigns(concepts);
     setQuickConcept(true);
     setGeneratedWebsite(concepts[0]);
@@ -1666,7 +1669,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         };
         const choices=packChoices;
         return choices.map(pack=>{
-        const website = pack ? composeDesignConcept(candidate, pack, customBrandColours) : candidate;
+        const packedWebsite = pack ? composeDesignConcept(candidate, pack, customBrandColours) : candidate;
+        const website = applyInteriorHeroComposition(packedWebsite, PREMIUM_HERO_COMPOSITIONS[compositionSeed % PREMIUM_HERO_COMPOSITIONS.length].id);
         const quality = evaluateGeneratedDesign(website);
         const sourceDirectionBonus = previewMode === "website"
           ? (
