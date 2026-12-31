@@ -128,7 +128,7 @@ export async function createHostingerWebhook(token: string, mailboxResourceId: s
         name: "Bennie Studio Mail Sync",
         description: "Sync incoming Hostinger mailbox messages to the Bennie Studio customer inbox.",
         events: ["message.received"],
-        status: "active",
+        status: "paused",
         url,
       }),
     },
