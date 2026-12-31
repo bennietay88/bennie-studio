@@ -63,7 +63,7 @@ export function normalizeResourcesOperations(raw={},now=new Date()){
  })): [];
  const measuredPages=Array.isArray(seo?.performance?.pages)?seo.performance.pages.slice(0,40).map(row=>({
   page:cleanPath(row?.page),pageviews:cleanNumber(row?.pageviews),affiliateClicks:cleanNumber(row?.affiliateClicks),verifiedCommissionUsd:cleanNumber(row?.verifiedCommissionUsd),conversions:cleanNumber(row?.conversions),action:cleanText(row?.action,180)
- })):[];
+ })).filter(row=>row.page):[];
  const opportunities=Array.isArray(seo?.search?.opportunities)?seo.search.opportunities.slice(0,30).map(row=>({
   query:cleanText(row?.query,180),page:cleanPath(row?.page),impressions:cleanNumber(row?.impressions),clicks:cleanNumber(row?.clicks),position:cleanNumber(row?.position),ctr:cleanNumber(row?.ctr),action:cleanText(row?.action,180)
  })).filter(row=>row.query):[];
