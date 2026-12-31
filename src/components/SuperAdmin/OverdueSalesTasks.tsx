@@ -69,34 +69,6 @@ export function OverdueSalesTasks() {
 
   React.useEffect(() => { setPage(1); }, [highOnly]);
 
-  const load = React.useCallback(async () => {
-    let active = true;
-    setLoading(true);
-    setResult(null);
-    setError("");
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) throw new Error("Your session expired. Sign in again.");
-      const response = await fetch("/api/admin/revenue-health/overdue-tasks?page=" + page + (highOnly ? "&priority=high" : ""), {
-        headers: { Authorization: "Bearer " + session.access_token },
-        cache: "no-store",
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Unable to load overdue sales tasks.");
-      if (active) {
-        const tasks: Task[] = Array.isArray(payload.tasks) ? payload.tasks : [];
-        setResult({ ...payload, tasks });
-        setActionDrafts(Object.fromEntries(tasks.map((task) => [task.id, ""])));
-        setDueDrafts(Object.fromEntries(tasks.map((task) => [task.id, toLocalDateTime(task.due_at)])));
-      }
-    } catch (reason) {
-      if (active) setError(reason instanceof Error ? reason.message : "Unable to load overdue tasks.");
-    } finally {
-      if (active) setLoading(false);
-    }
-    return () => { active = false; };
-  }, [page, refresh, highOnly]);
-
   React.useEffect(() => {
     let active = true;
     void (async () => {
