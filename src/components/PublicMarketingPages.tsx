@@ -2538,7 +2538,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
              {quickConcept && quickDesigns.length>1 && <div className="mt-6 rounded-xl border border-white/15 bg-white/[0.04] p-4" aria-label="Compare website concepts"><div className="mb-3 flex items-center justify-between gap-3"><p className="text-sm font-semibold text-white">Explore all 12 approved design directions</p><span className="text-xs text-slate-300">Select to preview live</span></div><div className="flex flex-wrap gap-2">{quickDesigns.map((concept,i)=><button type="button" key={concept.theme.designPackId||i} aria-pressed={generatedWebsite.theme.designPackId===concept.theme.designPackId} onClick={()=>setGeneratedWebsite(concept)} className={"border px-3 py-2.5 text-xs font-semibold "+(generatedWebsite.theme.designPackId===concept.theme.designPackId?"border-white bg-white text-slate-900":"border-white/30 text-white hover:bg-white/10")}>{DESIGN_PACKS[concept.theme.designPackId!].label}</button>)}</div></div>}
 
             {(quickConcept || personalizedDesigns.length > 0) ? (
-              <div className="mt-6 rounded-2xl border border-violet-200/20 bg-violet-300/[0.06] p-4 sm:p-5" aria-label="Premium hero composition options">
+              <div className="mt-6 rounded-2xl border border-violet-200/20 bg-violet-300/[0.06] p-4 sm:p-5" role="region" aria-label="Premium hero composition options">
                 <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-[0.14em] text-violet-200">Premium design capability</p>
