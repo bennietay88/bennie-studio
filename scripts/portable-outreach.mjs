@@ -92,7 +92,7 @@ async function main(){
  }
  if(lock.state==="unknown")throw Error("Workspace process lock cannot be verified. Preserve it and inspect via maintenance; do not remove it while another server may be running.");
  if(lock.state==="stale")console.log("Previous session ended without releasing its lock. The server will automatically preserve and recover the dead-process lock when it starts.");
- console.log("[1/3] Runtime and private configuration validated (Node "+process.version+").");
+ console.log("[1/4] Runtime and private configuration validated (Node "+process.version+").");
  const dependencyEnv={...safeEnvironment(),NODE_ENV:"development"};
  const fingerprint=createHash("sha256").update(readFileSync("package-lock.json")).update(platform+":"+process.arch+":"+version).digest("hex");
  const marker=join(root,"node_modules",".bennie-studio-local-install");
@@ -108,8 +108,8 @@ async function main(){
   if(!dependencyState.ok)throw Error("Dependency verification failed after npm ci. Missing: "+dependencyState.missing.join(", ")+"; npm problems: "+dependencyState.problems.join("; "));
   writeFileSync(marker,fingerprint,{mode:0o600});
  }
- console.log("[1/4] Runtime, Node.js "+process.version+", npm "+dependencyState.npmVersion+" and locked dependencies validated.");
- console.log("[2/4] Dependency tree verified. Building local interface...");
+ console.log("[2/4] npm "+dependencyState.npmVersion+" and locked dependency tree validated.");
+ console.log("[3/4] Dependency tree verified. Building local interface...");
  const env={...safeEnvironment(),...config};
  const child=spawn(process.execPath,["scripts/start-local-outreach.mjs"],{cwd:root,env,stdio:["inherit","pipe","pipe"]});
  let opened=false,finished=false,buffered={stdout:"",stderr:""},recent=[],recentBytes=0;
