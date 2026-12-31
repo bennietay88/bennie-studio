@@ -26,7 +26,7 @@ test("overdue overview count and queue share the exact open-task/date predicate"
   assert.match(revenue, /overdueOpenTasks: Number\(\(overdueTaskCount\.data as any\)\?\.overdueOpenTasks \|\| 0\)/);
   assert.match(sales, /navigate\("\/admin\/overdue_followups\?priority=all"\)/);
   assert.match(sales, /navigate\("\/admin\/overdue_followups\?priority=high"\)/);
-  assert.match(queue, /params\.get\("priority"\)\s*!==\s*"all"/);
+  assert.match(queue, /const highOnly = params\.get\("priority"\)\s*===\s*"high"/);
   assert.match(queue, /highOnly\s*\?\s*"&priority=high"\s*:\s*""/);
   assert.match(taskEndpoint, /if\(priority\)taskQuery=taskQuery\.eq\("priority",priority\)/);
   assert.match(queue, /\/admin\/inbound_leads\?lead=/);
