@@ -995,6 +995,8 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       setTimeout(() => {
         localStorage.setItem("bt_last_created_website_id", websiteId);
         localStorage.setItem("bt_last_created_business_id", businessId);
+        localStorage.removeItem("bt_preview_intent");
+        sessionStorage.removeItem("bt_preview_intent");
         navigate(`/w/${businessId}?draft=1&created=${websiteId}`);
         onComplete();
       }, 500);
