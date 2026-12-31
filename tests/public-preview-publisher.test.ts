@@ -146,6 +146,10 @@ test("owned business linked to a lead is never reused for a public preview", asy
   assert.equal(prospectBusiness.payload.status, "pending");
   const website = harness.writes.find((write) => write.table === "websites" && write.operation === "insert");
   assert.equal(website?.payload.business_id, NEW_BUSINESS_ID);
+  assert.equal(website?.payload.is_primary, true);
+  assert.equal(website?.payload.generator_config?.sourcePreview, true);
+  assert.equal(website?.payload.generator_config?.editableByCustomer, true);
+  assert.equal(harness.writes.some((write) => write.table === "websites" && write.operation === "update" && write.payload.is_primary === false), true);
   assert.match(response.body.shareUrl, new RegExp(NEW_BUSINESS_ID));
 });
 
