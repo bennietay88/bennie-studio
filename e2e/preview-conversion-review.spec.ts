@@ -61,6 +61,12 @@ test("five-page instant previews render tailored content for different business 
     const renderedSite = preview.frameLocator('iframe[title="Responsive website preview"]');
     await expect(preview).toBeVisible();
     await expect(preview).toContainText("5-page website concept");
+    // A proper studio preview must have a composed homepage, not just a hero
+    // and three generic cards, and must offer genuinely different directions.
+    await expect.poll(() => renderedSite.locator("main section").count()).toBeGreaterThanOrEqual(7);
+    await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(3);
+    await expect(renderedSite.locator("[data-pack-hero]")).toBeVisible();
+    await expect(renderedSite.locator("[data-pack-hero] .bt-pack-visual img").first()).toBeVisible();
     await expect(renderedSite.locator("body")).toContainText(item.name);
     for (const sectionTitle of item.sections) {
       await expect(renderedSite.locator("body")).toContainText(sectionTitle);
