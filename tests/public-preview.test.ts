@@ -850,7 +850,6 @@ test("brand-led five-page previews give each subpage its own content and useful 
       ctaPreference: "Request Consultation",
     });
     assert.equal(websitePages.length, 5);
-    const byName = Object.fromEntries(websitePages.map(page => [page.title.toLowerCase(), page]));
     const servicePage = websitePages.find(page => /services|treatments|menu/i.test(page.title));
     const aboutPage = websitePages.find(page => /about/i.test(page.title));
     const faqPage = websitePages.find(page => /faq|patient info/i.test(page.title));
@@ -865,7 +864,7 @@ test("brand-led five-page previews give each subpage its own content and useful 
       assert.ok(page, `${item.businessName} missing ${label} page (actual pages: ${websitePages.map(candidate => candidate.title).join(", ")})`);
       assert.ok(page.sections.length >= 4, `${item.businessName} ${label} page is too thin: ${page.sections.map(section => section.type).join(", ")}`);
       assert.ok(page.sections.some(section => section.type === "hero"));
-      assert.ok(page.sections.some(section => section.type === "final_cta" || section.type === "contact_form" || section.type === "faq"));
+      assert.ok(page.sections.some(section => section.type === "cta" || section.type === "contact" || section.type === "faq"));
     }
     const servicesHero = servicePage!.sections.find(section => section.type === "hero");
     const aboutHero = aboutPage!.sections.find(section => section.type === "hero");
