@@ -25,6 +25,30 @@ function hostingerTimestamp(value: unknown) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/**
+ * Resolve a preview-only webhook to its mailbox UID without guessing.
+ * When sender and subject repeat, use the event timestamp to choose a uniquely
+ * nearest message. Require a one-second separation so coarse/equal timestamps
+ * remain safely ambiguous instead of attaching a reply to the wrong CRM record.
+ */
+export function selectHostingerInboundCandidate<T extends { uid: number; date: string }>(
+  candidates: T[],
+  eventTime: Date | null,
+): T | null {
+  if (candidates.length === 1) return candidates[0];
+  if (!eventTime || candidates.length < 2) return null;
+  const ranked = candidates
+    .map((candidate) => {
+      const timestamp = new Date(candidate.date).getTime();
+      return { candidate, delta: Number.isFinite(timestamp) ? Math.abs(timestamp - eventTime.getTime()) : Number.POSITIVE_INFINITY };
+    })
+    .filter((entry) => entry.delta <= 30 * 60_000)
+    .sort((a, b) => a.delta - b.delta);
+  if (ranked.length === 1) return ranked[0].candidate;
+  if (ranked.length > 1 && ranked[1].delta - ranked[0].delta > 1_000) return ranked[0].candidate;
+  return null;
+}
+
 export function registerHostingerMailWebhook({
   app, supabaseAdmin, resolveWebhookSecret, resolveApiToken, loadHostingerSettings, recordSalesReply,
 }: Dependencies) {
@@ -86,19 +110,18 @@ export function registerHostingerMailWebhook({
           normalizeEmail(message.from?.address) === normalizeEmail(senderAddress)
           && String(message.subject || "").trim() === subject.trim()
         );
-        let matches = candidates;
-        if (eventTime) {
-          const close = candidates.filter((message) => {
-            const messageTime = hostingerTimestamp(message.date);
-            return messageTime && Math.abs(messageTime.getTime() - eventTime.getTime()) <= 30 * 60_000;
-          });
-          if (close.length) matches = close;
-        }
-        if (matches.length !== 1) {
-          // Avoid attaching a preview to the wrong message when subject/sender are ambiguous.
+        const suppliedMessageId = firstString(detail.messageId, detail.message_id, payload.messageId, payload.message_id);
+        const messageIdMatches = suppliedMessageId
+          ? candidates.filter((message) => String(message.messageId || "") === suppliedMessageId)
+          : [];
+        const matched = messageIdMatches.length === 1
+          ? messageIdMatches[0]
+          : selectHostingerInboundCandidate(candidates, eventTime);
+        if (!matched) {
+          // Never guess when sender/subject/time still identify multiple mailbox items.
           throw new Error("HOSTINGER_INBOUND_MESSAGE_MATCH_AMBIGUOUS");
         }
-        uid = matches[0].uid;
+        uid = matched.uid;
       }
 
       const { message, content } = await getHostingerMessage(token, mailbox.resourceId, folder, uid);
