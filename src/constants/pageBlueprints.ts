@@ -666,7 +666,7 @@ const sectionTypeMap: Record<SectionBlockType, string> = {
   contact_form: "contact",
   whatsapp_cta: "cta",
   booking_cta: "appointment",
-  location: "contact",
+  location: "features",
   team: "team",
   highlights: "features",
   values: "benefits",
