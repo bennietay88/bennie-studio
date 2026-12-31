@@ -8,7 +8,7 @@ const premiumVariants = [
   "hero_diagonal_cut",
   "hero_gradient_statement",
   "hero_asymmetric_float",
-];
+] as const;
 
 test("premium hero compositions are registered as approved hero variants", () => {
   for (const variant of premiumVariants) assert.ok(APPROVED_VARIANTS.hero.includes(variant), variant);
