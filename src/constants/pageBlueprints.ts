@@ -991,7 +991,7 @@ const buildSectionContent = (
             ? "Illustrative preview imagery. Replace with approved business photography before launch."
             : input.storyImageUrl
               ? "Customer-supplied founder, team, office, service, project or environment photography."
-              : "Preview-only contextual image. Replace with real business photography before publishing.,
+              : "Preview-only contextual image. Replace with real business photography before publishing.",
         },
       },
     };
