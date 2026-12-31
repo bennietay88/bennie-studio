@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Express } from "express";
-import { getHostingerMailAccount, selectHostingerMailbox, getHostingerMessage, listHostingerMessages } from "./hostingerMailApi.js";
+import { HostingerMailApiError, getHostingerMailAccount, selectHostingerMailbox, getHostingerMessage, listHostingerMessages } from "./hostingerMailApi.js";
 import { structuredLog } from "./observability.js";
 
 type Dependencies = {
@@ -163,7 +163,12 @@ export function registerHostingerMailWebhook({
     } catch (error: any) {
       const reason = String(error?.message || "unknown").slice(0, 100);
       const safeReason = /^[A-Z0-9_]{1,100}$/.test(reason) ? reason : "HOSTINGER_UNKNOWN_ERROR";
-      structuredLog("error", "hostinger_webhook_sync_failed", { reason: safeReason });
+      const apiError = error instanceof HostingerMailApiError ? error : null;
+      const providerCode = apiError && /^[A-Z0-9_]{1,80}$/.test(apiError.code) ? apiError.code : undefined;
+      structuredLog("error", "hostinger_webhook_sync_failed", {
+        reason: safeReason,
+        ...(apiError ? { providerStatus: apiError.status, providerCode: providerCode || "PROVIDER_ERROR" } : {}),
+      });
       // Return retryable errors when the full message could not be safely resolved.
       return res.status(503).json({
         error: reason === "HOSTINGER_INBOUND_MESSAGE_MATCH_AMBIGUOUS"
