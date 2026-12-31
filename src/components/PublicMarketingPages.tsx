@@ -2737,8 +2737,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                 </div>
                 <div className="sticky bottom-4 z-20 mt-5 flex flex-col gap-4 rounded-2xl border border-indigo-300/20 bg-[#08101f]/95 p-4 shadow-2xl backdrop-blur sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="font-semibold text-white">Like this direction? Discuss the next step with us.</p>
-                    <p className="mt-1 max-w-xl text-sm leading-6 text-slate-300">{quickConcept ? "Like this direction? Save it, choose a plan, then create your account. The exact website will be waiting in your dashboard for customization." : "Your saved website carries into checkout and account setup. Customize it yourself or have Bennie Studio refine it with you."}</p>
+                    <p className="font-semibold text-white">Ready to refine this website?</p>
+                    <p className="mt-1 max-w-xl text-sm leading-6 text-slate-300">{quickConcept ? "Save this concept to continue with a plan. It will be ready for you to customize in your dashboard." : "Your saved preview carries into checkout and account setup. Customize it yourself or have Bennie Studio help refine it."}</p>
                   </div>
                   <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
                     <Button onClick={() => action("preview_consultation_clicked", "Preview website review", "/book-demo")} className="min-h-12 bg-white px-5 font-semibold text-slate-950 hover:bg-indigo-100">
