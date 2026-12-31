@@ -142,9 +142,36 @@ export function LocalResourcesWorkspace(){
   </div>}
   {tab==="partners"&&<div className="space-y-5">
    <Panel title="Affiliate programme and contract register" description="Public terms are research context. Only account acceptance and recorded owner-reviewed agreements count as verified approval.">
-    {operations?.affiliatePortfolio?.available?<><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat title="Programmes retained" value={num(partnerRows.length)} detail="Complete research catalogue returned"/><Stat title="Referral links configured" value={num(partnerRows.filter((p:any)=>p.linked).length)} detail="Configured is not equivalent to approved"/><Stat title="Approval evidenced" value={num(partnerRows.filter((p:any)=>p.approvalEvidenced).length)} detail="Owner/account acceptance evidence"/><Stat title="Verified recurring terms" value={num(partnerRows.filter((p:any)=>p.recurringVerifiedTerms).length)} detail="Requires a reviewed contract record"/></div>
-     <div className="grid gap-3 xl:grid-cols-2">{partnerRows.map((p:any)=><article key={p.slug} className="rounded-xl border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{p.name}</h3><p className="text-xs text-muted-foreground">{p.slug} · {label(p.model)}</p></div><Badge variant={p.approvalEvidenced?"default":"outline"}>{p.approvalEvidenced?"Approval evidenced":"Needs verification"}</Badge></div><p className="mt-3 text-sm text-muted-foreground">{p.publicTerms||"Check the current official programme terms."}</p><div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-muted-foreground">Approved USD</p><strong>{usd(p.metrics?.approvedUsd)}</strong></div><div><p className="text-muted-foreground">Paid USD</p><strong>{usd(p.metrics?.paidUsd)}</strong></div><div><p className="text-muted-foreground">Transactions</p><strong>{num(p.metrics?.transactions)}</strong></div></div><p className="mt-3 text-xs"><span className="font-semibold">Link:</span> {p.linked?"Configured":"Not configured"} · <span className="font-semibold">Contract:</span> {p.contract?.confirmed?"Reviewed":"Unknown"} · <span className="font-semibold">Account:</span> {p.contract?.accountAccepted?"Accepted":"Not evidenced"}</p><p className="mt-2 text-xs text-muted-foreground">{p.nextAction||"Review actual programme acceptance and current commission agreement."}</p><Button size="sm" variant="outline" className="mt-3" disabled={busy} onClick={()=>void mutate({action:"task",kind:"Affiliate",title:"Verify affiliate programme: "+p.name,notes:"Confirm current account acceptance, approved referral destination and actual commission contract for "+p.name+". Public terms are not contract evidence.",status:"draft",evidence:""},"Partner verification task created.")}>Create verification task</Button>{p.source&&<a href={p.source} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-indigo-600 underline">Official programme information</a>}</article>)}</div>
-    </>:<p className="py-8 text-sm text-muted-foreground">Affiliate programme records have not been synced.</p>}
+    {operations?.affiliatePortfolio?.available ? (
+     <>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+       <Stat title="Programmes retained" value={num(partnerRows.length)} detail="Complete research catalogue returned" />
+       <Stat title="Referral links configured" value={num(partnerRows.filter((partner:any)=>partner.linked).length)} detail="Configured is not equivalent to approved" />
+       <Stat title="Approval evidenced" value={num(partnerRows.filter((partner:any)=>partner.approvalEvidenced).length)} detail="Owner/account acceptance evidence" />
+       <Stat title="Verified recurring terms" value={num(partnerRows.filter((partner:any)=>partner.recurringVerifiedTerms).length)} detail="Requires a reviewed contract record" />
+      </div>
+      <div className="grid gap-3 xl:grid-cols-2">
+       {partnerRows.map((partner:any) => (
+        <article key={partner.slug} className="rounded-xl border p-4">
+         <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="font-semibold">{partner.name}</h3><p className="text-xs text-muted-foreground">{partner.slug} · {label(partner.model)}</p></div>
+          <Badge variant={partner.approvalEvidenced ? "default" : "outline"}>{partner.approvalEvidenced ? "Approval evidenced" : "Needs verification"}</Badge>
+         </div>
+         <p className="mt-3 text-sm text-muted-foreground">{partner.publicTerms || "Check the current official programme terms."}</p>
+         <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+          <div><p className="text-muted-foreground">Approved USD</p><strong>{usd(partner.metrics?.approvedUsd)}</strong></div>
+          <div><p className="text-muted-foreground">Paid USD</p><strong>{usd(partner.metrics?.paidUsd)}</strong></div>
+          <div><p className="text-muted-foreground">Transactions</p><strong>{num(partner.metrics?.transactions)}</strong></div>
+         </div>
+         <p className="mt-3 text-xs"><span className="font-semibold">Link:</span> {partner.linked ? "Configured" : "Not configured"} · <span className="font-semibold">Contract:</span> {partner.contract?.confirmed ? "Reviewed" : "Unknown"} · <span className="font-semibold">Account:</span> {partner.contract?.accountAccepted ? "Accepted" : "Not evidenced"}</p>
+         <p className="mt-2 text-xs text-muted-foreground">{partner.nextAction || "Review actual programme acceptance and current commission agreement."}</p>
+         <Button size="sm" variant="outline" className="mt-3" disabled={busy} onClick={() => { void mutate({action:"task",kind:"Affiliate",title:"Verify affiliate programme: "+partner.name,notes:"Confirm current account acceptance, approved referral destination and actual commission contract for "+partner.name+". Public terms are not contract evidence.",status:"draft",evidence:""},"Partner verification task created."); }}>Create verification task</Button>
+         {partner.source && <a href={partner.source} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-indigo-600 underline">Official programme information</a>}
+        </article>
+       ))}
+      </div>
+     </>
+    ) : <p className="py-8 text-sm text-muted-foreground">Affiliate programme records have not been synced.</p>}
    </Panel>
   </div>}
   {tab==="audience"&&<div className="space-y-5">
