@@ -958,10 +958,11 @@ test("source renderer caps oversized template typography", async () => {
 
 
 test("prospect preview chrome keeps the website visually primary and comparison-ready", async () => {
-  const [page, renderer, generator] = await Promise.all([
+  const [page, renderer, generator, packHeroCss] = await Promise.all([
     import("node:fs/promises").then((fs) => fs.readFile(new URL("../src/components/ProspectPreviewPage.tsx", import.meta.url), "utf8")),
     import("node:fs/promises").then((fs) => fs.readFile(new URL("../src/components/WebsiteRenderer.tsx", import.meta.url), "utf8")),
     import("node:fs/promises").then((fs) => fs.readFile(new URL("../src/components/PublicMarketingPages.tsx", import.meta.url), "utf8")),
+    import("node:fs/promises").then((fs) => fs.readFile(new URL("../src/components/DesignPackHero.css", import.meta.url), "utf8")),
   ]);
 
   assert.match(page, /Website preview for/);
@@ -983,6 +984,11 @@ test("prospect preview chrome keeps the website visually primary and comparison-
   assert.match(generator, /text-sm leading-6 text-slate-300">\{copy\}/);
   assert.match(generator, /The brief becomes a practical plan and an interactive website direction/);
   assert.match(generator, /This concept follows your brief; it is not a measured audit or a lead forecast/);
+  assert.doesNotMatch(generator, /Premium design system|Choose a hero composition/);
+  assert.match(generator, /Enquire About Programmes/);
+  assert.match(renderer, /hasHeroImage \? "grid md:grid-cols-12 md:items-stretch"/);
+  assert.match(renderer, /min-h-13 shrink-0 whitespace-nowrap rounded-lg/);
+  assert.match(packHeroCss, /white-space:nowrap/);
 });
 
 
