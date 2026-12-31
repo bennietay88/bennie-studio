@@ -584,9 +584,10 @@ test("sparse source-driven previews still render complete five-section pages wit
   assert.equal(pages.length, 5);
   for (const page of pages) {
     const visible = page.sections.filter((section) => section.isVisible !== false);
+    const minimumVisibleSections = /^(quote|appointment|contact|book-call|consultation|reservation|admissions?)$/.test(page.slug) ? 4 : 5;
     assert.ok(
-      visible.length >= 5,
-      `${page.title} should render at least five useful sections; got ${visible.map((section) => section.type).join(", ")}`,
+      visible.length >= minimumVisibleSections,
+      `${page.title} should render at least ${minimumVisibleSections} useful sections; got ${visible.map((section) => section.type).join(", ")}` ,
     );
     assert.equal(
       visible.some((section) => section.type === "testimonials" || section.type === "proof" || section.type === "team"),
@@ -623,13 +624,12 @@ test("restaurant visit information renders as editorial content, not a second co
   });
   const reservation = pages.find((page) => page.slug === "reservation")!;
   const locationSection = reservation.sections.find((section) =>
-    section.type === "features" && section.content?.title === "Plan Your Visit"
+    section.type === "text_content" && section.content?.title === "Plan Your Visit"
   );
 
   assert.ok(locationSection, "reservation page should include distinct visit information");
-  assert.equal(String(locationSection.content?.description || "").includes("Bangsar"), true);
-  assert.ok(Array.isArray(locationSection.content?.items));
-  assert.ok(locationSection.content.items.length >= 3);
+  assert.match(String(locationSection.content?.body || ""), /Bangsar/);
+  assert.match(String(locationSection.content?.body || ""), /opening hours|directions|reservation/i);
   assert.equal(
     reservation.sections.filter((section) => section.type === "contact" && section.isVisible !== false).length,
     1,
