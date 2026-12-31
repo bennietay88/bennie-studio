@@ -566,6 +566,48 @@ test("sparse previews do not invent evidence-only sections", () => {
 });
 
 
+test("sparse source-driven previews still render complete five-section pages without inventing evidence", () => {
+  const pages = buildPagesFromBlueprint({
+    businessName: "Plain Source Business",
+    nicheId: "renovation-contractor-v1",
+    nicheName: "Renovation Contractor",
+    plan: "business",
+    maxPages: 5,
+    mainService: "Kitchen renovation",
+    targetCustomer: "homeowners",
+    location: "Kuala Lumpur",
+    ctaPreference: "Request a Quote",
+    sourceDriven: true,
+    generationMode: "brand_led",
+  });
+
+  assert.equal(pages.length, 5);
+  for (const page of pages) {
+    const visible = page.sections.filter((section) => section.isVisible !== false);
+    assert.ok(
+      visible.length >= 5,
+      `${page.title} should render at least five useful sections; got ${visible.map((section) => section.type).join(", ")}`,
+    );
+    assert.equal(
+      visible.some((section) => section.type === "testimonials" || section.type === "proof" || section.type === "team"),
+      false,
+      `${page.title} must not fabricate reviews, proof or staff profiles`,
+    );
+  }
+
+  const service = pages.find((page) => page.slug === "services")!;
+  const about = pages.find((page) => page.slug === "about")!;
+  const info = pages.find((page) => page.slug === "faq")!;
+  const contact = pages.find((page) => page.slug === "quote")!;
+  assert.ok(service.sections.some((section) => section.type === "services"));
+  assert.ok(service.sections.some((section) => section.type === "features"));
+  assert.ok(about.sections.some((section) => section.type === "about"));
+  assert.ok(about.sections.some((section) => section.type === "benefits"));
+  assert.ok(info.sections.some((section) => section.type === "faq"));
+  assert.ok(info.sections.some((section) => section.type === "features"));
+  assert.equal(contact.sections.filter((section) => section.type === "contact" && section.isVisible !== false).length, 1);
+});
+
 test("source-driven previews keep exactly one contact form on the conversion page", () => {
   const pages = buildPagesFromBlueprint({
     businessName: "Example Local Service",
