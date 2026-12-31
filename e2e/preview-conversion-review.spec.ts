@@ -176,7 +176,7 @@ test("instant preview device, expand and design controls respond to clicks", asy
   await preview.getByRole("button", { name: "Compact website preview" }).click();
   await expect(frame).toHaveAttribute("data-preview-expanded", "false");
 
-  const designChoices = preview.getByRole("button").filter({ hasText: /Swiss|Enterprise|Organic|Conversion|Local/i });
+  const designChoices = preview.locator('[aria-label="Compare website concepts"]').getByRole("button");
   const count = await designChoices.count();
   expect(count).toBeGreaterThan(1);
   const second = designChoices.nth(1);
