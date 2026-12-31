@@ -176,9 +176,13 @@ test("instant preview device, expand and design controls respond to clicks", asy
   await expect(frame).toHaveClass(/max-w-full/);
   const heroShell = renderedSite.locator("[data-pack-hero] .bt-pack-shell").first();
   await expect(heroShell).toHaveCSS("display", "grid");
-  const desktopPreviewWidth = await responsiveFrame.evaluate((element: HTMLIFrameElement) => element.contentWindow?.innerWidth || 0);
-  const desktopExpectedColumns = desktopPreviewWidth > 760 ? 2 : 1;
-  await expect.poll(() => heroShell.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length)).toBe(desktopExpectedColumns);
+  // The pack uses a CSS container query on the renderer, not the iframe's
+  // browsing-context width. In a phone browser, a "desktop" preset can still
+  // have a phone-width renderer, so derive the expected columns from the
+  // actual container whose size drives the layout.
+  const actualRendererWidth = await renderedSite.locator(".bt-website-renderer").evaluate((element) => element.getBoundingClientRect().width);
+  const expectedHeroColumns = actualRendererWidth > 760 ? 2 : 1;
+  await expect.poll(() => heroShell.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length)).toBe(expectedHeroColumns);
 
   await preview.getByRole("button", { name: "Preview at tablet size" }).click();
   await expect(frame).toHaveAttribute("data-preview-device", "tablet");
