@@ -1631,8 +1631,15 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         businessMaturity: resolvedBusinessMaturity,
         assetReadiness: previewMode === "website" && profile.businessDNA?.imageRich ? "professional" : "some",
         heroImageUrl: sourceHeroImage,
+        heroImageAlt: previewMode === "business"
+          ? `Illustrative ${resolvedBusinessType.label.toLowerCase()} image for this website concept.`
+          : undefined,
         heroFallbackImageUrl: previewMode === "website" ? undefined : previewStockImage,
+        illustrativeAssets: previewMode === "business",
         storyImageUrl: sourceStoryImage || undefined,
+        storyImageAlt: previewMode === "business"
+          ? `Illustrative ${resolvedBusinessType.label.toLowerCase()} business setting.`
+          : undefined,
         storyFallbackImageUrl: previewMode === "website" ? undefined : previewStockImage,
         heroHeadline: previewMode === "website"
           ? profile.heroHeadline || undefined
