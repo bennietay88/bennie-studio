@@ -1690,11 +1690,21 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
         generationMode === "brand_led" &&
         !input.sourceDriven &&
         Boolean(blueprintPage.slug);
-      // On subpages, location details are editorial content rather than a
-      // second enquiry form. Keep the homepage contact contract unchanged.
-      const sectionType = renderLocationAsContent ? "features" : sectionTypeMap[block];
+      // Render location details as their own editorial section instead of
+      // a second contact form or another generic feature-section anchor.
+      const sectionType = renderLocationAsContent ? "text_content" : sectionTypeMap[block];
       const section = cloneSection(sectionType);
       const configured = buildSectionContent(section, block, blueprintPage, input);
+      if (renderLocationAsContent) {
+        const isRestaurant = inferBlueprintNiche(input.nicheName || "") === "restaurant";
+        configured.content = {
+          ...configured.content,
+          title: isRestaurant ? "Plan Your Visit" : "Where We Work",
+          body: isRestaurant
+            ? `Before visiting ${businessName} in ${location}, check the current opening hours, directions and reservation availability with the team. Share any dietary, access or group requirements when enquiring so the venue can confirm what is possible.`
+            : `${businessName} serves customers in and around ${location}. Contact the team with your exact address and a short description of the work so they can confirm coverage, access requirements and a suitable next step.\n\nAvailability can vary by location and project scope, so confirm these details directly before making plans.`
+        };
+      }
       if (sectionType === "hero" && !blueprintPage.slug && (blueprint.niche === "real_estate" || input.nicheId === "real-estate-v1")) {
         configured.content = {...configured.content, propertyShowcase:{layout:"residence",video:"",units:[]}};
       }
