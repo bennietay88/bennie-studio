@@ -50,14 +50,15 @@ test("five-page instant previews render tailored content for different business 
     await page.getByRole("button", { name: /Show instant concept/i }).click();
 
     const preview = page.locator("#generated-preview");
+    const renderedSite = preview.frameLocator('iframe[title="Responsive website preview"]');
     await expect(preview).toBeVisible();
     await expect(preview).toContainText("5-page website concept");
-    await expect(preview.locator(".bt-static-preview")).toContainText(item.name);
+    await expect(renderedSite.locator("body")).toContainText(item.name);
     for (const sectionTitle of item.sections) {
-      await expect(preview.locator(".bt-static-preview")).toContainText(sectionTitle);
+      await expect(renderedSite.locator("body")).toContainText(sectionTitle);
     }
-    await expect(preview.locator(".bt-static-preview")).toContainText(item.service);
-    await expect(preview.locator(".bt-static-preview")).toContainText(item.location);
+    await expect(renderedSite.locator("body")).toContainText(item.service);
+    await expect(renderedSite.locator("body")).toContainText(item.location);
     await expect(preview.locator(".bt-static-preview")).not.toContainText(/Services Built Around Your Needs|What Makes This Different|Designed for customers/i);
     await expect(page.locator("#preview-email")).toHaveValue("");
     await expect(page.getByText(/Unsaved concept · suggested copy and imagery · no email collected/)).toBeVisible();
