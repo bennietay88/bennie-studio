@@ -1126,10 +1126,11 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       heroHeadline: previewContent.headline,
       heroSubheadline: previewContent.subheadline,
       heroImageUrl: heroImage,
-      heroFallbackImageUrl: heroImage,
-      heroImageAlt: `Illustrative ${selectedBusinessType.label.toLowerCase()} image for this website concept; replace with approved business imagery before launch.`,
+      heroFallbackImageUrl: storyImage,
+      heroImageAlt: `Illustrative ${selectedBusinessType.label.toLowerCase()} setting for this website concept.`,
       storyImageUrl: storyImage,
-      storyFallbackImageUrl: storyImage,
+      storyImageAlt: `Illustrative ${selectedBusinessType.label.toLowerCase()} business setting for this website concept.`,
+      storyFallbackImageUrl: heroImage,
       illustrativeAssets: true,
     };
     const website: Website = {
