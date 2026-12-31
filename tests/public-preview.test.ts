@@ -904,7 +904,13 @@ test("brand-led five-page previews give each subpage its own content and useful 
     ] as const;
     for (const [label, page] of requiredPages) {
       assert.ok(page, `${item.businessName} missing ${label} page (actual pages: ${websitePages.map(candidate => candidate.title).join(", ")})`);
-      assert.ok(page.sections.length >= 4, `${item.businessName} ${label} page is too thin: ${page.sections.map(section => section.type).join(", ")}`);
+      const visibleSections = page.sections.filter(section => section.isVisible !== false);
+      assert.ok(
+        visibleSections.length >= 5,
+        `${item.businessName} ${label} page renders only ${visibleSections.length} visible sections: ${visibleSections.map(section => section.type).join(", ")}`,
+      );
+      assert.ok(new Set(visibleSections.map(section => section.type)).size >= 4,
+        `${item.businessName} ${label} page repeats too much structure: ${visibleSections.map(section => section.type).join(", ")}`);
       assert.ok(page.sections.some(section => section.type === "hero"));
       assert.ok(page.sections.some(section => section.type === "cta" || section.type === "contact" || section.type === "faq"));
     }
