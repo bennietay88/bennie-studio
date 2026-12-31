@@ -989,6 +989,8 @@ test("prospect preview chrome keeps the website visually primary and comparison-
   assert.match(renderer, /hasHeroImage \? "grid md:grid-cols-12 md:items-stretch"/);
   assert.match(renderer, /min-h-13 shrink-0 whitespace-nowrap rounded-lg/);
   assert.match(packHeroCss, /white-space:nowrap/);
+  assert.match(renderer, /\.bt-website-renderer \.bt-pack-hero button\[data-pack-cta\][\s\S]{0,260}white-space: nowrap !important/);
+  assert.match(renderer, /flex-wrap: nowrap !important/);
 });
 
 
