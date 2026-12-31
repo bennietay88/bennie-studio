@@ -99,12 +99,21 @@ export function registerPublicPreviewPublisherRoutes({
               business_type: "local_service",
               lifecycle_stage: "prospect",
               lifecycle_stage_changed_at: new Date().toISOString(),
-              admin_notes: `Shareable public preview generated from lead preview ${body.previewId}. No domain attached.`,
             })
             .select("id")
             .single();
           if (businessError || !business) throw businessError || new Error("BUSINESS_CREATE_FAILED");
           businessId = business.id;
+          // This note lives in the private notes table, not businesses.admin_notes.
+          // The public endpoint writes only a server-generated provenance note.
+          const { error: noteError } = await supabaseAdmin.rpc("admin_business_notes_upsert", {
+            p_business_id: businessId,
+            p_note: `Shareable public preview generated from lead preview ${body.previewId}. No domain attached.`,
+            p_actor_user_id: null,
+          });
+          if (noteError) {
+            console.warn("[Public Preview Publisher] Internal note could not be saved:", String(noteError.code || noteError.name || "rpc_error"));
+          }
           const { error: linkError } = await supabaseAdmin
             .from("leads")
             .update({ business_id: businessId })
