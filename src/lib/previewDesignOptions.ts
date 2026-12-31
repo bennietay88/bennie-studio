@@ -26,20 +26,18 @@ export function applyPremiumHeroComposition(
   website: Website,
   variant: PremiumHeroCompositionId,
 ): Website {
-  const homeIndex = website.pages.findIndex(isHomePage);
-  const targetIndex = homeIndex >= 0 ? homeIndex : 0;
-  const targetPage = website.pages[targetIndex];
-  if (!targetPage || !targetPage.sections.some((section) => section.type === "hero")) return website;
-
-  return {
-    ...website,
-    pages: website.pages.map((page, index) => index !== targetIndex ? page : {
-      ...page,
-      sections: page.sections.map((section) => section.type === "hero"
-        ? { ...section, settings: { ...section.settings, variant } }
-        : section),
-    }),
-  };
+  let changed = false;
+  const pages = website.pages.map((page) => {
+    const sections = page.sections.map((section) => {
+      if (section.type !== "hero") return section;
+      changed = true;
+      return { ...section, settings: { ...section.settings, variant } };
+    });
+    return sections.some((section, index) => section !== page.sections[index])
+      ? { ...page, sections }
+      : page;
+  });
+  return changed ? { ...website, pages } : website;
 }
 
 export function getPremiumHeroComposition(website: Website): PremiumHeroCompositionId | null {
