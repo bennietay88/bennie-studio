@@ -1,4 +1,5 @@
 import { PropertySite } from "./property/PropertySite";
+import { PremiumHeroComposition } from "./PremiumHeroComposition";
 import { SpecialistNicheSite } from "./specialist/SpecialistNicheSite";
 import { choosePrimaryWebsite } from "../lib/primaryWebsite";
 /**
@@ -397,6 +398,7 @@ export function WebsiteRenderer({
   const requestedWebsiteId = isAccountPreview ? null : websiteIdOverride || searchParams.get("website");
   const accountThumbnail=Boolean(isThumbnail&&draftPreview&&requestedWebsiteId&&businessId);
   const { isFeatureEnabled } = useFeatures();
+  const premiumHeroCompositionsEnabled = isFeatureEnabled("premium_hero_compositions");
   const [website, setWebsite] = useState<Website | null>(initialData || null);
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
@@ -3179,6 +3181,9 @@ export function WebsiteRenderer({
                   }
                   if (!website.theme?.sourceDriven && theme.designPackVersion === "1.1.0" && theme.designPackId && PACK_HERO_COMPOSITIONS[theme.designPackId] && (!activePage?.slug || activePage.slug==="home")) {
                     return <DesignPackHero key={section.id} packId={theme.designPackId} section={section} businessName={displayBusinessName} descriptor={displayBusinessDescriptor} primaryColor={theme.primaryColor} secondaryColor={theme.secondaryColor} displayFont={theme.displayFont || designProfile.displayFont} onAction={()=>handleButtonAction(section.content.ctaText||"Contact Us",section.content.buttonAction,{eventType:"hero_cta_clicked",sectionId:section.id})} onImageError={event=>applySectionImageFallback(event,section.content.fallbackImageUrl)}/>;
+                  }
+                  if (premiumHeroCompositionsEnabled && ["hero_arch_frame", "hero_diagonal_cut", "hero_gradient_statement", "hero_asymmetric_float"].includes(section.settings?.variant || "")) {
+                    return <PremiumHeroComposition key={section.id} variant={section.settings?.variant || "hero_asymmetric_float"} section={section} businessName={displayBusinessName} descriptor={displayBusinessDescriptor} primaryColor={theme.primaryColor} secondaryColor={theme.secondaryColor} displayFont={theme.displayFont || designProfile.displayFont} onAction={() => handleButtonAction(section.content.ctaText || "Contact Us", section.content.buttonAction, { eventType: "hero_cta_clicked", sectionId: section.id })} onImageError={(event) => applySectionImageFallback(event, section.content.fallbackImageUrl)} />;
                   }
                   if (["brand_media", "editorial_split", "full_bleed_editorial", "statement_media", "source_brand_hero", "page_masthead"].includes(section.settings?.variant || "")) {
                     const heroVariant = section.settings?.variant || "editorial_split";
