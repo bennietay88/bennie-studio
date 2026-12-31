@@ -1651,7 +1651,10 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
           return blocks;
         })()
       : baseBlockPlan;
-    const sections = blockPlan.map((block, blockIndex) => {
+    const finalBlockPlan = !input.sourceDriven && generationMode === "brand_led"
+      ? enrichBrandLedSubpageBlockPlan(blockPlan, blueprintPage)
+      : blockPlan;
+    const sections = finalBlockPlan.map((block, blockIndex) => {
       const sectionType = sectionTypeMap[block];
       const section = cloneSection(sectionType);
       const configured = buildSectionContent(section, block, blueprintPage, input);
