@@ -22,6 +22,13 @@ export async function resolveIntegrationSecret(db:Store,key:IntegrationKey,env:N
   return fallback;
 }
 export function sameStripeAccount(current:string,candidate:string){return /^acct_[A-Za-z0-9]+$/.test(current)&&current===candidate;}
+
+// Temporary, narrowly scoped exception: allow a signed-in Super Admin to save
+// the Hostinger Mail API token without AAL2 so mailbox connectivity can be restored.
+// All other credential actions continue to require a recent AAL2 session.
+export function requiresAal2ForIntegrationSecretWrite(key:IntegrationKey,action:unknown){
+  return !(key==="HOSTINGER_MAIL_API_TOKEN"&&action==="rotate");
+}
 async function stripeAccount(key:string){
   // Stripe GET /v1/account returns the account associated with the supplied key.
   const response=await fetch("https://api.stripe.com/v1/account",{headers:{Authorization:"Bearer "+key},redirect:"error",signal:AbortSignal.timeout(8000)});
@@ -44,11 +51,11 @@ export function registerIntegrationSecretRoutes(app:Application,{authenticate,su
   });
   app.put(prefix+"/:key",authenticate,superAdminOnly,rateLimit({windowMs:60000,max:6,keyPrefix:"integration-credential-write"}),async(req:any,res:any)=>{
     res.set("Cache-Control","private, no-store");
-    if(!isProductionConfigProfile()||!hasAal2Session(req))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});
     const key=String(req.params.key) as IntegrationKey;
     if(!integrationKeys.includes(key)||req.body?.confirmKey!==key)return res.status(400).json({error:"Confirm the exact credential name."});
     const action=req.body?.action;
     if(!["adopt","rotate","reset","activate","verify"].includes(action))return res.status(400).json({error:"Invalid operation."});
+    if(!isProductionConfigProfile()||(requiresAal2ForIntegrationSecretWrite(key,action)&&!hasAal2Session(req)))return res.status(403).json({error:"Production super-admin MFA (AAL2) required."});
     // Webhook rotation changes a provider-side signing contract. Only adopt the
     // existing working credential; coordinate rotation in the provider first.
     if(action==="rotate"&&!["STRIPE_SECRET_KEY","HOSTINGER_MAIL_API_TOKEN"].includes(key))return res.status(400).json({error:"Rotate this credential with its provider first; then store the replacement value."});
