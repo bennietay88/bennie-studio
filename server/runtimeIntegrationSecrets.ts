@@ -95,7 +95,7 @@ export function registerIntegrationSecretRoutes(app:Application,{authenticate,su
           const current=await resolveIntegrationSecret(supabaseAdmin,key);
           if(!validIntegrationSecret(key,current))return res.status(400).json({error:"No usable Hostinger Mail API token."});
           const checked=await verifyHostingerMailApiToken(current);
-          if(!checked.ok){
+          if(checked.ok===false){
             if(checked.reason==="provider_rejected"&&checked.status===401)return res.status(409).json({error:"Hostinger returned HTTP 401. This is not a valid Agentic Mail API token. Create it in Emails → Mailboxes → Agentic Mail → API access; the general hPanel Dev tools API token will not work."});
             if(checked.reason==="provider_rejected"&&checked.status===403||checked.reason==="empty_mailbox_scope")return res.status(409).json({error:"This Agentic Mail API token has no mailbox access. Select hello@bennietay.com (or All mailboxes) and enable Mail API permissions."});
             if(checked.reason==="unexpected_response")return res.status(503).json({error:"Hostinger returned an unexpected Mail API account response."});
@@ -114,7 +114,7 @@ export function registerIntegrationSecretRoutes(app:Application,{authenticate,su
     if(action!=="reset"&&!validIntegrationSecret(key,value))return res.status(400).json({error:"A valid production credential is required."});
     if(key==="HOSTINGER_MAIL_API_TOKEN"&&action==="rotate"){
       const checked=await verifyHostingerMailApiToken(String(value||""));
-      if(!checked.ok){
+      if(checked.ok===false){
         if(checked.reason==="provider_rejected"&&checked.status===401)return res.status(409).json({error:"Hostinger returned HTTP 401. No token was saved. Create an Agentic Mail API token in Emails → Mailboxes → Agentic Mail → API access; the general hPanel Dev tools API token will not work."});
         if(checked.reason==="provider_rejected"&&checked.status===403||checked.reason==="empty_mailbox_scope")return res.status(409).json({error:"This token has no mailbox access. No token was saved. Select hello@bennietay.com (or All mailboxes) and enable Mail API permissions."});
         if(checked.reason==="unexpected_response")return res.status(503).json({error:"Hostinger returned an unexpected Mail API account response. No token was saved."});
