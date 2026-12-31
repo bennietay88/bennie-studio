@@ -88,7 +88,9 @@ export interface BlueprintBusinessInput {
   businessMaturity?: BusinessMaturity;
   assetReadiness?: AssetReadiness;
   heroImageUrl?: string;
+  heroImageAlt?: string;
   heroFallbackImageUrl?: string;
+  illustrativeAssets?: boolean;
   storyImageUrl?: string;
   storyFallbackImageUrl?: string;
   heroHeadline?: string;
@@ -722,10 +724,10 @@ const getServiceItems = (input: BlueprintBusinessInput) => {
     });
     return {
       title,
-      description: input.sourceDriven
-        ? String(sourceDetail?.description || "").trim()
-          || generatedBody(`Learn more about ${title} from ${input.businessName} and contact the team to confirm scope, availability and the right next step for your needs.`)
-        : generatedBody(`${title} designed for ${input.targetCustomer || "your customers"} in ${input.location || "your area"}.`),
+      description: String(sourceDetail?.description || "").trim()
+        || (input.sourceDriven
+          ? generatedBody(`Learn more about ${title} from ${input.businessName} and contact the team to confirm scope, availability and the right next step for your needs.`)
+          : generatedBody(`${title} designed for ${input.targetCustomer || "your customers"} in ${input.location || "your area"}.`)),
       imageUrl: input.serviceImageUrls?.[serviceIndex] || undefined,
     };
   });
@@ -877,12 +879,16 @@ const buildSectionContent = (
       trustItems: pageBlueprint.slug === "" ? (input.heroTrustItems || []).filter(Boolean).slice(0, 3) : [],
       imageUrl: pageBlueprint.slug === "" ? input.heroImageUrl || undefined : undefined,
       fallbackImageUrl: pageBlueprint.slug === "" ? input.heroFallbackImageUrl || undefined : undefined,
-      imageAlt: pageBlueprint.slug === "" && input.heroImageUrl ? `${businessName} - ${service}` : undefined,
+      imageAlt: pageBlueprint.slug === "" && input.heroImageUrl
+        ? input.heroImageAlt || `${businessName} - ${service}`
+        : undefined,
       assetSlots: pageBlueprint.slug === "" ? {
         heroImage: {
-          source: "customer",
+          source: input.illustrativeAssets ? "fallback" : "customer",
           status: input.heroImageUrl ? "provided" : "needed",
-          guidance: "Customer-supplied hero photography, product screenshot, project image or brand artwork.",
+          guidance: input.illustrativeAssets
+            ? "Illustrative preview imagery. Replace with approved business photography or product imagery before launch."
+            : "Customer-supplied hero photography, product screenshot, project image or brand artwork.",
         },
       } : undefined,
     };
@@ -979,11 +985,13 @@ const buildSectionContent = (
       fallbackImageUrl: input.storyFallbackImageUrl || undefined,
       assetSlots: {
         storyImage: {
-          source: input.storyImageUrl ? "customer" : "fallback",
+          source: input.illustrativeAssets ? "fallback" : input.storyImageUrl ? "customer" : "fallback",
           status: input.storyImageUrl || input.storyFallbackImageUrl ? "provided" : "needed",
-          guidance: input.storyImageUrl
-            ? "Customer-supplied founder, team, office, service, project or environment photography."
-            : "Preview-only contextual image. Replace with real business photography before publishing.",
+          guidance: input.illustrativeAssets
+            ? "Illustrative preview imagery. Replace with approved business photography before launch."
+            : input.storyImageUrl
+              ? "Customer-supplied founder, team, office, service, project or environment photography."
+              : "Preview-only contextual image. Replace with real business photography before publishing.,
         },
       },
     };
