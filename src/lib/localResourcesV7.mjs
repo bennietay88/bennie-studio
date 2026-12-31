@@ -52,7 +52,7 @@ export function normalizeResourcesSnapshot(raw,period,now=new Date()){
  const scale=r.scaleReview?.eligible===true&&Array.isArray(r.scaleReview.rows)?r.scaleReview.rows.slice(0,100).map(x=>({id:short(x.id,100),orders:count(x.orders),allocatedContributionUsd:number(x.allocatedContributionUsd),decision:short(x.decision,80)})):null;
  return {period,generatedAt,importedAt:now.toISOString(),profit,readiness,campaignStates,merchants,recurring,scale,hostedControl,affiliateLedgerCapped:bool(r.affiliateLedgerCapped),service:r.service?{applications:count(r.service.applications),open:count(r.service.open),overdue:count(r.service.overdue),won:count(r.service.won),capped:bool(r.service.capped)}:null};
 }
-export const initialResourcesState=()=>({version:1,revision:0,snapshots:[],campaignEdits:[],hostedPublications:[],tasks:[],runs:[],enabled:false,lastSync:null,hostedRegister:null,hybridJournal:[]});
+export const initialResourcesState=()=>({version:1,revision:0,snapshots:[],campaignEdits:[],hostedPublications:[],tasks:[],runs:[],enabled:false,lastSync:null,hostedRegister:null,hybridJournal:[],operationsSnapshot:null,operationsSync:null});
 export function mergeResourcesSnapshot(state,snapshot,source='owner_import'){
  const old=state.snapshots.find(s=>s.period===snapshot.period);if(old&&Date.parse(old.generatedAt)>Date.parse(snapshot.generatedAt))throw Error('Older snapshot cannot overwrite newer evidence.');
  const snapshots=[...state.snapshots.filter(s=>s.period!==snapshot.period),{...snapshot,source}].sort((a,b)=>b.period.localeCompare(a.period)).slice(0,24);

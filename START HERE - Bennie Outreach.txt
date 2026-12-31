@@ -1,15 +1,38 @@
-BENNIE OUTREACH WORKSPACE — START HERE
+BENNIE STUDIO & RESOURCES LOCAL WORKSPACE — START HERE
 
-This is the local browser app, not a second business database.
+This is the private local owner workspace for Bennie Studio and Bennie Resources. It is not a second hosted app or database.
+
 1. Extract the whole ZIP to a writable folder. Do not run directly inside the ZIP.
-2. Install Node.js 26 (includes npm) once, if not already installed: https://nodejs.org/
-3. Double-click Start Bennie Outreach.command on macOS or Start Bennie Outreach.cmd on Windows. Linux: run Start Bennie Outreach.sh.
-4. On the first launch, the private worker.env file opens in your editor. Fill the public Supabase anon/publishable key, server-only service role key, and the existing sales provider fallback only if needed. Save and close it. Never share this file.
-5. Double-click the launcher again. It installs dependencies locally if needed, builds the frontend, starts the loopback server and opens your browser at http://127.0.0.1:4317. Sign in with the existing active owner account.
-6. Keep the launcher window open. Stop it with Ctrl+C or close it when you finish.
+2. Install Node.js 26 (including npm) once on this trusted Mac: https://nodejs.org/
+3. Double-click **Start Bennie Studio.command**. The older **Start Bennie Outreach.command** remains as a compatibility shortcut.
+4. On the first launch, the private worker.env file opens in your text editor. Add the existing public Supabase anon/publishable key and private server-role key locally. The URL and project reference are prefilled. Save and close the file, then double-click the launcher again. Do not share the file or paste credentials into chat.
+5. The launcher performs all runtime, npm, dependency-tree and lockfile checks. It runs npm ci when dependencies are missing, incomplete, stale or from another platform, verifies the install, builds the separate local frontend, starts the loopback server and opens http://127.0.0.1:4317.
+6. Sign in using the existing active owner account. Open **Bennie Resources → Resources workspace** for the Resources operating console.
+7. Keep the launcher window open while working. Close it or press Ctrl+C to stop the local server.
 
-IMPORTANT: local sending requires PR #111 to pass verification, the queue SQL to be applied, the hosted routing release deployed, and local mode explicitly activated. Starting the app does not activate local mode or send email. See docs/LOCAL_OUTREACH_WORKER.md for the controlled cutover.
+WHAT THE LOCAL RESOURCES CONSOLE INCLUDES
 
-The folder is portable across trusted computers with Node.js 26 installed. On another computer configure the private worker.env again. Dependencies are reinstalled if the platform/architecture changes. Do not copy node_modules between operating systems. This source package is not a signed native executable or a self-contained runtime. Internet access is required for first install and to access Supabase and the existing email provider.
+- Attribution: first-party click-match evidence, unmatched and unattributed commission records, and bounded coverage.
+- Article calendar: draft, approved, scheduled, overdue and published article metadata, with local review tasks.
+- Affiliate partners: configured link, account approval and contract evidence, with local verification tasks.
+- Leads and delivery: aggregate delivery and purchase-lifecycle status. No subscriber email addresses are copied into the local snapshot.
+- SEO workbench: Search Console opportunities, organic issues and measured page evidence.
+- Products and fulfilment: local offer references, reported product orders, archive readiness and delivery exceptions.
+- Existing demand research, campaign drafts, local tasks, business records, financial evidence and local JSON backup remain available.
 
-Credentials live outside this folder at ~/.config/bennie-studio/worker.env (Windows: your user profile .config\bennie-studio\worker.env). Use trusted, encrypted machines only. No keys are bundled. Do not run on shared/public computers, tunnel the local server, or run multiple send workers concurrently.
+The Resources panels use the hosted Resources service as their source of truth. Sync is authenticated, read-only and bounded. The local workspace can create local review and reconciliation tasks; it does not publish articles, change hosted schedules, alter commission status, send email, change customer consent, change product prices or activate payment or campaign automation. Campaign approval handoff remains a separate explicit confirmation.
+
+DEPENDENCIES AND CONFIGURATION
+
+All checks run from the .command launcher:
+- Node.js major version 26 and npm 10 or newer.
+- Exact Supabase project URL and project reference.
+- Public browser key is a publishable/anon key, never a service-role key.
+- Private config file permissions are restricted on macOS.
+- package-lock fingerprint, npm dependency tree and required packages are verified on every launch.
+- npm ci is run when the lockfile, operating system, architecture or installed dependency tree requires it.
+- The built browser bundle receives only the public Supabase settings. Server/provider credentials remain in the local server process and private config file.
+
+The local app requires internet connectivity for Supabase authentication, the shared database and hosted Resources reads. It is not an offline database, signed native executable or standalone copy of the hosted product. Use a trusted, disk-encrypted computer only. Do not expose or tunnel the loopback server, do not run multiple local servers against the same workspace, and do not copy node_modules between operating systems.
+
+Starting this app does not enable local email delivery, run an outreach batch, activate a campaign, publish content, modify a product release or perform a production migration. Those actions remain independently gated.
