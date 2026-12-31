@@ -60,3 +60,11 @@ test("Hostinger routes only read legacy SMTP settings for multiple mailbox disam
   assert.match(webhook,/if \(!mailboxAddress && account\.mailboxes\.length > 1\)[\s\S]*?loadHostingerSettings\(\)/);
   assert.match(webhook,/hostinger_webhook_sync_failed/);
 });
+
+test("Hostinger webhook logs upstream HTTP status and safe provider code without credentials",()=>{
+  const webhook=readFileSync(new URL("../server/hostingerMailWebhook.ts",import.meta.url),"utf8");
+  assert.match(webhook,/error instanceof HostingerMailApiError/);
+  assert.match(webhook,/providerStatus: apiError\.status/);
+  assert.match(webhook,/providerCode: providerCode \|\| "PROVIDER_ERROR"/);
+  assert.match(webhook,/providerCode = apiError && \/\^\[A-Z0-9_\]\{1,80\}\$\/.test\(apiError.code\)/);
+});
