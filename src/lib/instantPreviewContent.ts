@@ -93,8 +93,8 @@ const FAMILY_PROFILES: Record<InstantPreviewFamily, FamilyProfile> = {
       { title: "Confirm the appointment", description: "Check availability and any preparation required before visiting." },
     ],
     faqItems: [
-      { question: "How do I know which care option to ask about?", answer: "Share your concern with the practice. A qualified clinician can assess your circumstances and explain appropriate options." },
-      { question: "What should I prepare before an appointment?", answer: "Ask the practice what to bring. Avoid sending detailed medical records or sensitive health information through a general enquiry form." },
+      { question: "How do I know which care option to ask about?", answer: "Share your concern with {businessName}. A qualified clinician can assess your circumstances and explain appropriate options." },
+      { question: "What should I prepare before an appointment?", answer: "Ask {businessName} what to bring. Avoid sending detailed medical records or sensitive health information through a general enquiry form." },
       { question: "How can I check appointment availability?", answer: "Contact {businessName} with your preferred days or times so the team can confirm current availability." },
     ],
   },
