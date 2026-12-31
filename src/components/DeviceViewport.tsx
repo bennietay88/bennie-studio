@@ -9,14 +9,14 @@ export function DeviceViewport({ children }: React.PropsWithChildren) {
   const styleObserver = React.useRef<MutationObserver | null>(null);
   const styleClones = React.useRef(new Map<Node, Node>());
 
-  React.useEffect(() => () => {
-    styleObserver.current?.disconnect();
-    styleObserver.current = null;
-    styleClones.current.clear();
-  }, []);
-
   const attach = React.useCallback((frame: HTMLIFrameElement | null) => {
-    const doc = frame?.contentDocument;
+    if (!frame) {
+      styleObserver.current?.disconnect();
+      styleObserver.current = null;
+      styleClones.current.clear();
+      return;
+    }
+    const doc = frame.contentDocument;
     if (!doc || !doc.body || doc.body.dataset.previewMounted) return;
 
     doc.body.dataset.previewMounted = "true";
