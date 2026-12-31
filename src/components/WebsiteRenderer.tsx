@@ -2250,6 +2250,19 @@ export function WebsiteRenderer({
           text-wrap: balance;
         }
 
+        /* Hero CTAs must remain a single, predictable action in the isolated
+           device-preview iframe too. This intentionally outranks the generic
+           button wrapping rule above and the utility CSS copied from the app. */
+        .bt-website-renderer .bt-pack-hero .bt-pack-action,
+        .bt-website-renderer .bt-pack-hero button[data-pack-cta] {
+          display: inline-flex !important;
+          flex-wrap: nowrap !important;
+          align-items: center;
+          width: max-content;
+          max-width: 100%;
+          white-space: nowrap !important;
+        }
+
         @media (max-width: 640px) {
           .bt-website-renderer h1 {
             font-size: clamp(2rem, 11cqw, 3.5rem) !important;
@@ -3275,13 +3288,13 @@ export function WebsiteRenderer({
                         >
                           <div className={cn(
                             "mx-auto max-w-[90rem]",
-                            hasHeroImage ? "grid lg:grid-cols-12 lg:items-stretch" : "relative"
+                            hasHeroImage ? "grid md:grid-cols-12 md:items-stretch" : "relative"
                           )}>
                             <motion.div
                               variants={fadeInUp}
                               className={cn(
                                 "relative flex flex-col justify-center px-6 py-14 sm:px-10 sm:py-16 lg:px-16 lg:py-20",
-                                hasHeroImage ? "lg:col-span-6" : "max-w-5xl"
+                                hasHeroImage ? "md:col-span-6" : "max-w-5xl"
                               )}
                             >
                               {!previewTypography && <div className="flex items-center gap-3">
@@ -3307,12 +3320,12 @@ export function WebsiteRenderer({
                               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                                 <Button
                                   size="lg"
-                                  className="min-h-13 rounded-lg px-7 text-sm font-bold shadow-sm"
+                                  className="min-h-13 shrink-0 whitespace-nowrap rounded-lg px-7 text-sm font-bold shadow-sm"
                                   style={{ backgroundColor: accessibleTheme.primarySurface, color: accessibleTheme.primaryForeground }}
                                   onClick={() => handleButtonAction(section.content.ctaText || "Contact Us", section.content.buttonAction, { eventType: "hero_cta_clicked", sectionId: section.id })}
                                 >
                                   {section.content.ctaText || "Contact Us"}
-                                  <ArrowRight className="ml-2 h-4 w-4" />
+                                  <ArrowRight className="ml-2 h-4 w-4 shrink-0" />
                                 </Button>
                                 {contactPhone ? (
                                   <Button
@@ -3350,7 +3363,7 @@ export function WebsiteRenderer({
                             {hasHeroImage ? (
                               <motion.div
                                 variants={fadeInUp}
-                                className="relative min-h-[24rem] overflow-hidden bg-slate-100 sm:min-h-[30rem] lg:col-span-6 lg:min-h-[34rem]"
+                                className="relative min-h-[24rem] overflow-hidden bg-slate-100 sm:min-h-[30rem] md:col-span-6 md:min-h-[28rem] lg:min-h-[34rem]"
                               >
                                 <img
                                   src={section.content.imageUrl}

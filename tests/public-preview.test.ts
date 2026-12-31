@@ -442,18 +442,24 @@ test("generated previews use bundled concept assets and recover failed image loa
     assert.ok(previewSource.includes(`/template-assets/${image}`), `Preview resolver missing ${image}`);
     assert.ok(existsSync(`public/template-assets/${image}`), `Bundled preview image missing: ${image}`);
   }
-  assert.match(previewSource, /heroFallbackImageUrl: previewMode === "website" \? undefined : previewStockImage/);
+  assert.match(previewSource, /heroFallbackImageUrl: sourceHeroIsIllustrative \? previewStoryImage : undefined/);
+  assert.match(previewSource, /storyFallbackImageUrl: sourceStoryIsIllustrative \? previewStockImage : undefined/);
   assert.match(rendererSource, /applySectionImageFallback/);
   assert.match(rendererSource, /fallbackImageUrl/);
 });
 
 
-test("existing-site redesigns do not inject stock imagery when source imagery is absent", async () => {
+test("existing-site redesigns use only relevant source imagery or labelled category fallbacks", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync("src/components/PublicMarketingPages.tsx", "utf8");
-  assert.match(source, /const sourceHeroImage = previewMode === "website"[\s\S]{0,180}\|\| ""/);
-  assert.match(source, /heroFallbackImageUrl: previewMode === "website" \? undefined : previewStockImage/);
-  assert.match(source, /storyFallbackImageUrl: previewMode === "website" \? undefined : previewStockImage/);
+  assert.match(source, /const sourceHeroCandidate = isUsableSourcePhoto\(profile\.heroImage\) \? profile\.heroImage : ""/);
+  assert.match(source, /const sourceHeroImage = previewMode === "website"[\s\S]{0,160}\|\| previewStockImage/);
+  assert.match(source, /const sourceHeroIsIllustrative = previewMode === "business" \|\| \(!sourceHeroCandidate && sourceImages\.length === 0\)/);
+  assert.match(source, /heroImageIllustrative: sourceHeroIsIllustrative/);
+  assert.match(source, /storyImageIllustrative: sourceStoryIsIllustrative/);
+  assert.match(source, /heroFallbackImageUrl: sourceHeroIsIllustrative \? previewStoryImage : undefined/);
+  assert.match(source, /storyFallbackImageUrl: sourceStoryIsIllustrative \? previewStockImage : undefined/);
+  assert.ok(source.includes("&& !/(?:logo|icon|avatar|badge|sprite|favicon|illustration|vector|drawing|placeholder|symbol|clipart|process|step|diagram|graphic)/i.test(url);"));
 });
 
 

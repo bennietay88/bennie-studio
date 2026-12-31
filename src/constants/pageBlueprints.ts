@@ -100,8 +100,10 @@ export interface BlueprintBusinessInput {
   heroImageUrl?: string;
   heroImageAlt?: string;
   heroFallbackImageUrl?: string;
+  heroImageIllustrative?: boolean;
   illustrativeAssets?: boolean;
   storyImageUrl?: string;
+  storyImageIllustrative?: boolean;
   storyImageAlt?: string;
   storyFallbackImageUrl?: string;
   heroHeadline?: string;
@@ -930,9 +932,9 @@ const buildSectionContent = (
         : undefined,
       assetSlots: pageBlueprint.slug === "" ? {
         heroImage: {
-          source: input.illustrativeAssets ? "fallback" : "customer",
+          source: (input.heroImageIllustrative ?? input.illustrativeAssets) ? "fallback" : "customer",
           status: input.heroImageUrl ? "provided" : "needed",
-          guidance: input.illustrativeAssets
+          guidance: (input.heroImageIllustrative ?? input.illustrativeAssets)
             ? "Illustrative preview imagery. Replace with approved business photography or product imagery before launch."
             : "Customer-supplied hero photography, product screenshot, project image or brand artwork.",
         },
@@ -1028,13 +1030,13 @@ const buildSectionContent = (
         : input.aboutText || `${businessName} helps ${target} in ${location} with ${service}. Contact the team to discuss your requirements, learn more about the service and confirm the details before making a decision.`,
       contentSource: input.sourceDriven ? (sourceAboutText ? "source" : "inferred") : "generated",
       imageUrl: input.storyImageUrl || input.storyFallbackImageUrl || undefined,
-      imageAlt: input.storyImageAlt || (input.illustrativeAssets ? "Illustrative business setting for this website concept." : businessName),
+      imageAlt: input.storyImageAlt || ((input.storyImageIllustrative ?? input.illustrativeAssets) ? "Illustrative business setting for this website concept." : businessName),
       fallbackImageUrl: input.storyFallbackImageUrl || undefined,
       assetSlots: {
         storyImage: {
-          source: input.illustrativeAssets ? "fallback" : input.storyImageUrl ? "customer" : "fallback",
+          source: (input.storyImageIllustrative ?? input.illustrativeAssets) ? "fallback" : input.storyImageUrl ? "customer" : "fallback",
           status: input.storyImageUrl || input.storyFallbackImageUrl ? "provided" : "needed",
-          guidance: input.illustrativeAssets
+          guidance: (input.storyImageIllustrative ?? input.illustrativeAssets)
             ? "Illustrative preview imagery. Replace with approved business photography before launch."
             : input.storyImageUrl
               ? "Customer-supplied founder, team, office, service, project or environment photography."
