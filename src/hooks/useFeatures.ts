@@ -51,7 +51,8 @@ export type FeatureId =
   | "ai_receptionist_triage"
   | "before_after_rescue_tool"
   | "affiliate_system"
-  | "sales_funnels";
+  | "sales_funnels"
+  | "premium_hero_compositions";
 
 const planTableRowsToSettings = (rows: any[]) =>
   normalizePlans(
@@ -190,6 +191,9 @@ export function useFeatures() {
     if (featureId === "sales_funnels") {
       return (business.customEnabledFeatures || []).includes("sales_funnels");
     }
+
+    // Super Admin-assigned custom capabilities are explicit per-business grants.
+    if ((business.customEnabledFeatures || []).includes(featureId)) return true;
 
     if (!planSettings.length) return false;
 

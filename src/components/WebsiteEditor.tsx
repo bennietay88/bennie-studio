@@ -768,6 +768,7 @@ export function WebsiteEditor({
   const navigate = useNavigate();
   const location = useLocation();
   const { isFeatureEnabled } = useFeatures();
+  const premiumHeroCompositionsEnabled = isFeatureEnabled("premium_hero_compositions");
   const [website, setWebsite] = useState<Website | null>(null);
   const [business, setBusiness] = useState<any | null>(null);
   const [template, setTemplate] = useState<any | null>(null);
@@ -3985,11 +3986,42 @@ export function WebsiteEditor({
                           >
                             <SelectTrigger className="h-10 rounded-xl border-indigo-100 bg-white text-xs font-bold capitalize"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              {APPROVED_VARIANTS[section.type as keyof typeof APPROVED_VARIANTS]?.map((variant) => (
+                              {APPROVED_VARIANTS[section.type as keyof typeof APPROVED_VARIANTS]?.filter((variant) => premiumHeroCompositionsEnabled || !variant.startsWith("hero_")).map((variant) => (
                                 <SelectItem key={variant} value={variant} className="capitalize">{variant.replaceAll("_", " ")}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
+                          {section.type === "hero" && premiumHeroCompositionsEnabled && (
+                            <div className="grid grid-cols-2 gap-2 pt-2">
+                              {[
+                                { id: "hero_arch_frame", label: "Arch Frame", detail: "Architectural image mask" },
+                                { id: "hero_diagonal_cut", label: "Diagonal Cut", detail: "Cinematic angled image" },
+                                { id: "hero_gradient_statement", label: "Gradient Statement", detail: "Typography-led gradient" },
+                                { id: "hero_asymmetric_float", label: "Asymmetric Float", detail: "Layered floating image" },
+                              ].map((option) => {
+                                const selected = section.settings?.variant === option.id;
+                                return (
+                                  <button
+                                    key={option.id}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    onClick={() => updateSectionSettings(page.id, section.id, { variant: option.id })}
+                                    className={cn("rounded-xl border p-2 text-left transition-all", selected ? "border-indigo-500 bg-white ring-2 ring-indigo-100" : "border-indigo-100 bg-white/70 hover:border-indigo-300")}
+                                  >
+                                    <div className={cn("relative mb-2 h-16 overflow-hidden rounded-lg", option.id === "hero_gradient_statement" ? "bg-gradient-to-br from-slate-950 via-indigo-900 to-violet-500" : "bg-gradient-to-br from-slate-200 to-slate-400")}>
+                                      {option.id === "hero_arch_frame" && <div className="absolute inset-x-6 -bottom-5 top-1 rounded-t-[50%] border-4 border-white bg-slate-500/70" />}
+                                      {option.id === "hero_diagonal_cut" && <div className="absolute inset-y-0 right-0 w-1/2 bg-slate-700/80 [clip-path:polygon(28%_0,100%_0,100%_100%,0_100%)]" />}
+                                      {option.id === "hero_gradient_statement" && <div className="absolute left-3 top-5 h-1.5 w-2/3 rounded bg-white/80" />}
+                                      {option.id === "hero_asymmetric_float" && <><div className="absolute inset-x-5 bottom-2 top-2 rotate-[-6deg] rounded-lg bg-indigo-500/80" /><div className="absolute inset-x-4 bottom-3 top-0 rotate-[4deg] rounded-lg border-2 border-white bg-slate-600/80" /></>}
+                                      {option.id !== "hero_gradient_statement" && <div className="absolute left-3 top-5 h-1.5 w-1/3 rounded bg-white" />}
+                                    </div>
+                                    <span className="block text-xs font-black text-slate-900">{option.label}</span>
+                                    <span className="mt-0.5 block text-[10px] leading-4 text-slate-500">{option.detail}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
                       )}
                       {/* Background Settings */}
