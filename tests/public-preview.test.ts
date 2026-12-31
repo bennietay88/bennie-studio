@@ -850,17 +850,27 @@ test("brand-led five-page previews give each subpage its own content and useful 
       ctaPreference: "Request Consultation",
     });
     assert.equal(websitePages.length, 5);
-    const bySlug = Object.fromEntries(websitePages.map(page => [page.slug, page]));
-    for (const slug of ["services", "about", "faq", "contact"]) {
-      assert.ok(bySlug[slug], `${item.businessName} missing ${slug} page`);
-      assert.ok(bySlug[slug].sections.length >= 4, `${item.businessName} ${slug} page is too thin`);
-      assert.ok(bySlug[slug].sections.some(section => section.type === "hero"));
-      assert.ok(bySlug[slug].sections.some(section => section.type === "cta" || section.type === "contact" || section.type === "faq"));
+    const byName = Object.fromEntries(websitePages.map(page => [page.name.toLowerCase(), page]));
+    const servicePage = websitePages.find(page => /services|treatments|menu/i.test(page.name));
+    const aboutPage = websitePages.find(page => /about/i.test(page.name));
+    const faqPage = websitePages.find(page => /faq|patient info/i.test(page.name));
+    const contactPage = websitePages.find(page => /contact|appointment|quote/i.test(page.name));
+    const requiredPages = [
+      ["services", servicePage],
+      ["about", aboutPage],
+      ["FAQ", faqPage],
+      ["contact", contactPage],
+    ] as const;
+    for (const [label, page] of requiredPages) {
+      assert.ok(page, `${item.businessName} missing ${label} page (actual pages: ${websitePages.map(candidate => candidate.name).join(", ")})`);
+      assert.ok(page.sections.length >= 4, `${item.businessName} ${label} page is too thin: ${page.sections.map(section => section.type).join(", ")}`);
+      assert.ok(page.sections.some(section => section.type === "hero"));
+      assert.ok(page.sections.some(section => section.type === "final_cta" || section.type === "contact_form" || section.type === "faq"));
     }
-    const servicesHero = bySlug.services.sections.find(section => section.type === "hero");
-    const aboutHero = bySlug.about.sections.find(section => section.type === "hero");
-    const faqHero = bySlug.faq.sections.find(section => section.type === "hero");
-    const contactHero = bySlug.contact.sections.find(section => section.type === "hero");
+    const servicesHero = servicePage!.sections.find(section => section.type === "hero");
+    const aboutHero = aboutPage!.sections.find(section => section.type === "hero");
+    const faqHero = faqPage!.sections.find(section => section.type === "hero");
+    const contactHero = contactPage!.sections.find(section => section.type === "hero");
     assert.match(String(servicesHero?.content.subheadline), /Explore .*options|Explore .*services/i);
     assert.match(String(aboutHero?.content.subheadline), /Get to know/);
     assert.match(String(faqHero?.content.subheadline), /Find practical answers/);
