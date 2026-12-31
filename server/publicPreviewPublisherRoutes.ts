@@ -130,12 +130,27 @@ export function registerPublicPreviewPublisherRoutes({
           : { data: null, error: null };
         if (currentWebsiteError) throw currentWebsiteError;
 
+        const { error: demotePrimaryError } = await supabaseAdmin
+          .from("websites")
+          .update({ is_primary: false })
+          .eq("business_id", businessId);
+        if (demotePrimaryError) throw demotePrimaryError;
+
         const websitePayload = {
           business_id: businessId,
           theme: body.website.theme,
           pages: body.website.pages,
           seo: body.website.seo,
           status: "published",
+          is_primary: true,
+          generator_config: {
+            sourcePreview: true,
+            previewId: body.previewId,
+            generatedFrom: "premium-preview",
+            designPackId: String(body.website.theme?.designPackId || ""),
+            designPackVersion: String(body.website.theme?.designPackVersion || "1.1.0"),
+            editableByCustomer: true,
+          },
           slug: `preview-${body.previewId.replace(/[^a-zA-Z0-9_-]/g, "").slice(-48)}`,
           generation_status: "complete",
           preview_status: "ready",
@@ -176,6 +191,7 @@ export function registerPublicPreviewPublisherRoutes({
             previewWebsiteId: websiteId,
             shareablePreviewUrl: shareUrl,
             previewPublishedAt: new Date().toISOString(),
+            previewIsPrimarySource: true,
           },
         }).eq("id", lead.id);
         if (previewLinkError) throw previewLinkError;

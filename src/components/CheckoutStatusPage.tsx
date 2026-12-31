@@ -181,8 +181,9 @@ export function CheckoutStatusPage({ status }: { status: "success" | "cancel" })
   const confirmed = successful && verification === "confirmed";
   const claiming = verification === "claiming";
   const redirectBack = `${location.pathname}${location.search}`;
-  const signupHref = `/signup?redirectTo=${encodeURIComponent(redirectBack)}`;
-  const signinHref = `/login?redirectTo=${encodeURIComponent(redirectBack)}`;
+  const checkoutEmailParam = checkoutEmail ? `email=${encodeURIComponent(checkoutEmail)}&` : "";
+  const signupHref = `/signup?${checkoutEmailParam}redirectTo=${encodeURIComponent(redirectBack)}`;
+  const signinHref = `/login?${checkoutEmailParam}redirectTo=${encodeURIComponent(redirectBack)}`;
 
   return (
     <div className="brand-public min-h-screen bg-[#f8f8f5] text-[#15191f]"><Helmet><title>Checkout status | Bennie Studio</title><meta name="robots" content="noindex,nofollow" /><meta name="referrer" content="no-referrer" /></Helmet><PublicSiteHeader /><main id="main-content" className="brand-shell flex min-h-[65vh] items-center justify-center py-12 sm:py-20">

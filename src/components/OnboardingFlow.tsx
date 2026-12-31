@@ -90,7 +90,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     try { return JSON.parse(localStorage.getItem("bt_checkout_intent") || "{}"); } catch { return {}; }
   }, []);
   const previewIntent = React.useMemo(() => {
-    try { return JSON.parse(localStorage.getItem("bt_preview_intent") || "{}"); } catch { return {}; }
+    try { return JSON.parse(sessionStorage.getItem("bt_preview_intent") || "{}"); } catch { return {}; }
   }, []);
   const proposalId = React.useMemo(() => new URLSearchParams(window.location.search).get("proposal"), []);
   // Checkout now carries the canonical commercial product slug. Keep the
@@ -110,17 +110,17 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     customDomain: "",
     businessType: "creative",
     industry: String(previewIntent.industry || ""),
-    businessNature: "",
-    description: "",
-    location: String(previewIntent.location || ""),
+    businessNature: String(previewIntent.previewProfile?.description || previewIntent.mainService || ""),
+    description: String(previewIntent.previewProfile?.description || previewIntent.mainService || ""),
+    location: String(previewIntent.location || previewIntent.previewProfile?.location || ""),
     market: String(previewIntent.market || checkoutIntent.market || ""),
-    mainOffer: String(previewIntent.mainService || ""),
-    serviceArea: "",
+    mainOffer: String(previewIntent.mainService || previewIntent.previewProfile?.description || ""),
+    serviceArea: String(previewIntent.location || previewIntent.previewProfile?.location || ""),
     contactEmail: String(previewIntent.email || ""),
     contactPhone: String(previewIntent.phone || ""),
     whatsappNumber: String(previewIntent.phone || ""),
     targetAudience: "",
-    service1: "",
+    service1: String(previewIntent.mainService || previewIntent.previewProfile?.description || ""),
     service2: "",
     service3: "",
     style: "modern",
@@ -211,8 +211,14 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       ...current,
       name: current.name || String(previewIntent.businessName || ""),
       industry: current.industry || String(previewIntent.industry || ""),
-      location: current.location || String(previewIntent.location || ""),
-      mainOffer: current.mainOffer || String(previewIntent.mainService || ""),
+      location: current.location || String(previewIntent.location || previewIntent.previewProfile?.location || ""),
+      mainOffer: current.mainOffer || String(previewIntent.mainService || previewIntent.previewProfile?.description || ""),
+      businessNature: current.businessNature || String(previewIntent.previewProfile?.description || previewIntent.mainService || ""),
+      description: current.description || String(previewIntent.previewProfile?.description || previewIntent.mainService || ""),
+      serviceArea: current.serviceArea || String(previewIntent.location || previewIntent.previewProfile?.location || ""),
+      service1: current.service1 || String(previewIntent.mainService || previewIntent.previewProfile?.description || ""),
+      websiteGoal: current.websiteGoal || String(previewIntent.goal || "Get more leads"),
+      brandColor: current.brandColor || String(previewIntent.generatedWebsite?.theme?.primaryColor || "#4f46e5"),
       contactEmail: current.contactEmail || String(previewIntent.email || ""),
       contactPhone: current.contactPhone || String(previewIntent.phone || ""),
       existingUrl: current.existingUrl || String(previewIntent.websiteUrl || ""),
@@ -995,6 +1001,8 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       setTimeout(() => {
         localStorage.setItem("bt_last_created_website_id", websiteId);
         localStorage.setItem("bt_last_created_business_id", businessId);
+        localStorage.removeItem("bt_preview_intent");
+        sessionStorage.removeItem("bt_preview_intent");
         navigate(`/w/${businessId}?draft=1&created=${websiteId}`);
         onComplete();
       }, 500);

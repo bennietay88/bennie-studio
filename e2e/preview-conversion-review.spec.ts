@@ -13,15 +13,17 @@ test("free-preview visitor can explore locally without entering an email or subm
   await page.locator("#preview-business").fill("Sample Dental");
   await page.getByRole("button", { name: /Show instant concept/i }).click();
 
-  await expect(page.locator("#generated-preview")).toBeVisible();
+  const preview = page.locator("#generated-preview");
+  await expect(preview).toBeVisible();
   await expect(page.getByText(/Unsaved concept · suggested copy and imagery/)).toBeVisible();
   await expect(page.getByText(/5-page website concept/)).toBeVisible();
   expect(postRequests).toEqual([]);
   await expect(page.locator("#preview-email")).toHaveValue("");
   await expect(page.locator("#generated-preview")).toContainText("Sample Dental");
-  await expect(page.getByRole("button", { name: /Explore plans & pricing/i })).toBeVisible();
-  await page.getByRole("button", { name: /Explore plans & pricing/i }).click();
-  await expect(page).toHaveURL(/\/pricing$/);
+  await expect(page.getByRole("button", { name: /Save website & choose a plan/i })).toBeVisible();
+  await expect(preview.getByRole("region", { name: "Premium hero composition options" })).toBeVisible();
+  await expect(preview.getByRole("button", { name: /Arch Frame/i })).toBeVisible();
+  await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(12);
 });
 
 test("five-page instant previews render tailored content for different business categories without creating leads", async ({ page }) => {
@@ -49,14 +51,15 @@ test("five-page instant previews render tailored content for different business 
     await page.getByRole("button", { name: /Show instant concept/i }).click();
 
     const preview = page.locator("#generated-preview");
+    const renderedSite = preview.frameLocator('iframe[title="Responsive website preview"]');
     await expect(preview).toBeVisible();
     await expect(preview).toContainText("5-page website concept");
-    await expect(preview.locator(".bt-static-preview")).toContainText(item.name);
+    await expect(renderedSite.locator("body")).toContainText(item.name);
     for (const sectionTitle of item.sections) {
-      await expect(preview.locator(".bt-static-preview")).toContainText(sectionTitle);
+      await expect(renderedSite.locator("body")).toContainText(sectionTitle);
     }
-    await expect(preview.locator(".bt-static-preview")).toContainText(item.service);
-    await expect(preview.locator(".bt-static-preview")).toContainText(item.location);
+    await expect(renderedSite.locator("body")).toContainText(item.service);
+    await expect(renderedSite.locator("body")).toContainText(item.location);
     await expect(preview.locator(".bt-static-preview")).not.toContainText(/Services Built Around Your Needs|What Makes This Different|Designed for customers/i);
     await expect(page.locator("#preview-email")).toHaveValue("");
     await expect(page.getByText(/Unsaved concept · suggested copy and imagery · no email collected/)).toBeVisible();
@@ -152,7 +155,11 @@ test("instant preview device, expand and design controls respond to clicks", asy
 
   const preview = page.locator("#generated-preview");
   const frame = preview.locator(".bt-static-preview");
+  const responsiveFrame = preview.locator('iframe[title="Responsive website preview"]');
+  const renderedSite = preview.frameLocator('iframe[title="Responsive website preview"]');
   await expect(frame).toBeVisible();
+  await expect(responsiveFrame).toBeVisible();
+  await expect.poll(() => responsiveFrame.evaluate((element: HTMLIFrameElement) => element.contentWindow?.innerWidth || 0)).toBeGreaterThan(0);
   await expect(preview.getByRole("button", { name: "Preview at desktop size" })).toHaveAttribute("aria-pressed", "true");
   await expect(frame).toHaveAttribute("data-preview-device", "desktop");
   await expect(frame).toHaveClass(/max-w-full/);
@@ -163,6 +170,7 @@ test("instant preview device, expand and design controls respond to clicks", asy
   expect(await frame.getAttribute("class")).toContain("max-w-[820px]");
   const tabletWidth = await frame.evaluate(element => element.getBoundingClientRect().width);
   expect(tabletWidth).toBeLessThanOrEqual(820);
+  await expect.poll(() => responsiveFrame.evaluate((element: HTMLIFrameElement) => element.contentWindow?.innerWidth || 0)).toBeLessThanOrEqual(820);
 
   await preview.getByRole("button", { name: "Preview at mobile size" }).click();
   await expect(frame).toHaveAttribute("data-preview-device", "mobile");
@@ -170,6 +178,7 @@ test("instant preview device, expand and design controls respond to clicks", asy
   expect(await frame.getAttribute("class")).toContain("max-w-[390px]");
   const mobileWidth = await frame.evaluate(element => element.getBoundingClientRect().width);
   expect(mobileWidth).toBeLessThanOrEqual(390);
+  await expect.poll(() => responsiveFrame.evaluate((element: HTMLIFrameElement) => element.contentWindow?.innerWidth || 0)).toBeLessThanOrEqual(390);
 
   await preview.getByRole("button", { name: "Expand website preview" }).click();
   await expect(frame).toHaveAttribute("data-preview-expanded", "true");
@@ -183,4 +192,7 @@ test("instant preview device, expand and design controls respond to clicks", asy
   await second.click();
   await expect(second).toHaveAttribute("aria-pressed", "true");
   await expect(frame).toBeVisible();
+
+  await preview.getByRole("button", { name: /Arch Frame/i }).click();
+  await expect(renderedSite.locator("[data-premium-hero]").first()).toHaveAttribute("data-premium-hero", "hero_arch_frame");
 });
