@@ -458,7 +458,7 @@ test("existing-site redesigns use only relevant source imagery or labelled categ
   assert.match(source, /storyImageIllustrative: sourceStoryIsIllustrative/);
   assert.match(source, /heroFallbackImageUrl: sourceHeroIsIllustrative \? previewStoryImage : undefined/);
   assert.match(source, /storyFallbackImageUrl: sourceStoryIsIllustrative \? previewStockImage : undefined/);
-  assert.match(source, /!\/(?:logo\|icon\|avatar\|badge\|sprite\|favicon\|illustration\|vector\|drawing\|placeholder\|symbol\|clipart\|process\|step\|diagram\|graphic)\//);
+  assert.ok(source.includes("&& !/(?:logo|icon|avatar|badge|sprite|favicon|illustration|vector|drawing|placeholder|symbol|clipart|process|step|diagram|graphic)/i.test(url);"));
 });
 
 
