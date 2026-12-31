@@ -24,6 +24,47 @@ test("free-preview visitor can explore locally without entering an email or subm
   await expect(page).toHaveURL(/\/pricing$/);
 });
 
+test("five-page instant previews render tailored content for different business categories without creating leads", async ({ page }) => {
+  const cases = [
+    { id: "dental-clinic", name: "Harbour Dental", service: "Family dental care", location: "Kuala Lumpur", sections: ["Care and treatment options", "What patients need to know", "A more informed care journey", "Before your appointment"] },
+    { id: "renovation-contractor", name: "Northside Projects", service: "Kitchen renovation", location: "Petaling Jaya", sections: ["Project and renovation services", "A clearer project journey", "Plan the work before it begins", "From project idea to quotation"] },
+    { id: "accounting-firm", name: "Clear Ledger", service: "Business accounting", location: "Kuala Lumpur", sections: ["Advisory and professional services", "What clients need to know", "A clear, informed client journey", "From first conversation to engagement"] },
+    { id: "restaurant", name: "Seasonal Table", service: "Seasonal dining", location: "Bangsar", sections: ["Dining and occasion options", "Plan a visit that fits", "A thoughtful visit, from planning to table", "Plan your visit"] },
+    { id: "tuition-centre", name: "Bright Path Learning", service: "Small group tuition", location: "Subang Jaya", sections: ["Learning programmes", "A clearer path to learning", "Support for the next learning step", "From enquiry to enrolment"] },
+  ];
+  const leadPosts: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && /\/api\/(?:public\/(?:platform-leads|preview-intake|preview-site)|platform-leads)/.test(new URL(request.url()).pathname)) {
+      leadPosts.push(request.url());
+    }
+  });
+
+  for (const item of cases) {
+    await page.goto("/generate-preview", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /I need a website from scratch/i }).click();
+    await page.locator("#preview-business-type").selectOption(item.id);
+    await page.locator("#preview-business").fill(item.name);
+    await page.locator("#preview-service").fill(item.service);
+    await page.locator("#preview-location").fill(item.location);
+    await page.getByRole("button", { name: /Show instant concept/i }).click();
+
+    const preview = page.locator("#generated-preview");
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText("5-page website concept");
+    await expect(preview.locator(".bt-static-preview")).toContainText(item.name);
+    for (const sectionTitle of item.sections) {
+      await expect(preview.locator(".bt-static-preview")).toContainText(sectionTitle);
+    }
+    await expect(preview.locator(".bt-static-preview")).toContainText(item.service);
+    await expect(preview.locator(".bt-static-preview")).toContainText(item.location);
+    await expect(preview.locator(".bt-static-preview")).not.toContainText(/Services Built Around Your Needs|What Makes This Different|Designed for customers/i);
+    await expect(page.locator("#preview-email")).toHaveValue("");
+    await expect(page.getByText(/Unsaved concept · suggested copy and imagery · no email collected/)).toBeVisible();
+  }
+
+  expect(leadPosts).toEqual([]);
+});
+
 test("mobile conversion paths have no horizontal overflow and remain usable", async ({ page }) => {
   for (const width of [320, 375, 390, 768]) {
     await page.setViewportSize({ width, height: 800 });

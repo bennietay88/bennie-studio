@@ -644,6 +644,17 @@ test("instant preview blueprint produces five pages with illustrative asset prov
     services: preview.serviceDetails.map((item) => item.title),
     serviceDetails: preview.serviceDetails,
     description: preview.subheadline,
+    aboutText: preview.aboutText,
+    serviceSectionTitle: preview.serviceSectionTitle,
+    serviceSectionDescription: preview.serviceSectionDescription,
+    highlightTitle: preview.highlightTitle,
+    highlightDescription: preview.highlightDescription,
+    highlightItems: preview.highlightItems,
+    benefitTitle: preview.benefitTitle,
+    benefitItems: preview.benefitItems,
+    processTitle: preview.processTitle,
+    processDescription: preview.processDescription,
+    processItems: preview.processItems,
     faqItems: preview.faqItems,
     generationMode: "brand_led",
     heroImageUrl: "/template-assets/concept-renovation-v2.jpg",
@@ -662,12 +673,133 @@ test("instant preview blueprint produces five pages with illustrative asset prov
   assert.match(String(hero.content?.imageAlt || ""), /illustrative/i);
   assert.equal(hero.content?.assetSlots?.heroImage?.source, "fallback");
   const serviceSection = home.sections.find((section) => section.type === "services")!;
+  assert.equal(serviceSection.content?.title, preview.serviceSectionTitle);
+  assert.equal(serviceSection.content?.items?.length, 3);
   assert.equal(serviceSection.content?.items?.[0]?.title, preview.serviceDetails[0].title);
-  assert.match(String(serviceSection.content?.items?.[0]?.description || ""), /project scope|planning conversation/i);
-  const aboutPage = pages.find((page) => page.slug === "about");
-  const aboutSection = aboutPage?.sections.find((section) => section.type === "about");
-  assert.equal(aboutSection?.content?.assetSlots?.storyImage?.source, "fallback");
-  assert.match(String(aboutSection?.content?.imageAlt || ""), /illustrative/i);
+  assert.match(String(serviceSection.content?.items?.[0]?.description || ""), /property details|confirming scope/i);
+  assert.equal(new Set(serviceSection.content?.items?.map((item) => item.description)).size, 3);
+
+  const highlights = home.sections.find((section) => section.type === "features")!;
+  assert.equal(highlights.content?.title, preview.highlightTitle);
+  assert.deepEqual(highlights.content?.items, preview.highlightItems);
+
+  const benefits = home.sections.find((section) => section.type === "benefits")!;
+  assert.equal(benefits.content?.title, preview.benefitTitle);
+  assert.deepEqual(benefits.content?.items, preview.benefitItems);
+
+  const aboutSection = home.sections.find((section) => section.type === "about")!;
+  assert.equal(aboutSection.content?.text, preview.aboutText);
+  assert.equal(aboutSection.content?.assetSlots?.storyImage?.source, "fallback");
+  assert.match(String(aboutSection.content?.imageAlt || ""), /illustrative/i);
+
+  const processSection = home.sections.filter((section) => section.type === "features").find((section) => section.content?.title === preview.processTitle);
+  assert.ok(processSection, "the preview should include a business-specific process section");
+  assert.deepEqual(processSection.content?.items, preview.processItems);
+
+  const faqSection = home.sections.find((section) => section.type === "faq")!;
+  assert.deepEqual(
+    faqSection.content?.items?.map((item) => ({ question: item.question, answer: item.answer })),
+    preview.faqItems,
+  );
+});
+
+test("instant preview profiles provide distinct services, proof-safe copy and customer journeys across industries", () => {
+  const cases = [
+    { id: "dental-clinic", label: "Dental Clinic", name: "Harbour Dental", service: "Family dental care", audience: "families", location: "Kuala Lumpur", family: "clinic", expected: /clinician|patient|care/i },
+    { id: "renovation-contractor", label: "Renovation Contractor", name: "Northside Projects", service: "Kitchen renovation", audience: "homeowners", location: "Petaling Jaya", family: "contractor", expected: /property|project|quotation/i },
+    { id: "accounting-firm", label: "Accounting Firm", name: "Clear Ledger", service: "Business accounting", audience: "small businesses", location: "Kuala Lumpur", family: "professional", expected: /scope|engagement|fee/i },
+    { id: "restaurant", label: "Restaurant", name: "Seasonal Table", service: "Seasonal dining", audience: "local diners", location: "Bangsar", family: "hospitality", expected: /menu|reservation|visit/i },
+    { id: "tuition-centre", label: "Tuition Centre", name: "Bright Path Learning", service: "Small group tuition", audience: "parents and students", location: "Subang Jaya", family: "education", expected: /programme|learner|enrol/i },
+  ] as const;
+
+  const profiles = cases.map((item) => buildInstantPreviewContent({
+    businessTypeId: item.id,
+    businessTypeLabel: item.label,
+    businessName: item.name,
+    mainService: item.service,
+    targetCustomer: item.audience,
+    location: item.location,
+  }));
+
+  profiles.forEach((profile, index) => {
+    const item = cases[index];
+    assert.equal(profile.family, item.family);
+    assert.equal(profile.serviceDetails.length, 3);
+    assert.equal(profile.highlightItems.length, 3);
+    assert.equal(profile.benefitItems.length, 3);
+    assert.equal(profile.processItems.length, 3);
+    assert.equal(profile.faqItems.length, 3);
+    assert.equal(new Set(profile.serviceDetails.map((service) => service.description)).size, 3);
+    assert.match(profile.aboutText, new RegExp(item.name));
+    assert.match(profile.aboutText, item.expected);
+    assert.ok(profile.serviceDetails.some((service) => service.title.toLowerCase().includes(item.service.split(" ")[0].toLowerCase())));
+    assert.ok(profile.faqItems.every((faq) => faq.question && faq.answer));
+    const allCopy = [
+      profile.subheadline,
+      profile.aboutText,
+      profile.serviceSectionTitle,
+      profile.serviceSectionDescription,
+      ...profile.serviceDetails.flatMap((service) => [service.title, service.description]),
+      profile.highlightTitle,
+      profile.highlightDescription,
+      ...profile.highlightItems.flatMap((entry) => [entry.title, entry.description]),
+      profile.benefitTitle,
+      ...profile.benefitItems.flatMap((entry) => [entry.title, entry.description]),
+      profile.processTitle,
+      profile.processDescription,
+      ...profile.processItems.flatMap((entry) => [entry.title, entry.description]),
+      ...profile.faqItems.flatMap((faq) => [faq.question, faq.answer]),
+    ].join(" ");
+    assert.doesNotMatch(allCopy, /\{(?:businessName|mainService|targetCustomer|location|service)\}/);
+    assert.doesNotMatch(allCopy, /What Makes This Different|Designed for customers|Services Built Around Your Needs/i);
+  });
+
+  assert.equal(new Set(profiles.map((profile) => profile.headline)).size, cases.length);
+});
+
+test("instant preview blueprint uses its tailored copy instead of generic section defaults", () => {
+  const preview = buildInstantPreviewContent({
+    businessTypeId: "restaurant",
+    businessTypeLabel: "Restaurant",
+    businessName: "Seasonal Table",
+    mainService: "Seasonal dining",
+    targetCustomer: "local diners",
+    location: "Bangsar",
+  });
+  const pages = buildPagesFromBlueprint({
+    businessName: "Seasonal Table",
+    nicheId: "restaurant-v1",
+    nicheName: "Restaurant",
+    plan: "business",
+    maxPages: 5,
+    mainService: "Seasonal dining",
+    targetCustomer: "local diners",
+    location: "Bangsar",
+    services: preview.serviceDetails.map((item) => item.title),
+    serviceDetails: preview.serviceDetails,
+    description: preview.subheadline,
+    aboutText: preview.aboutText,
+    serviceSectionTitle: preview.serviceSectionTitle,
+    serviceSectionDescription: preview.serviceSectionDescription,
+    highlightTitle: preview.highlightTitle,
+    highlightDescription: preview.highlightDescription,
+    highlightItems: preview.highlightItems,
+    benefitTitle: preview.benefitTitle,
+    benefitItems: preview.benefitItems,
+    processTitle: preview.processTitle,
+    processDescription: preview.processDescription,
+    processItems: preview.processItems,
+    faqItems: preview.faqItems,
+    ctaPreference: "Reserve Table",
+    generationMode: "brand_led",
+  });
+
+  assert.equal(pages.length, 5);
+  const home = pages.find((page) => page.slug === "")!;
+  assert.equal(home.sections.find((section) => section.type === "services")?.content?.title, preview.serviceSectionTitle);
+  assert.equal(home.sections.find((section) => section.type === "about")?.content?.text, preview.aboutText);
+  assert.equal(home.sections.find((section) => section.type === "benefits")?.content?.title, preview.benefitTitle);
+  assert.equal(home.sections.find((section) => section.type === "faq")?.content?.items?.[0]?.answer, preview.faqItems[0].answer);
 });
 
 test("instant preview uses the five-page local concept path and does not persist the quick concept", async () => {
