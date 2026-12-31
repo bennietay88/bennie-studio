@@ -13,7 +13,8 @@ test("free-preview visitor can explore locally without entering an email or subm
   await page.locator("#preview-business").fill("Sample Dental");
   await page.getByRole("button", { name: /Show instant concept/i }).click();
 
-  await expect(page.locator("#generated-preview")).toBeVisible();
+  const preview = page.locator("#generated-preview");
+  await expect(preview).toBeVisible();
   await expect(page.getByText(/Unsaved concept · suggested copy and imagery/)).toBeVisible();
   await expect(page.getByText(/5-page website concept/)).toBeVisible();
   expect(postRequests).toEqual([]);
