@@ -31,7 +31,7 @@ test("overdue overview count and queue share the exact open-task/date predicate"
   assert.match(taskEndpoint, /if\(priority\)taskQuery=taskQuery\.eq\("priority",priority\)/);
   assert.match(queue, /\/admin\/inbound_leads\?lead=/);
   assert.match(queue, /\/admin\/prospect_explorer\?prospect=/);
-  assert.match(admin, /activeTab === "overdue_followups"\\s*&&\\s*(?:<>\\s*)?<OverdueSalesTasks/);
+  assert.match(admin, /activeTab === "overdue_followups"\s*&&\s*(?:<>\s*)?<OverdueSalesTasks/);
 });
 
 test("inbox prioritizes and visibly marks aged open leads without modifying statuses", () => {
@@ -73,5 +73,9 @@ test("task manager filters the full server-side queue and protects review delive
  assert.match(revenue,/range\(offset,offset\+pageSize-1\)/);
  assert.match(manager,/Search title or notes/);assert.match(manager,/Complete task/);assert.match(manager,/Dismiss task/);assert.match(manager,/Reopen task/);assert.match(manager,/Suggested next action/);assert.match(manager,/Delete from active queue/);
  assert.match(tasks,/body.expectedUpdatedAt/);assert.match(tasks,/taskBefore.task_type==="review_request_delivery"/);
- assert.match(tasks,/syncProspectNextFollowUp/);\n const sidebar=root("src/components/Sidebar.tsx");\n assert.match(sidebar,/to: "\\/admin\\/hostinger_mail", icon: Mail, label: "Hostinger Mail Inbox"/);\n const hostinger=root("server/hostingerMailWebhook.ts");\n assert.match(hostinger,/app\\.post\\("\\/api\\/webhooks\\/hostinger-mail"/);
+ assert.match(tasks,/syncProspectNextFollowUp/);
+ const sidebar=root("src/components/Sidebar.tsx");
+ assert.match(sidebar,/to: "\/admin\/hostinger_mail", icon: Mail, label: "Hostinger Mail Inbox"/);
+ const hostinger=root("server/hostingerMailWebhook.ts");
+ assert.match(hostinger,/app\.post\("\/api\/webhooks\/hostinger-mail"/);
 });
