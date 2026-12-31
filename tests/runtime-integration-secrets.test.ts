@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {resolveIntegrationSecret,validIntegrationSecret,sameStripeAccount,requiresAal2ForIntegrationSecretWrite} from "../server/runtimeIntegrationSecrets.js";
 import {requiresAal2ForHostingerWebhookSetup} from "../server/hostingerMailRoutes.js";
+import {selectHostingerMailbox} from "../server/hostingerMailApi.js";
 test("live Stripe registry rejects test keys and account mismatches",()=>{
   assert.equal(validIntegrationSecret("STRIPE_SECRET_KEY","sk_test_example_123456"),false);
   assert.equal(validIntegrationSecret("STRIPE_SECRET_KEY","sk_live_example_123456"),true);
@@ -43,4 +44,19 @@ test("Hostinger repair reuses paused webhook, stores secret, then activates it",
   const api=readFileSync(new URL("../server/hostingerMailApi.ts",import.meta.url),"utf8");
   assert.match(api,/events: \["message\.received"\],[\s\S]*?status: "paused"/);
   assert.match(routes,/await saveWebhookSecret\(secret, req\.user\.id\);[\s\S]*?updateHostingerWebhookStatus\(token, mailbox\.resourceId, webhook\.id, "active"\)/);
+});
+
+test("Hostinger inbox and webhook select a single API-token mailbox without legacy SMTP credentials",()=>{
+  const mailbox={resourceId:"AC123456",address:"hello@bennietay.com"};
+  assert.equal(selectHostingerMailbox([mailbox]).resourceId,mailbox.resourceId);
+  assert.equal(selectHostingerMailbox([mailbox],"hello@bennietay.com").resourceId,mailbox.resourceId);
+  assert.throws(()=>selectHostingerMailbox([mailbox],"other@example.com"),/HOSTINGER_MAILBOX_NOT_AUTHORIZED/);
+  assert.throws(()=>selectHostingerMailbox([mailbox,{resourceId:"AC654321",address:"other@example.com"}]),/HOSTINGER_MAILBOX_SELECTION_REQUIRED/);
+});
+test("Hostinger routes only read legacy SMTP settings for multiple mailbox disambiguation",()=>{
+  const routes=readFileSync(new URL("../server/hostingerMailRoutes.ts",import.meta.url),"utf8");
+  const webhook=readFileSync(new URL("../server/hostingerMailWebhook.ts",import.meta.url),"utf8");
+  assert.match(routes,/if \(account\.mailboxes\.length > 1\)[\s\S]*?loadHostingerSettings\(\)/);
+  assert.match(webhook,/if \(!mailboxAddress && account\.mailboxes\.length > 1\)[\s\S]*?loadHostingerSettings\(\)/);
+  assert.match(webhook,/hostinger_webhook_sync_failed/);
 });
