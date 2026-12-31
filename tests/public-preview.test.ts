@@ -650,7 +650,8 @@ test("instant preview blueprint produces five pages with illustrative asset prov
     heroFallbackImageUrl: "/template-assets/concept-renovation-v2.jpg",
     heroImageAlt: "Illustrative renovation image for this website concept.",
     storyImageUrl: "/template-assets/flagship-renovation.jpg",
-    storyFallbackImageUrl: "/template-assets/flagship-renovation.jpg",
+    storyImageAlt: "Illustrative renovation business setting.",
+    storyFallbackImageUrl: "/template-assets/concept-renovation-v2.jpg",
     illustrativeAssets: true,
   });
 
@@ -666,6 +667,7 @@ test("instant preview blueprint produces five pages with illustrative asset prov
   const aboutPage = pages.find((page) => page.slug === "about");
   const aboutSection = aboutPage?.sections.find((section) => section.type === "about");
   assert.equal(aboutSection?.content?.assetSlots?.storyImage?.source, "fallback");
+  assert.match(String(aboutSection?.content?.imageAlt || ""), /illustrative/i);
 });
 
 test("instant preview uses the five-page local concept path and does not persist the quick concept", async () => {
