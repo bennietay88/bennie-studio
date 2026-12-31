@@ -100,7 +100,7 @@ test("the macOS local launcher verifies the environment and dependency tree befo
  for(const token of ["version!==\"26\"","npm --version","npm ls --depth=0 --json","npm ci --include=dev","inspectDependencies","package-lock.json","VITE_SUPABASE_ANON_KEY","SUPABASE_SERVICE_ROLE_KEY","Bennie Studio & Resources Local Workspace"])assert.ok(launcher.includes(token),token+" must be checked by the launcher");
  assert.match(command,/scripts\/portable-outreach\\.mjs/);
  assert.match(command,/Node\.js 26/);
- assert.match(start,/vite build --config/);
+ assert.match(start,/"build","--config","vite\\.local-outreach\\.config\\.ts"/);
  assert.match(start,/BROWSER_ENV|browserEnv/);
  assert.doesNotMatch(start,/SUPABASE_SERVICE_ROLE_KEY=.*browserEnv/);
 });
