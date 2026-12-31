@@ -23,7 +23,11 @@ test("Resources operations snapshot keeps only bounded, useful attribution evide
  },new Date("2026-12-31T12:00:00.000Z"));
  assert.equal(snapshot.attribution.matched,1);
  assert.equal(snapshot.attribution.records[0].program,"highlevel");
- assert.equal(snapshot.attribution.records[0].email,undefined);\n assert.equal(snapshot.attribution.records[0].source,"social");\n assert.equal(snapshot.attribution.records[0].utmSource,"pinterest");\n assert.equal(snapshot.attribution.records[0].campaign,"pod-launch");\n assert.equal(snapshot.attribution.records[0].sessionId,undefined);
+ assert.equal(snapshot.attribution.records[0].email,undefined);
+ assert.equal(snapshot.attribution.records[0].source,"social");
+ assert.equal(snapshot.attribution.records[0].utmSource,"pinterest");
+ assert.equal(snapshot.attribution.records[0].campaign,"pod-launch");
+ assert.equal(snapshot.attribution.records[0].sessionId,undefined);
  assert.equal(snapshot.attribution.records[1].page,"");
  assert.equal(snapshot.affiliatePortfolio.rows[0].contract.confirmed,false);
  assert.equal(snapshot.affiliatePortfolio.rows[0].contract.evidence,undefined);
@@ -32,7 +36,9 @@ test("Resources operations snapshot keeps only bounded, useful attribution evide
  assert.equal(snapshot.editorial.articleCounts.scheduled,1);
  assert.equal(snapshot.editorial.articleCounts.published,1);
  assert.equal(snapshot.seo.issues[0].priority,"P0");
- assert.equal(snapshot.seo.measuredPages.length,1);\n assert.equal(snapshot.seo.opportunities[0].query,"best POD printer");\n assert.equal(snapshot.seo.geo.sourceSupported,19);
+ assert.equal(snapshot.seo.measuredPages.length,1);
+ assert.equal(snapshot.seo.opportunities[0].query,"best POD printer");
+ assert.equal(snapshot.seo.geo.sourceSupported,19);
  assert.equal(snapshot.delivery.counts.failed,1);
  assert.equal(snapshot.lifecycle.needsReview,2);
  assert.equal(snapshot.products.writeEnabled,false);
