@@ -27,7 +27,7 @@ function hostingerTimestamp(value: unknown) {
 export function registerHostingerMailWebhook({
   app, supabaseAdmin, resolveWebhookSecret, resolveApiToken, loadHostingerSettings, recordSalesReply,
 }: Dependencies) {
-  app.post("/api/webhooks/hostinger-mail", async (req: any, res: any) => {
+  const handleWebhook = async (req: any, res: any) => {
     const expectedSecret = await resolveWebhookSecret();
     if (!expectedSecret) return res.status(503).json({ error: "Hostinger mail webhook is not configured." });
     const suppliedToken = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
@@ -158,5 +158,9 @@ export function registerHostingerMailWebhook({
           : "Incoming Hostinger message could not be fully synchronized.",
       });
     }
-  });
+  };
+
+  // Keep the legacy provider URL working while the dashboard provisions the canonical URL.
+  app.post("/api/webhooks/hostinger-mail", handleWebhook);
+  app.post("/api/webhooks/hostinger/mail", handleWebhook);
 }
