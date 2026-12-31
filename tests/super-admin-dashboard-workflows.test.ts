@@ -73,3 +73,13 @@ test("every visible admin navigation destination has a dashboard view, including
   assert.match(dashboard, /last === "security"\) return "security"/);
   assert.match(dashboard, /AccountSecurity/);
 });
+
+
+test("public and internal preview creation no longer write the removed businesses.admin_notes column", () => {
+  const intake = read("server/previewIntakeRoutes.ts");
+  const publisher = read("server/publicPreviewPublisherRoutes.ts");
+  assert.doesNotMatch(intake, /admin_notes\\s*:/);
+  assert.doesNotMatch(publisher, /admin_notes\\s*:/);
+  assert.match(intake, /admin_business_notes_upsert/);
+  assert.match(publisher, /admin_business_notes_upsert/);
+});
