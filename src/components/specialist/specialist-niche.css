@@ -1,10 +1,10 @@
-.specialist-experience{--specialist-accent:#1d4ed8;--specialist-paper:#f8fafc;background:var(--specialist-paper);color:#172033;padding:clamp(1.25rem,4vw,4rem);border-radius:1.5rem;overflow:hidden}
+.specialist-experience{--specialist-accent:#1d4ed8;--specialist-paper:#f8fafc;--specialist-on-paper:#172033;--specialist-muted:#526071;--specialist-action-surface:var(--specialist-accent);--specialist-action-text:#fff;background:var(--specialist-paper);color:var(--specialist-on-paper);padding:clamp(1.25rem,4vw,4rem);border-radius:1.5rem;overflow:hidden}
 .specialist-shell{max-width:78rem;margin:0 auto}
 .specialist-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(16rem,.8fr);gap:clamp(1.5rem,4vw,4rem);align-items:center;min-height:20rem;padding:clamp(1rem,3vw,2rem) 0 3rem}
-.specialist-hero-copy{max-width:44rem}.specialist-eyebrow,.specialist-entry-meta{color:var(--specialist-accent);font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.specialist-hero-copy{max-width:44rem}.specialist-eyebrow,.specialist-entry-meta{color:var(--specialist-accent);font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.specialist-hero-copy .specialist-eyebrow,.specialist-section-heading>p{color:var(--specialist-hero-accent,var(--specialist-accent))}
 .specialist-hero h1{font-size:clamp(2rem,4.4vw,4.4rem);font-weight:800;line-height:1.02;letter-spacing:-.045em;margin:.8rem 0 1rem}
-.specialist-intro{font-size:clamp(1rem,1.5vw,1.15rem);line-height:1.75;color:#526071;max-width:42rem}
-.specialist-action{display:inline-flex;align-items:center;justify-content:center;min-height:2.9rem;border-radius:.65rem;background:var(--specialist-accent);color:white;padding:.75rem 1.25rem;font-weight:800;font-size:.85rem;margin-top:1.5rem}
+.specialist-intro{font-size:clamp(1rem,1.5vw,1.15rem);line-height:1.75;color:var(--specialist-muted,#526071);max-width:42rem}
+.specialist-action{display:inline-flex;align-items:center;justify-content:center;min-height:2.9rem;border-radius:.65rem;background:var(--specialist-action-surface,var(--specialist-accent));color:var(--specialist-action-text,#fff);padding:.75rem 1.25rem;font-weight:800;font-size:.85rem;margin-top:1.5rem}
 .specialist-hero-image{min-height:15rem;height:100%;max-height:26rem;border-radius:1.25rem;overflow:hidden;background:#e2e8f0}.specialist-hero-image img{width:100%;height:100%;min-height:15rem;max-height:26rem;object-fit:cover}
 .specialist-section{padding:2.5rem 0;border-top:1px solid rgba(100,116,139,.18)}
 .specialist-section-heading{margin-bottom:1.25rem}.specialist-section-heading>p{color:var(--specialist-accent);font-size:.68rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.specialist-section-heading h2{font-size:clamp(1.45rem,2.5vw,2.2rem);font-weight:800;letter-spacing:-.035em;margin-top:.45rem}
