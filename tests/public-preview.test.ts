@@ -817,3 +817,56 @@ test("instant preview uses the five-page local concept path and does not persist
   assert.match(quickConceptHandler, /storyImageUrl:\s*storyImage/);
   assert.doesNotMatch(quickConceptHandler, /submitPlatformLead|preview-intake|preview-site|sessionStorage/);
 });
+
+
+test("brand-led five-page previews give each subpage its own content and useful section structure", () => {
+  const cases = [
+    { nicheId: "dental-clinic-v1", nicheName: "Dental Clinic", businessName: "Harbour Dental", mainService: "Family dental care", location: "Kuala Lumpur", targetCustomer: "patients and families" },
+    { nicheId: "renovation-contractor-v1", nicheName: "Renovation Contractor", businessName: "Northside Projects", mainService: "Kitchen renovation", location: "Petaling Jaya", targetCustomer: "homeowners" },
+    { nicheId: "accounting-firm-v1", nicheName: "Accounting Firm", businessName: "Clear Ledger", mainService: "Business accounting", location: "Kuala Lumpur", targetCustomer: "small businesses" },
+    { nicheId: "restaurant-v1", nicheName: "Restaurant", businessName: "Seasonal Table", mainService: "Seasonal dining", location: "Bangsar", targetCustomer: "local diners" },
+    { nicheId: "tuition-centre-v1", nicheName: "Tuition Centre", businessName: "Bright Path Learning", mainService: "Small group tuition", location: "Subang Jaya", targetCustomer: "parents and learners" },
+  ];
+  for (const item of cases) {
+    const websitePages = buildPagesFromBlueprint({
+      ...item,
+      plan: "business",
+      maxPages: 5,
+      generationMode: "brand_led",
+      services: [item.mainService, "Consultation", "Ongoing support"],
+      description: `${item.businessName} provides ${item.mainService} for ${item.targetCustomer}.`,
+      aboutText: `${item.businessName} focuses on ${item.mainService} and clear communication with ${item.targetCustomer}.`,
+      serviceSectionTitle: "Explore the available options",
+      serviceSectionDescription: "Compare the services and find the right next step.",
+      highlightTitle: "What matters before you decide",
+      highlightDescription: "Useful details to help visitors make an informed choice.",
+      highlightItems: [{title:"Clear information",description:"Understand the service and what to prepare."},{title:"Relevant guidance",description:"Find details suited to your situation."},{title:"Direct contact",description:"Ask the team to confirm any open questions."}],
+      benefitTitle: "A clearer customer journey",
+      benefitItems: [{title:"Know your options",description:"Review the available services."},{title:"Understand the process",description:"See what happens next."}],
+      processTitle: "From first question to next step",
+      processDescription: "A practical path to getting the information you need.",
+      processItems: [{title:"Explore",description:"Review the information."},{title:"Ask",description:"Share your requirements."},{title:"Confirm",description:"Agree the next step."}],
+      faqItems: [{question:"How do I get started?",answer:"Contact the team with your requirements."},{question:"Can I ask questions first?",answer:"Yes, ask the team to clarify scope and suitability."}],
+      ctaPreference: "Request Consultation",
+    });
+    assert.equal(websitePages.length, 5);
+    const bySlug = Object.fromEntries(websitePages.map(page => [page.slug, page]));
+    for (const slug of ["services", "about", "faq", "contact"]) {
+      assert.ok(bySlug[slug], `${item.businessName} missing ${slug} page`);
+      assert.ok(bySlug[slug].sections.length >= 4, `${item.businessName} ${slug} page is too thin`);
+      assert.ok(bySlug[slug].sections.some(section => section.type === "hero"));
+      assert.ok(bySlug[slug].sections.some(section => section.type === "cta" || section.type === "contact" || section.type === "faq"));
+    }
+    const servicesHero = bySlug.services.sections.find(section => section.type === "hero");
+    const aboutHero = bySlug.about.sections.find(section => section.type === "hero");
+    const faqHero = bySlug.faq.sections.find(section => section.type === "hero");
+    const contactHero = bySlug.contact.sections.find(section => section.type === "hero");
+    assert.match(String(servicesHero?.content.subheadline), /Explore .*options|Explore .*services/i);
+    assert.match(String(aboutHero?.content.subheadline), /Get to know/);
+    assert.match(String(faqHero?.content.subheadline), /Find practical answers/);
+    assert.match(String(contactHero?.content.subheadline), /Tell .*what you need/);
+    assert.notEqual(servicesHero?.content.subheadline, aboutHero?.content.subheadline);
+    assert.notEqual(aboutHero?.content.subheadline, faqHero?.content.subheadline);
+    assert.notEqual(faqHero?.content.subheadline, contactHero?.content.subheadline);
+  }
+});
