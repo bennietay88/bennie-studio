@@ -1183,6 +1183,35 @@ const buildSectionContent = (
         },
       } : undefined,
     };
+    if (block === "location") {
+      const isRestaurant = inferBlueprintNiche(input.nicheName || "") === "restaurant";
+      section.content = {
+        ...section.content,
+        eyebrow: isRestaurant ? "Visit information" : "Service coverage",
+        title: isRestaurant ? "Plan Your Visit" : "Where We Work",
+        description: isRestaurant
+          ? `Find the practical details for visiting ${businessName} in ${location}. Confirm opening hours, directions and availability with the team before travelling.`
+          : `Learn whether ${businessName} can help in ${location}. Contact the team to confirm coverage for your address and requirements.`,
+        items: [
+          {
+            title: location,
+            description: isRestaurant
+              ? "Check the current visit details and directions before setting out."
+              : "Confirm that the requested service is available for your exact address.",
+          },
+          {
+            title: "Ask the team",
+            description: input.contactPhone || input.contactEmail
+              ? "Use the published contact details to confirm the practical details."
+              : "Contact the business to confirm coverage, access and the best next step.",
+          },
+          {
+            title: "Plan ahead",
+            description: "Share any timing, access or other requirements when making an enquiry.",
+          },
+        ],
+      };
+    }
     // A portfolio is evidence, not filler. It becomes visible when real items are supplied in the editor.
     if (block === "portfolio") section.isVisible = false;
   }
