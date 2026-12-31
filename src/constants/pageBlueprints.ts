@@ -76,6 +76,16 @@ export interface BlueprintBusinessInput {
   serviceImageUrls?: string[];
   description?: string;
   aboutText?: string;
+  serviceSectionTitle?: string;
+  serviceSectionDescription?: string;
+  highlightTitle?: string;
+  highlightDescription?: string;
+  highlightItems?: Array<{ title: string; description: string }>;
+  benefitTitle?: string;
+  benefitItems?: Array<{ title: string; description: string }>;
+  processTitle?: string;
+  processDescription?: string;
+  processItems?: Array<{ title: string; description: string }>;
   sourceDriven?: boolean;
   contactEmail?: string;
   contactPhone?: string;
@@ -898,8 +908,8 @@ const buildSectionContent = (
   if (section.type === "services") {
     section.content = {
       ...section.content,
-      title:
-        block === "pricing"
+      title: input.serviceSectionTitle
+        || (block === "pricing"
           ? "Services & Options"
           : pageBlueprint.name.includes("Menu")
             ? "Menu Highlights"
@@ -911,7 +921,7 @@ const buildSectionContent = (
                   ? "How We Can Help"
                   : input.sourceDriven
                     ? "Services"
-                    : "Services Built Around Your Needs",
+                    : "Services Built Around Your Needs"),
       eyebrow: input.sourceDriven
         ? (inferBlueprintNiche(`${input.nicheName || ""} ${input.mainService || ""}`) === "clinic"
           ? /dental|dentist|teeth|tooth|whitening|implant|veneer|orthodont|braces|crown|filling|scaling|polish/i.test(`${input.nicheName || ""} ${input.mainService || ""}`)
@@ -923,7 +933,7 @@ const buildSectionContent = (
         : undefined,
       description: input.sourceDriven
         ? undefined
-        : `Explore ${service} in ${location}. Get in touch to discuss your requirements.`,
+        : input.serviceSectionDescription || `Explore ${service} in ${location}. Get in touch to discuss your requirements.`,
       items: getServiceItems(input),
       assetSlots: input.generationMode === "fast" ? undefined : {
         serviceImages: {
@@ -980,7 +990,7 @@ const buildSectionContent = (
       title: `About ${businessName}`,
       text: input.sourceDriven
         ? sourceAboutText || inferredAboutText
-        : `${businessName} helps ${target} in ${location} with ${service}. The approach is clear, practical, and focused on helping every customer understand their options before taking action.\n\nContact the team to discuss your requirements, learn more about the service and confirm the details before making a decision.`,
+        : input.aboutText || `${businessName} helps ${target} in ${location} with ${service}. Contact the team to discuss your requirements, learn more about the service and confirm the details before making a decision.`,
       contentSource: input.sourceDriven ? (sourceAboutText ? "source" : "inferred") : "generated",
       imageUrl: input.storyImageUrl || input.storyFallbackImageUrl || undefined,
       imageAlt: input.storyImageAlt || (input.illustrativeAssets ? "Illustrative business setting for this website concept." : businessName),
@@ -1091,21 +1101,29 @@ const buildSectionContent = (
             : block === "portfolio"
               ? (pageBlueprint.slug === "" ? "Selected Work" : pageBlueprint.name)
               : block === "process"
-                ? "How It Works"
-                : "What Makes This Different",
+                ? input.processTitle || "How It Works"
+                : input.highlightTitle || "What Makes This Different",
       description:
         sourceDriven && block === "highlights"
           ? `The essentials around ${service}, the business and the next step are brought forward.`
           : sourceDriven && block === "process"
             ? "A straightforward path from first visit to a useful conversation."
-            : `A simple path from first visit to ${cta.toLowerCase()}.`,
+            : block === "highlights" && input.highlightDescription
+              ? input.highlightDescription
+              : block === "process" && input.processDescription
+                ? input.processDescription
+                : `A simple path from first visit to ${cta.toLowerCase()}.`,
       items:
         sourceDriven && block === "process"
           ? sourceProcess
           : sourceDriven && block === "highlights"
             ? sourceHighlights
-            : block === "process"
-              ? ["Understand your needs", "Recommend the right option", "Confirm the next step", "Follow up clearly"]
+            : block === "process" && input.processItems?.length
+              ? input.processItems
+              : block === "highlights" && input.highlightItems?.length
+                ? input.highlightItems
+                : block === "process"
+                  ? ["Understand your needs", "Recommend the right option", "Confirm the next step", "Follow up clearly"]
               : block === "portfolio"
                 ? []
                 : block === "highlights"
@@ -1131,8 +1149,10 @@ const buildSectionContent = (
   if (section.type === "benefits") {
     section.content = {
       ...section.content,
-      title: `Designed for ${target}`,
-      items: block === "values"
+      title: input.benefitTitle || `Designed for ${target}`,
+      items: input.benefitItems?.length
+        ? input.benefitItems
+        : block === "values"
         ? [
             { title: "Discuss your needs", description: `Tell ${businessName} what you are looking for.` },
             { title: "Understand the options", description: `Ask about the scope and practical details of ${service}.` },
