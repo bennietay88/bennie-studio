@@ -144,6 +144,7 @@ const DailyOperations = React.lazy(() => import("./SuperAdmin/DailyOperations").
 const OperationsControlCenter = React.lazy(() => import("./SuperAdmin/OperationsControlCenter").then((module) => ({ default: module.OperationsControlCenter })));
 const OwnerOperations = React.lazy(() => import("./SuperAdmin/OwnerOperations").then((module) => ({ default: module.OwnerOperations })));
 const SystemStatusPage = React.lazy(() => import("./SystemStatusPage").then((module) => ({ default: module.SystemStatusPage })));
+const AccountSecurity = React.lazy(() => import("./AccountSecurity").then((module) => ({ default: module.AccountSecurity })));
 const SeoAdmin = React.lazy(() => import("../modules/seo/components/SeoAdmin"));
 const BlogCMS = React.lazy(() => import("./BlogCMS").then((module) => ({ default: module.BlogCMS })));
 const StudioShowcaseCms = React.lazy(() => import("./SuperAdmin/StudioShowcaseCms").then((module) => ({ default: module.StudioShowcaseCms })));
@@ -229,6 +230,7 @@ export default function SuperAdminDashboard() {
     if (last === "daily_operations") return "daily_operations";
     if (last === "growth_os_config") return "growth_os_config";
     if (last === "settings") return "settings";
+    if (last === "security") return "security";
     if (last === "revenue") return "revenue";
     if (last === "finance") return "finance";
     if (last === "geo_pricing") return "plans";
@@ -2083,6 +2085,7 @@ export default function SuperAdminDashboard() {
             )
           )}
           {activeTab === "status" && <SystemStatusPage />}
+          {activeTab === "security" && <AccountSecurity />}
           {activeTab === "affiliates" && (
              <div className="space-y-8">
                 <SuperAdminAffiliates />
