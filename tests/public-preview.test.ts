@@ -608,6 +608,35 @@ test("sparse source-driven previews still render complete five-section pages wit
   assert.equal(contact.sections.filter((section) => section.type === "contact" && section.isVisible !== false).length, 1);
 });
 
+test("restaurant visit information renders as editorial content, not a second contact form", () => {
+  const pages = buildPagesFromBlueprint({
+    businessName: "Seasonal Table",
+    nicheId: "restaurant-v1",
+    nicheName: "Restaurant",
+    plan: "business",
+    maxPages: 5,
+    mainService: "Seasonal dining",
+    targetCustomer: "local diners",
+    location: "Bangsar",
+    ctaPreference: "Reserve Table",
+    generationMode: "brand_led",
+  });
+  const reservation = pages.find((page) => page.slug === "reservation")!;
+  const locationSection = reservation.sections.find((section) =>
+    section.type === "features" && section.content?.title === "Plan Your Visit"
+  );
+
+  assert.ok(locationSection, "reservation page should include distinct visit information");
+  assert.equal(String(locationSection.content?.description || "").includes("Bangsar"), true);
+  assert.ok(Array.isArray(locationSection.content?.items));
+  assert.ok(locationSection.content.items.length >= 3);
+  assert.equal(
+    reservation.sections.filter((section) => section.type === "contact" && section.isVisible !== false).length,
+    1,
+    "the reservation page should contain only its intentional enquiry form",
+  );
+});
+
 test("source-driven previews keep exactly one contact form on the conversion page", () => {
   const pages = buildPagesFromBlueprint({
     businessName: "Example Local Service",
