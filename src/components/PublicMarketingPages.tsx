@@ -1220,7 +1220,6 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         shareablePreviewUrl: saved.shareUrl, previewBusinessId: saved.businessId, previewWebsiteId: saved.websiteId, createdAt: new Date().toISOString(),
       };
       sessionStorage.setItem("bt_preview_intent", JSON.stringify(intent));
-      localStorage.setItem("bt_preview_intent", JSON.stringify(intent));
       persistDesignRef.current = persist;
       setShareablePreviewUrl(saved.shareUrl); setPersonalizedDesigns(quickDesigns); setGeneratedWebsite(candidate);
       setComparedDesign(null); setQuickConcept(false);
@@ -1246,11 +1245,10 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       const saved=await persist(candidate);
       if (!saved.shareUrl) throw new Error("This direction could not be saved. The save was not confirmed. Return to the current design or retry.");
       if (persistDesignRef.current!==persist) return;
-      const intent=JSON.parse(sessionStorage.getItem("bt_preview_intent")||localStorage.getItem("bt_preview_intent")||"{}");
+      const intent=JSON.parse(sessionStorage.getItem("bt_preview_intent")||"{}");
       const quality=evaluateGeneratedDesign(candidate);
       const updatedIntent={...intent,designPack:candidate.theme.designPackId||"",generatedWebsite:candidate,designScore:quality.score,designMetrics:quality.metrics,shareablePreviewUrl:saved.shareUrl,previewBusinessId:saved.businessId||"",previewWebsiteId:saved.websiteId||""};
       sessionStorage.setItem("bt_preview_intent",JSON.stringify(updatedIntent));
-      localStorage.setItem("bt_preview_intent",JSON.stringify(updatedIntent));
       setGeneratedWebsite(candidate);
       setShareablePreviewUrl(saved.shareUrl);
       setComparedDesign(null);
@@ -1879,7 +1877,6 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         },
         createdAt: new Date().toISOString(),
       }));
-      try { localStorage.setItem("bt_preview_intent", sessionStorage.getItem("bt_preview_intent") || ""); } catch { /* durable browser storage is best effort */ }
 
       trackPublicEvent({
         eventType: "preview_lead_captured",
