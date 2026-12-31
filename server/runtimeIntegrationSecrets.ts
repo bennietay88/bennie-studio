@@ -21,6 +21,35 @@ export async function resolveIntegrationSecret(db:Store,key:IntegrationKey,env:N
   }catch{/* Existing deployment fallback; no secret logging. */}
   return fallback;
 }
+export type HostingerMailTokenVerification =
+  | { ok: true; status: 200; mailboxCount: number }
+  | { ok: false; status: number; reason: "provider_rejected" | "empty_mailbox_scope" | "unexpected_response" | "network_error" };
+
+export async function verifyHostingerMailApiToken(
+  token: string,
+  fetcher: typeof fetch = fetch,
+): Promise<HostingerMailTokenVerification> {
+  try {
+    const response = await fetcher("https://api.mail.hostinger.com/api/v1/me", {
+      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+    if (!response.ok) return { ok: false, status: response.status, reason: "provider_rejected" };
+    const payload = await response.json().catch(() => null) as { data?: { mailboxes?: unknown[] } } | null;
+    if (!Array.isArray(payload?.data?.mailboxes)) {
+      return { ok: false, status: 502, reason: "unexpected_response" };
+    }
+    if (payload.data.mailboxes.length === 0) {
+      return { ok: false, status: 403, reason: "empty_mailbox_scope" };
+    }
+    return { ok: true, status: 200, mailboxCount: payload.data.mailboxes.length };
+  } catch {
+    return { ok: false, status: 0, reason: "network_error" };
+  }
+}
+
 export function sameStripeAccount(current:string,candidate:string){return /^acct_[A-Za-z0-9]+$/.test(current)&&current===candidate;}
 
 // Temporary, narrowly scoped exception: allow a signed-in Super Admin to save
@@ -65,11 +94,14 @@ export function registerIntegrationSecretRoutes(app:Application,{authenticate,su
         try{
           const current=await resolveIntegrationSecret(supabaseAdmin,key);
           if(!validIntegrationSecret(key,current))return res.status(400).json({error:"No usable Hostinger Mail API token."});
-          const response=await fetch("https://api.mail.hostinger.com/api/v1/me",{headers:{Authorization:"Bearer "+current,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(8000),cache:"no-store"});
-          if(!response.ok)return res.status(409).json({error:"Hostinger rejected the API token or its mailbox scope."});
-          const payload=await response.json() as {data?:{mailboxes?:unknown[]}};
-          if(!Array.isArray(payload.data?.mailboxes))return res.status(503).json({error:"Hostinger returned an unexpected account response."});
-          return res.json({ok:true,mailboxCount:payload.data.mailboxes.length});
+          const checked=await verifyHostingerMailApiToken(current);
+          if(checked.ok===false){
+            if(checked.reason==="provider_rejected"&&checked.status===401)return res.status(409).json({error:"Hostinger returned HTTP 401. This is not a valid Agentic Mail API token. Create it in Emails → Mailboxes → Agentic Mail → API access; the general hPanel Dev tools API token will not work."});
+            if(checked.reason==="provider_rejected"&&checked.status===403||checked.reason==="empty_mailbox_scope")return res.status(409).json({error:"This Agentic Mail API token has no mailbox access. Select hello@bennietay.com (or All mailboxes) and enable Mail API permissions."});
+            if(checked.reason==="unexpected_response")return res.status(503).json({error:"Hostinger returned an unexpected Mail API account response."});
+            return res.status(503).json({error:"Hostinger Mail API could not be reached to verify this token."});
+          }
+          return res.json({ok:true,mailboxCount:checked.mailboxCount});
         }catch{return res.status(503).json({error:"Hostinger Mail API access could not be verified."});}
       }
       if(key!=="STRIPE_SECRET_KEY")return res.status(400).json({error:"Verify webhook delivery in the provider dashboard; no generic signature probe is available."});
@@ -80,6 +112,15 @@ export function registerIntegrationSecretRoutes(app:Application,{authenticate,su
       if(key!=="STRIPE_SECRET_KEY"&&(!validIntegrationSecret(key,value)||value!==process.env[key]?.trim()))return res.status(409).json({error:"For webhook and receiving credentials, configure and verify the same value in the destination deployment before enabling the restored record."});
     }
     if(action!=="reset"&&!validIntegrationSecret(key,value))return res.status(400).json({error:"A valid production credential is required."});
+    if(key==="HOSTINGER_MAIL_API_TOKEN"&&action==="rotate"){
+      const checked=await verifyHostingerMailApiToken(String(value||""));
+      if(checked.ok===false){
+        if(checked.reason==="provider_rejected"&&checked.status===401)return res.status(409).json({error:"Hostinger returned HTTP 401. No token was saved. Create an Agentic Mail API token in Emails → Mailboxes → Agentic Mail → API access; the general hPanel Dev tools API token will not work."});
+        if(checked.reason==="provider_rejected"&&checked.status===403||checked.reason==="empty_mailbox_scope")return res.status(409).json({error:"This token has no mailbox access. No token was saved. Select hello@bennietay.com (or All mailboxes) and enable Mail API permissions."});
+        if(checked.reason==="unexpected_response")return res.status(503).json({error:"Hostinger returned an unexpected Mail API account response. No token was saved."});
+        return res.status(503).json({error:"Hostinger Mail API could not be reached to verify this token. No token was saved."});
+      }
+    }
     if(action==="reset"&&!validIntegrationSecret(key,process.env[key]?.trim()))return res.status(409).json({error:"No valid deployment fallback exists."});
     try{
       if(key==="STRIPE_SECRET_KEY"){
