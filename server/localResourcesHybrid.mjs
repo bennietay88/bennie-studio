@@ -41,7 +41,10 @@ export function normalizeResourcesOperations(raw={},now=new Date()){
  const products=raw.products&&typeof raw.products==='object'?raw.products:null;
  const attrRecords=Array.isArray(attribution?.records)?attribution.records.slice(0,100).map(row=>({
   clickId:cleanText(row?.clickId,120),status:['matched','unmatched','unattributed'].includes(row?.status)?row.status:'unattributed',
-  program:cleanText(row?.program,100),page:cleanPath(row?.page),clickedAt:cleanDate(row?.clickedAt)
+  program:cleanText(row?.program,100),page:cleanPath(row?.page),clickedAt:cleanDate(row?.clickedAt),
+  source:cleanText(row?.source,120),utmSource:cleanText(row?.utmSource,120),utmMedium:cleanText(row?.utmMedium,120),
+  campaign:cleanText(row?.campaign,160),utmContent:cleanText(row?.utmContent,160),utmTerm:cleanText(row?.utmTerm,160),
+  referrerHost:cleanText(row?.referrerHost,180),ctaPosition:cleanText(row?.ctaPosition,120)
  })): [];
  const partnerRows=Array.isArray(portfolio?.rows)?portfolio.rows.slice(0,80).map(row=>({
   slug:cleanText(row?.slug,80),name:cleanText(row?.name,120),model:['subscription_recurring','usage_recurring','one_time','unknown'].includes(row?.model)?row.model:'unknown',
