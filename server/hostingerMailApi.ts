@@ -77,6 +77,17 @@ export async function getHostingerMailAccount(token: string): Promise<HostingerM
   if (!result || !Array.isArray(result.mailboxes)) throw new Error("HOSTINGER_MAIL_ACCOUNT_INVALID");
   return result;
 }
+export function selectHostingerMailbox(mailboxes: HostingerMailbox[], preferredAddress?: string | null): HostingerMailbox {
+  const preferred = String(preferredAddress || "").trim().toLowerCase();
+  if (preferred) {
+    const match = mailboxes.find((item) => String(item.address || "").trim().toLowerCase() === preferred);
+    if (!match) throw new Error("HOSTINGER_MAILBOX_NOT_AUTHORIZED");
+    return match;
+  }
+  if (mailboxes.length === 1) return mailboxes[0];
+  throw new Error("HOSTINGER_MAILBOX_SELECTION_REQUIRED");
+}
+
 export async function assertHostingerMailbox(token: string, mailboxResourceId: string): Promise<HostingerMailbox> {
   if (!/^AC[A-Za-z0-9]+$/.test(mailboxResourceId)) throw new Error("HOSTINGER_MAILBOX_INVALID");
   const account = await getHostingerMailAccount(token);
