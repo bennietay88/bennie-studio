@@ -51,7 +51,8 @@ export type FeatureId =
   | "ai_receptionist_triage"
   | "before_after_rescue_tool"
   | "affiliate_system"
-  | "sales_funnels";
+  | "sales_funnels"
+  | "premium_hero_compositions";
 
 const planTableRowsToSettings = (rows: any[]) =>
   normalizePlans(
