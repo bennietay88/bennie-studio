@@ -87,7 +87,11 @@ test("the local application exposes authenticated, read-only-first resources man
  assert.equal(localWorkspaceApiAllowed("PATCH","/api/admin/crm/labels"),true);
  assert.ok(resourcesUi.includes("/api/local-workspace/resources-management"));
  assert.match(resourcesUi,/action:"campaign",operation:"record"/);
- assert.match(resourcesUi,/Sync Resources operating intelligence/);\n for(const label of ["Attribution","Article calendar","Affiliate partners","Leads & delivery","SEO workbench","Products & fulfilment"])assert.ok(resourcesUi.includes(label),label+" panel must be available in the local Resources workspace");\n assert.match(resourcesUi,/Create reconciliation task/);\n assert.match(resourcesUi,/Create review task/);\n assert.match(resourcesUi,/Create delivery review task/);
+ assert.match(resourcesUi,/Sync Resources operating intelligence/);
+ for(const label of ["Attribution","Article calendar","Affiliate partners","Leads & delivery","SEO workbench","Products & fulfilment"])assert.ok(resourcesUi.includes(label),label+" panel must be available in the local Resources workspace");
+ assert.match(resourcesUi,/Create reconciliation task/);
+ assert.match(resourcesUi,/Create review task/);
+ assert.match(resourcesUi,/Create delivery review task/);
  assert.ok(resourcesServer.includes("next=changeCampaign(s,{...a,action:a.operation},clock())"));
  assert.doesNotMatch(resourcesServer,/Shared campaigns use the hosted publication register in hybrid mode/);
  assert.match(crm,/studio_crm_list/);
