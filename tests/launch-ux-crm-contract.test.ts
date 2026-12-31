@@ -26,12 +26,12 @@ test("overdue overview count and queue share the exact open-task/date predicate"
   assert.match(revenue, /overdueOpenTasks: Number\(\(overdueTaskCount\.data as any\)\?\.overdueOpenTasks \|\| 0\)/);
   assert.match(sales, /navigate\("\/admin\/overdue_followups\?priority=all"\)/);
   assert.match(sales, /navigate\("\/admin\/overdue_followups\?priority=high"\)/);
-  assert.match(queue, /params\.get\("priority"\)\s*!==\s*"all"/);
+  assert.match(queue, /const highOnly = params\.get\("priority"\)\s*===\s*"high"/);
   assert.match(queue, /highOnly\s*\?\s*"&priority=high"\s*:\s*""/);
   assert.match(taskEndpoint, /if\(priority\)taskQuery=taskQuery\.eq\("priority",priority\)/);
   assert.match(queue, /\/admin\/inbound_leads\?lead=/);
   assert.match(queue, /\/admin\/prospect_explorer\?prospect=/);
-  assert.match(admin, /activeTab === "overdue_followups" && <OverdueSalesTasks/);
+  assert.match(admin, /activeTab === "overdue_followups"\s*&&\s*(?:<>\s*)?<OverdueSalesTasks/);
 });
 
 test("inbox prioritizes and visibly marks aged open leads without modifying statuses", () => {
@@ -71,7 +71,11 @@ test("task manager filters the full server-side queue and protects review delive
  const manager=root("src/components/SuperAdmin/SalesTaskManager.tsx"),tasks=root("server/salesTaskRoutes.ts");
  assert.match(revenue,/\/api\/admin\/revenue-health\/tasks/);
  assert.match(revenue,/range\(offset,offset\+pageSize-1\)/);
- assert.match(manager,/Search title or notes/);assert.match(manager,/Complete task/);assert.match(manager,/Dismiss task/);assert.match(manager,/Reopen task/);
+ assert.match(manager,/Search title or notes/);assert.match(manager,/Complete task/);assert.match(manager,/Dismiss task/);assert.match(manager,/Reopen task/);assert.match(manager,/Suggested next action/);assert.match(manager,/Delete from active queue/);
  assert.match(tasks,/body.expectedUpdatedAt/);assert.match(tasks,/taskBefore.task_type==="review_request_delivery"/);
  assert.match(tasks,/syncProspectNextFollowUp/);
+ const sidebar=root("src/components/Sidebar.tsx");
+ assert.match(sidebar,/to: "\/admin\/hostinger_mail", icon: Mail, label: "Hostinger Mail Inbox"/);
+ const hostinger=root("server/hostingerMailWebhook.ts");
+ assert.match(hostinger,/app\.post\("\/api\/webhooks\/hostinger-mail"/);
 });

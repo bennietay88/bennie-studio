@@ -53,7 +53,7 @@ function suggestedAction(task: Task) {
 export function OverdueSalesTasks() {
   const [page, setPage] = React.useState(1);
   const [params, setParams] = useSearchParams();
-  const highOnly = params.get("priority") !== "all";
+  const highOnly = params.get("priority") === "high";
   const setHighOnly = (value: boolean) => {
     const next = new URLSearchParams(params);
     next.set("priority", value ? "high" : "all");
@@ -180,7 +180,7 @@ export function OverdueSalesTasks() {
         </div>
         {error && <p role="alert" className="mt-4 text-sm font-semibold text-rose-700">{error}</p>}
         {loading && <div role="status" className="flex items-center gap-2 py-12 text-sm text-slate-600"><Loader2 className="h-5 w-5 animate-spin" />Loading overdue tasks…</div>}
-        {!loading && !error && result && result.tasks.length === 0 && <p className="py-12 text-sm text-slate-600">No overdue tasks found on this page.</p>}
+        {!loading && !error && result && result.tasks.length === 0 && <p className="py-12 text-sm text-slate-600">No overdue tasks found with the current filters. Clear the priority filter or use the full task manager below to review upcoming, unscheduled and previously resolved tasks.</p>}
         {!loading && !error && result && <ol className="mt-5 divide-y divide-slate-200" aria-label="Overdue sales tasks">
           {result.tasks.map((task) => {
             const label = task.lead?.name || task.prospect?.name || "Unlinked CRM task";
