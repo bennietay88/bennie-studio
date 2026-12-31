@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildPublicPreviewProfile, extractPreviewEvidenceUrls } from "../server/publicPreview.ts";
 import { buildPagesFromBlueprint, inferBlueprintNiche } from "../src/constants/pageBlueprints.ts";
+import { buildInstantPreviewContent } from "../src/lib/instantPreviewContent.ts";
 
 test("public preview intake extracts business facts without AI", () => {
   const html = `
@@ -593,4 +594,94 @@ test("source-driven previews keep exactly one contact form on the conversion pag
 
   const conversionPage = pages.find((page) => page.slug === "quote")!;
   assert.equal(conversionPage.sections.some((section) => section.type === "contact"), true);
+});
+
+
+test("instant preview content is tailored to the selected business category", () => {
+  const dental = buildInstantPreviewContent({
+    businessTypeId: "dental-clinic",
+    businessTypeLabel: "Dental Clinic",
+    businessName: "Northside Dental",
+    targetCustomer: "patients",
+    location: "Kuala Lumpur",
+  });
+  const renovation = buildInstantPreviewContent({
+    businessTypeId: "renovation-contractor",
+    businessTypeLabel: "Renovation Contractor",
+    businessName: "Northside Projects",
+    targetCustomer: "homeowners and property teams",
+    location: "Kuala Lumpur",
+  });
+
+  assert.equal(dental.family, "clinic");
+  assert.equal(renovation.family, "contractor");
+  assert.notEqual(dental.headline, renovation.headline);
+  assert.ok(dental.serviceDetails.some((service) => /dental|dentistry/i.test(service.title)));
+  assert.ok(renovation.serviceDetails.some((service) => /renovation|project/i.test(service.title)));
+  assert.equal(dental.faqItems.length, 3);
+  assert.ok(dental.faqItems.every((item) => item.answer.includes("Northside Dental")));
+});
+
+test("instant preview blueprint produces five pages with illustrative asset provenance", () => {
+  const preview = buildInstantPreviewContent({
+    businessTypeId: "renovation-contractor",
+    businessTypeLabel: "Renovation Contractor",
+    businessName: "Northside Projects",
+    mainService: "Kitchen renovation",
+    targetCustomer: "homeowners and property teams",
+    location: "Kuala Lumpur",
+  });
+  const pages = buildPagesFromBlueprint({
+    businessName: "Northside Projects",
+    nicheId: "renovation-contractor-v1",
+    nicheName: "Renovation Contractor",
+    plan: "business",
+    maxPages: 5,
+    mainService: "Kitchen renovation",
+    targetCustomer: "homeowners and property teams",
+    location: "Kuala Lumpur",
+    ctaPreference: "Request a Quote",
+    services: preview.serviceDetails.map((item) => item.title),
+    serviceDetails: preview.serviceDetails,
+    description: preview.subheadline,
+    faqItems: preview.faqItems,
+    generationMode: "brand_led",
+    heroImageUrl: "/template-assets/concept-renovation-v2.jpg",
+    heroFallbackImageUrl: "/template-assets/concept-renovation-v2.jpg",
+    heroImageAlt: "Illustrative renovation image for this website concept.",
+    storyImageUrl: "/template-assets/flagship-renovation.jpg",
+    storyImageAlt: "Illustrative renovation business setting.",
+    storyFallbackImageUrl: "/template-assets/concept-renovation-v2.jpg",
+    illustrativeAssets: true,
+  });
+
+  assert.equal(pages.length, 5);
+  assert.equal(new Set(pages.map((page) => page.slug)).size, 5);
+  const home = pages.find((page) => page.slug === "")!;
+  const hero = home.sections.find((section) => section.type === "hero")!;
+  assert.match(String(hero.content?.imageAlt || ""), /illustrative/i);
+  assert.equal(hero.content?.assetSlots?.heroImage?.source, "fallback");
+  const serviceSection = home.sections.find((section) => section.type === "services")!;
+  assert.equal(serviceSection.content?.items?.[0]?.title, preview.serviceDetails[0].title);
+  assert.match(String(serviceSection.content?.items?.[0]?.description || ""), /project scope|planning conversation/i);
+  const aboutPage = pages.find((page) => page.slug === "about");
+  const aboutSection = aboutPage?.sections.find((section) => section.type === "about");
+  assert.equal(aboutSection?.content?.assetSlots?.storyImage?.source, "fallback");
+  assert.match(String(aboutSection?.content?.imageAlt || ""), /illustrative/i);
+});
+
+test("instant preview uses the five-page local concept path and does not persist the quick concept", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync("src/components/PublicMarketingPages.tsx", "utf8");
+  const start = source.indexOf("const createQuickConcept = () => {");
+  const end = source.indexOf("const saveComparedDesign = async () =>", start);
+  assert.ok(start >= 0 && end > start, "quick concept handler should be present");
+  const quickConceptHandler = source.slice(start, end);
+
+  assert.match(source, /PREVIEW_GENERATION_VERSION = 19/);
+  assert.match(quickConceptHandler, /maxPages:\s*5/);
+  assert.match(quickConceptHandler, /illustrativeAssets:\s*true/);
+  assert.match(quickConceptHandler, /heroImageUrl:\s*heroImage/);
+  assert.match(quickConceptHandler, /storyImageUrl:\s*storyImage/);
+  assert.doesNotMatch(quickConceptHandler, /submitPlatformLead|preview-intake|preview-site|sessionStorage/);
 });

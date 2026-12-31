@@ -88,8 +88,11 @@ export interface BlueprintBusinessInput {
   businessMaturity?: BusinessMaturity;
   assetReadiness?: AssetReadiness;
   heroImageUrl?: string;
+  heroImageAlt?: string;
   heroFallbackImageUrl?: string;
+  illustrativeAssets?: boolean;
   storyImageUrl?: string;
+  storyImageAlt?: string;
   storyFallbackImageUrl?: string;
   heroHeadline?: string;
   heroSubheadline?: string;
@@ -722,10 +725,10 @@ const getServiceItems = (input: BlueprintBusinessInput) => {
     });
     return {
       title,
-      description: input.sourceDriven
-        ? String(sourceDetail?.description || "").trim()
-          || generatedBody(`Learn more about ${title} from ${input.businessName} and contact the team to confirm scope, availability and the right next step for your needs.`)
-        : generatedBody(`${title} designed for ${input.targetCustomer || "your customers"} in ${input.location || "your area"}.`),
+      description: String(sourceDetail?.description || "").trim()
+        || (input.sourceDriven
+          ? generatedBody(`Learn more about ${title} from ${input.businessName} and contact the team to confirm scope, availability and the right next step for your needs.`)
+          : generatedBody(`${title} designed for ${input.targetCustomer || "your customers"} in ${input.location || "your area"}.`)),
       imageUrl: input.serviceImageUrls?.[serviceIndex] || undefined,
     };
   });
@@ -877,12 +880,16 @@ const buildSectionContent = (
       trustItems: pageBlueprint.slug === "" ? (input.heroTrustItems || []).filter(Boolean).slice(0, 3) : [],
       imageUrl: pageBlueprint.slug === "" ? input.heroImageUrl || undefined : undefined,
       fallbackImageUrl: pageBlueprint.slug === "" ? input.heroFallbackImageUrl || undefined : undefined,
-      imageAlt: pageBlueprint.slug === "" && input.heroImageUrl ? `${businessName} - ${service}` : undefined,
+      imageAlt: pageBlueprint.slug === "" && input.heroImageUrl
+        ? input.heroImageAlt || `${businessName} - ${service}`
+        : undefined,
       assetSlots: pageBlueprint.slug === "" ? {
         heroImage: {
-          source: "customer",
+          source: input.illustrativeAssets ? "fallback" : "customer",
           status: input.heroImageUrl ? "provided" : "needed",
-          guidance: "Customer-supplied hero photography, product screenshot, project image or brand artwork.",
+          guidance: input.illustrativeAssets
+            ? "Illustrative preview imagery. Replace with approved business photography or product imagery before launch."
+            : "Customer-supplied hero photography, product screenshot, project image or brand artwork.",
         },
       } : undefined,
     };
@@ -974,16 +981,19 @@ const buildSectionContent = (
       text: input.sourceDriven
         ? sourceAboutText || inferredAboutText
         : `${businessName} helps ${target} in ${location} with ${service}. The approach is clear, practical, and focused on helping every customer understand their options before taking action.\n\nContact the team to discuss your requirements, learn more about the service and confirm the details before making a decision.`,
-      contentSource: input.sourceDriven && !sourceAboutText ? "inferred" : "source",
+      contentSource: input.sourceDriven ? (sourceAboutText ? "source" : "inferred") : "generated",
       imageUrl: input.storyImageUrl || input.storyFallbackImageUrl || undefined,
+      imageAlt: input.storyImageAlt || (input.illustrativeAssets ? "Illustrative business setting for this website concept." : businessName),
       fallbackImageUrl: input.storyFallbackImageUrl || undefined,
       assetSlots: {
         storyImage: {
-          source: input.storyImageUrl ? "customer" : "fallback",
+          source: input.illustrativeAssets ? "fallback" : input.storyImageUrl ? "customer" : "fallback",
           status: input.storyImageUrl || input.storyFallbackImageUrl ? "provided" : "needed",
-          guidance: input.storyImageUrl
-            ? "Customer-supplied founder, team, office, service, project or environment photography."
-            : "Preview-only contextual image. Replace with real business photography before publishing.",
+          guidance: input.illustrativeAssets
+            ? "Illustrative preview imagery. Replace with approved business photography before launch."
+            : input.storyImageUrl
+              ? "Customer-supplied founder, team, office, service, project or environment photography."
+              : "Preview-only contextual image. Replace with real business photography before publishing.",
         },
       },
     };

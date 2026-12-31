@@ -31,6 +31,7 @@ import {
 import { evaluateGeneratedDesign } from "../lib/designQa";
 import { DESIGN_PACK_LIST, DESIGN_PACKS, recommendDesignPack } from "../lib/designPacks";
 import { composeDesignConcept, getDesignPackId, designFingerprint, selectDistinctConcepts } from "../lib/designConcepts";
+import { buildInstantPreviewContent } from "../lib/instantPreviewContent";
 import type {
   BrandPersonality,
   BusinessMaturity,
@@ -574,7 +575,7 @@ function TemplatesPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   );
 }
 
-const PREVIEW_GENERATION_VERSION = 18;
+const PREVIEW_GENERATION_VERSION = 19;
 
 const previewIndustries = [
   {
@@ -764,7 +765,7 @@ const resolvePreviewStockAsset = (input: {
   if (/tuition|education|childcare|school|learning/.test(key)) {
     return "/template-assets/concept-education-v2.jpg";
   }
-  if (/renovation|contractor|local-service|local service|handyman|plumb|electric|roof|hvac|air[ -]?con|cleaning|pest|builder|construction|locksmith|landscap|garden|painting|flooring|carpentr|repair|interior/.test(key)) {
+  if (/renovation|contractor|handyman|plumb|electric|roof|hvac|air[ -]?con|cleaning|pest|builder|construction|locksmith|landscap|garden|painting|flooring|carpentr|repair|interior/.test(key)) {
     return "/template-assets/concept-renovation-v2.jpg";
   }
   if (/restaurant|catering|boutique|retail|florist|photograph|personal-brand|creator/.test(key)) {
@@ -776,6 +777,14 @@ const resolvePreviewStockAsset = (input: {
   return "/template-assets/concept-professional-v2.jpg";
 };
 
+const resolvePreviewStoryAsset = (input: { businessTypeId: string; industryId: string }) => {
+  const key = `${input.businessTypeId} ${input.industryId}`.toLowerCase();
+  if (/clinic|dental|dentist|medical|physio|therapy|health/.test(key)) return "/template-assets/flagship-clinic.jpg";
+  if (/beauty|salon|spa|aesthetic|wellness/.test(key)) return "/template-assets/flagship-beauty.jpg";
+  if (/tuition|education|childcare|school|learning/.test(key)) return "/template-assets/flagship-education.jpg";
+  if (/renovation|contractor|handyman|plumb|electric|roof|cleaning|pest|builder|construction|interior/.test(key)) return "/template-assets/flagship-renovation.jpg";
+  return "/template-assets/flagship-professional.jpg";
+};
 
 const resolvePreviewBrandPersonality = (brandStyle: string): BrandPersonality => {
   const value = brandStyle.toLowerCase();
@@ -906,7 +915,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     || (savedPreviewIsCurrent ? savedPreviewIntent.industryId : "")
     || "local-service";
   const [industryId, setIndustryId] = React.useState(previewIndustries.some((item) => item.id === initialIndustry) ? initialIndustry : "local-service");
-  const initialGoal = initialParams.get("goal") || savedPreviewIntent.goal || previewGoals[0];
+  const initialGoal = initialParams.get("goal") || savedPreviewIntent.goal || initialBusinessType?.websiteGoal || previewGoals[0];
   const [goal, setGoal] = React.useState(previewGoals.includes(initialGoal) ? initialGoal : previewGoals[0]);
   const [generated, setGenerated] = React.useState(savedPreviewIsCurrent && Boolean(savedPreviewIntent.generatedWebsite));
   const [quickConcept, setQuickConcept] = React.useState(false);
@@ -1044,7 +1053,10 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   const selectBusinessType = (id: string) => {
     const selected = previewBusinessTypes.find((item) => item.id === id) || null;
     setBusinessTypeId(id);
-    if (selected) setIndustryId(selected.industryId);
+    if (selected) {
+      setIndustryId(selected.industryId);
+      setGoal(selected.websiteGoal);
+    }
     setGenerated(false);
     setGeneratedWebsite(null);
     setShareablePreviewUrl("");
@@ -1075,21 +1087,51 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       setError("Select a business type and enter your business name to explore a direction.");
       return;
     }
-    const mainService = form.mainService.trim() || selectedBusinessType.label;
-    const location = form.location.trim() || "Service area to be confirmed";
+    const location = form.location.trim() || "your local area";
+    const previewContent = buildInstantPreviewContent({
+      businessTypeId: selectedBusinessType.id,
+      businessTypeLabel: selectedBusinessType.label,
+      businessName: form.businessName.trim(),
+      mainService: form.mainService.trim(),
+      targetCustomer: selectedBusinessType.targetCustomer || "local customers",
+      location,
+    });
+    const mainService = form.mainService.trim() || previewContent.serviceDetails[0]?.title || selectedBusinessType.label;
+    const heroImage = resolvePreviewStockAsset({
+      businessTypeId: selectedBusinessType.id,
+      industryId: selectedBusinessType.industryId,
+      service: mainService,
+    });
+    const storyImage = resolvePreviewStoryAsset({
+      businessTypeId: selectedBusinessType.id,
+      industryId: selectedBusinessType.industryId,
+    });
     const input: BlueprintBusinessInput = {
       businessName: form.businessName.trim(),
       nicheId: selectedTemplateId,
       nicheName: selectedBusinessType.label,
       plan: "business",
-      maxPages: 3,
+      maxPages: 5,
       mainService,
+      services: previewContent.serviceDetails.map((item) => item.title),
+      serviceDetails: previewContent.serviceDetails,
       targetCustomer: selectedBusinessType.targetCustomer || "local customers",
       location,
+      description: previewContent.subheadline,
+      faqItems: previewContent.faqItems,
       ctaPreference: resolvePreviewCta(goal),
       generationMode: "brand_led",
       brandPersonality: "professional",
-      assetReadiness: "pending",
+      assetReadiness: "some",
+      heroHeadline: previewContent.headline,
+      heroSubheadline: previewContent.subheadline,
+      heroImageUrl: heroImage,
+      heroFallbackImageUrl: storyImage,
+      heroImageAlt: `Illustrative ${selectedBusinessType.label.toLowerCase()} setting for this website concept.`,
+      storyImageUrl: storyImage,
+      storyImageAlt: `Illustrative ${selectedBusinessType.label.toLowerCase()} business setting for this website concept.`,
+      storyFallbackImageUrl: heroImage,
+      illustrativeAssets: true,
     };
     const website: Website = {
       id: "illustrative-local-concept",
@@ -1978,7 +2020,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                 <section id="instant-concept" className="scroll-mt-24 rounded-xl border border-[#b7c6de] bg-[#edf4ff] p-5 sm:p-6" aria-label="Instant local concept without signup">
                   <p className="text-xs font-bold uppercase tracking-[0.1em] text-[#1846a8]">Quick first look · no email needed</p>
                   <h3 className="mt-2 text-xl font-semibold text-[#15263c]">See a preliminary direction now.</h3>
-                  <p className="mt-2 text-sm leading-6 text-[#38506c]">Enter a business name and select a business type above. Main service and location can be added later. This illustrative local preview is not saved, sent or based on verified customer data.</p>
+                  <p className="mt-2 text-sm leading-6 text-[#38506c]">Enter a business name and select a business type to see a five-page concept. Main service and location make it more relevant. The suggested copy and bundled imagery are illustrative, not verified business facts, and this first look is not saved or sent.</p>
                   <button type="button" onClick={createQuickConcept} className="mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-[#1946c3] px-5 py-3 text-sm font-bold text-white hover:bg-[#10338e]">Show instant concept <ArrowRight size={17} aria-hidden="true"/></button>
                 </section>
               ) : null}
@@ -2345,7 +2387,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                   <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#c9c4ff]">
                     <Sparkles className="h-3.5 w-3.5" /> Website direction ready
                   </span>
-                  {quickConcept ? <span className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-semibold text-slate-300">Unsaved illustrative concept · no email collected</span> : previewMode === "website" ? (
+                  {quickConcept ? <span className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-semibold text-slate-300">Unsaved concept · suggested copy and imagery · no email collected</span> : previewMode === "website" ? (
                     <span className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-semibold text-slate-300">
                       Built from the current website
                     </span>
@@ -2362,7 +2404,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                 </h2>
                 <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300 sm:text-base">
                   {quickConcept
-                    ? "This browser-only illustration uses your selected business type and details. It does not verify claims or replace a tailored studio review. Complete the full brief below if you want a saved, personalized preview."
+                    ? "This five-page browser-only concept uses an industry-specific structure, suggested service copy and illustrative imagery. It is not a verified business profile; confirm the services, facts and assets before launch. Complete the full brief below for a saved, personalised preview."
                     : previewMode === "website"
                     ? "The preview keeps useful brand assets and verified business content, then applies a stronger page hierarchy and enquiry path for the selected business type."
                     : "The preview turns the business brief into a focused page structure, clear offer and conversion path."}
