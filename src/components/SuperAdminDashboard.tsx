@@ -131,6 +131,8 @@ const SalesHome = React.lazy(() => import("./SuperAdmin/SalesHome").then((module
 const SalesAutomation = React.lazy(() => import("./SuperAdmin/SalesAutomation").then((module) => ({ default: module.SalesAutomation })));
 const GrowthOperationsCenter = React.lazy(() => import("./SuperAdmin/GrowthOperationsCenter").then((module) => ({ default: module.GrowthOperationsCenter })));
 const OverdueSalesTasks = React.lazy(() => import("./SuperAdmin/OverdueSalesTasks").then((module) => ({ default: module.OverdueSalesTasks })));
+const SalesTaskManager = React.lazy(() => import("./SuperAdmin/SalesTaskManager").then((module) => ({ default: module.SalesTaskManager })));
+const HostingerMailInbox = React.lazy(() => import("./SuperAdmin/HostingerMailInbox").then((module) => ({ default: module.HostingerMailInbox })));
 const ProspectExplorer = React.lazy(() => import("./SuperAdmin/ProspectExplorer").then((module) => ({ default: module.ProspectExplorer })));
 const WebsitePreviewManagement = React.lazy(() => import("./SuperAdmin/WebsitePreviewManagement").then((module) => ({ default: module.WebsitePreviewManagement })));
 const WebsiteReviewAuditor = React.lazy(() => import("./SuperAdmin/WebsiteReviewAuditor").then((module) => ({ default: module.WebsiteReviewAuditor })));
@@ -225,6 +227,7 @@ export default function SuperAdminDashboard() {
     if (last === "sales_home") return "sales_home";
     if (last === "email_templates") return "email_templates";
     if (last === "overdue_followups") return "overdue_followups";
+    if (last === "hostinger_mail") return "hostinger_mail";
     if (last === "crm") return "crm";
     if (last === "inbound_leads") return "inbound_leads";
     if (last === "daily_operations") return "daily_operations";
@@ -1475,7 +1478,8 @@ export default function SuperAdminDashboard() {
       {activeTab === "sales_home" && <SalesHome />}
       {activeTab === "email_templates" && <div className="space-y-6 pt-4"><div><p className="text-sm font-semibold text-indigo-600">Sales &amp; Leads</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Email Templates</h1><p className="mt-2 text-sm text-slate-500">One library for sales messages and customer notifications. Saved changes need no deployment.</p></div><nav className="flex flex-wrap gap-2" aria-label="Email template categories"><Button variant={new URLSearchParams(location.search).get("type")!=="customer"?"default":"outline"} onClick={()=>navigate("/admin/email_templates")}>Sales outreach</Button>{isSuperAdmin&&<Button variant={new URLSearchParams(location.search).get("type")==="customer"?"default":"outline"} onClick={()=>navigate("/admin/email_templates?type=customer")}>Customer notifications</Button>}</nav>{isSuperAdmin&&new URLSearchParams(location.search).get("type")==="customer"?<TransactionalEmailTemplateEditor/>:<ProspectEmailTemplateEditor/>}</div>}
       {activeTab === "sales_automation" && <><SalesAutomation />{isSuperAdmin&&<div className="space-y-6"><DeferredCampaignPanel title="Local campaign automation · shared controls"><CampaignAutomationPanel/></DeferredCampaignPanel><DeferredCampaignPanel title="Campaign performance & experiments"><CampaignPerformancePanel/></DeferredCampaignPanel></div>}</>}
-       {activeTab === "overdue_followups" && <OverdueSalesTasks />}
+       {activeTab === "overdue_followups" && <><OverdueSalesTasks /><SalesTaskManager focusedId="" onUpdated={() => {}} /></>}
+      {activeTab === "hostinger_mail" && isSuperAdmin && <HostingerMailInbox />}
       {activeTab === "growth_operations" && <GrowthOperationsCenter />}
 
       {activeTab === "daily_operations" && <DailyOperations />}
