@@ -130,6 +130,10 @@ export function registerHostingerMailRoutes({
       // Regenerate and persist its signing key before activating it so inbound events
       // are never enabled with an unknown secret.
       if (webhook) {
+        // Rotate a missing secret while the endpoint is paused, then persist it before reactivation.
+        if (!secret && webhook.status === "active") {
+          webhook = await updateHostingerWebhookStatus(token, mailbox.resourceId, webhook.id, "paused");
+        }
         if (!secret) secret = await regenerateHostingerWebhookSecret(token, mailbox.resourceId, webhook.id);
         if (!secret) return res.status(503).json({ error: "Hostinger webhook secret could not be restored." });
         await saveWebhookSecret(secret, req.user.id);
@@ -141,6 +145,9 @@ export function registerHostingerMailRoutes({
         webhook = created.webhook;
         secret = created.secret;
         await saveWebhookSecret(secret, req.user.id);
+        if (webhook.status !== "active") {
+          webhook = await updateHostingerWebhookStatus(token, mailbox.resourceId, webhook.id, "active");
+        }
       }
       if (!webhook || webhook.status !== "active" || !secret) {
         return res.status(503).json({ error: "Hostinger webhook could not be configured." });
