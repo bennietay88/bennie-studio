@@ -168,6 +168,11 @@ const CUSTOMER_DASHBOARD_FEATURES = [
 
 const CUSTOMER_CUSTOM_CAPABILITIES = [
   {
+    id: "premium_hero_compositions",
+    label: "Premium Hero Composition Studio",
+    description: "Unlock premium hero layouts, image masks, layered gradients and art-directed responsive compositions for this business.",
+  },
+  {
     id: "sales_funnels",
     label: "Sales Funnels",
     description: "Custom campaign funnels, drag-and-drop workflows, automations, and funnel analytics.",
