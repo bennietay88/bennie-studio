@@ -83,3 +83,16 @@ test("public and internal preview creation no longer write the removed businesse
   assert.match(intake, /admin_business_notes_upsert/);
   assert.match(publisher, /admin_business_notes_upsert/);
 });
+
+
+test("prospect conversion and preview conversion store notes outside businesses.admin_notes", () => {
+  const conversion = read("server/prospectConversionRoutes.ts");
+  const migration = read("supabase/migrations/20261231000100_preview_conversion_private_business_notes.sql");
+  assert.doesNotMatch(conversion, /admin_notes\\s*:/);
+  assert.match(conversion, /admin_business_notes_upsert/);
+  assert.match(conversion, /internalNote/);
+  assert.match(migration, /INSERT INTO public\\.businesses \\(/);
+  assert.doesNotMatch(migration, /commercial_term_months, onboarding_steps, admin_notes/);
+  assert.match(migration, /app_rpc_impl\\.business_admin_notes/);
+  assert.match(migration, /payload->>'internalNote'/);
+});
