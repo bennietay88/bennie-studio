@@ -477,3 +477,100 @@ const BUSINESS_TYPE_FAMILY: Record<string, InstantPreviewFamily> = {
   photographer: "creative",
   "personal-brand": "professional",
 };
+
+const BUSINESS_TYPE_SERVICE_IDEAS: Record<string, string[]> = {
+  "dental-clinic": ["General dental care", "Preventive dentistry", "Restorative treatment options"],
+  "aesthetic-clinic": ["Skin consultations", "Aesthetic treatment options", "Aftercare guidance"],
+  "physiotherapy-clinic": ["Initial assessment", "Rehabilitation support", "Movement guidance"],
+  chiropractor: ["Initial consultation", "Spinal and joint care", "Movement guidance"],
+  "medical-clinic": ["General consultations", "Health screening", "Follow-up care"],
+  "wellness-spa": ["Wellness treatments", "Massage and body care", "Consultation and aftercare"],
+  "salon-spa": ["Hair services", "Beauty treatments", "Personal consultation"],
+  "cleaning-company": ["Home cleaning", "Office cleaning", "Deep cleaning"],
+  "renovation-contractor": ["Interior renovation", "Space planning", "Project consultation"],
+  "pest-control": ["Property inspection", "Treatment options", "Prevention guidance"],
+  electrician: ["Electrical installation", "Repairs and troubleshooting", "Safety assessment"],
+  roofing: ["Roof inspection", "Roof repair", "Installation and replacement"],
+  "interior-designer": ["Residential interiors", "Space planning", "Design consultation"],
+  "other-local-service": ["Core service offering", "Specialist services", "Assessment and advice"],
+  "accounting-firm": ["Bookkeeping support", "Tax and compliance services", "Business accounting"],
+  "law-firm": ["Legal consultation", "Business and contract matters", "Client guidance"],
+  "consultant-coach": ["Strategic consulting", "Business advisory", "Implementation support"],
+  "real-estate-agent": ["Property buying support", "Property selling support", "Property enquiries"],
+  "mortgage-advisor": ["Mortgage advice", "Finance options", "Application guidance"],
+  "insurance-agent": ["Personal cover", "Business cover", "Policy reviews"],
+  "recruitment-agency": ["Talent search", "Recruitment support", "Employer enquiries"],
+  "it-support-company": ["IT support and troubleshooting", "Managed IT services", "Systems review"],
+  "web-marketing-agency": ["Website design", "Search visibility", "Lead-generation planning"],
+  "other-professional-service": ["Core advisory services", "Specialist support", "Initial consultation"],
+  "tuition-centre": ["Subject programmes", "Small-group learning", "Trial class enquiries"],
+  "childcare-centre": ["Early learning programmes", "Child development", "Parent enquiries"],
+  restaurant: ["Dining and menu", "Group and special occasions", "Table reservations"],
+  catering: ["Event catering", "Menu planning", "Event enquiries"],
+  boutique: ["Featured collections", "Product guidance", "Product enquiries"],
+  "local-shop": ["Featured products", "Product selection", "Store enquiries"],
+  florist: ["Bouquets and arrangements", "Wedding and event flowers", "Custom floral enquiries"],
+  photographer: ["Portrait photography", "Brand photography", "Project enquiries"],
+  "personal-brand": ["Speaking and advisory", "Programmes and services", "Collaboration enquiries"],
+};
+
+const boundedText = (value: string, fallback: string, limit = 120) =>
+  String(value || "").trim().replace(/\s+/g, " ").slice(0, limit) || fallback;
+
+const renderCopy = (template: string, variables: CopyVariables) =>
+  template.replace(/\{(businessName|mainService|targetCustomer|location|service)\}/g, (_match, key: keyof CopyVariables) => variables[key]);
+
+export function buildInstantPreviewContent(input: {
+  businessTypeId: string;
+  businessTypeLabel: string;
+  businessName: string;
+  mainService?: string;
+  targetCustomer: string;
+  location: string;
+}): InstantPreviewContent {
+  const family = BUSINESS_TYPE_FAMILY[input.businessTypeId] || "professional";
+  const profile = FAMILY_PROFILES[family];
+  const name = boundedText(input.businessName, "Your Business");
+  const targetCustomer = boundedText(input.targetCustomer, "prospective customers", 80);
+  const location = boundedText(input.location, "your local area", 80);
+  const serviceIdeas = BUSINESS_TYPE_SERVICE_IDEAS[input.businessTypeId] || profile.serviceIdeas;
+  const mainService = boundedText(input.mainService || "", serviceIdeas[0], 90);
+  const serviceTitles = [mainService, ...serviceIdeas.filter((service) => service.toLowerCase() !== mainService.toLowerCase())].slice(0, 3);
+
+  const variables: CopyVariables = { businessName: name, mainService, targetCustomer, location, service: mainService };
+  const serviceDetails = serviceTitles.map((title, index) => ({
+    title,
+    description: renderCopy(profile.serviceDescriptions[index], { ...variables, service: title }),
+  }));
+
+  return {
+    family,
+    headline: profile.headline,
+    subheadline: renderCopy(profile.subheadline, variables),
+    aboutText: renderCopy(profile.aboutText, variables),
+    serviceSectionTitle: profile.serviceSectionTitle,
+    serviceSectionDescription: renderCopy(profile.serviceSectionDescription, variables),
+    serviceDetails,
+    highlightTitle: profile.highlightTitle,
+    highlightDescription: renderCopy(profile.highlightDescription, variables),
+    highlightItems: profile.highlightItems.map((item) => ({
+      title: item.title,
+      description: renderCopy(item.description, variables),
+    })),
+    benefitTitle: profile.benefitTitle,
+    benefitItems: profile.benefitItems.map((item) => ({
+      title: item.title,
+      description: renderCopy(item.description, variables),
+    })),
+    processTitle: profile.processTitle,
+    processDescription: renderCopy(profile.processDescription, variables),
+    processItems: profile.processItems.map((item) => ({
+      title: item.title,
+      description: renderCopy(item.description, variables),
+    })),
+    faqItems: profile.faqItems.map((item) => ({
+      question: item.question,
+      answer: renderCopy(item.answer, variables),
+    })),
+  };
+}
