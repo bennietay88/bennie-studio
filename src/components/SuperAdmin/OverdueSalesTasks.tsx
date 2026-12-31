@@ -71,6 +71,8 @@ export function OverdueSalesTasks() {
 
   React.useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError("");
     void (async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
