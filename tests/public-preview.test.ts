@@ -566,6 +566,77 @@ test("sparse previews do not invent evidence-only sections", () => {
 });
 
 
+test("sparse source-driven previews still render complete five-section pages without inventing evidence", () => {
+  const pages = buildPagesFromBlueprint({
+    businessName: "Plain Source Business",
+    nicheId: "renovation-contractor-v1",
+    nicheName: "Renovation Contractor",
+    plan: "business",
+    maxPages: 5,
+    mainService: "Kitchen renovation",
+    targetCustomer: "homeowners",
+    location: "Kuala Lumpur",
+    ctaPreference: "Request a Quote",
+    sourceDriven: true,
+    generationMode: "brand_led",
+  });
+
+  assert.equal(pages.length, 5);
+  for (const page of pages) {
+    const visible = page.sections.filter((section) => section.isVisible !== false);
+    const minimumVisibleSections = /^(quote|appointment|contact|book-call|consultation|reservation|admissions?)$/.test(page.slug) ? 4 : 5;
+    assert.ok(
+      visible.length >= minimumVisibleSections,
+      `${page.title} should render at least ${minimumVisibleSections} useful sections; got ${visible.map((section) => section.type).join(", ")}` ,
+    );
+    assert.equal(
+      visible.some((section) => section.type === "testimonials" || section.type === "proof" || section.type === "team"),
+      false,
+      `${page.title} must not fabricate reviews, proof or staff profiles`,
+    );
+  }
+
+  const service = pages.find((page) => page.slug === "services")!;
+  const about = pages.find((page) => page.slug === "about")!;
+  const info = pages.find((page) => page.slug === "faq")!;
+  const contact = pages.find((page) => page.slug === "quote")!;
+  assert.ok(service.sections.some((section) => section.type === "services"));
+  assert.ok(service.sections.some((section) => section.type === "features"));
+  assert.ok(about.sections.some((section) => section.type === "about"));
+  assert.ok(about.sections.some((section) => section.type === "benefits"));
+  assert.ok(info.sections.some((section) => section.type === "faq"));
+  assert.ok(info.sections.some((section) => section.type === "features"));
+  assert.equal(contact.sections.filter((section) => section.type === "contact" && section.isVisible !== false).length, 1);
+});
+
+test("restaurant visit information renders as editorial content, not a second contact form", () => {
+  const pages = buildPagesFromBlueprint({
+    businessName: "Seasonal Table",
+    nicheId: "restaurant-v1",
+    nicheName: "Restaurant",
+    plan: "business",
+    maxPages: 5,
+    mainService: "Seasonal dining",
+    targetCustomer: "local diners",
+    location: "Bangsar",
+    ctaPreference: "Reserve Table",
+    generationMode: "brand_led",
+  });
+  const reservation = pages.find((page) => page.slug === "reservation")!;
+  const locationSection = reservation.sections.find((section) =>
+    section.type === "text_content" && section.content?.title === "Plan Your Visit"
+  );
+
+  assert.ok(locationSection, "reservation page should include distinct visit information");
+  assert.match(String(locationSection.content?.body || ""), /Bangsar/);
+  assert.match(String(locationSection.content?.body || ""), /opening hours|directions|reservation/i);
+  assert.equal(
+    reservation.sections.filter((section) => section.type === "contact" && section.isVisible !== false).length,
+    1,
+    "the reservation page should contain only its intentional enquiry form",
+  );
+});
+
 test("source-driven previews keep exactly one contact form on the conversion page", () => {
   const pages = buildPagesFromBlueprint({
     businessName: "Example Local Service",
@@ -862,7 +933,13 @@ test("brand-led five-page previews give each subpage its own content and useful 
     ] as const;
     for (const [label, page] of requiredPages) {
       assert.ok(page, `${item.businessName} missing ${label} page (actual pages: ${websitePages.map(candidate => candidate.title).join(", ")})`);
-      assert.ok(page.sections.length >= 4, `${item.businessName} ${label} page is too thin: ${page.sections.map(section => section.type).join(", ")}`);
+      const visibleSections = page.sections.filter(section => section.isVisible !== false);
+      assert.ok(
+        visibleSections.length >= 5,
+        `${item.businessName} ${label} page renders only ${visibleSections.length} visible sections: ${visibleSections.map(section => section.type).join(", ")}`,
+      );
+      assert.ok(new Set(visibleSections.map(section => section.type)).size >= 4,
+        `${item.businessName} ${label} page repeats too much structure: ${visibleSections.map(section => section.type).join(", ")}`);
       assert.ok(page.sections.some(section => section.type === "hero"));
       assert.ok(page.sections.some(section => section.type === "cta" || section.type === "contact" || section.type === "faq"));
     }

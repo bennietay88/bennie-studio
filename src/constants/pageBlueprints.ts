@@ -1137,7 +1137,13 @@ const buildSectionContent = (
               ? (pageBlueprint.slug === "" ? "Selected Work" : pageBlueprint.name)
               : block === "process"
                 ? input.processTitle || "How It Works"
-                : input.highlightTitle || "What Makes This Different",
+                : block === "service_detail"
+                  ? "A Closer Look at " + pageBlueprint.name
+                  : block === "solution"
+                    ? "A Better Way Forward"
+                    : block === "highlights"
+                      ? input.highlightTitle || "What Matters Before You Decide"
+                      : input.highlightTitle || "What Makes This Different",
       description:
         sourceDriven && block === "highlights"
           ? `The essentials around ${service}, the business and the next step are brought forward.`
@@ -1177,6 +1183,35 @@ const buildSectionContent = (
         },
       } : undefined,
     };
+    if (block === "location") {
+      const isRestaurant = inferBlueprintNiche(input.nicheName || "") === "restaurant";
+      section.content = {
+        ...section.content,
+        eyebrow: isRestaurant ? "Visit information" : "Service coverage",
+        title: isRestaurant ? "Plan Your Visit" : "Where We Work",
+        description: isRestaurant
+          ? `Find the practical details for visiting ${businessName} in ${location}. Confirm opening hours, directions and availability with the team before travelling.`
+          : `Learn whether ${businessName} can help in ${location}. Contact the team to confirm coverage for your address and requirements.`,
+        items: [
+          {
+            title: location,
+            description: isRestaurant
+              ? "Check the current visit details and directions before setting out."
+              : "Confirm that the requested service is available for your exact address.",
+          },
+          {
+            title: "Ask the team",
+            description: input.contactPhone || input.contactEmail
+              ? "Use the published contact details to confirm the practical details."
+              : "Contact the business to confirm coverage, access and the best next step.",
+          },
+          {
+            title: "Plan ahead",
+            description: "Share any timing, access or other requirements when making an enquiry.",
+          },
+        ],
+      };
+    }
     // A portfolio is evidence, not filler. It becomes visible when real items are supplied in the editor.
     if (block === "portfolio") section.isVisible = false;
   }
@@ -1184,7 +1219,7 @@ const buildSectionContent = (
   if (section.type === "benefits") {
     section.content = {
       ...section.content,
-      title: input.benefitTitle || `Designed for ${target}`,
+      title: input.benefitTitle || (block === "values" ? "Our Approach" : "Designed for " + target),
       items: input.benefitItems?.length
         ? input.benefitItems
         : block === "values"
@@ -1256,7 +1291,13 @@ const buildSectionContent = (
     const items = getFaqItems(input);
     section.content = {
       ...section.content,
-      title: "Common Questions",
+      title: /^(treatments?|services?|menu|programmes?|programs?|solutions|practice-areas?)$/i.test(pageBlueprint.slug)
+        ? "Questions About " + pageBlueprint.name
+        : /^(about|practitioners?|team|our-team)$/i.test(pageBlueprint.slug)
+          ? "A Few Things to Know"
+          : /^(appointment|contact|quote|book-call|consultation|reservation)$/i.test(pageBlueprint.slug)
+            ? "Before You Get in Touch"
+            : "Common Questions",
       items,
     };
     section.isVisible = items.length > 0;
@@ -1451,7 +1492,6 @@ const resolveSourceDrivenBlockPlan = (
     || (input.proofLogos || []).filter(Boolean).length
     || hasHistory,
   );
-  const richIdentity = hasPeople || hasTestimonials || hasHistory || Boolean(input.businessDNA?.identityScore && input.businessDNA.identityScore >= 35);
 
   if (page.slug === "") {
     const seed = Math.abs(Number(input.compositionSeed || 0)) % 4;
@@ -1464,44 +1504,113 @@ const resolveSourceDrivenBlockPlan = (
     if (hasTestimonials && !identityBlocks.includes("testimonials")) identityBlocks.push("testimonials");
     if (hasTrust && !identityBlocks.includes("trust")) identityBlocks.push("trust");
     identityBlocks.push("about");
-    if (!richIdentity) identityBlocks.push("highlights");
+    if (!hasPeople && !hasTestimonials && !hasTrust) identityBlocks.push("highlights");
 
+    return ["hero", ...identityBlocks, "faq", "final_cta"];
+  }
+
+  if (/^(treatments?|services?|menu|programmes?|programs?|solutions|practice-areas?)$/.test(page.slug)) {
+    // A real service page needs more than a list of services: add useful
+    // selection guidance, a clear process, benefits and questions before CTA.
+    return ["hero", "services", "highlights", "process", "benefits", "faq", "final_cta"];
+  }
+
+  if (/^(about|practitioners?|team|our-team)$/.test(page.slug)) {
+    // Only show people, reviews and trust claims when they came from the source.
+    // The remaining blocks provide useful context without fabricating evidence.
     return [
       "hero",
-      ...identityBlocks,
+      "about",
+      "values",
+      "process",
+      ...(hasPeople ? ["team" as SectionBlockType] : []),
+      ...(hasTrust ? ["trust" as SectionBlockType] : []),
+      ...(hasTestimonials ? ["testimonials" as SectionBlockType] : []),
       "faq",
       "final_cta",
     ];
   }
 
-  if (/^(treatments?|services?|menu|programmes?|programs?|solutions|practice-areas?)$/.test(page.slug)) {
-    return ["hero", "services", ...(!richIdentity ? ["highlights" as SectionBlockType] : []), "faq", "final_cta"];
-  }
-
-  if (/^(about|practitioners?|team|our-team)$/.test(page.slug)) {
-    return [
-      "hero",
-      ...(hasPeople ? ["team" as SectionBlockType] : []),
-      "about",
-      ...(hasTrust ? ["trust" as SectionBlockType] : []),
-      ...(hasTestimonials ? ["testimonials" as SectionBlockType] : []),
-      "final_cta",
-    ];
-  }
-
   if (/^(reviews|results|testimonials)$/.test(page.slug)) {
-    return ["hero", ...(hasTestimonials ? ["testimonials" as SectionBlockType] : []), "final_cta"];
+    return hasTestimonials
+      ? ["hero", "testimonials", "services", "faq", "final_cta"]
+      : ["hero", "services", "process", "faq", "final_cta"];
   }
 
   if (/^(faq|patient-info|info|process)$/.test(page.slug)) {
-    return ["hero", "faq", ...(!richIdentity ? ["process" as SectionBlockType] : []), "final_cta"];
+    return ["hero", "faq", "process", "benefits", "services", "final_cta"];
   }
 
   if (/^(appointment|contact|quote|book-call|consultation|reservation)$/.test(page.slug)) {
+    // Keep conversion pages focused on the form, useful FAQs and CTA.
     return ["hero", "contact_form", "faq", "final_cta"];
   }
 
-  return ["hero", "services", ...(!richIdentity ? ["highlights" as SectionBlockType, "process" as SectionBlockType] : []), "faq", "final_cta"];
+  return ["hero", "services", "highlights", "process", "benefits", "faq", "final_cta"];
+};
+
+const enrichBrandLedSubpageBlockPlan = (
+  base: SectionBlockType[],
+  page: BlueprintPage,
+): SectionBlockType[] => {
+  if (!page.slug) return base;
+
+  const blocks = [...base];
+  const addBeforeFinalCta = (
+    block: SectionBlockType,
+    aliases: SectionBlockType[] = [block],
+  ) => {
+    if (aliases.some((alias) => blocks.includes(alias))) return;
+    const finalIndex = blocks.indexOf("final_cta");
+    blocks.splice(finalIndex >= 0 ? finalIndex : blocks.length, 0, block);
+  };
+  const ensureFeatureSection = () => {
+    // Portfolio is intentionally excluded here: it remains hidden until real
+    // project material is supplied. Other feature blocks contain useful copy.
+    if (!blocks.some((block) => ["highlights", "process", "solution", "service_detail"].includes(block))) {
+      addBeforeFinalCta("process");
+    }
+  };
+  const ensureBenefitsSection = () =>
+    addBeforeFinalCta("benefits", ["benefits", "values", "problem"]);
+  const slug = page.slug.toLowerCase();
+
+  if (/^(treatments?|services?|menu|programmes?|programs?|projects?|solutions|practice-areas?|collection|listings|work)$/.test(slug)) {
+    addBeforeFinalCta("services");
+    ensureFeatureSection();
+    ensureBenefitsSection();
+    addBeforeFinalCta("faq");
+  } else if (/^(about|practitioners?|team|our-team)$/.test(slug)) {
+    addBeforeFinalCta("about", ["about", "brand_story"]);
+    addBeforeFinalCta("values", ["values", "benefits", "problem"]);
+    ensureFeatureSection();
+    addBeforeFinalCta("faq");
+  } else if (/^(faq|patient-info|info|process)$/.test(slug)) {
+    addBeforeFinalCta("faq");
+    ensureFeatureSection();
+    ensureBenefitsSection();
+    addBeforeFinalCta("services");
+  } else if (/^(appointment|contact|quote|book-call|consultation|reservation|admissions?)$/.test(slug)) {
+    ensureFeatureSection();
+    ensureBenefitsSection();
+    addBeforeFinalCta("faq");
+    addBeforeFinalCta("contact_form");
+  } else if (/^(results|testimonials|gallery|projects?)$/.test(slug)) {
+    addBeforeFinalCta("services");
+    addBeforeFinalCta("process");
+    ensureBenefitsSection();
+    addBeforeFinalCta("faq");
+  } else {
+    addBeforeFinalCta("services");
+    ensureFeatureSection();
+    ensureBenefitsSection();
+    addBeforeFinalCta("faq");
+  }
+
+  if (!blocks.some((block) => ["final_cta", "whatsapp_cta"].includes(block))) {
+    blocks.push("final_cta");
+  }
+  return blocks;
 };
 
 export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsitePage[] => {
@@ -1572,10 +1681,30 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
           return blocks;
         })()
       : baseBlockPlan;
-    const sections = blockPlan.map((block, blockIndex) => {
-      const sectionType = sectionTypeMap[block];
+    const finalBlockPlan = !input.sourceDriven && generationMode === "brand_led"
+      ? enrichBrandLedSubpageBlockPlan(blockPlan, blueprintPage)
+      : blockPlan;
+    const sections = finalBlockPlan.map((block, blockIndex) => {
+      const renderLocationAsContent =
+        block === "location" &&
+        generationMode === "brand_led" &&
+        !input.sourceDriven &&
+        Boolean(blueprintPage.slug);
+      // Render location details as their own editorial section instead of
+      // a second contact form or another generic feature-section anchor.
+      const sectionType = renderLocationAsContent ? "text_content" : sectionTypeMap[block];
       const section = cloneSection(sectionType);
       const configured = buildSectionContent(section, block, blueprintPage, input);
+      if (renderLocationAsContent) {
+        const isRestaurant = inferBlueprintNiche(input.nicheName || "") === "restaurant";
+        configured.content = {
+          ...configured.content,
+          title: isRestaurant ? "Plan Your Visit" : "Where We Work",
+          body: isRestaurant
+            ? `Before visiting ${input.businessName || "the business"} in ${input.location || "your area"}, check the current opening hours, directions and reservation availability with the team. Share any dietary, access or group requirements when enquiring so the venue can confirm what is possible.`
+            : `${input.businessName || "the business"} serves customers in and around ${input.location || "your area"}. Contact the team with your exact address and a short description of the work so they can confirm coverage, access requirements and a suitable next step.\n\nAvailability can vary by location and project scope, so confirm these details directly before making plans.`
+        };
+      }
       if (sectionType === "hero" && !blueprintPage.slug && (blueprint.niche === "real_estate" || input.nicheId === "real-estate-v1")) {
         configured.content = {...configured.content, propertyShowcase:{layout:"residence",video:"",units:[]}};
       }
