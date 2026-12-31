@@ -17,11 +17,14 @@ test("free-preview visitor can explore locally without entering an email or subm
   const renderedSite = preview.frameLocator('iframe[title="Responsive website preview"]');
   await expect(preview).toBeVisible();
   await expect(page.getByText(/Unsaved concept · suggested copy and imagery/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Personalise colours and design/i })).toHaveCount(0);
   await expect(page.getByText(/5-page website concept/)).toBeVisible();
   expect(postRequests).toEqual([]);
   await expect(page.locator("#preview-email")).toHaveValue("");
   await expect(page.locator("#generated-preview")).toContainText("Sample Dental");
   await expect(page.getByRole("button", { name: /Save website & choose a plan/i })).toBeVisible();
+  await expect(page.getByText(/Add your email only if you want to save it and continue to plan selection/i)).toBeVisible();
+  await expect(page.getByLabel(/Email address \(only needed to save\)/i)).toBeVisible();
   await expect(preview.getByRole("region", { name: "Premium hero composition options" })).toHaveCount(0);
   await expect(preview.getByRole("region", { name: "Four premium design capabilities" })).toHaveCount(0);
   await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(3);
@@ -58,6 +61,12 @@ test("five-page instant previews render tailored content for different business 
     const renderedSite = preview.frameLocator('iframe[title="Responsive website preview"]');
     await expect(preview).toBeVisible();
     await expect(preview).toContainText("5-page website concept");
+    // A proper studio preview must have a composed homepage, not just a hero
+    // and three generic cards, and must offer genuinely different directions.
+    await expect.poll(() => renderedSite.locator("main section").count()).toBeGreaterThanOrEqual(7);
+    await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(3);
+    await expect(renderedSite.locator("[data-pack-hero]")).toBeVisible();
+    await expect(renderedSite.locator("[data-pack-hero] .bt-pack-visual img").first()).toBeVisible();
     await expect(renderedSite.locator("body")).toContainText(item.name);
     for (const sectionTitle of item.sections) {
       await expect(renderedSite.locator("body")).toContainText(sectionTitle);
