@@ -16,6 +16,7 @@ import { Notification } from "../types";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Button, buttonVariants } from "./ui/button";
@@ -132,15 +133,13 @@ export function NotificationCenter() {
       ? rawLeadId
       : null;
     if (!notification.isRead) await markAsRead(notification.id);
-    if (profile?.role === "super_admin") {
+    if (profile?.role === "super_admin" || profile?.role === "platform_staff") {
       navigate(leadId
         ? `/admin/inbound_leads?lead=${encodeURIComponent(leadId)}&detail=1`
         : "/admin/inbound_leads");
       return;
     }
-    navigate(leadId
-      ? `/dashboard/leads?lead=${encodeURIComponent(leadId)}`
-      : "/dashboard/leads");
+    navigate("/dashboard");
   };
 
   const markAllAsRead = async () => {
@@ -261,10 +260,9 @@ export function NotificationCenter() {
                     </div>
                     <div className="flex-1 space-y-1">
                       {n.type === "lead" ? (
-                        <button
-                          type="button"
+                        <DropdownMenuItem
                           onClick={() => void openNotification(n)}
-                          className="block w-full rounded-lg pr-8 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                          className="block w-full rounded-lg px-2 py-2 pr-8 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                           aria-label={`Open lead notification: ${n.title}`}
                         >
                           <span className="flex items-center justify-between gap-2">
@@ -273,7 +271,7 @@ export function NotificationCenter() {
                           </span>
                           <span className="mt-1 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{n.message}</span>
                           <span className="mt-2 inline-flex text-xs font-semibold text-indigo-600 dark:text-indigo-400">Open lead <span aria-hidden="true" className="ml-1">→</span></span>
-                        </button>
+                        </DropdownMenuItem>
                       ) : (
                         <>
                           <div className="flex items-center justify-between pr-8">
