@@ -428,6 +428,7 @@ async function submitPlatformLead(input: {
   phone?: string;
   businessName?: string;
   industry?: string;
+  location?: string;
   websiteUrl?: string;
   message?: string;
   formName: string;
@@ -1162,6 +1163,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       updatedAt: Date.now(),
     };
     setError("");
+    setTurnstileToken("");
     const preferred = getDesignPackId(form.designPack) || recommendDesignPack({industry:selectedBusinessType.label}).pack.id;
     const choices = getPreviewDesignPackIds(preferred);
     const concepts = choices.map((pack,i)=>composeDesignConcept({...website, id:"preview", businessId:"preview", pages:buildPagesFromBlueprint({...input,compositionSeed:i % 4})}, pack, form.brandColorMode==="custom"));
@@ -1173,6 +1175,60 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     window.setTimeout(() => document.getElementById("generated-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
 
+  const saveQuickConcept = async () => {
+    const candidate = generatedWebsite;
+    const email = form.email.trim().toLowerCase();
+    if (!candidate || savingDesign || generating) return;
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { setDesignSaveError("Enter a valid email address to save the website."); return; }
+    if (!form.businessName.trim() || !form.mainService.trim() || !form.location.trim()) { setDesignSaveError("Add the business name, main service and location before saving."); return; }
+    if (!turnstileToken) { setDesignSaveError("Complete the human-verification check before saving your website."); return; }
+    setSavingDesign(true); setDesignSaveError("");
+    try {
+      const previewId = "preview_" + (globalThis.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2)));
+      const lead = await submitPlatformLead({
+        name: form.contactName.trim() || form.businessName.trim(), email, phone: form.phone.trim() || undefined,
+        businessName: form.businessName.trim(), industry: businessTypeLabel, location: form.location.trim(),
+        service: form.mainService.trim(), message: "Website concept saved for " + form.businessName.trim() + " in " + form.location.trim(),
+        formName: "Saved instant website concept", leadType: "free_website_preview", previewId, market: "INTL",
+        turnstileToken, marketingConsent: false,
+      });
+      if (!lead?.leadId) throw new Error("We could not link this website to your email. Please try again.");
+      const persist = async (website: Website) => {
+        const response = await fetch("/api/public/preview-site", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ previewId, leadId: lead.leadId, email, website: { theme: website.theme, pages: website.pages, seo: website.seo } }),
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.success || !payload?.websiteId || !payload?.shareUrl) throw new Error(payload?.error || "The website could not be saved. Please try again.");
+        return { shareUrl: String(payload.shareUrl), businessId: String(payload.businessId || ""), websiteId: String(payload.websiteId) };
+      };
+      const saved = await persist(candidate);
+      const intent = {
+        previewMode: "business", previewId, leadId: lead.leadId, email, contactName: form.contactName.trim(), phone: form.phone.trim(),
+        businessName: form.businessName.trim(), industry: businessTypeLabel, industryId: selectedBusinessType?.industryId || industryId,
+        businessTypeId, location: form.location.trim(), mainService: form.mainService.trim(), goal, market: "INTL",
+        designPack: candidate.theme.designPackId || "", generatedWebsite: candidate,
+        previewProfile: { businessName: form.businessName.trim(), industry: businessTypeLabel, location: form.location.trim(), description: form.mainService.trim() },
+        previewGenerationVersion: PREVIEW_GENERATION_VERSION, previewGenerationMethod: "deterministic", previewAiCostUsd: 0,
+        shareablePreviewUrl: saved.shareUrl, previewBusinessId: saved.businessId, previewWebsiteId: saved.websiteId, createdAt: new Date().toISOString(),
+      };
+      sessionStorage.setItem("bt_preview_intent", JSON.stringify(intent));
+      localStorage.setItem("bt_preview_intent", JSON.stringify(intent));
+      persistDesignRef.current = persist;
+      setShareablePreviewUrl(saved.shareUrl); setPersonalizedDesigns(quickDesigns); setGeneratedWebsite(candidate);
+      setComparedDesign(null); setQuickConcept(false);
+      trackPublicEvent({ eventType: "preview_saved", label: form.businessName.trim(), target: "/generate-preview", metadata: { previewId, websiteId: saved.websiteId, designPack: candidate.theme.designPackId || null } });
+    } catch (saveError: any) { setDesignSaveError(saveError?.message || "The concept could not be saved yet."); }
+    finally { setSavingDesign(false); }
+  };
+
+  const choosePremiumHeroComposition = (variant: (typeof PREMIUM_HERO_COMPOSITIONS)[number]["id"]) => {
+    const current = comparedDesign || generatedWebsite;
+    if (!current) return;
+    const next = applyPremiumHeroComposition(current, variant);
+    if (quickConcept) setGeneratedWebsite(next); else setComparedDesign(next);
+    setDesignSaveError("");
+  };
   const saveComparedDesign = async () => {
     if (!comparedDesign || !persistDesignRef.current || savingDesign || generating) return;
     const candidate=comparedDesign;
@@ -2249,7 +2305,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                   <input id="preview-company-website" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(event) => setHoneypot(event.target.value)} />
                 </div>
 
-                <div className={salesMode ? "hidden" : "mt-5"}>
+                <div className={salesMode || quickConcept ? "hidden" : "mt-5"}>
                   <TurnstileWidget
                     siteKey={String(import.meta.env.VITE_TURNSTILE_SITE_KEY || "")}
                     onToken={setTurnstileToken}
@@ -2557,15 +2613,13 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                 <div className="sticky bottom-4 z-20 mt-5 flex flex-col gap-4 rounded-2xl border border-indigo-300/20 bg-[#08101f]/95 p-4 shadow-2xl backdrop-blur sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="font-semibold text-white">Like this direction? Discuss the next step with us.</p>
-                    <p className="mt-1 max-w-xl text-sm leading-6 text-slate-300">{quickConcept ? "Ask for a human review and explore verified plans. Checkout requires a personalized, saved preview." : "Ask for a human review and clear scope before committing, or continue to your preview-linked order."}</p>
+                    <p className="mt-1 max-w-xl text-sm leading-6 text-slate-300">{quickConcept ? "Like this direction? Save it, choose a plan, then create your account. The exact website will be waiting in your dashboard for customization." : "Your saved website carries into checkout and account setup. Customize it yourself or have Bennie Studio refine it with you."}</p>
                   </div>
                   <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
                     <Button onClick={() => action("preview_consultation_clicked", "Preview website review", "/book-demo")} className="min-h-12 bg-white px-5 font-semibold text-slate-950 hover:bg-indigo-100">
                       Request a website review <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
-                    <Button variant="outline" disabled={savingDesign||Boolean(comparedDesign)} onClick={() => action(quickConcept ? "quick_concept_pricing_clicked" : "click_launch_after_preview",quickConcept ? "Compare verified plans" : "Continue with website",quickConcept ? "/pricing" : "/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">
-                      {quickConcept ? "Explore plans & pricing" : "Review plan & payment"}
-                    </Button>
+                    {quickConcept ? <div className="min-w-0 rounded-xl border border-white/15 bg-white/[0.06] p-3 sm:min-w-[20rem]"><label htmlFor="preview-save-email" className="mb-2 block text-xs font-semibold text-slate-200">Email to save your website</label><Input id="preview-save-email" type="email" autoComplete="email" value={form.email} onChange={(event)=>setForm({...form,email:event.target.value})} placeholder="you@business.com" className="h-11 border-white/20 bg-white text-[#141821]" /><div className="mt-2"><TurnstileWidget siteKey={String(import.meta.env.VITE_TURNSTILE_SITE_KEY || "")} onToken={setTurnstileToken} onExpire={()=>setTurnstileToken("")}/></div><Button type="button" disabled={savingDesign||!form.email.trim()||!turnstileToken} onClick={saveQuickConcept} className="mt-2 min-h-11 w-full bg-white px-4 font-semibold text-slate-950 hover:bg-violet-100">{savingDesign ? "Saving website…" : "Save website & choose a plan"} <ArrowRight className="ml-2 h-4 w-4" /></Button></div> : <Button variant="outline" disabled={savingDesign||Boolean(comparedDesign)||!shareablePreviewUrl} onClick={() => action("click_launch_after_preview","Continue with website","/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">{shareablePreviewUrl ? "Review plan & payment" : "Saving website…"}</Button>}
                   </div>
                 </div>
                 <details className="s33-preview-optional-newsletter mt-6 max-w-3xl"><summary>Optional: receive website improvement tips and a checklist <span aria-hidden="true">+</span></summary><div><StudioEmailOptIn sourcePage="/generate-preview" title="Want more ideas for your website?" description="Get the 7-point website conversion checklist and optional follow-up tips. Your unsaved instant design is not emailed or stored by this signup." /></div></details>
