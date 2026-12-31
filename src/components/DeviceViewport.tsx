@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import React from "react";
+import "./DesignPackHero.css";
 
 // The isolated document gives each device preview its own CSS viewport. The
 // viewport meta tag is essential: without it, mobile emulation can retain the
@@ -79,7 +80,7 @@ export function DeviceViewport({ children }: React.PropsWithChildren) {
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ["href", "media", "disabled", "crossorigin", "integrity", "referrerpolicy"],
+      attributeFilter: ["rel", "href", "media", "disabled", "crossorigin", "integrity", "referrerpolicy"],
     });
 
     const reset = doc.createElement("style");
