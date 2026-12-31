@@ -852,8 +852,8 @@ test("brand-led five-page previews give each subpage its own content and useful 
     assert.equal(websitePages.length, 5);
     const servicePage = websitePages.find(page => /services|treatments|menu/i.test(page.title));
     const aboutPage = websitePages.find(page => /about|practitioner|team/i.test(page.title));
-    const infoPage = websitePages.find(page => page.slug !== "" && page !== servicePage && page !== aboutPage && page !== contactPage);
     const contactPage = websitePages.find(page => /contact|appointment|quote|reservation/i.test(page.title));
+    const infoPage = websitePages.find(page => page.slug !== "" && page !== servicePage && page !== aboutPage && page !== contactPage);
     const requiredPages = [
       ["services", servicePage],
       ["about", aboutPage],
