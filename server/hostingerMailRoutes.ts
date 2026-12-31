@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Express } from "express";
-import { HostingerMailApiError, assertHostingerMailbox, getHostingerMailAccount, getHostingerMessage, listHostingerFolders, listHostingerMessages, listHostingerWebhooks, createHostingerWebhook, regenerateHostingerWebhookSecret, replyToHostingerMessage, type HostingerFolder } from "./hostingerMailApi.js";
+import { HostingerMailApiError, assertHostingerMailbox, getHostingerMailAccount, getHostingerMessage, listHostingerFolders, listHostingerMessages, listHostingerWebhooks, createHostingerWebhook, regenerateHostingerWebhookSecret, updateHostingerWebhookStatus, replyToHostingerMessage, type HostingerFolder } from "./hostingerMailApi.js";
 
 type Dependencies = {
   app: Express;
@@ -14,6 +14,7 @@ type Dependencies = {
   saveWebhookSecret: (secret: string, actorId: string) => Promise<void>;
   loadHostingerSettings: () => Promise<NodeJS.ProcessEnv>;
   publicAppUrl: () => string;
+  rateLimit: (options: { windowMs: number; max: number; keyPrefix: string; key?: (req: any) => string }) => any;
 };
 const mailboxSchema = z.string().regex(/^AC[A-Za-z0-9]+$/);
 const folderSchema = z.string().min(1).max(100).regex(/^[A-Za-z0-9_. -]+$/);
@@ -47,9 +48,14 @@ function normalizeFolderName(folder: HostingerFolder) {
   return String(folder.path || folder.name || "");
 }
 
+export function requiresAal2ForHostingerWebhookSetup(env: NodeJS.ProcessEnv = process.env) {
+  // Default remains secure. Set to "false" only for the temporary production recovery window.
+  return env.HOSTINGER_WEBHOOK_SETUP_REQUIRE_AAL2 !== "false";
+}
+
 export function registerHostingerMailRoutes({
   app, authenticate, supabaseAdmin, getProfileForUser, canManageSalesOperations,
-  resolveApiToken, resolveWebhookSecret, saveWebhookSecret, loadHostingerSettings, publicAppUrl,
+  resolveApiToken, resolveWebhookSecret, saveWebhookSecret, loadHostingerSettings, publicAppUrl, rateLimit,
 }: Dependencies) {
   const authorize = async (req: any, res: any) => {
     const profile = await getProfileForUser(req.user.id);
@@ -80,7 +86,8 @@ export function registerHostingerMailRoutes({
         resolveWebhookSecret(),
       ]);
       const webhookUrl = publicAppUrl().replace(/\/$/, "") + "/api/webhooks/hostinger-mail";
-      const webhook = webhooks.find((item) => item.url === webhookUrl && item.status === "active") || null;
+      const matchingWebhook = webhooks.find((item) => item.url === webhookUrl) || null;
+      const webhook = matchingWebhook?.status === "active" ? matchingWebhook : null;
       const folders = await listHostingerFolders(token, mailbox.resourceId);
       return res.json({
         configured: true,
@@ -88,19 +95,26 @@ export function registerHostingerMailRoutes({
         primaryMailbox: { resourceId: mailbox.resourceId, address: mailbox.address },
         folders: folders.map((folder) => ({ path: normalizeFolderName(folder), name: folder.name || normalizeFolderName(folder), specialUse: folder.specialUse || null })),
         webhookConfigured: Boolean(webhook && webhookSecret),
-        webhookExists: Boolean(webhook),
+        webhookExists: Boolean(matchingWebhook),
       });
     } catch (error) {
       return sendProviderError(res, error);
     }
   });
 
-  app.post("/api/admin/hostinger-mail/webhook/setup", authenticate, async (req: any, res: any) => {
+  app.post("/api/admin/hostinger-mail/webhook/setup", authenticate, rateLimit({
+    windowMs: 60_000,
+    max: 3,
+    keyPrefix: "hostinger-webhook-setup",
+    key: (req: any) => String(req.user?.id || "anonymous"),
+  }), async (req: any, res: any) => {
     res.set("Cache-Control", "private, no-store");
     try {
       const profile = await getProfileForUser(req.user.id);
       if (profile?.status !== "active" || profile?.role !== "super_admin") return res.status(403).json({ error: "Super admin required" });
-      if (!requireMfa(req)) return res.status(403).json({ error: "Production super-admin MFA (AAL2) is required to connect Hostinger webhooks." });
+      if (requiresAal2ForHostingerWebhookSetup() && !requireMfa(req)) {
+        return res.status(403).json({ error: "Production super-admin MFA (AAL2) is required to connect Hostinger webhooks." });
+      }
       const token = await resolveApiToken();
       if (!token) return res.status(409).json({ error: "Add HOSTINGER_MAIL_API_TOKEN in the Integration Secrets Vault first." });
       const { mailbox } = await getPrimaryMailbox(token);
@@ -109,17 +123,35 @@ export function registerHostingerMailRoutes({
         listHostingerWebhooks(token, mailbox.resourceId),
         resolveWebhookSecret(),
       ]);
-      let webhook = webhooks.find((item) => item.url === webhookUrl && item.status === "active");
+      let webhook = webhooks.find((item) => item.url === webhookUrl) || null;
       let secret = existingSecret;
-      if (webhook && !secret) {
-        secret = await regenerateHostingerWebhookSecret(token, mailbox.resourceId, webhook.id);
-      } else if (!webhook) {
+
+      // Reuse the existing provider registration (including paused/disabled hooks).
+      // Regenerate and persist its signing key before activating it so inbound events
+      // are never enabled with an unknown secret.
+      if (webhook) {
+        // Rotate a missing secret while the endpoint is paused, then persist it before reactivation.
+        if (!secret && webhook.status === "active") {
+          webhook = await updateHostingerWebhookStatus(token, mailbox.resourceId, webhook.id, "paused");
+        }
+        if (!secret) secret = await regenerateHostingerWebhookSecret(token, mailbox.resourceId, webhook.id);
+        if (!secret) return res.status(503).json({ error: "Hostinger webhook secret could not be restored." });
+        await saveWebhookSecret(secret, req.user.id);
+        if (webhook.status !== "active") {
+          webhook = await updateHostingerWebhookStatus(token, mailbox.resourceId, webhook.id, "active");
+        }
+      } else {
         const created = await createHostingerWebhook(token, mailbox.resourceId, webhookUrl);
         webhook = created.webhook;
         secret = created.secret;
+        await saveWebhookSecret(secret, req.user.id);
+        if (webhook.status !== "active") {
+          webhook = await updateHostingerWebhookStatus(token, mailbox.resourceId, webhook.id, "active");
+        }
       }
-      if (!webhook || !secret) return res.status(503).json({ error: "Hostinger webhook could not be configured." });
-      await saveWebhookSecret(secret, req.user.id);
+      if (!webhook || webhook.status !== "active" || !secret) {
+        return res.status(503).json({ error: "Hostinger webhook could not be configured." });
+      }
       return res.status(200).json({
         configured: true,
         mailbox: mailbox.address,

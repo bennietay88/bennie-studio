@@ -2391,6 +2391,7 @@ async function startServer() {
     },
     loadHostingerSettings,
     publicAppUrl,
+    rateLimit,
   });
   registerHostingerMailWebhook({
     app,

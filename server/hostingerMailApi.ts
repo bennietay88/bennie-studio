@@ -128,7 +128,7 @@ export async function createHostingerWebhook(token: string, mailboxResourceId: s
         name: "Bennie Studio Mail Sync",
         description: "Sync incoming Hostinger mailbox messages to the Bennie Studio customer inbox.",
         events: ["message.received"],
-        status: "active",
+        status: "paused",
         url,
       }),
     },
@@ -138,6 +138,19 @@ export async function createHostingerWebhook(token: string, mailboxResourceId: s
   const secret = String(record?.secret || "");
   if (!webhook?.id || secret.length < 10) throw new Error("HOSTINGER_WEBHOOK_RESPONSE_INVALID");
   return { webhook, secret };
+}
+export async function updateHostingerWebhookStatus(
+  token: string, mailboxResourceId: string, webhookId: string, status: "active" | "paused" | "disabled",
+): Promise<HostingerWebhook> {
+  if (!/^[0-9a-f-]{36}$/i.test(webhookId)) throw new Error("HOSTINGER_WEBHOOK_ID_INVALID");
+  const result = await request<HostingerWebhook>(
+    token, `${mailboxPath(mailboxResourceId)}/webhooks/${encodeURIComponent(webhookId)}`,
+    { method: "PATCH", body: JSON.stringify({ status }) },
+  );
+  if (!result?.id || result.id !== webhookId || result.status !== status) {
+    throw new Error("HOSTINGER_WEBHOOK_UPDATE_INVALID");
+  }
+  return result;
 }
 export async function regenerateHostingerWebhookSecret(token: string, mailboxResourceId: string, webhookId: string): Promise<string> {
   if (!/^[0-9a-f-]{36}$/i.test(webhookId)) throw new Error("HOSTINGER_WEBHOOK_ID_INVALID");

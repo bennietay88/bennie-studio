@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {resolveIntegrationSecret,validIntegrationSecret,sameStripeAccount,requiresAal2ForIntegrationSecretWrite} from "../server/runtimeIntegrationSecrets.js";
+import {requiresAal2ForHostingerWebhookSetup} from "../server/hostingerMailRoutes.js";
 test("live Stripe registry rejects test keys and account mismatches",()=>{
   assert.equal(validIntegrationSecret("STRIPE_SECRET_KEY","sk_test_example_123456"),false);
   assert.equal(validIntegrationSecret("STRIPE_SECRET_KEY","sk_live_example_123456"),true);
@@ -24,4 +26,21 @@ test("AAL2 exception applies only to Hostinger API token rotate/save",()=>{
   assert.equal(requiresAal2ForIntegrationSecretWrite("RESEND_WEBHOOK_SECRET","rotate"),true);
   assert.equal(requiresAal2ForIntegrationSecretWrite("HOSTINGER_MAIL_API_TOKEN","reset"),true);
   assert.equal(requiresAal2ForIntegrationSecretWrite("HOSTINGER_MAIL_API_TOKEN","verify"),true);
+});
+
+test("Hostinger webhook setup AAL2 gate is on by default and only disabled by explicit recovery flag",()=>{
+  assert.equal(requiresAal2ForHostingerWebhookSetup({}),true);
+  assert.equal(requiresAal2ForHostingerWebhookSetup({HOSTINGER_WEBHOOK_SETUP_REQUIRE_AAL2:"true"}),true);
+  assert.equal(requiresAal2ForHostingerWebhookSetup({HOSTINGER_WEBHOOK_SETUP_REQUIRE_AAL2:"false"}),false);
+  assert.equal(requiresAal2ForHostingerWebhookSetup({HOSTINGER_WEBHOOK_SETUP_REQUIRE_AAL2:"0"}),true);
+});
+test("Hostinger repair reuses paused webhook, stores secret, then activates it",()=>{
+  const routes=readFileSync(new URL("../server/hostingerMailRoutes.ts",import.meta.url),"utf8");
+  assert.match(routes,/\(item\)\s*=>\s*item\.url === webhookUrl\)\s*\|\|\s*null/);
+  assert.match(routes,/if \(!secret && webhook\.status === "active"\)[\s\S]*?updateHostingerWebhookStatus\(token, mailbox\.resourceId, webhook\.id, "paused"\)/);
+  assert.match(routes,/await saveWebhookSecret\(secret, req\.user\.id\);[\s\S]*?updateHostingerWebhookStatus\(token, mailbox\.resourceId, webhook\.id, "active"\)/);
+  assert.match(routes,/keyPrefix: "hostinger-webhook-setup"/);
+  const api=readFileSync(new URL("../server/hostingerMailApi.ts",import.meta.url),"utf8");
+  assert.match(api,/events: \["message\.received"\],[\s\S]*?status: "paused"/);
+  assert.match(routes,/await saveWebhookSecret\(secret, req\.user\.id\);[\s\S]*?updateHostingerWebhookStatus\(token, mailbox\.resourceId, webhook\.id, "active"\)/);
 });
