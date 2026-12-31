@@ -2475,6 +2475,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                     <button
                       key={device}
                       type="button"
+                      aria-label={`Preview at ${device} size`}
                       aria-pressed={previewDevice === device}
                       onClick={()=>setPreviewDevice(device)}
                       className={previewDevice===device
@@ -2486,6 +2487,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                   ))}
                   <button
                     type="button"
+                    aria-label={previewExpanded ? "Compact website preview" : "Expand website preview"}
                     aria-expanded={previewExpanded}
                     onClick={()=>setPreviewExpanded((value)=>!value)}
                     className="rounded-md border border-[#dfe2ea] bg-white px-3 py-2 text-xs font-semibold text-[#374151]"
@@ -2496,7 +2498,11 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
               </div>
 
               <div className="bg-[#edf0f5] p-2 sm:p-4">
-                <div className={(previewDevice==="mobile" ? "max-w-[430px] " : previewDevice==="tablet" ? "max-w-[820px] " : "max-w-full ") + (previewExpanded ? "max-h-[92vh] " : "max-h-[980px] ") + "bt-static-preview mx-auto overflow-y-auto bg-white shadow-[0_20px_55px_-35px_rgba(15,23,42,.5)] transition-all"}>
+                <div
+                  data-preview-device={previewDevice}
+                  data-preview-expanded={previewExpanded ? "true" : "false"}
+                  className={(previewDevice==="mobile" ? "w-full max-w-[390px] " : previewDevice==="tablet" ? "w-full max-w-[820px] " : "w-full max-w-full ") + (previewExpanded ? "max-h-[92vh] " : "max-h-[980px] ") + "bt-static-preview mx-auto overflow-y-auto bg-white shadow-[0_20px_55px_-35px_rgba(15,23,42,.5)] transition-[max-width,max-height] duration-300"}
+                >
                   <React.Suspense fallback={<div className="grid min-h-[40rem] place-items-center text-[#526071]">Preparing website…</div>}>
                     <PublicWebsiteRenderer key={((comparedDesign||generatedWebsite).theme.designPackId || "auto")+":"+designFingerprint(comparedDesign||generatedWebsite)} initialData={comparedDesign||generatedWebsite} enableRealtime={false} />
                   </React.Suspense>
