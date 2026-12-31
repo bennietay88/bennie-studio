@@ -666,7 +666,7 @@ const sectionTypeMap: Record<SectionBlockType, string> = {
   contact_form: "contact",
   whatsapp_cta: "cta",
   booking_cta: "appointment",
-  location: "features",
+  location: "contact",
   team: "team",
   highlights: "features",
   values: "benefits",
@@ -1542,7 +1542,8 @@ const resolveSourceDrivenBlockPlan = (
   }
 
   if (/^(appointment|contact|quote|book-call|consultation|reservation)$/.test(page.slug)) {
-    return ["hero", "benefits", "faq", "contact_form", "final_cta"];
+    // Keep conversion pages focused on the form, useful FAQs and CTA.
+    return ["hero", "contact_form", "faq", "final_cta"];
   }
 
   return ["hero", "services", "highlights", "process", "benefits", "faq", "final_cta"];
@@ -1684,7 +1685,14 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
       ? enrichBrandLedSubpageBlockPlan(blockPlan, blueprintPage)
       : blockPlan;
     const sections = finalBlockPlan.map((block, blockIndex) => {
-      const sectionType = sectionTypeMap[block];
+      const renderLocationAsContent =
+        block === "location" &&
+        generationMode === "brand_led" &&
+        !input.sourceDriven &&
+        Boolean(blueprintPage.slug);
+      // On subpages, location details are editorial content rather than a
+      // second enquiry form. Keep the homepage contact contract unchanged.
+      const sectionType = renderLocationAsContent ? "features" : sectionTypeMap[block];
       const section = cloneSection(sectionType);
       const configured = buildSectionContent(section, block, blueprintPage, input);
       if (sectionType === "hero" && !blueprintPage.slug && (blueprint.niche === "real_estate" || input.nicheId === "real-estate-v1")) {
