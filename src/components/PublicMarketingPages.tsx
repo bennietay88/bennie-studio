@@ -2532,6 +2532,32 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
 
             {!quickConcept && personalizedDesigns.length>1 && <div className="mt-6 border border-white/20 p-4" aria-label="Compare personalized website concepts"><p className="mb-3 text-sm text-slate-200">Compare eligible directions. Your shared link and order continue to use the saved design until you explicitly save another.</p><div className="flex flex-wrap gap-2">{personalizedDesigns.map((concept,i)=><button key={i} type="button" disabled={savingDesign||generating} aria-pressed={(comparedDesign||generatedWebsite)===concept} onClick={()=>{setComparedDesign(concept===generatedWebsite?null:concept);setDesignSaveError("");}} className={"border px-4 py-3 text-sm "+((comparedDesign||generatedWebsite)===concept?"bg-white text-slate-900":"border-white/30 text-white")}>{concept.theme.designPackId?DESIGN_PACKS[concept.theme.designPackId].label:"Source-led direction"} · {i+1}{concept===generatedWebsite?(shareablePreviewUrl?" (saved)":" (current)"):""}</button>)}</div>{comparedDesign&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button type="button" disabled={savingDesign||generating} onClick={saveComparedDesign}>{savingDesign?"Saving…":"Save this direction"}</Button><button type="button" disabled={savingDesign} onClick={()=>setComparedDesign(null)} className="text-sm underline">Return to current design</button><span className="text-xs text-slate-300">Unsaved comparison</span></div>}{designSaveError&&<p role="alert" className="mt-2 text-sm text-red-200">{designSaveError}</p>}</div>}
              {quickConcept && quickDesigns.length>1 && <div className="mt-6 rounded-xl border border-white/15 bg-white/[0.04] p-4" aria-label="Compare website concepts"><div className="mb-3 flex items-center justify-between gap-3"><p className="text-sm font-semibold text-white">Explore all 12 approved design directions</p><span className="text-xs text-slate-300">Select to preview live</span></div><div className="flex flex-wrap gap-2">{quickDesigns.map((concept,i)=><button type="button" key={concept.theme.designPackId||i} aria-pressed={generatedWebsite.theme.designPackId===concept.theme.designPackId} onClick={()=>setGeneratedWebsite(concept)} className={"border px-3 py-2.5 text-xs font-semibold "+(generatedWebsite.theme.designPackId===concept.theme.designPackId?"border-white bg-white text-slate-900":"border-white/30 text-white hover:bg-white/10")}>{DESIGN_PACKS[concept.theme.designPackId!].label}</button>)}</div></div>}
+
+            {(quickConcept || personalizedDesigns.length > 0) ? (
+              <div className="mt-6 rounded-2xl border border-violet-200/20 bg-violet-300/[0.06] p-4 sm:p-5" aria-label="Premium hero composition options">
+                <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-violet-200">Premium design capability</p>
+                    <h3 className="mt-1 text-base font-semibold text-white">Choose a hero composition</h3>
+                    <p className="mt-1 text-xs leading-5 text-slate-300">Applies across every page hero. Your selected version is saved into the website you can customize.</p>
+                  </div>
+                  <span className="text-xs text-slate-300">4 premium treatments</span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {PREMIUM_HERO_COMPOSITIONS.map((composition) => {
+                    const active = getPremiumHeroComposition(comparedDesign || generatedWebsite) === composition.id;
+                    return <button key={composition.id} type="button" aria-pressed={active} disabled={savingDesign || generating} onClick={() => choosePremiumHeroComposition(composition.id)} className={"rounded-xl border p-3 text-left transition " + (active ? "border-violet-200 bg-violet-100 text-slate-950 shadow-lg" : "border-white/15 bg-white/[0.04] text-white hover:border-violet-200/60 hover:bg-white/[0.08]")}>
+                      <span className="block text-sm font-semibold">{composition.label}</span>
+                      <span className={"mt-1 block text-xs leading-5 " + (active ? "text-slate-700" : "text-slate-300")}>{composition.description}</span>
+                      <span className={"mt-3 block text-[10px] font-bold uppercase tracking-[0.12em] " + (active ? "text-violet-900" : "text-violet-200")}>{active ? "Selected" : "Preview this style"}</span>
+                    </button>;
+                  })}
+                </div>
+                {!quickConcept && comparedDesign ? <p className="mt-3 text-xs text-violet-100">This hero change is a comparison. Select “Save this direction” above to keep it.</p> : null}
+                {designSaveError ? <p role="alert" className="mt-3 text-sm text-red-200">{designSaveError}</p> : null}
+              </div>
+            ) : null}
+
             <div className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#f6f7fb] shadow-[0_30px_90px_-45px_rgba(0,0,0,.85)]">
               <div className="flex flex-col gap-3 border-b border-[#dfe2ea] bg-white px-4 py-3 text-[#141821] sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
