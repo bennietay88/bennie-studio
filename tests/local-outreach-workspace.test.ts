@@ -87,8 +87,33 @@ test("the local application exposes authenticated, read-only-first resources man
  assert.equal(localWorkspaceApiAllowed("PATCH","/api/admin/crm/labels"),true);
  assert.ok(resourcesUi.includes("/api/local-workspace/resources-management"));
  assert.match(resourcesUi,/action:"campaign",operation:"record"/);
- assert.match(resourcesUi,/Optional read-only report sync/);
+ assert.match(resourcesUi,/Sync Resources operating intelligence/);\n for(const label of ["Attribution","Article calendar","Affiliate partners","Leads & delivery","SEO workbench","Products & fulfilment"])assert.ok(resourcesUi.includes(label),label+" panel must be available in the local Resources workspace");\n assert.match(resourcesUi,/Create reconciliation task/);\n assert.match(resourcesUi,/Create review task/);\n assert.match(resourcesUi,/Create delivery review task/);
  assert.ok(resourcesServer.includes("next=changeCampaign(s,{...a,action:a.operation},clock())"));
  assert.doesNotMatch(resourcesServer,/Shared campaigns use the hosted publication register in hybrid mode/);
  assert.match(crm,/studio_crm_list/);
+});
+
+test("the macOS local launcher verifies the environment and dependency tree before starting",()=>{
+ const launcher=readFileSync("scripts/portable-outreach.mjs","utf8");
+ const command=readFileSync("Start Bennie Studio.command","utf8");
+ const start=readFileSync("scripts/start-local-outreach.mjs","utf8");
+ for(const token of ["version!==\"26\"","npm --version","npm ls --depth=0 --json","npm ci --include=dev","inspectDependencies","package-lock.json","VITE_SUPABASE_ANON_KEY","SUPABASE_SERVICE_ROLE_KEY","Bennie Studio & Resources Local Workspace"])assert.ok(launcher.includes(token),token+" must be checked by the launcher");
+ assert.match(command,/scripts\/portable-outreach\\.mjs/);
+ assert.match(command,/Node\.js 26/);
+ assert.match(start,/vite build --config/);
+ assert.match(start,/BROWSER_ENV|browserEnv/);
+ assert.doesNotMatch(start,/SUPABASE_SERVICE_ROLE_KEY=.*browserEnv/);
+});
+
+test("local Resources operating panels are backed by normalized, read-only hosted snapshots",()=>{
+ const hybrid=readFileSync("server/localResourcesHybrid.mjs","utf8");
+ const resources=readFileSync("server/localResourcesV7.mjs","utf8");
+ const data=readFileSync("src/lib/localResourcesV7.mjs","utf8");
+ for(const path of ["/api/revenue-engine/attribution","/api/commercial-growth/affiliate-portfolio","/api/organic-overview","/api/organic-seo-workbench","/api/lead-delivery/status","/api/commercial-growth/sales-lifecycle","/api/admin/product-imports/namednest"])assert.ok(hybrid.includes(path),path+" must be explicitly allowlisted");
+ assert.match(hybrid,/normalizeResourcesOperations/);
+ assert.match(resources,/readResourcesOperations\(token,fetcher\)/);
+ assert.match(resources,/operationsSnapshot:normalized\.operations/);
+ assert.match(data,/operationsSnapshot:null/);
+ assert.match(hybrid,/source:typeof row/);
+ assert.doesNotMatch(hybrid,/article\.body|row\.email|row\.sources/);
 });
