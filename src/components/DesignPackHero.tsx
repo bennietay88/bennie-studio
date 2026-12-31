@@ -25,7 +25,7 @@ export function DesignPackHero({packId,section,businessName,descriptor,primaryCo
        {descriptor && <p className="bt-pack-kicker">{descriptor}</p>}
        <h1>{headline||businessName}</h1>
        {subheadline&&<p className="bt-pack-intro">{subheadline}</p>}
-       <button type="button" data-pack-cta className="bt-pack-action" onClick={onAction} style={{backgroundColor:dark?"#ffffff":colors.primarySurface,color:dark?"#111827":colors.primaryForeground}}>{ctaText||"Get in touch"}<ArrowRight aria-hidden="true" size={18}/></button>
+       <button type="button" data-pack-cta className="bt-pack-action" onClick={onAction} style={{backgroundColor:dark?"#ffffff":colors.primarySurface,color:dark?"#111827":colors.primaryForeground,whiteSpace:"nowrap",flexWrap:"nowrap",width:"max-content",maxWidth:"100%"}}>{ctaText||"Get in touch"}<ArrowRight aria-hidden="true" size={18} style={{flexShrink:0}}/></button>
      </div>
      {image?<figure className="bt-pack-visual"><img src={image} alt={imageAlt||"Business illustration"} loading="eager" fetchPriority="high" referrerPolicy="no-referrer" onError={onImageError}/></figure>:null}
    </div>
