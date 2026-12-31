@@ -17,6 +17,7 @@ test("free-preview visitor can explore locally without entering an email or subm
   const renderedSite = preview.frameLocator('iframe[title="Responsive website preview"]');
   await expect(preview).toBeVisible();
   await expect(page.getByText(/Unsaved concept · suggested copy and imagery/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Personalise colours and design/i })).toHaveCount(0);
   await expect(page.getByText(/5-page website concept/)).toBeVisible();
   expect(postRequests).toEqual([]);
   await expect(page.locator("#preview-email")).toHaveValue("");
