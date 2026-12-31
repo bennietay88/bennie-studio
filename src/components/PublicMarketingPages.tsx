@@ -1176,6 +1176,26 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       const concept = composeDesignConcept({...website, id:"preview", businessId:"preview", pages:buildPagesFromBlueprint({...input,compositionSeed:i % 4})}, pack, form.brandColorMode==="custom");
       return applyInteriorHeroComposition(concept, PREMIUM_HERO_COMPOSITIONS[i % PREMIUM_HERO_COMPOSITIONS.length].id);
     });
+
+    // Do not present a thin landing-page mock as a five-page website. The
+    // instant path must demonstrate the same page architecture, content depth,
+    // conversion path and design variation expected from Bennie Studio output.
+    const primaryConcept = concepts[0];
+    const previewPages = primaryConcept?.pages || [];
+    const visibleSections = previewPages.flatMap((page) => page.sections || []).filter((section) => section.isVisible !== false);
+    const homeSectionCount = (previewPages[0]?.sections || []).filter((section) => section.isVisible !== false).length;
+    const pageArchitectureReady = previewPages.length === 5
+      && previewPages.every((page) => Boolean(page.title?.trim()) && page.slug !== undefined);
+    const contentDepthReady = homeSectionCount >= 7 && visibleSections.length >= 22;
+    const conversionReady = visibleSections.some((section) => ["cta", "contact", "appointment"].includes(section.type));
+    const imageryReady = Boolean(heroImage && storyImage)
+      && /image|assetSlots|media/i.test(JSON.stringify(visibleSections));
+    const designVarietyReady = new Set(concepts.map((concept) => designFingerprint(concept))).size >= 2;
+    if (!pageArchitectureReady || !contentDepthReady || !conversionReady || !imageryReady || !designVarietyReady) {
+      setError("We couldn’t prepare a complete website concept just yet. Please try again so we can show the full page structure and design.");
+      return;
+    }
+
     setQuickDesigns(concepts);
     setQuickConcept(true);
     setGeneratedWebsite(concepts[0]);
@@ -2180,7 +2200,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                 <section id="instant-concept" className="scroll-mt-24 rounded-xl border border-[#b7c6de] bg-[#edf4ff] p-5 sm:p-6" aria-label="Instant local concept without signup">
                   <p className="text-xs font-bold uppercase tracking-[0.1em] text-[#1846a8]">Quick first look · no email needed</p>
                   <h3 className="mt-2 text-xl font-semibold text-[#15263c]">See a preliminary direction now.</h3>
-                  <p className="mt-2 text-sm leading-6 text-[#38506c]">Enter your business name and type to see a five-page concept immediately. Add your main service and location to make the content more relevant. This is an editable starting point: sample wording and imagery are illustrative until you confirm the details. Your instant concept is not saved or sent.</p>
+                  <p className="mt-2 text-sm leading-6 text-[#38506c]">Enter your business name and type to generate a complete five-page website direction, with a considered homepage, tailored service content, supporting pages, clear calls to action and industry-matched imagery. Add your main service and location to make it more relevant. Sample wording and imagery are illustrative until you confirm the details. Your instant concept is not saved or sent.</p>
                   <button type="button" onClick={createQuickConcept} className="mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-[#1946c3] px-5 py-3 text-sm font-bold text-white hover:bg-[#10338e]">Show instant concept <ArrowRight size={17} aria-hidden="true"/></button>
                 </section>
               ) : null}
