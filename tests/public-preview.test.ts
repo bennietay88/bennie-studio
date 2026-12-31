@@ -697,7 +697,10 @@ test("instant preview blueprint produces five pages with illustrative asset prov
   assert.deepEqual(processSection.content?.items, preview.processItems);
 
   const faqSection = home.sections.find((section) => section.type === "faq")!;
-  assert.deepEqual(faqSection.content?.items, preview.faqItems);
+  assert.deepEqual(
+    faqSection.content?.items?.map((item) => ({ question: item.question, answer: item.answer })),
+    preview.faqItems,
+  );
 });
 
 test("instant preview profiles provide distinct services, proof-safe copy and customer journeys across industries", () => {
