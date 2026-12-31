@@ -38,13 +38,23 @@ test("CRM label updates accept their exact production request origin and reject 
     return response;
   };
 
-  const sameOrigin = await invoke("https://bennietay-studio-preview.vercel.app", "bennietay-studio-preview.vercel.app");
-  assert.equal(sameOrigin.statusCode, 200);
-  assert.deepEqual(sameOrigin.body, { ok: true });
-  assert.equal(rpcCalls, 1);
+  const priorNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    // Vercel may present the external HTTPS request through an internal HTTP
+    // Express socket; the request Host plus production HTTPS scheme is the
+    // authoritative browser origin, not req.protocol.
+    const sameOrigin = await invoke("https://bennietay-studio-preview.vercel.app", "bennietay-studio-preview.vercel.app");
+    assert.equal(sameOrigin.statusCode, 200);
+    assert.deepEqual(sameOrigin.body, { ok: true });
+    assert.equal(rpcCalls, 1);
 
-  const crossOrigin = await invoke("https://attacker.example", "bennietay-studio-preview.vercel.app");
-  assert.equal(crossOrigin.statusCode, 403);
-  assert.deepEqual(crossOrigin.body, { error: "Invalid origin." });
-  assert.equal(rpcCalls, 1);
+    const crossOrigin = await invoke("https://attacker.example", "bennietay-studio-preview.vercel.app");
+    assert.equal(crossOrigin.statusCode, 403);
+    assert.deepEqual(crossOrigin.body, { error: "Invalid origin." });
+    assert.equal(rpcCalls, 1);
+  } finally {
+    if (priorNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = priorNodeEnv;
+  }
 });
