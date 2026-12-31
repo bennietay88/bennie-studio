@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Express } from "express";
-import { getHostingerMailAccount, getHostingerMessage, listHostingerMessages } from "./hostingerMailApi.js";
+import { getHostingerMailAccount, selectHostingerMailbox, getHostingerMessage, listHostingerMessages } from "./hostingerMailApi.js";
+import { structuredLog } from "./observability.js";
 
 type Dependencies = {
   app: Express;
@@ -29,7 +30,10 @@ export function registerHostingerMailWebhook({
 }: Dependencies) {
   const handleWebhook = async (req: any, res: any) => {
     const expectedSecret = await resolveWebhookSecret();
-    if (!expectedSecret) return res.status(503).json({ error: "Hostinger mail webhook is not configured." });
+    if (!expectedSecret) {
+      structuredLog("error", "hostinger_webhook_sync_failed", { reason: "HOSTINGER_WEBHOOK_SECRET_MISSING" });
+      return res.status(503).json({ error: "Hostinger mail webhook is not configured." });
+    }
     const suppliedToken = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     if (!suppliedToken || !safeEqual(suppliedToken, expectedSecret)) return res.status(401).json({ error: "Unauthorized" });
 
@@ -40,16 +44,23 @@ export function registerHostingerMailWebhook({
 
       const token = await resolveApiToken();
       if (!token) throw new Error("HOSTINGER_MAIL_API_TOKEN_MISSING");
-      const [account, hostingerSettings] = await Promise.all([getHostingerMailAccount(token), loadHostingerSettings()]);
+      const account = await getHostingerMailAccount(token);
       const detail = payload.message && typeof payload.message === "object" ? payload.message
         : payload.data?.message && typeof payload.data.message === "object" ? payload.data.message
         : payload.data && typeof payload.data === "object" ? payload.data : {};
       const mailboxAddress = normalizeEmail(firstString(payload.mailbox, payload.data?.mailbox, detail.mailbox));
-      const configuredMailbox = String(hostingerSettings.HOSTINGER_SMTP_USER || hostingerSettings.HOSTINGER_FROM_EMAIL || "").trim().toLowerCase();
-      const mailbox = account.mailboxes.find((item) =>
-        normalizeEmail(item.address) === (mailboxAddress || configuredMailbox)
-      );
-      if (!mailbox) throw new Error("HOSTINGER_MAILBOX_NOT_IN_TOKEN_SCOPE");
+      let configuredMailbox = "";
+      // A single mailbox in the API token scope is unambiguous. Only consult the
+      // separate SMTP settings when several mailboxes exist and the event has no mailbox.
+      if (!mailboxAddress && account.mailboxes.length > 1) {
+        try {
+          const hostingerSettings = await loadHostingerSettings();
+          configuredMailbox = String(hostingerSettings.HOSTINGER_SMTP_USER || hostingerSettings.HOSTINGER_FROM_EMAIL || "").trim().toLowerCase();
+        } catch {
+          // The inbound API route must not depend on the legacy SMTP password.
+        }
+      }
+      const mailbox = selectHostingerMailbox(account.mailboxes, mailboxAddress || configuredMailbox);
 
       const senderValue = detail.from ?? payload.from ?? payload.data?.from ?? "";
       const senderText = typeof senderValue === "string"
@@ -151,6 +162,8 @@ export function registerHostingerMailWebhook({
       return res.json({ received: true, complete: true });
     } catch (error: any) {
       const reason = String(error?.message || "unknown").slice(0, 100);
+      const safeReason = /^[A-Z0-9_]{1,100}$/.test(reason) ? reason : "HOSTINGER_UNKNOWN_ERROR";
+      structuredLog("error", "hostinger_webhook_sync_failed", { reason: safeReason });
       // Return retryable errors when the full message could not be safely resolved.
       return res.status(503).json({
         error: reason === "HOSTINGER_INBOUND_MESSAGE_MATCH_AMBIGUOUS"
