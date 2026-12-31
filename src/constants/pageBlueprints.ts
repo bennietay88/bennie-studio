@@ -846,6 +846,39 @@ const getTestimonials = (input: BlueprintBusinessInput) => {
   }));
 };
 
+const getGeneratedSubpageIntro = (pageBlueprint: BlueprintPage, input: BlueprintBusinessInput) => {
+  const businessName = input.businessName || "the business";
+  const service = generatedServiceTitle(input.mainService || "the service");
+  const target = input.targetCustomer || "customers";
+  const location = input.location || "your area";
+  const niche = inferBlueprintNiche(`${input.nicheName || ""} ${input.mainService || ""}`);
+  const slug = pageBlueprint.slug.toLowerCase();
+
+  if (/^(treatments?|services?|menu|programmes?|programs?|projects?|solutions|practice-areas?|collection|listings|work)$/.test(slug)) {
+    const focus = niche === "clinic" ? "care options and treatment information"
+      : niche === "contractor" ? "project types, service scope and the information needed for a quote"
+      : niche === "restaurant" ? "menu options, dining occasions and practical visit details"
+      : niche === "education" ? "programmes, learning levels and the right starting point"
+      : niche === "boutique" ? "collections, product options and purchase guidance"
+      : "the services, scope and options available";
+    return `Explore ${focus} from ${businessName}. Compare the options, understand what may be involved and contact the team to confirm the details that matter to you.`;
+  }
+  if (/^(about|practitioners?|team|our-team)$/.test(slug)) {
+    return `Get to know ${businessName}, the work behind ${service.toLowerCase()} and the approach the business takes with ${target}. Use this page to understand the business context before starting a conversation.`;
+  }
+  if (/^(faq|patient-info|info|process)$/.test(slug)) {
+    return `Find practical answers about ${service.toLowerCase()}, what to prepare and how to take the next step with ${businessName}. If a detail depends on your situation, contact the team to confirm it.`;
+  }
+  if (/^(appointment|contact|quote|book-call|consultation|reservation)$/.test(slug)) {
+    const action = /quote/i.test(pageBlueprint.ctaType) ? "request a quote"
+      : /appointment|reserve|booking/i.test(pageBlueprint.ctaType) ? "arrange the next step"
+      : /call|consult/i.test(pageBlueprint.ctaType) ? "arrange a conversation"
+      : "make an enquiry";
+    return `Tell ${businessName} what you need and where in ${location} you are based. Share the details that will help the team understand your request and ${action}.`;
+  }
+  return `Learn how ${businessName} approaches ${service.toLowerCase()} for ${target} in ${location}, then explore the information and next steps relevant to your needs.`;
+};
+
 const buildSectionContent = (
   section: WebsiteSection,
   block: SectionBlockType,
@@ -883,8 +916,10 @@ const buildSectionContent = (
               : `Explore ${generatedServiceTitle(service).toLowerCase()}${/to be confirmed|your area|service area/i.test(location) ? "" : ` in ${location}`}. Contact ${businessName} to discuss your needs.`)
           : input.sourceDriven
             ? ""
-            : input.description
-              || `${tone} ${generatedServiceTitle(service)} in ${location}, designed to help ${target} take the next step with confidence.`,
+            : input.generationMode === "brand_led"
+              ? getGeneratedSubpageIntro(pageBlueprint, input)
+              : input.description
+                || `${tone} ${generatedServiceTitle(service)} in ${location}, designed to help ${target} take the next step with confidence.`,
       ),
       ctaText: cta,
       trustItems: pageBlueprint.slug === "" ? (input.heroTrustItems || []).filter(Boolean).slice(0, 3) : [],
@@ -1491,24 +1526,48 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
       : blueprintPage.slug === ""
         ? resolveHomeComposition(blueprint.niche, generationMode, blueprintPage.sections, input.compositionSeed || 0, input.businessMaturity)
         : blueprintPage.sections;
-    const blockPlan = !input.sourceDriven && generationMode === "brand_led" && blueprintPage.slug === ""
+    const blockPlan = !input.sourceDriven && generationMode === "brand_led"
       ? (() => {
           const blocks = [...baseBlockPlan];
           const insertBeforeTerminal = (block: SectionBlockType) => {
+            if (blocks.includes(block)) return;
             const terminalIndex = blocks.indexOf("final_cta");
             blocks.splice(terminalIndex >= 0 ? terminalIndex : blocks.length, 0, block);
           };
-          if (input.aboutText && !blocks.includes("about") && !blocks.includes("brand_story")) {
-            blocks.splice(Math.min(2, blocks.length), 0, "brand_story");
-          }
-          if (input.highlightItems?.length && !blocks.includes("highlights")) {
-            blocks.splice(1, 0, "highlights");
-          }
-          if (input.benefitItems?.length && !blocks.includes("benefits") && !blocks.includes("values")) {
-            insertBeforeTerminal("benefits");
-          }
-          if (input.processItems?.length && !blocks.includes("process")) {
-            insertBeforeTerminal("process");
+          const insertAfterHero = (block: SectionBlockType) => {
+            if (blocks.includes(block)) return;
+            const heroIndex = blocks.indexOf("hero");
+            blocks.splice(heroIndex >= 0 ? heroIndex + 1 : 0, 0, block);
+          };
+          const slug = blueprintPage.slug.toLowerCase();
+
+          if (!slug) {
+            if (input.aboutText && !blocks.includes("about") && !blocks.includes("brand_story")) {
+              blocks.splice(Math.min(2, blocks.length), 0, "brand_story");
+            }
+            if (input.highlightItems?.length && !blocks.includes("highlights")) insertAfterHero("highlights");
+            if (input.benefitItems?.length && !blocks.includes("benefits") && !blocks.includes("values")) insertBeforeTerminal("benefits");
+            if (input.processItems?.length) insertBeforeTerminal("process");
+          } else if (/^(treatments?|services?|menu|programmes?|programs?|projects?|solutions|practice-areas?|collection|listings|work)$/.test(slug)) {
+            if (input.highlightItems?.length) insertBeforeTerminal("highlights");
+            if (input.processItems?.length) insertBeforeTerminal("process");
+            insertBeforeTerminal("faq");
+          } else if (/^(about|practitioners?|team|our-team)$/.test(slug)) {
+            if (!blocks.includes("about") && !blocks.includes("brand_story")) insertAfterHero("about");
+            if (input.benefitItems?.length) insertBeforeTerminal("benefits");
+            if (input.processItems?.length) insertBeforeTerminal("process");
+          } else if (/^(faq|patient-info|info|process)$/.test(slug)) {
+            insertAfterHero("benefits");
+            if (input.processItems?.length) insertBeforeTerminal("process");
+            insertBeforeTerminal("faq");
+          } else if (/^(appointment|contact|quote|book-call|consultation|reservation)$/.test(slug)) {
+            insertAfterHero("benefits");
+            insertBeforeTerminal("contact_form");
+            insertBeforeTerminal("faq");
+          } else {
+            if (input.highlightItems?.length) insertBeforeTerminal("highlights");
+            if (input.processItems?.length) insertBeforeTerminal("process");
+            insertBeforeTerminal("faq");
           }
           return blocks;
         })()
