@@ -429,6 +429,7 @@ async function submitPlatformLead(input: {
   businessName?: string;
   industry?: string;
   location?: string;
+  previewProfile?: { businessName?: string; industry?: string; location?: string; description?: string };
   websiteUrl?: string;
   message?: string;
   formName: string;
@@ -1179,16 +1180,19 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     const candidate = generatedWebsite;
     const email = form.email.trim().toLowerCase();
     if (!candidate || savingDesign || generating) return;
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { setDesignSaveError("Enter a valid email address to save the website."); return; }
-    if (!form.businessName.trim() || !form.mainService.trim() || !form.location.trim()) { setDesignSaveError("Add the business name, main service and location before saving."); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setDesignSaveError("Enter a valid email address to save the website."); return; }
+    if (!form.businessName.trim()) { setDesignSaveError("Enter your business name before saving the website."); return; }
+    const previewLocation = form.location.trim() || "your local area";
+    const previewService = form.mainService.trim() || businessTypeLabel;
     if (!turnstileToken) { setDesignSaveError("Complete the human-verification check before saving your website."); return; }
     setSavingDesign(true); setDesignSaveError("");
     try {
       const previewId = "preview_" + (globalThis.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2)));
       const lead = await submitPlatformLead({
         name: form.contactName.trim() || form.businessName.trim(), email, phone: form.phone.trim() || undefined,
-        businessName: form.businessName.trim(), industry: businessTypeLabel, location: form.location.trim(),
-        service: form.mainService.trim(), message: "Website concept saved for " + form.businessName.trim() + " in " + form.location.trim(),
+        businessName: form.businessName.trim(), industry: businessTypeLabel, location: previewLocation,
+        previewProfile: { businessName: form.businessName.trim(), industry: businessTypeLabel, location: previewLocation, description: previewService },
+        service: previewService, message: "Website concept saved for " + form.businessName.trim() + " in " + previewLocation + ". Main service: " + previewService,
         formName: "Saved instant website concept", leadType: "free_website_preview", previewId, market: "INTL",
         turnstileToken, marketingConsent: false,
       });
@@ -1206,9 +1210,9 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       const intent = {
         previewMode: "business", previewId, leadId: lead.leadId, email, contactName: form.contactName.trim(), phone: form.phone.trim(),
         businessName: form.businessName.trim(), industry: businessTypeLabel, industryId: selectedBusinessType?.industryId || industryId,
-        businessTypeId, location: form.location.trim(), mainService: form.mainService.trim(), goal, market: "INTL",
+        businessTypeId, location: previewLocation, mainService: previewService, goal, market: "INTL",
         designPack: candidate.theme.designPackId || "", generatedWebsite: candidate,
-        previewProfile: { businessName: form.businessName.trim(), industry: businessTypeLabel, location: form.location.trim(), description: form.mainService.trim() },
+        previewProfile: { businessName: form.businessName.trim(), industry: businessTypeLabel, location: previewLocation, description: previewService },
         previewGenerationVersion: PREVIEW_GENERATION_VERSION, previewGenerationMethod: "deterministic", previewAiCostUsd: 0,
         shareablePreviewUrl: saved.shareUrl, previewBusinessId: saved.businessId, previewWebsiteId: saved.websiteId, createdAt: new Date().toISOString(),
       };
