@@ -26,8 +26,8 @@ test("overdue overview count and queue share the exact open-task/date predicate"
   assert.match(revenue, /overdueOpenTasks: Number\(\(overdueTaskCount\.data as any\)\?\.overdueOpenTasks \|\| 0\)/);
   assert.match(sales, /navigate\("\/admin\/overdue_followups\?priority=all"\)/);
   assert.match(sales, /navigate\("\/admin\/overdue_followups\?priority=high"\)/);
-  assert.match(queue, /params\.get\("priority"\)!=="all"/);
-  assert.match(queue, /highOnly\?"&priority=high":""/);
+  assert.match(queue, /params\.get\("priority"\)\s*!==\s*"all"/);
+  assert.match(queue, /highOnly\s*\?\s*"&priority=high"\s*:\s*""/);
   assert.match(taskEndpoint, /if\(priority\)taskQuery=taskQuery\.eq\("priority",priority\)/);
   assert.match(queue, /\/admin\/inbound_leads\?lead=/);
   assert.match(queue, /\/admin\/prospect_explorer\?prospect=/);
@@ -64,7 +64,7 @@ test("sales commitment cards link to full enquiries instead of completing unreso
  assert.match(detail,/request\(lead.id,"review"\)/);
  assert.match(detail,/Open existing report/);
  assert.match(api,/registerAdminLeadReadRoutes\(\{/);
- assert.match(queue,/task.task_type!=="review_request_delivery"/);
+ assert.match(queue,/task\.task_type\s*!==\s*"review_request_delivery"/);
 });
 
 test("task manager filters the full server-side queue and protects review delivery",()=>{
