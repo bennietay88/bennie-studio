@@ -237,6 +237,14 @@ const VISUAL_SYSTEM_CSS = String.raw`
     filter: saturate(.88) contrast(1.02);
   }
 
+  .bt-website-renderer[data-image-profile="clean"] main > section img.bt-agency-image {
+    filter: none;
+  }
+
+  .bt-website-renderer[data-image-profile="graphic"] main > section img.bt-agency-image {
+    filter: saturate(1.16) contrast(1.08);
+  }
+
   .bt-website-renderer[data-image-profile="editorial"] main > section img.bt-agency-image {
     filter: saturate(.9) contrast(1.05);
   }

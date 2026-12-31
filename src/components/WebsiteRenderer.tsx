@@ -1457,8 +1457,12 @@ export function WebsiteRenderer({
     // below must not silently discard the selected pack.
     designPackId: website.theme?.designPackId,
     designPackVersion: website.theme?.designPackVersion,
-    displayFont: website.theme?.designPackVersion === "1.1.0" ? website.theme.displayFont : undefined,
-    bodyFont: website.theme?.designPackVersion === "1.1.0" ? website.theme.bodyFont : undefined,
+    displayFont: website.theme?.typographyProfile || website.theme?.designPackVersion === "1.1.0"
+      ? website.theme.displayFont
+      : undefined,
+    bodyFont: website.theme?.typographyProfile || website.theme?.designPackVersion === "1.1.0"
+      ? website.theme.bodyFont
+      : undefined,
     designProfile: website?.theme?.designProfile,
     typographyProfile: website?.theme?.typographyProfile,
     spacingProfile: website?.theme?.spacingProfile,
@@ -1808,7 +1812,11 @@ export function WebsiteRenderer({
     return `https://fonts.googleapis.com/css2?${families}&display=swap`;
   };
 
-  const googleFontUrl = previewTypography ? null : getGoogleFontUrl(theme.fontFamily, theme.displayFont || designProfile.displayFont);
+  const googleFontUrl = getGoogleFontUrl(
+    theme.displayFont || designProfile.displayFont,
+    theme.bodyFont || theme.fontFamily || designProfile.bodyFont,
+    theme.fontFamily,
+  );
 
   return (
     <HelmetProvider>
@@ -1817,7 +1825,7 @@ export function WebsiteRenderer({
         ref={rendererRootRef}
         onClickCapture={canvas ? event => { const target = event.target as Element; if (!target.closest("[data-builder-control]")) { event.preventDefault(); event.stopPropagation(); } } : undefined}
         onSubmitCapture={canvas ? event => { event.preventDefault(); event.stopPropagation(); } : undefined}
-        style={{ fontFamily: theme.fontFamily || "Inter, sans-serif", containerType: "inline-size", containerName: "customer-site" }}
+        style={{ fontFamily: theme.bodyFont || theme.fontFamily || designProfile.bodyFont, containerType: "inline-size", containerName: "customer-site" }}
         data-preview-site={previewTypography ? "true" : undefined}
         data-design-profile={designProfile.id}
         data-generation-mode={generationMode}
@@ -2128,6 +2136,33 @@ export function WebsiteRenderer({
 
         .bt-website-renderer main > section h3 {
           line-height: 1.15 !important;
+        }
+
+        /* Every generated preview uses a legible body-size floor. Creative
+           typography remains expressive in headings, while supporting copy,
+           labels and controls stay comfortable on desktop and mobile. */
+        .bt-website-renderer[data-preview-site="true"] {
+          font-family: var(--bt-body-font, Inter, sans-serif) !important;
+          font-synthesis: none;
+        }
+        .bt-website-renderer[data-preview-site="true"] main > section :is(p, li, label, blockquote) {
+          font-size: max(0.9375rem, 1em) !important;
+          line-height: 1.7 !important;
+        }
+        .bt-website-renderer[data-preview-site="true"] :is(nav, footer) :is(p, li, a, button, label) {
+          font-size: max(0.875rem, 1em) !important;
+          line-height: 1.55 !important;
+        }
+        .bt-website-renderer[data-preview-site="true"] :is(.text-xs, .text-sm) {
+          font-size: max(0.875rem, 1em) !important;
+          line-height: 1.55 !important;
+        }
+        .bt-website-renderer[data-preview-site="true"] [class*="text-[8px]"],
+        .bt-website-renderer[data-preview-site="true"] [class*="text-[9px]"],
+        .bt-website-renderer[data-preview-site="true"] [class*="text-[10px]"],
+        .bt-website-renderer[data-preview-site="true"] [class*="text-[11px]"] {
+          font-size: 0.8125rem !important;
+          letter-spacing: 0.08em !important;
         }
 
         /* Redesign previews prioritise readability and continuity over the

@@ -982,7 +982,7 @@ test("prospect preview chrome keeps the website visually primary and comparison-
 
   assert.match(generator, /text-sm leading-6 text-slate-300">\{copy\}/);
   assert.match(generator, /The brief becomes a practical plan and an interactive website direction/);
-  assert.match(generator, /This is a design concept based on your brief, not a measured website audit or a forecast of leads/);
+  assert.match(generator, /This concept follows your brief; it is not a measured audit or a lead forecast/);
 });
 
 
