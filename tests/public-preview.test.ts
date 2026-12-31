@@ -877,7 +877,7 @@ test("instant preview uses the five-page local concept path and does not persist
   const { readFileSync } = await import("node:fs");
   const source = readFileSync("src/components/PublicMarketingPages.tsx", "utf8");
   const start = source.indexOf("const createQuickConcept = () => {");
-  const end = source.indexOf("const saveComparedDesign = async () =>", start);
+  const end = source.indexOf("const saveQuickConcept = async () =>", start);
   assert.ok(start >= 0 && end > start, "quick concept handler should be present");
   const quickConceptHandler = source.slice(start, end);
 
