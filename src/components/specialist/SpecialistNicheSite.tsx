@@ -1,5 +1,6 @@
 import React from "react";
 import "./specialist-niche.css";
+import { resolveAccessibleThemeColors } from "../../lib/colorContrast";
 import { normaliseSpecialistNicheExperience, type SpecialistEntry, type SpecialistNicheExperience, type SpecialistPerson } from "./model";
 
 const safeImage = (value?: string) => {
@@ -56,9 +57,15 @@ export function SpecialistNicheSite({ value, businessName, headline, description
   const data = normaliseSpecialistNicheExperience(value);
   if (!data) return null;
   const image = safeImage(heroImage);
+  const colors = resolveAccessibleThemeColors(primaryColor, secondaryColor);
   const palette = {
-    "--specialist-accent": /^#[0-9a-f]{6}$/i.test(primaryColor || "") ? primaryColor : "#1d4ed8",
-    "--specialist-paper": /^#[0-9a-f]{6}$/i.test(secondaryColor || "") ? secondaryColor : "#f8fafc",
+    "--specialist-accent": colors.primaryInk,
+    "--specialist-hero-accent": colors.primaryInk,
+    "--specialist-paper": "#f8fafc",
+    "--specialist-on-paper": "#172033",
+    "--specialist-muted": "#526071",
+    "--specialist-action-surface": colors.primarySurface,
+    "--specialist-action-text": colors.primaryForeground,
   } as React.CSSProperties;
   const kind = data.kind;
   return (
