@@ -372,7 +372,8 @@ test("generated managed website preview uses agency architecture and AA-readable
   await page.getByRole("button", { name: /Build preview from my URL/i }).click();
 
   await expect(page.getByText(/\d+-page website concept/i)).toBeVisible({ timeout: 15000 });
-  const renderer = page.locator(".bt-website-renderer").last();
+  const previewDocument = page.frameLocator('iframe[title="Responsive website preview"]');
+  const renderer = previewDocument.locator(".bt-website-renderer").last();
   await expect(renderer).toBeVisible();
 
   const primary = await renderer.evaluate((node) => getComputedStyle(node).getPropertyValue("--primary").trim());
