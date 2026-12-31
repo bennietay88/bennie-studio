@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { selectHostingerInboundCandidate } from "../server/hostingerMailWebhook.js";
 
 const api = readFileSync("api/index.ts", "utf8");
 const provider = readFileSync("server/emailProviders.ts", "utf8");
@@ -57,4 +58,29 @@ test("uncertain in-app replies reuse the same idempotency key instead of risking
   assert.match(inboxUi, /requestId,/);
   assert.match(inboxUi, /setSelected\(result as MailDetail\);[\s\S]{0,100}setReplyRequestId\(null\)/);
   assert.match(routes, /This reply has already been attempted\. Check the Sent folder before retrying\./);
+});
+
+test("Hostinger webhook resolves repeated sender and subject by the uniquely nearest event timestamp", () => {
+  const eventTime = new Date("2026-12-31T13:00:00.000Z");
+  const candidates = [
+    { uid: 41, date: "2026-12-31T12:59:00.000Z" },
+    { uid: 42, date: "2026-12-31T13:00:03.000Z" },
+    { uid: 43, date: "2026-12-31T13:08:00.000Z" },
+  ];
+  assert.equal(selectHostingerInboundCandidate(candidates, eventTime)?.uid, 42);
+});
+
+test("Hostinger webhook fails closed when repeated messages have indistinguishable timestamps", () => {
+  const eventTime = new Date("2026-12-31T13:00:00.000Z");
+  const candidates = [
+    { uid: 51, date: "2026-12-31T12:59:59.500Z" },
+    { uid: 52, date: "2026-12-31T13:00:00.500Z" },
+  ];
+  assert.equal(selectHostingerInboundCandidate(candidates, eventTime), null);
+  assert.equal(selectHostingerInboundCandidate(candidates, null), null);
+});
+
+test("Hostinger webhook resolves a single candidate without relying on timestamps", () => {
+  const candidates = [{ uid: 61, date: "2026-12-31T13:00:00.000Z" }];
+  assert.equal(selectHostingerInboundCandidate(candidates, null)?.uid, 61);
 });
