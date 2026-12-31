@@ -339,12 +339,21 @@ export function registerPreviewIntakeRoutes({app,supabaseAdmin,authenticate,UUID
               business_type: "local_service",
               lifecycle_stage: "prospect",
               lifecycle_stage_changed_at: new Date().toISOString(),
-              admin_notes: `Internal sales preview ${body.previewId}. No domain attached.`,
             })
             .select("id")
             .single();
           if (businessError || !business) throw businessError || new Error("BUSINESS_CREATE_FAILED");
           businessId = business.id;
+          // Internal notes were moved out of tenant-readable businesses.admin_notes.
+          // Keep the preview provenance through the service-role-only notes RPC.
+          const { error: noteError } = await supabaseAdmin.rpc("admin_business_notes_upsert", {
+            p_business_id: businessId,
+            p_note: `Internal sales preview ${body.previewId}. No domain attached.`,
+            p_actor_user_id: req.user.id,
+          });
+          if (noteError) {
+            console.warn("[Preview Intake] Internal business note could not be saved:", String(noteError.code || noteError.name || "rpc_error"));
+          }
         }
 
         // Never overwrite the most recently updated unrelated website.

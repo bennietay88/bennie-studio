@@ -71,6 +71,7 @@ import { registerPlatformLeadRoutes } from "../server/platformLeadRoutes.js";
 import { registerPublicPreviewPublisherRoutes } from "../server/publicPreviewPublisherRoutes.js";
 import { registerPublicProspectPreviewRoutes } from "../server/publicProspectPreviewRoutes.js";
 import { registerPreviewVisitorRoutes } from "../server/previewVisitorRoutes.js";
+import { registerPreviewManager } from "../server/previewManager.js";
 import express from "express";
 import compression from "compression";
 import cors from "cors";
@@ -2126,6 +2127,7 @@ async function startServer() {
 
   registerSalesInboxRoutes({ app, authenticate, supabaseAdmin, getProfileForUser, canManageSalesOperations, uuidSchema: UUID_SCHEMA });
   registerPreviewVisitorRoutes({app,authenticate,supabaseAdmin,getProfileForUser,rateLimit,uuidSchema:UUID_SCHEMA});
+  registerPreviewManager(app, authenticate, getProfileForUser, supabaseAdmin);
   registerProspectLifecycleRoutes({
     app,
     authenticate,

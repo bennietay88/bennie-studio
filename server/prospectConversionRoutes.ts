@@ -136,6 +136,7 @@ export function registerProspectConversionRoutes({
         return res.status(409).json({error:"Review the design again. An existing business cannot be replaced."});
       }
       if (!existingBusiness) {
+        const internalNote = `Converted from prospect ${prospectId}. Agreed ${currencyByMarket[body.market]} ${body.setupFee} setup + ${body.recurringFee} recurring; ${effectiveTermMonths}-month initial commitment. Customer account/payment may still need to be attached.`;
         const customer = {
           id: businessId,
           name: customerName,
@@ -159,13 +160,20 @@ export function registerProspectConversionRoutes({
             customerContact,
             sourceProspect: { id: prospectId, previewUrl: prospect.preview_url || null, website: prospect.domain || null },
           },
-          admin_notes: `Converted from prospect ${prospectId}. Agreed ${currencyByMarket[body.market]} ${body.setupFee} setup + ${body.recurringFee} recurring; ${effectiveTermMonths}-month initial commitment. Customer account/payment may still need to be attached.`,
         };
         const {error:businessError}=body.previewLeadId
-          ? await supabaseAdmin.rpc("studio_preview_action",{act:"convert",target:body.previewLeadId,revision:body.previewRevision,payload:customer})
+          ? await supabaseAdmin.rpc("studio_preview_action",{act:"convert",target:body.previewLeadId,revision:body.previewRevision,payload:{...customer,internalNote}})
           : await supabaseAdmin.from("businesses").insert(customer);
         if (businessError && body.previewLeadId) return res.status(409).json({error:"Design or customer changed. Refresh and review before continuing."});
         if (businessError) throw businessError;
+        if (!body.previewLeadId) {
+          const { error: noteError } = await supabaseAdmin.rpc("admin_business_notes_upsert", {
+            p_business_id: businessId,
+            p_note: internalNote,
+            p_actor_user_id: req.user.id,
+          });
+          if (noteError) throw noteError;
+        }
       } else if (ownerId && !existingBusiness.owner_id) {
         const { error: ownerError } = await supabaseAdmin
           .from("businesses")
