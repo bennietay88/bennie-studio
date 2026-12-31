@@ -40,4 +40,7 @@ test("Hostinger repair reuses paused webhook, stores secret, then activates it",
   assert.match(routes,/if \(!secret && webhook\.status === "active"\)[\s\S]*?updateHostingerWebhookStatus\(token, mailbox\.resourceId, webhook\.id, "paused"\)/);
   assert.match(routes,/await saveWebhookSecret\(secret, req\.user\.id\);[\s\S]*?updateHostingerWebhookStatus\(token, mailbox\.resourceId, webhook\.id, "active"\)/);
   assert.match(routes,/keyPrefix: "hostinger-webhook-setup"/);
+  const api=readFileSync(new URL("../server/hostingerMailApi.ts",import.meta.url),"utf8");
+  assert.match(api,/events: \["message\.received"\],[\s\S]*?status: "paused"/);
+  assert.match(routes,/await saveWebhookSecret\(secret, req\.user\.id\);[\s\S]*?updateHostingerWebhookStatus\(token, mailbox\.resourceId, webhook\.id, "active"\)/);
 });
