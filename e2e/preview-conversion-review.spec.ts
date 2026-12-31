@@ -23,6 +23,8 @@ test("free-preview visitor can explore locally without entering an email or subm
   await expect(page.locator("#preview-email")).toHaveValue("");
   await expect(page.locator("#generated-preview")).toContainText("Sample Dental");
   await expect(page.getByRole("button", { name: /Save website & choose a plan/i })).toBeVisible();
+  await expect(page.getByText(/Add your email only if you want to save it and continue to plan selection/i)).toBeVisible();
+  await expect(page.getByLabel(/Email address \(only needed to save\)/i)).toBeVisible();
   await expect(preview.getByRole("region", { name: "Premium hero composition options" })).toHaveCount(0);
   await expect(preview.getByRole("region", { name: "Four premium design capabilities" })).toHaveCount(0);
   await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(3);
