@@ -768,6 +768,7 @@ export function WebsiteEditor({
   const navigate = useNavigate();
   const location = useLocation();
   const { isFeatureEnabled } = useFeatures();
+  const premiumHeroCompositionsEnabled = isFeatureEnabled("premium_hero_compositions");
   const [website, setWebsite] = useState<Website | null>(null);
   const [business, setBusiness] = useState<any | null>(null);
   const [template, setTemplate] = useState<any | null>(null);
@@ -3985,7 +3986,7 @@ export function WebsiteEditor({
                           >
                             <SelectTrigger className="h-10 rounded-xl border-indigo-100 bg-white text-xs font-bold capitalize"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              {APPROVED_VARIANTS[section.type as keyof typeof APPROVED_VARIANTS]?.map((variant) => (
+                              {APPROVED_VARIANTS[section.type as keyof typeof APPROVED_VARIANTS]?.filter((variant) => premiumHeroCompositionsEnabled || !variant.startsWith("hero_")).map((variant) => (
                                 <SelectItem key={variant} value={variant} className="capitalize">{variant.replaceAll("_", " ")}</SelectItem>
                               ))}
                             </SelectContent>
