@@ -174,6 +174,9 @@ test("instant preview device, expand and design controls respond to clicks", asy
   await expect(preview.getByRole("button", { name: "Preview at desktop size" })).toHaveAttribute("aria-pressed", "true");
   await expect(frame).toHaveAttribute("data-preview-device", "desktop");
   await expect(frame).toHaveClass(/max-w-full/);
+  const heroShell = renderedSite.locator("[data-pack-hero] .bt-pack-shell").first();
+  await expect(heroShell).toHaveCSS("display", "grid");
+  await expect.poll(() => heroShell.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\\s+/).length)).toBe(2);
 
   await preview.getByRole("button", { name: "Preview at tablet size" }).click();
   await expect(frame).toHaveAttribute("data-preview-device", "tablet");
@@ -190,6 +193,7 @@ test("instant preview device, expand and design controls respond to clicks", asy
   const mobileWidth = await frame.evaluate(element => element.getBoundingClientRect().width);
   expect(mobileWidth).toBeLessThanOrEqual(390);
   await expect.poll(() => responsiveFrame.evaluate((element: HTMLIFrameElement) => element.contentWindow?.innerWidth || 0)).toBeLessThanOrEqual(390);
+  await expect.poll(() => heroShell.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\\s+/).length)).toBe(1);
 
   await preview.getByRole("button", { name: "Expand website preview" }).click();
   await expect(frame).toHaveAttribute("data-preview-expanded", "true");
