@@ -2250,6 +2250,19 @@ export function WebsiteRenderer({
           text-wrap: balance;
         }
 
+        /* Hero CTAs must remain a single, predictable action in the isolated
+           device-preview iframe too. This intentionally outranks the generic
+           button wrapping rule above and the utility CSS copied from the app. */
+        .bt-website-renderer .bt-pack-hero .bt-pack-action,
+        .bt-website-renderer .bt-pack-hero button[data-pack-cta] {
+          display: inline-flex !important;
+          flex-wrap: nowrap !important;
+          align-items: center;
+          width: max-content;
+          max-width: 100%;
+          white-space: nowrap !important;
+        }
+
         @media (max-width: 640px) {
           .bt-website-renderer h1 {
             font-size: clamp(2rem, 11cqw, 3.5rem) !important;
