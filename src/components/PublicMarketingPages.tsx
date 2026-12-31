@@ -31,7 +31,7 @@ import {
 import { evaluateGeneratedDesign } from "../lib/designQa";
 import { DESIGN_PACKS, recommendDesignPack } from "../lib/designPacks";
 import { composeDesignConcept, getDesignPackId, designFingerprint } from "../lib/designConcepts";
-import { applyInteriorHeroComposition, applyPremiumDesignCapability, applyPremiumHeroComposition, getPremiumDesignCapabilityValue, getPremiumHeroComposition, getPreviewDesignPackIds, PREMIUM_DESIGN_CAPABILITIES, PREMIUM_HERO_COMPOSITIONS, PREVIEW_DESIGN_DIRECTION_LIMIT } from "../lib/previewDesignOptions";
+import { applyInteriorHeroComposition, getPreviewDesignPackIds, PREMIUM_HERO_COMPOSITIONS, PREVIEW_DESIGN_DIRECTION_LIMIT } from "../lib/previewDesignOptions";
 import { buildInstantPreviewContent } from "../lib/instantPreviewContent";
 import type {
   BrandPersonality,
@@ -815,7 +815,12 @@ const resolvePreviewGenerationMode = (
   return "premium";
 };
 
-const resolvePreviewCta = (goal: string) => {
+const resolvePreviewCta = (goal: string, businessTypeId?: string) => {
+  if (businessTypeId === "tuition-centre") return "Enquire About Programmes";
+  if (businessTypeId === "childcare-centre") return "Ask About Enrolment";
+  if (businessTypeId === "dental-clinic" || businessTypeId === "physiotherapy-clinic") return "Book an Appointment";
+  if (businessTypeId === "restaurant") return "Enquire About a Table";
+  if (businessTypeId === "beauty-salon") return "Enquire About Treatments";
   const value = goal.toLowerCase();
   if (value.includes("whatsapp")) return "WhatsApp Us";
   if (value.includes("phone")) return "Call Us";
@@ -1046,7 +1051,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   const generatedPrimaryCta = React.useMemo(() => {
     const home = generatedWebsite?.pages?.find((page) => page.slug === "" || page.slug === "home") || generatedWebsite?.pages?.[0];
     const hero = home?.sections?.find((section) => section.type === "hero");
-    return String(hero?.content?.ctaText || resolvePreviewCta(goal) || "Contact the business");
+    return String(hero?.content?.ctaText || resolvePreviewCta(goal, selectedBusinessType?.id) || "Contact the business");
   }, [generatedWebsite, goal]);
 
   React.useEffect(() => {
@@ -1134,7 +1139,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       processDescription: previewContent.processDescription,
       processItems: previewContent.processItems,
       faqItems: previewContent.faqItems,
-      ctaPreference: resolvePreviewCta(goal),
+      ctaPreference: resolvePreviewCta(goal, selectedBusinessType.id),
       generationMode: "brand_led",
       brandPersonality: "professional",
       assetReadiness: "some",
@@ -1228,24 +1233,6 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     finally { setSavingDesign(false); }
   };
 
-  const choosePremiumHeroComposition = (variant: (typeof PREMIUM_HERO_COMPOSITIONS)[number]["id"]) => {
-    const current = comparedDesign || generatedWebsite;
-    if (!current) return;
-    const next = applyPremiumHeroComposition(current, variant);
-    if (quickConcept) setGeneratedWebsite(next); else setComparedDesign(next);
-    setDesignSaveError("");
-  };
-  const choosePremiumDesignCapability = (
-    capabilityId: (typeof PREMIUM_DESIGN_CAPABILITIES)[number]["id"],
-    optionId: string,
-  ) => {
-    const current = comparedDesign || generatedWebsite;
-    if (!current) return;
-    const next = applyPremiumDesignCapability(current, capabilityId, optionId);
-    if (next === current) return;
-    if (quickConcept) setGeneratedWebsite(next); else setComparedDesign(next);
-    setDesignSaveError("");
-  };
   const saveComparedDesign = async () => {
     if (!comparedDesign || !persistDesignRef.current || savingDesign || generating) return;
     const candidate=comparedDesign;
@@ -1484,7 +1471,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         : goal;
       const resolvedCta = previewMode === "website" && profile.primaryCta
         ? String(profile.primaryCta).trim().slice(0, 48)
-        : resolvePreviewCta(resolvedGoal);
+        : resolvePreviewCta(resolvedGoal, resolvedBusinessType.id);
       const resolvedReviewStrategy = buildReviewWebsiteStrategy({
         businessName: resolvedBusinessName,
         industry: resolvedBusinessType.label,
@@ -1560,13 +1547,17 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         && !personImageUrls.has(url)
         && !/(?:logo|icon|avatar|badge|sprite|favicon|illustration|vector|drawing|placeholder|symbol|clipart|process|step|diagram|graphic)/i.test(url),
       ).slice(0, 6);
+      const previewStoryImage = resolvePreviewStoryAsset({
+        businessTypeId: resolvedBusinessType.id,
+        industryId: resolvedIndustryId,
+      });
       const sourceStoryImage = previewMode === "website"
         ? (
             (profile.secondaryImage && sourceSupportingImages.includes(profile.secondaryImage) ? profile.secondaryImage : "")
             || sourceSupportingImages[0]
             || ""
           )
-        : previewStockImage;
+        : previewStoryImage;
 
       const blueprintInput: BlueprintBusinessInput = {
         businessName: resolvedBusinessName,
@@ -1634,7 +1625,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         heroImageAlt: previewMode === "business"
           ? `Illustrative ${resolvedBusinessType.label.toLowerCase()} image for this website concept.`
           : undefined,
-        heroFallbackImageUrl: previewMode === "website" ? undefined : previewStockImage,
+        heroFallbackImageUrl: previewMode === "website" ? undefined : previewStoryImage,
         illustrativeAssets: previewMode === "business",
         storyImageUrl: sourceStoryImage || undefined,
         storyImageAlt: previewMode === "business"
@@ -1984,8 +1975,6 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     });
     navigate(target);
   };
-  const previewDesignForControls = comparedDesign || generatedWebsite;
-
   return (
     <>
       <section className="s33-preview-hero" aria-labelledby="s33-preview-title">
@@ -2599,70 +2588,6 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
 
             {!quickConcept && personalizedDesigns.length>1 && <div className="mt-6 border border-white/20 p-4" aria-label="Compare personalized website concepts"><p className="mb-3 text-sm text-slate-200">Compare up to {PREVIEW_DESIGN_DIRECTION_LIMIT} curated directions. Your shared link and order stay on the saved design until you save another.</p><div className="flex flex-wrap gap-2">{personalizedDesigns.map((concept,i)=><button key={i} type="button" disabled={savingDesign||generating} aria-pressed={(comparedDesign||generatedWebsite)===concept} onClick={()=>{setComparedDesign(concept===generatedWebsite?null:concept);setDesignSaveError("");}} className={"border px-4 py-3 text-sm "+((comparedDesign||generatedWebsite)===concept?"bg-white text-slate-900":"border-white/30 text-white")}>{concept.theme.designPackId?DESIGN_PACKS[concept.theme.designPackId].label:"Source-led direction"} · {i+1}{concept===generatedWebsite?(shareablePreviewUrl?" (saved)":" (current)"):""}</button>)}</div>{comparedDesign&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button type="button" disabled={savingDesign||generating} onClick={saveComparedDesign}>{savingDesign?"Saving…":"Save this direction"}</Button><button type="button" disabled={savingDesign} onClick={()=>setComparedDesign(null)} className="text-sm underline">Return to current design</button><span className="text-xs text-slate-300">Unsaved comparison</span></div>}{designSaveError&&<p role="alert" className="mt-2 text-sm text-red-200">{designSaveError}</p>}</div>}
              {quickConcept && quickDesigns.length>1 && <div className="mt-6 rounded-xl border border-white/15 bg-white/[0.04] p-4" aria-label="Compare website concepts"><div className="mb-3 flex items-center justify-between gap-3"><p className="text-sm font-semibold text-white">Explore up to {PREVIEW_DESIGN_DIRECTION_LIMIT} curated design directions</p><span className="text-xs text-slate-300">Select to preview</span></div><div className="flex flex-wrap gap-2">{quickDesigns.map((concept,i)=><button type="button" key={concept.theme.designPackId||i} aria-pressed={generatedWebsite.theme.designPackId===concept.theme.designPackId} onClick={()=>setGeneratedWebsite(concept)} className={"border px-3 py-2.5 text-xs font-semibold "+(generatedWebsite.theme.designPackId===concept.theme.designPackId?"border-white bg-white text-slate-900":"border-white/30 text-white hover:bg-white/10")}>{DESIGN_PACKS[concept.theme.designPackId!].label}</button>)}</div></div>}
-
-            {(quickConcept || personalizedDesigns.length > 0) ? (
-              <div className="mt-6 rounded-2xl border border-violet-200/20 bg-violet-300/[0.06] p-4 sm:p-5" role="region" aria-label="Premium hero composition options">
-                <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-violet-200">Premium design capability</p>
-                    <h3 className="mt-1 text-base font-semibold text-white">Choose a hero composition</h3>
-                    <p className="mt-1 text-xs leading-5 text-slate-300">Applies across every page hero. Your selected version is saved into the website you can customize.</p>
-                  </div>
-                  <span className="text-xs text-slate-300">4 premium treatments</span>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                  {PREMIUM_HERO_COMPOSITIONS.map((composition) => {
-                    const active = getPremiumHeroComposition(comparedDesign || generatedWebsite) === composition.id;
-                    return <button key={composition.id} type="button" aria-pressed={active} disabled={savingDesign || generating} onClick={() => choosePremiumHeroComposition(composition.id)} className={"rounded-xl border p-3 text-left transition " + (active ? "border-violet-200 bg-violet-100 text-slate-950 shadow-lg" : "border-white/15 bg-white/[0.04] text-white hover:border-violet-200/60 hover:bg-white/[0.08]")}>
-                      <span className="block text-sm font-semibold">{composition.label}</span>
-                      <span className={"mt-1 block text-xs leading-5 " + (active ? "text-slate-700" : "text-slate-300")}>{composition.description}</span>
-                      <span className={"mt-3 block text-[10px] font-bold uppercase tracking-[0.12em] " + (active ? "text-violet-900" : "text-violet-200")}>{active ? "Selected" : "Preview this style"}</span>
-                    </button>;
-                  })}
-                </div>
-                {!quickConcept && comparedDesign ? <p className="mt-3 text-xs text-violet-100">This hero change is a comparison. Select “Save this direction” above to keep it.</p> : null}
-                {designSaveError ? <p role="alert" className="mt-3 text-sm text-red-200">{designSaveError}</p> : null}
-              </div>
-            ) : null}
-
-            {previewDesignForControls && (quickConcept || personalizedDesigns.length > 0) ? (
-              <section className="mt-6 rounded-2xl border border-violet-200/20 bg-violet-300/[0.06] p-4 sm:p-5" aria-label="Four premium design capabilities">
-                <div className="mb-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-violet-200">Premium design system</p>
-                  <h3 className="mt-1 text-lg font-semibold text-white">Refine four more parts of the design.</h3>
-                  <p className="mt-1 text-sm leading-6 text-slate-300">Each control changes the live website preview. Choose the combination that best fits the business.</p>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {PREMIUM_DESIGN_CAPABILITIES.map((capability) => {
-                    const currentValue = getPremiumDesignCapabilityValue(previewDesignForControls, capability.id);
-                    const activeOption = capability.options.find((option) => option.id === currentValue);
-                    return (
-                      <label key={capability.id} htmlFor={`premium-design-${capability.id}`} className="block rounded-xl border border-white/12 bg-[#0b1020]/65 p-4">
-                        <span className="block text-sm font-semibold text-white">{capability.label}</span>
-                        <span className="mt-1 block text-xs leading-5 text-slate-300">{capability.description}</span>
-                        <select
-                          id={`premium-design-${capability.id}`}
-                          value={currentValue}
-                          disabled={savingDesign || generating}
-                          onChange={(event) => choosePremiumDesignCapability(capability.id, event.target.value)}
-                          className="mt-3 min-h-11 w-full rounded-lg border border-white/20 bg-[#171e30] px-3 text-sm font-semibold text-white outline-none focus:border-violet-200 focus:ring-2 focus:ring-violet-200/25"
-                        >
-                          {capability.options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                        </select>
-                        {activeOption ? <span className="mt-2 block text-xs leading-5 text-slate-300">{activeOption.description}</span> : null}
-                      </label>
-                    );
-                  })}
-                </div>
-                {!quickConcept && comparedDesign && personalizedDesigns.length <= 1 ? (
-                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
-                    <p className="mr-auto text-xs leading-5 text-slate-300">These refinements are not on your shared preview until saved.</p>
-                    <Button type="button" disabled={savingDesign || generating} onClick={saveComparedDesign}>{savingDesign ? "Saving…" : "Save design changes"}</Button>
-                    <button type="button" disabled={savingDesign} onClick={() => setComparedDesign(null)} className="text-sm text-slate-300 underline underline-offset-4">Discard changes</button>
-                  </div>
-                ) : null}
-              </section>
-            ) : null}
 
             <div className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#f6f7fb] shadow-[0_30px_90px_-45px_rgba(0,0,0,.85)]">
               <div className="flex flex-col gap-3 border-b border-[#dfe2ea] bg-white px-4 py-3 text-[#141821] sm:flex-row sm:items-center sm:justify-between">
