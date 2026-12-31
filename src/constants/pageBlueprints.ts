@@ -1701,8 +1701,8 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
           ...configured.content,
           title: isRestaurant ? "Plan Your Visit" : "Where We Work",
           body: isRestaurant
-            ? `Before visiting ${input.businessName || "the business"} in ${location}, check the current opening hours, directions and reservation availability with the team. Share any dietary, access or group requirements when enquiring so the venue can confirm what is possible.`
-            : `${input.businessName || "the business"} serves customers in and around ${location}. Contact the team with your exact address and a short description of the work so they can confirm coverage, access requirements and a suitable next step.\n\nAvailability can vary by location and project scope, so confirm these details directly before making plans.`
+            ? `Before visiting ${input.businessName || "the business"} in ${input.location || "your area"}, check the current opening hours, directions and reservation availability with the team. Share any dietary, access or group requirements when enquiring so the venue can confirm what is possible.`
+            : `${input.businessName || "the business"} serves customers in and around ${input.location || "your area"}. Contact the team with your exact address and a short description of the work so they can confirm coverage, access requirements and a suitable next step.\n\nAvailability can vary by location and project scope, so confirm these details directly before making plans.`
         };
       }
       if (sectionType === "hero" && !blueprintPage.slug && (blueprint.niche === "real_estate" || input.nicheId === "real-estate-v1")) {
