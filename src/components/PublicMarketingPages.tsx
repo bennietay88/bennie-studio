@@ -30,7 +30,8 @@ import {
 } from "../constants/pageBlueprints";
 import { evaluateGeneratedDesign } from "../lib/designQa";
 import { DESIGN_PACK_LIST, DESIGN_PACKS, recommendDesignPack } from "../lib/designPacks";
-import { composeDesignConcept, getDesignPackId, designFingerprint, selectDistinctConcepts } from "../lib/designConcepts";
+import { composeDesignConcept, getDesignPackId, designFingerprint } from "../lib/designConcepts";
+import { applyPremiumHeroComposition, getPremiumHeroComposition, getPreviewDesignPackIds, PREMIUM_HERO_COMPOSITIONS } from "../lib/previewDesignOptions";
 import { buildInstantPreviewContent } from "../lib/instantPreviewContent";
 import type {
   BrandPersonality,
@@ -53,6 +54,7 @@ import { TemplatePreviewThumbnail } from "./TemplatePreviewThumbnail";
 import "../styles/studioCaseStudies.css";
 import { TurnstileWidget } from "./TurnstileWidget";
 import { PreviewOrderPage } from "./PreviewOrderPage";
+import { DeviceViewport } from "./DeviceViewport";
 import { StudioEmailOptIn } from "./StudioEmailOptIn";
 import { supabase } from "../lib/supabase";
 import { CMS_REPLACEABLE_PATHS, usePublishedPlatformCms, type PlatformCmsPage, usePublishedPlatformCmsStatus } from "../lib/platformSiteCms";
@@ -1161,8 +1163,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     };
     setError("");
     const preferred = getDesignPackId(form.designPack) || recommendDesignPack({industry:selectedBusinessType.label}).pack.id;
-    const choices = [preferred, ...DESIGN_PACK_LIST.filter(p=>p.id!==preferred && p.bestFor.some(n=>selectedBusinessType.label.toLowerCase().includes(n.toLowerCase()))).map(p=>p.id), "swiss_minimal", "enterprise_corporate", "organic_human"] as const;
-    const concepts = [...new Set(choices)].slice(0,3).map((pack,i)=>composeDesignConcept({...website, id:"preview", businessId:"preview", pages:buildPagesFromBlueprint({...input,compositionSeed:i})}, pack, form.brandColorMode==="custom"));
+    const choices = getPreviewDesignPackIds(preferred);
+    const concepts = choices.map((pack,i)=>composeDesignConcept({...website, id:"preview", businessId:"preview", pages:buildPagesFromBlueprint({...input,compositionSeed:i % 4})}, pack, form.brandColorMode==="custom"));
     setQuickDesigns(concepts);
     setQuickConcept(true);
     setGeneratedWebsite(concepts[0]);
@@ -1181,9 +1183,11 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       const saved=await persist(candidate);
       if (!saved.shareUrl) throw new Error("This direction could not be saved. The save was not confirmed. Return to the current design or retry.");
       if (persistDesignRef.current!==persist) return;
-      const intent=JSON.parse(sessionStorage.getItem("bt_preview_intent")||"{}");
+      const intent=JSON.parse(sessionStorage.getItem("bt_preview_intent")||localStorage.getItem("bt_preview_intent")||"{}");
       const quality=evaluateGeneratedDesign(candidate);
-      sessionStorage.setItem("bt_preview_intent",JSON.stringify({...intent,designPack:candidate.theme.designPackId||"",generatedWebsite:candidate,designScore:quality.score,designMetrics:quality.metrics,shareablePreviewUrl:saved.shareUrl,previewBusinessId:saved.businessId||"",previewWebsiteId:saved.websiteId||""}));
+      const updatedIntent={...intent,designPack:candidate.theme.designPackId||"",generatedWebsite:candidate,designScore:quality.score,designMetrics:quality.metrics,shareablePreviewUrl:saved.shareUrl,previewBusinessId:saved.businessId||"",previewWebsiteId:saved.websiteId||""};
+      sessionStorage.setItem("bt_preview_intent",JSON.stringify(updatedIntent));
+      localStorage.setItem("bt_preview_intent",JSON.stringify(updatedIntent));
       setGeneratedWebsite(candidate);
       setShareablePreviewUrl(saved.shareUrl);
       setComparedDesign(null);
@@ -1577,7 +1581,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       const previewSeo = getBlueprintSeo(blueprintInput);
       const requestedPack = getDesignPackId(form.designPack);
       const preferredPack = requestedPack || recommendDesignPack({industry:resolvedBusinessType.label,goal:resolvedGoal}).pack.id;
-      const packChoices = [...new Set([preferredPack,...DESIGN_PACK_LIST.filter(p=>p.id!==preferredPack&&p.bestFor.some(n=>resolvedBusinessType.label.toLowerCase().includes(n.toLowerCase()))).map(p=>p.id),"swiss_minimal","enterprise_corporate","organic_human"] as const)].slice(0,3);
+      const packChoices = getPreviewDesignPackIds(preferredPack);
       const previewCandidates = [0, 1, 2, 3].flatMap((compositionSeed) => {
         const pages = buildPagesFromBlueprint({ ...blueprintInput, compositionSeed });
         if (profile.heroImage) {
@@ -1600,8 +1604,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
           status: "draft",
           updatedAt: Date.now(),
         };
-        const choices=previewMode==="website" ? [requestedPack] : [requestedPack,...packChoices];
-        return [...new Set(choices)].map(pack=>{
+        const choices=packChoices;
+        return choices.map(pack=>{
         const website = pack ? composeDesignConcept(candidate, pack, customBrandColours) : candidate;
         const quality = evaluateGeneratedDesign(website);
         const sourceDirectionBonus = previewMode === "website"
@@ -1689,7 +1693,18 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       setIndustryId(resolvedIndustryId);
       setBusinessTypeId(resolvedBusinessType.id);
 
-      const eligibleConcepts=selectDistinctConcepts(previewCandidates,c=>c===selectedPreview||!c.quality.checks.some(check=>check.severity==="high"&&!check.pass),3);
+      const eligibleConcepts = (() => {
+        const byPack = new Map<string, typeof previewCandidates[number]>();
+        for (const candidate of [...previewCandidates].sort((a,b)=>b.rank-a.rank)) {
+          const packId = String(candidate.website.theme.designPackId || "source-led");
+          const hasHighSeverityFailure = candidate.quality.checks.some(check => check.severity === "high" && !check.pass);
+          if (candidate !== selectedPreview && hasHighSeverityFailure) continue;
+          if (!byPack.has(packId)) byPack.set(packId, candidate);
+        }
+        const selectedPackId = String(selectedPreview.website.theme.designPackId || "source-led");
+        if (!byPack.has(selectedPackId)) byPack.set(selectedPackId, selectedPreview);
+        return Array.from(byPack.values()).slice(0, 12);
+      })();
       const persistCandidate=async (website:Website):Promise<{shareUrl?:string;businessId?:string;websiteId?:string}>=>{
       let persistedPreview: { shareUrl?: string; businessId?: string; websiteId?: string } = {};
       try {
@@ -1745,10 +1760,10 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
           };
 
         }
-      } catch {
-        // The in-browser preview remains usable if share-link persistence is unavailable.
+      } catch (persistError) {
+        throw persistError;
       }
-
+      if (!persistedPreview.shareUrl || !persistedPreview.websiteId) throw new Error("The preview was created, but its editable website could not be saved. Please retry before continuing.");
       return persistedPreview;
       };
       const persistedPreview=await persistCandidate(selectedPreview.website);
@@ -1800,6 +1815,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         },
         createdAt: new Date().toISOString(),
       }));
+      try { localStorage.setItem("bt_preview_intent", sessionStorage.getItem("bt_preview_intent") || ""); } catch { /* durable browser storage is best effort */ }
 
       trackPublicEvent({
         eventType: "preview_lead_captured",
@@ -2459,7 +2475,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
             </div>
 
             {!quickConcept && personalizedDesigns.length>1 && <div className="mt-6 border border-white/20 p-4" aria-label="Compare personalized website concepts"><p className="mb-3 text-sm text-slate-200">Compare eligible directions. Your shared link and order continue to use the saved design until you explicitly save another.</p><div className="flex flex-wrap gap-2">{personalizedDesigns.map((concept,i)=><button key={i} type="button" disabled={savingDesign||generating} aria-pressed={(comparedDesign||generatedWebsite)===concept} onClick={()=>{setComparedDesign(concept===generatedWebsite?null:concept);setDesignSaveError("");}} className={"border px-4 py-3 text-sm "+((comparedDesign||generatedWebsite)===concept?"bg-white text-slate-900":"border-white/30 text-white")}>{concept.theme.designPackId?DESIGN_PACKS[concept.theme.designPackId].label:"Source-led direction"} · {i+1}{concept===generatedWebsite?(shareablePreviewUrl?" (saved)":" (current)"):""}</button>)}</div>{comparedDesign&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button type="button" disabled={savingDesign||generating} onClick={saveComparedDesign}>{savingDesign?"Saving…":"Save this direction"}</Button><button type="button" disabled={savingDesign} onClick={()=>setComparedDesign(null)} className="text-sm underline">Return to current design</button><span className="text-xs text-slate-300">Unsaved comparison</span></div>}{designSaveError&&<p role="alert" className="mt-2 text-sm text-red-200">{designSaveError}</p>}</div>}
-            {quickConcept && quickDesigns.length>1 && <div className="mt-6 flex flex-wrap gap-2" aria-label="Compare website concepts">{quickDesigns.map((concept,i)=><button type="button" key={i} aria-pressed={generatedWebsite.theme.designPackId===concept.theme.designPackId} onClick={()=>setGeneratedWebsite(concept)} className={"border px-4 py-3 text-sm "+(generatedWebsite.theme.designPackId===concept.theme.designPackId?"bg-white text-slate-900":"border-white/30 text-white")}>{DESIGN_PACKS[concept.theme.designPackId!].label}</button>)}</div>}
+             {quickConcept && quickDesigns.length>1 && <div className="mt-6 rounded-xl border border-white/15 bg-white/[0.04] p-4" aria-label="Compare website concepts"><div className="mb-3 flex items-center justify-between gap-3"><p className="text-sm font-semibold text-white">Explore all 12 approved design directions</p><span className="text-xs text-slate-300">Select to preview live</span></div><div className="flex flex-wrap gap-2">{quickDesigns.map((concept,i)=><button type="button" key={concept.theme.designPackId||i} aria-pressed={generatedWebsite.theme.designPackId===concept.theme.designPackId} onClick={()=>setGeneratedWebsite(concept)} className={"border px-3 py-2.5 text-xs font-semibold "+(generatedWebsite.theme.designPackId===concept.theme.designPackId?"border-white bg-white text-slate-900":"border-white/30 text-white hover:bg-white/10")}>{DESIGN_PACKS[concept.theme.designPackId!].label}</button>)}</div></div>}
             <div className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#f6f7fb] shadow-[0_30px_90px_-45px_rgba(0,0,0,.85)]">
               <div className="flex flex-col gap-3 border-b border-[#dfe2ea] bg-white px-4 py-3 text-[#141821] sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
@@ -2504,7 +2520,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                   className={(previewDevice==="mobile" ? "w-full max-w-[390px] " : previewDevice==="tablet" ? "w-full max-w-[820px] " : "w-full max-w-full ") + (previewExpanded ? "max-h-[92vh] " : "max-h-[980px] ") + "bt-static-preview mx-auto overflow-y-auto bg-white shadow-[0_20px_55px_-35px_rgba(15,23,42,.5)] transition-[max-width,max-height] duration-300"}
                 >
                   <React.Suspense fallback={<div className="grid min-h-[40rem] place-items-center text-[#526071]">Preparing website…</div>}>
-                    <PublicWebsiteRenderer key={((comparedDesign||generatedWebsite).theme.designPackId || "auto")+":"+designFingerprint(comparedDesign||generatedWebsite)} initialData={comparedDesign||generatedWebsite} enableRealtime={false} />
+                    <DeviceViewport><PublicWebsiteRenderer key={((comparedDesign||generatedWebsite).theme.designPackId || "auto")+":"+designFingerprint(comparedDesign||generatedWebsite)} initialData={comparedDesign||generatedWebsite} enableRealtime={false} /></DeviceViewport>
                   </React.Suspense>
                 </div>
               </div>
