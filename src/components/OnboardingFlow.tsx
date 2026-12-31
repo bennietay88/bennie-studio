@@ -90,7 +90,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     try { return JSON.parse(localStorage.getItem("bt_checkout_intent") || "{}"); } catch { return {}; }
   }, []);
   const previewIntent = React.useMemo(() => {
-    try { return JSON.parse(localStorage.getItem("bt_preview_intent") || "{}"); } catch { return {}; }
+    try { return JSON.parse(sessionStorage.getItem("bt_preview_intent") || "{}"); } catch { return {}; }
   }, []);
   const proposalId = React.useMemo(() => new URLSearchParams(window.location.search).get("proposal"), []);
   // Checkout now carries the canonical commercial product slug. Keep the
