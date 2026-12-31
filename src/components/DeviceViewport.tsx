@@ -46,6 +46,13 @@ export function DeviceViewport({ children }: React.PropsWithChildren) {
         let clone = styleClones.current.get(source) as HTMLLinkElement | HTMLStyleElement | undefined;
         if (!clone) {
           clone = source.cloneNode(true) as HTMLLinkElement | HTMLStyleElement;
+          if (source instanceof HTMLLinkElement && clone instanceof HTMLLinkElement) {
+            // Resolve relative Vite asset paths against the host document before
+            // placing the link in the about:blank preview iframe. Its base URL
+            // can differ, otherwise CSS chunks may 404 and leave pack layouts
+            // with browser-default block flow.
+            clone.href = source.href;
+          }
           styleClones.current.set(source, clone);
           doc.head.appendChild(clone);
           return;
@@ -54,7 +61,8 @@ export function DeviceViewport({ children }: React.PropsWithChildren) {
         if (source instanceof HTMLStyleElement && clone instanceof HTMLStyleElement) {
           if (clone.textContent !== source.textContent) clone.textContent = source.textContent;
         } else if (source instanceof HTMLLinkElement && clone instanceof HTMLLinkElement) {
-          ["href", "media", "disabled", "crossorigin", "integrity", "referrerpolicy"].forEach((attribute) => {
+          if (clone.href !== source.href) clone.href = source.href;
+          ["media", "disabled", "crossorigin", "integrity", "referrerpolicy"].forEach((attribute) => {
             const value = source.getAttribute(attribute);
             if (value === null) clone?.removeAttribute(attribute);
             else if (clone?.getAttribute(attribute) !== value) clone?.setAttribute(attribute, value);
