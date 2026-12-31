@@ -43,6 +43,7 @@ const PlanEditor = () => {
         { id: "lead_crm", label: "Lead Capture & CRM" },
         { id: "analytics", label: "Performance Analytics" },
         { id: "advanced_seo", label: "SEO Optimization Suite" },
+        { id: "premium_hero_compositions", label: "Premium Hero Composition Studio" },
       ]
     },
     {
