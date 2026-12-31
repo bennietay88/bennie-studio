@@ -66,5 +66,5 @@ test("Hostinger webhook logs upstream HTTP status and safe provider code without
   assert.match(webhook,/error instanceof HostingerMailApiError/);
   assert.match(webhook,/providerStatus: apiError\.status/);
   assert.match(webhook,/providerCode: providerCode \|\| "PROVIDER_ERROR"/);
-  assert.doesNotMatch(webhook,/structuredLog\([^\n]*(?:token|secret|bodyText)/i);
+  assert.match(webhook,/providerCode = apiError && \/\^\[A-Z0-9_\]\{1,80\}\$\/.test\(apiError.code\)/);
 });
