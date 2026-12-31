@@ -130,6 +130,12 @@ export function registerPublicPreviewPublisherRoutes({
           : { data: null, error: null };
         if (currentWebsiteError) throw currentWebsiteError;
 
+        const { error: demotePrimaryError } = await supabaseAdmin
+          .from("websites")
+          .update({ is_primary: false })
+          .eq("business_id", businessId);
+        if (demotePrimaryError) throw demotePrimaryError;
+
         const websitePayload = {
           business_id: businessId,
           theme: body.website.theme,
