@@ -1531,33 +1531,39 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         industryId: resolvedIndustryId,
         service: resolvedMainService,
       });
-      const sourcePeople = previewMode === "website" && Array.isArray(profile.people)
-        ? profile.people.filter((person) => person?.name).slice(0, 6)
-        : [];
-      const sourceImages = previewMode === "website" && Array.isArray(profile.imageCandidates)
-        ? profile.imageCandidates.filter(Boolean)
-        : [];
-      const sourceHeroImage = previewMode === "website"
-        ? (profile.heroImage || sourceImages[0] || "")
-        : previewStockImage;
-      const personImageUrls = new Set(sourcePeople.map((person) => person.imageUrl).filter(Boolean));
-      const sourceSupportingImages = sourceImages.filter((url) =>
-        url !== sourceHeroImage
-        && url !== profile.logoUrl
-        && !personImageUrls.has(url)
-        && !/(?:logo|icon|avatar|badge|sprite|favicon|illustration|vector|drawing|placeholder|symbol|clipart|process|step|diagram|graphic)/i.test(url),
-      ).slice(0, 6);
       const previewStoryImage = resolvePreviewStoryAsset({
         businessTypeId: resolvedBusinessType.id,
         industryId: resolvedIndustryId,
       });
-      const sourceStoryImage = previewMode === "website"
+      const sourcePeople = previewMode === "website" && Array.isArray(profile.people)
+        ? profile.people.filter((person) => person?.name).slice(0, 6)
+        : [];
+      const personImageUrls = new Set(sourcePeople.map((person) => person.imageUrl).filter(Boolean));
+      const isUsableSourcePhoto = (candidate: unknown): candidate is string => {
+        if (typeof candidate !== "string" || !candidate.trim()) return false;
+        const url = candidate.trim();
+        return url !== profile.logoUrl
+          && !personImageUrls.has(url)
+          && !/(?:logo|icon|avatar|badge|sprite|favicon|illustration|vector|drawing|placeholder|symbol|clipart|process|step|diagram|graphic)/i.test(url);
+      };
+      const sourceImages = previewMode === "website" && Array.isArray(profile.imageCandidates)
+        ? profile.imageCandidates.filter(isUsableSourcePhoto)
+        : [];
+      const sourceHeroCandidate = isUsableSourcePhoto(profile.heroImage) ? profile.heroImage : "";
+      const sourceHeroIsIllustrative = previewMode === "business" || (!sourceHeroCandidate && sourceImages.length === 0);
+      const sourceHeroImage = previewMode === "website"
+        ? sourceHeroCandidate || sourceImages[0] || previewStockImage
+        : previewStockImage;
+      const sourceSupportingImages = sourceImages.filter((url) => url !== sourceHeroImage).slice(0, 6);
+      const selectedSourceStoryImage = previewMode === "website"
         ? (
             (profile.secondaryImage && sourceSupportingImages.includes(profile.secondaryImage) ? profile.secondaryImage : "")
             || sourceSupportingImages[0]
             || ""
           )
-        : previewStoryImage;
+        : "";
+      const sourceStoryIsIllustrative = previewMode === "business" || !selectedSourceStoryImage;
+      const sourceStoryImage = selectedSourceStoryImage || previewStoryImage;
 
       const blueprintInput: BlueprintBusinessInput = {
         businessName: resolvedBusinessName,
@@ -1622,16 +1628,16 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
         businessMaturity: resolvedBusinessMaturity,
         assetReadiness: previewMode === "website" && profile.businessDNA?.imageRich ? "professional" : "some",
         heroImageUrl: sourceHeroImage,
-        heroImageAlt: previewMode === "business"
+        heroImageAlt: sourceHeroIsIllustrative
           ? `Illustrative ${resolvedBusinessType.label.toLowerCase()} image for this website concept.`
           : undefined,
-        heroFallbackImageUrl: previewMode === "website" ? undefined : previewStoryImage,
-        illustrativeAssets: previewMode === "business",
+        heroFallbackImageUrl: sourceHeroIsIllustrative ? previewStoryImage : undefined,
+        illustrativeAssets: sourceHeroIsIllustrative || sourceStoryIsIllustrative,
         storyImageUrl: sourceStoryImage || undefined,
-        storyImageAlt: previewMode === "business"
+        storyImageAlt: sourceStoryIsIllustrative
           ? `Illustrative ${resolvedBusinessType.label.toLowerCase()} business setting.`
           : undefined,
-        storyFallbackImageUrl: previewMode === "website" ? undefined : previewStockImage,
+        storyFallbackImageUrl: sourceStoryIsIllustrative ? previewStockImage : undefined,
         heroHeadline: previewMode === "website"
           ? profile.heroHeadline || undefined
           : businessPreviewContent?.headline,
