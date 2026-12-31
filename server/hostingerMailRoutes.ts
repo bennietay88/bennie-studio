@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Express } from "express";
-import { HostingerMailApiError, assertHostingerMailbox, getHostingerMailAccount, getHostingerMessage, listHostingerFolders, listHostingerMessages, listHostingerWebhooks, createHostingerWebhook, regenerateHostingerWebhookSecret, updateHostingerWebhookStatus, replyToHostingerMessage, type HostingerFolder } from "./hostingerMailApi.js";
+import { HostingerMailApiError, assertHostingerMailbox, getHostingerMailAccount, selectHostingerMailbox, getHostingerMessage, listHostingerFolders, listHostingerMessages, listHostingerWebhooks, createHostingerWebhook, regenerateHostingerWebhookSecret, updateHostingerWebhookStatus, replyToHostingerMessage, type HostingerFolder } from "./hostingerMailApi.js";
 
 type Dependencies = {
   app: Express;
@@ -34,6 +34,7 @@ function sendProviderError(res: any, error: unknown) {
     return res.status(409).json({ error: "Hostinger Mail API is not configured. Add and verify HOSTINGER_MAIL_API_TOKEN in the Integration Secrets Vault." });
   }
   if (reason === "HOSTINGER_MAILBOX_NOT_AUTHORIZED") return res.status(403).json({ error: "This mailbox is outside the scope of the saved Hostinger API token." });
+  if (reason === "HOSTINGER_MAILBOX_SELECTION_REQUIRED") return res.status(409).json({ error: "This Hostinger API token has multiple mailboxes; configure the primary mailbox address to select one." });
   if (reason === "HOSTINGER_MAIL_RESPONSE_INVALID") return res.status(503).json({ error: "Hostinger returned an unexpected response. Please retry." });
   return res.status(503).json({ error: "Hostinger mailbox operation is temporarily unavailable." });
 }
@@ -66,11 +67,19 @@ export function registerHostingerMailRoutes({
     return true;
   };
   const getPrimaryMailbox = async (token: string) => {
-    const [account, settings] = await Promise.all([getHostingerMailAccount(token), loadHostingerSettings()]);
-    const configuredAddress = normalizeEmail(settings.HOSTINGER_SMTP_USER || settings.HOSTINGER_FROM_EMAIL);
-    if (!configuredAddress) throw new Error("HOSTINGER_SMTP_MAILBOX_NOT_CONFIGURED");
-    const mailbox = account.mailboxes.find((item) => normalizeEmail(item.address) === configuredAddress);
-    if (!mailbox) throw new Error("HOSTINGER_PRIMARY_MAILBOX_NOT_IN_TOKEN_SCOPE");
+    const account = await getHostingerMailAccount(token);
+    let configuredAddress = "";
+    // The Mail API token is sufficient for inbox access. Legacy SMTP credentials
+    // are optional and are consulted only to disambiguate accounts with multiple mailboxes.
+    if (account.mailboxes.length > 1) {
+      try {
+        const settings = await loadHostingerSettings();
+        configuredAddress = normalizeEmail(settings.HOSTINGER_SMTP_USER || settings.HOSTINGER_FROM_EMAIL);
+      } catch {
+        // Do not make mailbox API access depend on the separate SMTP password.
+      }
+    }
+    const mailbox = selectHostingerMailbox(account.mailboxes, configuredAddress);
     return { mailbox, mailboxes: account.mailboxes };
   };
 
