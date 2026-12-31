@@ -19,7 +19,14 @@ export function registerUnifiedCrmRoutes(app:Express,{authenticate,superAdminOnl
   // Accept the exact origin serving this request. Production may be reached
   // through the canonical domain or another verified Vercel project alias; a
   // hard-coded host check incorrectly rejects legitimate same-origin PATCHes.
-  const sameRequestOrigin=origin===req.protocol+"://"+req.get("host");
+  const sameRequestOrigin=(()=>{
+    if(!origin)return false;
+    try{
+      const protocol=process.env.NODE_ENV==="production"?"https:":req.protocol+":";
+      const requestHost=String(req.get("host")||"").toLowerCase();
+      return new URL(origin).origin===protocol+"//"+requestHost;
+    }catch{return false;}
+  })();
   const allowedLocalOrigin=localAddress&&localHost&&sameRequestOrigin;
   const allowedDevelopmentOrigin=process.env.NODE_ENV!=="production"&&sameRequestOrigin;
   const allowedCanonicalOrigin=origin==="https://app.bennietay.com";
