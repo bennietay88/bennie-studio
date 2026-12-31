@@ -850,7 +850,7 @@ test("brand-led five-page previews give each subpage its own content and useful 
       ctaPreference: "Request Consultation",
     });
     assert.equal(websitePages.length, 5);
-    const servicePage = websitePages.find(page => /services|treatments|menu|programmes?|projects|practice areas|solutions|offerings/i.test(`${page.title} ${page.slug}`));
+    const servicePage = websitePages.find(page => /^(services?|treatments?|menu|programmes?|programs?|projects?|practice-areas?|solutions|collection|listings|work)$/i.test(page.slug) || /services|treatments|menu|programmes?|programs?|projects|practice areas|solutions|offerings/i.test(page.title));
     const aboutPage = websitePages.find(page => /about|practitioner|team/i.test(page.title));
     const contactPage = websitePages.find(page => /contact|appointment|quote|reservation/i.test(page.title));
     const infoPage = websitePages.find(page => page.slug !== "" && page !== servicePage && page !== aboutPage && page !== contactPage);
