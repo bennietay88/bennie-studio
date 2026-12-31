@@ -850,9 +850,9 @@ test("brand-led five-page previews give each subpage its own content and useful 
       ctaPreference: "Request Consultation",
     });
     assert.equal(websitePages.length, 5);
-    const servicePage = websitePages.find(page => /^(services?|treatments?|menu|programmes?|programs?|projects?|practice-areas?|solutions|collection|listings|work)$/i.test(page.slug) || /services|treatments|menu|programmes?|programs?|projects|practice areas|solutions|offerings/i.test(page.title));
-    const aboutPage = websitePages.find(page => /about|practitioner|team/i.test(page.title));
-    const contactPage = websitePages.find(page => /contact|appointment|quote|reservation/i.test(page.title));
+    const servicePage = websitePages.find(page => /^(services?|treatments?|menu|programmes?|programs?|projects?|practice-areas?|solutions|collection|listings|work)$/i.test(page.slug));
+    const aboutPage = websitePages.find(page => /^(about|practitioners?|team|our-team)$/i.test(page.slug));
+    const contactPage = websitePages.find(page => /^(contact|appointment|quote|book-call|consultation|reservation|admissions?)$/i.test(page.slug));
     const infoPage = websitePages.find(page => page.slug !== "" && page !== servicePage && page !== aboutPage && page !== contactPage);
     const requiredPages = [
       ["services", servicePage],
