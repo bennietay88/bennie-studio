@@ -854,7 +854,7 @@ const getGeneratedSubpageIntro = (pageBlueprint: BlueprintPage, input: Blueprint
   const niche = inferBlueprintNiche(`${input.nicheName || ""} ${input.mainService || ""}`);
   const slug = pageBlueprint.slug.toLowerCase();
 
-  if (/^(treatments?|services?|menu|programmes?|programs?|solutions|practice-areas?|collection|listings|work)$/.test(slug)) {
+  if (/^(treatments?|services?|menu|programmes?|programs?|projects?|solutions|practice-areas?|collection|listings|work)$/.test(slug)) {
     const focus = niche === "clinic" ? "care options and treatment information"
       : niche === "contractor" ? "project types, service scope and the information needed for a quote"
       : niche === "restaurant" ? "menu options, dining occasions and practical visit details"
