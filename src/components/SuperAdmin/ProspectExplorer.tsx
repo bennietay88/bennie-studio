@@ -90,9 +90,9 @@ const cleanDomain = (value: string) =>
 
 function safeOutreachFailure(value: unknown) {
   return formatOutreachRemark(value)
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[recipient email]")
-    .replace(/\\bBearer\\s+\\S+/gi, "Bearer [redacted]")
-    .replace(/\\b(?:re|sk)_[A-Za-z0-9_-]{12,}\\b/g, "[redacted credential]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[recipient email]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\b(?:re|sk)_[A-Za-z0-9_-]{12,}\b/g, "[redacted credential]")
     .slice(0, 500);
 }
 
