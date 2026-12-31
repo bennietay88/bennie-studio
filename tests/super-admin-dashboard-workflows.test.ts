@@ -44,3 +44,29 @@ test("website previews have a dedicated super-admin management route and navigat
   assert.match(workspace, /PreviewManager/);
   assert.match(workspace, /PreviewVisitorsPanel/);
 });
+
+
+test("every visible admin navigation destination has a dashboard view, including Security & MFA", () => {
+  const sidebar = read("src/components/Sidebar.tsx");
+  const dashboard = read("src/components/SuperAdminDashboard.tsx");
+  const adminPaths = [...sidebar.matchAll(/to:\\s*["'](\\/admin\\/[^"']+)["']/g)]
+    .map((match) => match[1].split("/").pop())
+    .filter(Boolean);
+  const renderedTabs = new Set([...dashboard.matchAll(/activeTab\\s*===\\s*["']([^"']+)["']/g)].map((match) => match[1]));
+  const aliases: Record<string, string> = {
+    lead_management: "inbound_leads",
+    geo_pricing: "plans",
+    mass_campaigns: "sales_home",
+    webinar_engine: "sales_home",
+    launch_audit: "daily_operations",
+    operations: "operations_control",
+    "custom-applications": "projects",
+    compliance_market: "plans",
+    ai_credits: "growth_os_config",
+    intelligence_lab: "growth_os_config",
+  };
+  const missing = adminPaths.filter((path) => !renderedTabs.has(path) && !renderedTabs.has(aliases[path] || path));
+  assert.deepEqual([...new Set(missing)], []);
+  assert.match(dashboard, /last === "security"\) return "security"/);
+  assert.match(dashboard, /AccountSecurity/);
+});
