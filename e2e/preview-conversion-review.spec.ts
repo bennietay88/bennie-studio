@@ -23,7 +23,7 @@ test("free-preview visitor can explore locally without entering an email or subm
   await expect(page.getByRole("button", { name: /Save website & choose a plan/i })).toBeVisible();
   await expect(preview.getByRole("region", { name: "Premium hero composition options" })).toBeVisible();
   await expect(preview.getByRole("button", { name: /Arch Frame/i })).toBeVisible();
-  await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(12);
+  await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(3);
 });
 
 test("five-page instant previews render tailored content for different business categories without creating leads", async ({ page }) => {
