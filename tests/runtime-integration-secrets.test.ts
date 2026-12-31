@@ -36,7 +36,7 @@ test("Hostinger webhook setup AAL2 gate is on by default and only disabled by ex
 });
 test("Hostinger repair reuses paused webhook, stores secret, then activates it",()=>{
   const routes=readFileSync(new URL("../server/hostingerMailRoutes.ts",import.meta.url),"utf8");
-  assert.match(routes,/item => item\.url === webhookUrl\) \|\| null/);
+  assert.match(routes,/\(item\)\s*=>\s*item\.url === webhookUrl\)\s*\|\|\s*null/);
   assert.match(routes,/if \(!secret && webhook\.status === "active"\)[\s\S]*?updateHostingerWebhookStatus\(token, mailbox\.resourceId, webhook\.id, "paused"\)/);
   assert.match(routes,/await saveWebhookSecret\(secret, req\.user\.id\);[\s\S]*?updateHostingerWebhookStatus\(token, mailbox\.resourceId, webhook\.id, "active"\)/);
   assert.match(routes,/keyPrefix: "hostinger-webhook-setup"/);
