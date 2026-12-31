@@ -49,10 +49,10 @@ test("website previews have a dedicated super-admin management route and navigat
 test("every visible admin navigation destination has a dashboard view, including Security & MFA", () => {
   const sidebar = read("src/components/Sidebar.tsx");
   const dashboard = read("src/components/SuperAdminDashboard.tsx");
-  const adminPaths = [...sidebar.matchAll(/to:\\s*["'](\\/admin\\/[^"']+)["']/g)]
+  const adminPaths = [...sidebar.matchAll(/to:\s*["'](\/admin\/[^"']+)["']/g)]
     .map((match) => match[1].split("/").pop())
     .filter(Boolean);
-  const renderedTabs = new Set([...dashboard.matchAll(/activeTab\\s*===\\s*["']([^"']+)["']/g)].map((match) => match[1]));
+  const renderedTabs = new Set([...dashboard.matchAll(/activeTab\s*===\s*["']([^"']+)["']/g)].map((match) => match[1]));
   const aliases: Record<string, string> = {
     lead_management: "inbound_leads",
     geo_pricing: "plans",
