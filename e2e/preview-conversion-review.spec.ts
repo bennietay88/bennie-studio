@@ -194,5 +194,5 @@ test("instant preview device, expand and design controls respond to clicks", asy
   await expect(frame).toBeVisible();
 
   await preview.getByRole("button", { name: /Arch Frame/i }).click();
-  await expect(renderedSite.locator("[data-premium-hero]")).toHaveAttribute("data-premium-hero", "hero_arch_frame");
+  await expect(renderedSite.locator("[data-premium-hero]").first()).toHaveAttribute("data-premium-hero", "hero_arch_frame");
 });
