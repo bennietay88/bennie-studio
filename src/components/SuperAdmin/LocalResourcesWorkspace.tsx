@@ -178,7 +178,16 @@ export function LocalResourcesWorkspace(){
    <Panel title="Lead delivery and customer lifecycle" description="Aggregate operational counts only. No subscriber email addresses or message bodies are imported into this local dashboard.">
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{["pending","sent","failed","suppressed"].map(k=><Stat key={k} title={"Free-resource delivery · "+label(k)} value={num(delivery?.counts?.[k])} detail={delivery?.available?(k==="sent"?"SMTP accepted, not inbox-delivered":"Count is capped at 500 per state"):"Not synced"}/>)}</div>
     {delivery?.available&&<p className="text-xs text-muted-foreground">SMTP configuration: {delivery.smtpConfigured?"configured":"not verified"} · {delivery.note}</p>}
-    <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[{title:"Paid product deliveries pending",value:lifecycle?.delivery?.pending},{title:"Paid product deliveries accepted",value:lifecycle?.delivery?.sent},{title:"Consent-based recovery pending",value:lifecycle?.recovery?.pending},{title:"Recovery messages accepted",value:lifecycle?.recovery?.sent},{title:"Lifecycle needs review",value:lifecycle?.needsReview},{title:"Lifecycle inventory capped",value:lifecycle?.capped===true?"Yes":lifecycle?.capped===false?"No":"Unknown"}].map(x=><Stat key={x.title} title={x.title} value:x.value===true?"Yes":x.value===false?"No":num(x.value)} detail="Hosted aggregate lifecycle evidence"/>)}</div>
+    <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+     {[
+      {title:"Paid product deliveries pending",value:lifecycle?.delivery?.pending},
+      {title:"Paid product deliveries accepted",value:lifecycle?.delivery?.sent},
+      {title:"Consent-based recovery pending",value:lifecycle?.recovery?.pending},
+      {title:"Recovery messages accepted",value:lifecycle?.recovery?.sent},
+      {title:"Lifecycle needs review",value:lifecycle?.needsReview},
+      {title:"Lifecycle inventory capped",value:lifecycle?.capped===true?"Yes":lifecycle?.capped===false?"No":"Unknown"}
+     ].map((stat:any)=><Stat key={stat.title} title={stat.title} value={stat.value===true?"Yes":stat.value===false?"No":num(stat.value)} detail="Hosted aggregate lifecycle evidence" />)}
+    </div>
     <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={busy||!delivery?.available} onClick={()=>void mutate({action:"task",kind:"Operations",title:"Review Resources email delivery exceptions",notes:"Inspect Resources lead-delivery pending, failed and suppressed aggregate counts in the hosted admin. Do not automatically retry a job with an uncertain provider result.",status:"draft",evidence:""},"Delivery review task created.")}>Create delivery review task</Button><Button size="sm" variant="outline" disabled={busy||!lifecycle?.available||!lifecycle.needsReview} onClick={()=>void mutate({action:"task",kind:"Operations",title:"Reconcile Resources product delivery lifecycle",notes:"Review hosted lifecycle jobs requiring reconciliation. Verify Stripe payment/refund/dispute state and delivery receipt before taking action.",status:"draft",evidence:""},"Lifecycle reconciliation task created.")}>Create lifecycle task</Button></div><p className="mt-3 text-xs text-muted-foreground">The local workspace is read-only for subscriber delivery. It does not retry delivery, trigger a nurture sequence or change consent/suppression.</p>
    </Panel>
   </div>}
