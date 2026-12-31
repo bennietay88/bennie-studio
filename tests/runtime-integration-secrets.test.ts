@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {resolveIntegrationSecret,validIntegrationSecret,sameStripeAccount,requiresAal2ForIntegrationSecretWrite} from "../server/runtimeIntegrationSecrets.js";
+import {resolveIntegrationSecret,validIntegrationSecret,sameStripeAccount,requiresAal2ForIntegrationSecretWrite,verifyHostingerMailApiToken} from "../server/runtimeIntegrationSecrets.js";
 import {requiresAal2ForHostingerWebhookSetup} from "../server/hostingerMailRoutes.js";
 import {selectHostingerMailbox} from "../server/hostingerMailApi.js";
 test("live Stripe registry rejects test keys and account mismatches",()=>{
@@ -67,4 +67,24 @@ test("Hostinger webhook logs upstream HTTP status and safe provider code without
   assert.match(webhook,/providerStatus: apiError\.status/);
   assert.match(webhook,/providerCode: providerCode \|\| "PROVIDER_ERROR"/);
   assert.match(webhook,/providerCode = apiError && \/\^\[A-Z0-9_\]\{1,80\}\$\/.test\(apiError.code\)/);
+});
+
+test("Hostinger Mail API token validation rejects general account tokens and accepts scoped Mail API tokens",async()=>{
+  let requestUrl="",authorization="";
+  const valid=await verifyHostingerMailApiToken("agentic-mail-token",async (url,init)=>{
+    requestUrl=String(url);
+    authorization=String(new Headers(init?.headers).get("authorization"));
+    return new Response(JSON.stringify({data:{mailboxes:[{resourceId:"AC123456",address:"hello@bennietay.com"}]}}),{status:200});
+  });
+  assert.equal(requestUrl,"https://api.mail.hostinger.com/api/v1/me");
+  assert.equal(authorization,"Bearer agentic-mail-token");
+  assert.deepEqual(valid,{ok:true,status:200,mailboxCount:1});
+});
+test("Hostinger Mail API token validation returns explicit unauthorized and mailbox-scope failures",async()=>{
+  const unauthorized=await verifyHostingerMailApiToken("wrong-token",async()=>new Response(JSON.stringify({error:"unauthorized"}),{status:401}));
+  assert.deepEqual(unauthorized,{ok:false,status:401,reason:"provider_rejected"});
+  const forbidden=await verifyHostingerMailApiToken("wrong-scope",async()=>new Response(JSON.stringify({error:"forbidden"}),{status:403}));
+  assert.deepEqual(forbidden,{ok:false,status:403,reason:"provider_rejected"});
+  const empty=await verifyHostingerMailApiToken("no-mailboxes",async()=>new Response(JSON.stringify({data:{mailboxes:[]}}),{status:200}));
+  assert.deepEqual(empty,{ok:false,status:403,reason:"empty_mailbox_scope"});
 });
