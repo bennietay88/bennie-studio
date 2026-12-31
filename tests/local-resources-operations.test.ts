@@ -5,7 +5,7 @@ import {normalizeResourcesOperations,readResourcesOperations,resourcesJson} from
 test("Resources operations snapshot keeps only bounded, useful attribution evidence",()=>{
  const snapshot=normalizeResourcesOperations({
   attribution:{checkedAt:"2026-12-31T00:00:00.000Z",total:3,matched:1,unmatched:1,unattributed:1,coverage:33.3,records:[
-   {clickId:"clk_12345678901234567890",status:"matched",program:"highlevel",page:"/decisions/highlevel-pricing-total-cost",clickedAt:"2026-12-30T08:00:00.000Z",email:"private@example.com"},
+   {clickId:"clk_12345678901234567890",status:"matched",program:"highlevel",page:"/decisions/highlevel-pricing-total-cost",clickedAt:"2026-12-30T08:00:00.000Z",source:"social",utmSource:"pinterest",utmMedium:"organic_social",campaign:"pod-launch",utmContent:"pin-01",utmTerm:"pod margin",referrerHost:"pinterest.com",ctaPosition:"article-inline",sessionId:"private-session",email:"private@example.com"},
    {clickId:"clk_unmatched",status:"unmatched",page:"https://attacker.invalid/steal"},
    {status:"unattributed",page:"/learn/guide"}
   ]},
@@ -23,7 +23,7 @@ test("Resources operations snapshot keeps only bounded, useful attribution evide
  },new Date("2026-12-31T12:00:00.000Z"));
  assert.equal(snapshot.attribution.matched,1);
  assert.equal(snapshot.attribution.records[0].program,"highlevel");
- assert.equal(snapshot.attribution.records[0].email,undefined);
+ assert.equal(snapshot.attribution.records[0].email,undefined);\n assert.equal(snapshot.attribution.records[0].source,"social");\n assert.equal(snapshot.attribution.records[0].utmSource,"pinterest");\n assert.equal(snapshot.attribution.records[0].campaign,"pod-launch");\n assert.equal(snapshot.attribution.records[0].sessionId,undefined);
  assert.equal(snapshot.attribution.records[1].page,"");
  assert.equal(snapshot.affiliatePortfolio.rows[0].contract.confirmed,false);
  assert.equal(snapshot.affiliatePortfolio.rows[0].contract.evidence,undefined);
