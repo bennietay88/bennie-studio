@@ -16,11 +16,22 @@ export function registerUnifiedCrmRoutes(app:Express,{authenticate,superAdminOnl
   const origin=req.get("origin");
   const localAddress=["127.0.0.1","::1","::ffff:127.0.0.1"].includes(req.socket.remoteAddress||"");
   const localHost=["127.0.0.1","localhost","[::1]"].includes(req.hostname);
-  const sameLocalOrigin=origin===req.protocol+"://"+req.get("host");
-  const allowedLocalOrigin=localAddress&&localHost&&sameLocalOrigin;
-  const allowedDevelopmentOrigin=process.env.NODE_ENV!=="production"&&sameLocalOrigin;
-  if(origin&&origin!=="https://app.bennietay.com"&&!allowedDevelopmentOrigin&&!allowedLocalOrigin)return res.status(403).json({error:"Invalid origin."});
+  // Accept the exact origin serving this request. Production may be reached
+  // through the canonical domain or another verified Vercel project alias; a
+  // hard-coded host check incorrectly rejects legitimate same-origin PATCHes.
+  const sameRequestOrigin=origin===req.protocol+"://"+req.get("host");
+  const allowedLocalOrigin=localAddress&&localHost&&sameRequestOrigin;
+  const allowedDevelopmentOrigin=process.env.NODE_ENV!=="production"&&sameRequestOrigin;
+  const allowedCanonicalOrigin=origin==="https://app.bennietay.com";
+  if(origin&&!allowedCanonicalOrigin&&!sameRequestOrigin&&!allowedDevelopmentOrigin&&!allowedLocalOrigin)return res.status(403).json({error:"Invalid origin."});
   const parsed=labelInput.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:"Invalid package or labels."});
-  try{const {data,error}=await supabaseAdmin.rpc("studio_crm_label",{p_owner:req.user.id,p_kind:parsed.data.kind,p_id:parsed.data.id,p_package:parsed.data.package,p_tags:parsed.data.tags});if(error||!data)return res.status(503).json({error:"Could not save labels."});return res.status(data.status).json(data.body);}catch{return res.status(503).json({error:"Could not save labels."});}
+  try{
+   const {data,error}=await supabaseAdmin.rpc("studio_crm_label",{p_owner:req.user.id,p_kind:parsed.data.kind,p_id:parsed.data.id,p_package:parsed.data.package,p_tags:parsed.data.tags});
+   if(error||!data){console.error("[Unified CRM] Label RPC failed:",String(error?.code||error?.name||"database_error"));return res.status(503).json({error:"Could not save labels. Refresh the CRM and try again."});}
+   return res.status(data.status).json(data.body);
+  }catch(error:any){
+   console.error("[Unified CRM] Label write failed:",String(error?.code||error?.name||"unexpected_error"));
+   return res.status(503).json({error:"Could not save labels. Refresh the CRM and try again."});
+  }
  });
 }
