@@ -25,10 +25,10 @@ export async function resourcesJson(token,path,fetcher=fetch,body){
  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw Error('Invalid Resources JSON.');}
 }
 
-const cleanText=(value,max=240)=>typeof value==='string'?value.replace(/[\\r\\n\\u0000-\\u001f]/g,' ').trim().slice(0,max):'';
+const cleanText=(value,max=240)=>typeof value==='string'?[...value].filter(ch=>{const n=ch.charCodeAt(0);return n>=32&&n!==127;}).join('').trim().slice(0,max):'';
 const cleanNumber=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
 const cleanDate=value=>typeof value==='string'&&value.length<=48&&Number.isFinite(Date.parse(value))?new Date(value).toISOString():null;
-const cleanPath=value=>typeof value==='string'&&/^\\/[a-z0-9/_-]+(?:\\?[a-z0-9_=&%-]*)?$/i.test(value)&&!/^\\/(api|admin)(\\/|$)/i.test(value)?value:'';
+const cleanPath=value=>{if(typeof value!=='string'||!value||value.length>800)return '';try{const u=new URL(value,'https://resources.bennietay.com');if(u.origin!=='https://resources.bennietay.com'||u.username||u.password||u.pathname.startsWith('/api/')||u.pathname.startsWith('/admin/'))return '';if(u.pathname.split('/').some(part=>part==='.'||part==='..'))return '';return u.pathname+u.search;}catch{return '';}};
 const availability=(value)=>value&&typeof value==='object'?{available:true}:{available:false};
 
 export function normalizeResourcesOperations(raw={},now=new Date()){
@@ -45,7 +45,7 @@ export function normalizeResourcesOperations(raw={},now=new Date()){
  })): [];
  const partnerRows=Array.isArray(portfolio?.rows)?portfolio.rows.slice(0,80).map(row=>({
   slug:cleanText(row?.slug,80),name:cleanText(row?.name,120),model:['subscription_recurring','usage_recurring','one_time','unknown'].includes(row?.model)?row.model:'unknown',
-  path:cleanPath(row?.path),publicTerms:cleanText(row?.publicTerms,420),source:typeof row?.source==='string'&&/^https:\\/\\//.test(row.source)?row.source.slice(0,500):'',
+  path:cleanPath(row?.path),publicTerms:cleanText(row?.publicTerms,420),source:(()=>{try{const u=new URL(row?.source);return u.protocol==='https:'&&!u.username&&!u.password?u.href.slice(0,500):'';}catch{return '';}})(),
   linked:row?.linked===true,approvalEvidenced:row?.approvalEvidenced===true,recurringVerifiedTerms:row?.recurringVerifiedTerms===true,
   contract:row?.contract?{confirmed:row.contract.confirmed===true,accountAccepted:row.contract.accountAccepted===true,model:cleanText(row.contract.model,40),durationMonths:Number.isInteger(row.contract.durationMonths)?row.contract.durationMonths:null,lifetime:row.contract.lifetime===true}:null,
   metrics:row?.metrics?{approvedUsd:cleanNumber(row.metrics.approvedUsd),paidUsd:cleanNumber(row.metrics.paidUsd),transactions:cleanNumber(row.metrics.transactions)}:null,
