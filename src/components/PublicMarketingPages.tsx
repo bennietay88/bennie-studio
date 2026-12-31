@@ -765,7 +765,7 @@ const resolvePreviewStockAsset = (input: {
   if (/tuition|education|childcare|school|learning/.test(key)) {
     return "/template-assets/concept-education-v2.jpg";
   }
-  if (/renovation|contractor|local-service|local service|handyman|plumb|electric|roof|hvac|air[ -]?con|cleaning|pest|builder|construction|locksmith|landscap|garden|painting|flooring|carpentr|repair|interior/.test(key)) {
+  if (/renovation|contractor|handyman|plumb|electric|roof|hvac|air[ -]?con|cleaning|pest|builder|construction|locksmith|landscap|garden|painting|flooring|carpentr|repair|interior/.test(key)) {
     return "/template-assets/concept-renovation-v2.jpg";
   }
   if (/restaurant|catering|boutique|retail|florist|photograph|personal-brand|creator/.test(key)) {
