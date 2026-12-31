@@ -29,7 +29,7 @@ import {
   type BlueprintBusinessInput,
 } from "../constants/pageBlueprints";
 import { evaluateGeneratedDesign } from "../lib/designQa";
-import { DESIGN_PACK_LIST, DESIGN_PACKS, recommendDesignPack } from "../lib/designPacks";
+import { DESIGN_PACKS, recommendDesignPack } from "../lib/designPacks";
 import { composeDesignConcept, getDesignPackId, designFingerprint } from "../lib/designConcepts";
 import { applyInteriorHeroComposition, applyPremiumDesignCapability, applyPremiumHeroComposition, getPremiumDesignCapabilityValue, getPremiumHeroComposition, getPreviewDesignPackIds, PREMIUM_DESIGN_CAPABILITIES, PREMIUM_HERO_COMPOSITIONS, PREVIEW_DESIGN_DIRECTION_LIMIT } from "../lib/previewDesignOptions";
 import { buildInstantPreviewContent } from "../lib/instantPreviewContent";
