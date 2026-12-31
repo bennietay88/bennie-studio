@@ -173,6 +173,7 @@ export function Sidebar({
             { to: "/admin/inbound_leads", icon: Inbox, label: "Lead Management" },
             { to: "/admin/website_previews", icon: Globe, label: "Website Preview Manager" },
             { to: "/admin/overdue_followups", icon: CalendarIcon, label: "Prospect Follow-ups" },
+            { to: "/admin/hostinger_mail", icon: Mail, label: "Hostinger Mail Inbox" },
             { to: "/admin/website_reviews", icon: Globe, label: "Website Reviews", moduleId: "website_reviews" },
             { to: "/admin/outreach_lab", icon: MessageSquare, label: "Compose Outreach", moduleId: "outreach" },
             { to: "/admin/email_templates", icon: Mail, label: "Email Templates" },
