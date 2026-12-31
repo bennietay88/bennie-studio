@@ -139,3 +139,48 @@ test("pricing visitors can request the checklist without purchasing a plan", asy
     sourcePage: "/pricing",
   });
 });
+
+
+test("instant preview device, expand and design controls respond to clicks", async ({ page }) => {
+  await page.goto("/generate-preview", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /I need a website from scratch/i }).click();
+  await page.locator("#preview-business-type").selectOption("dental-clinic");
+  await page.locator("#preview-business").fill("Harbour Dental");
+  await page.locator("#preview-service").fill("Family dental care");
+  await page.locator("#preview-location").fill("Kuala Lumpur");
+  await page.getByRole("button", { name: /Show instant concept/i }).click();
+
+  const preview = page.locator("#generated-preview");
+  const frame = preview.locator(".bt-static-preview");
+  await expect(frame).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Preview at desktop size" })).toHaveAttribute("aria-pressed", "true");
+  await expect(frame).toHaveAttribute("data-preview-device", "desktop");
+  const desktopWidth = await frame.evaluate(element => element.getBoundingClientRect().width);
+
+  await preview.getByRole("button", { name: "Preview at tablet size" }).click();
+  await expect(frame).toHaveAttribute("data-preview-device", "tablet");
+  await expect(preview.getByRole("button", { name: "Preview at tablet size" })).toHaveAttribute("aria-pressed", "true");
+  const tabletWidth = await frame.evaluate(element => element.getBoundingClientRect().width);
+  expect(tabletWidth).toBeLessThanOrEqual(820);
+  expect(tabletWidth).toBeLessThan(desktopWidth);
+
+  await preview.getByRole("button", { name: "Preview at mobile size" }).click();
+  await expect(frame).toHaveAttribute("data-preview-device", "mobile");
+  await expect(preview.getByRole("button", { name: "Preview at mobile size" })).toHaveAttribute("aria-pressed", "true");
+  const mobileWidth = await frame.evaluate(element => element.getBoundingClientRect().width);
+  expect(mobileWidth).toBeLessThanOrEqual(390);
+  expect(mobileWidth).toBeLessThan(tabletWidth);
+
+  await preview.getByRole("button", { name: "Expand website preview" }).click();
+  await expect(frame).toHaveAttribute("data-preview-expanded", "true");
+  await preview.getByRole("button", { name: "Compact website preview" }).click();
+  await expect(frame).toHaveAttribute("data-preview-expanded", "false");
+
+  const designChoices = preview.getByRole("button").filter({ hasText: /Swiss|Enterprise|Organic|Conversion|Local/i });
+  const count = await designChoices.count();
+  expect(count).toBeGreaterThan(1);
+  const second = designChoices.nth(1);
+  await second.click();
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await expect(frame).toBeVisible();
+});
