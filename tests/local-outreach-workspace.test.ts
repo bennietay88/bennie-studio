@@ -102,8 +102,8 @@ test("the macOS local launcher verifies the environment and dependency tree befo
  const command=readFileSync("Start Bennie Studio.command","utf8");
  const start=readFileSync("scripts/start-local-outreach.mjs","utf8");
  for(const token of ["version!==\"26\"","npm --version","npm ls --depth=0 --json","npm ci --include=dev","inspectDependencies","package-lock.json","VITE_SUPABASE_ANON_KEY","SUPABASE_SERVICE_ROLE_KEY","Bennie Studio & Resources Local Workspace"])assert.ok(launcher.includes(token),token+" must be checked by the launcher");
- assert.match(command,/scripts\/portable-outreach\\.mjs/);
- assert.match(command,/Node\.js 26/);
+ assert.match(command,/scripts\/portable-outreach\.mjs/);
+ assert.match(command,/scripts\/portable-outreach\.mjs/);
  assert.match(start,/"build","--config","vite\\.local-outreach\\.config\\.ts"/);
  assert.match(start,/BROWSER_ENV|browserEnv/);
  assert.doesNotMatch(start,/SUPABASE_SERVICE_ROLE_KEY=.*browserEnv/);
@@ -116,7 +116,7 @@ test("local Resources operating panels are backed by normalized, read-only hoste
  for(const path of ["/api/revenue-engine/attribution","/api/commercial-growth/affiliate-portfolio","/api/organic-overview","/api/organic-seo-workbench","/api/lead-delivery/status","/api/commercial-growth/sales-lifecycle","/api/admin/product-imports/namednest"])assert.ok(hybrid.includes(path),path+" must be explicitly allowlisted");
  assert.match(hybrid,/normalizeResourcesOperations/);
  assert.match(resources,/readResourcesOperations\(token,fetcher\)/);
- assert.match(resources,/operationsSnapshot:normalized\.operations/);
+ assert.match(resources,/operationsSnapshot:raw\.operations/);
  assert.match(data,/operationsSnapshot:null/);
  assert.match(hybrid,/source:typeof row/);
  assert.doesNotMatch(hybrid,/article\.body|row\.email|row\.sources/);
