@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Bell,
   Check,
@@ -15,6 +16,7 @@ import { Notification } from "../types";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Button, buttonVariants } from "./ui/button";
@@ -24,6 +26,7 @@ import { toast } from "sonner";
 
 export function NotificationCenter() {
   const { user, profile } = useAuth();
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -121,6 +124,22 @@ export function NotificationCenter() {
     } catch (err) {
       console.error("Error marking notification as read:", err);
     }
+  };
+
+  const openNotification = async (notification: Notification) => {
+    if (notification.type !== "lead") return;
+    const rawLeadId = notification.metadata?.lead_id;
+    const leadId = typeof rawLeadId === "string" && /^[0-9a-f-]{36}$/i.test(rawLeadId)
+      ? rawLeadId
+      : null;
+    if (!notification.isRead) await markAsRead(notification.id);
+    if (profile?.role === "super_admin" || profile?.role === "platform_staff") {
+      navigate(leadId
+        ? `/admin/inbound_leads?lead=${encodeURIComponent(leadId)}&detail=1`
+        : "/admin/inbound_leads");
+      return;
+    }
+    navigate("/dashboard");
   };
 
   const markAllAsRead = async () => {
@@ -240,24 +259,28 @@ export function NotificationCenter() {
                       {getIcon(n.type)}
                     </div>
                     <div className="flex-1 space-y-1">
-                      <div className="flex items-center justify-between pr-8">
-                        <p
-                          className={cn(
-                            "text-sm font-bold",
-                            !n.isRead
-                              ? "text-slate-900 dark:text-white"
-                              : "text-slate-600 dark:text-slate-400",
-                          )}
+                      {n.type === "lead" ? (
+                        <DropdownMenuItem
+                          onClick={() => void openNotification(n)}
+                          className="block w-full rounded-lg px-2 py-2 pr-8 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                          aria-label={`Open lead notification: ${n.title}`}
                         >
-                          {n.title}
-                        </p>
-                        <span className="text-[10px] text-slate-400">
-                          {new Date(n.createdAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        {n.message}
-                      </p>
+                          <span className="flex items-center justify-between gap-2">
+                            <span className={cn("text-sm font-bold", !n.isRead ? "text-slate-900 dark:text-white" : "text-slate-600 dark:text-slate-400")}>{n.title}</span>
+                            <span className="shrink-0 text-[10px] text-slate-400">{new Date(n.createdAt).toLocaleDateString()}</span>
+                          </span>
+                          <span className="mt-1 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{n.message}</span>
+                          <span className="mt-2 inline-flex text-xs font-semibold text-indigo-600 dark:text-indigo-400">Open lead <span aria-hidden="true" className="ml-1">→</span></span>
+                        </DropdownMenuItem>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between pr-8">
+                            <p className={cn("text-sm font-bold", !n.isRead ? "text-slate-900 dark:text-white" : "text-slate-600 dark:text-slate-400")}>{n.title}</p>
+                            <span className="text-[10px] text-slate-400">{new Date(n.createdAt).toLocaleDateString()}</span>
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{n.message}</p>
+                        </>
+                      )}
 
                       <div className="flex items-center gap-2 pt-2 opacity-0 group-hover:opacity-100 transition-opacity absolute top-4 right-4 bg-inherit pl-2">
                         {!n.isRead && (
@@ -286,7 +309,7 @@ export function NotificationCenter() {
           )}
         </div>
         <div className="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 text-center">
-          <Button variant="link" className="text-xs font-bold text-slate-500">
+          <Button variant="link" className="text-xs font-bold text-slate-500" onClick={() => navigate(profile?.role === "super_admin" ? "/admin/daily_operations" : "/dashboard")}>
             View All Activity
           </Button>
         </div>

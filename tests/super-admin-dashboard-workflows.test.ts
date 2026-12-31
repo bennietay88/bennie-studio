@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+
+test("lead notifications open the linked inbound CRM record and mark unread items read", () => {
+  const source = read("src/components/NotificationCenter.tsx");
+  assert.match(source, /notification\.metadata\?\.lead_id/);
+  assert.match(source, /\/admin\/inbound_leads\?lead=/);
+  assert.match(source, /&detail=1/);
+  assert.match(source, /onClick=\{\(\) => void openNotification\(n\)\}/);
+});
+
+test("prospect outreach exposes the stored provider failure and uncertainty details", () => {
+  const source = read("src/components/SuperAdmin/ProspectExplorer.tsx");
+  assert.match(source, /delivery_uncertainty_reason/);
+  assert.match(source, /provider_name/);
+  assert.match(source, /function OutreachFailureDetails/);
+  assert.match(source, /View email failure details/);
+  assert.match(source, /redacted credential/);
+});
+
+test("overdue tasks provide suggestions, save action notes and use optimistic concurrency", () => {
+  const page = read("src/components/SuperAdmin/OverdueSalesTasks.tsx");
+  const routes = read("server/adminRevenueHealthRoutes.ts");
+  assert.match(page, /Suggested next action/);
+  assert.match(page, /Action taken \/ operator note/);
+  assert.match(page, /expectedUpdatedAt: task\.updated_at/);
+  assert.match(page, /dueAt/);
+  assert.match(page, /review_request_delivery/);
+  assert.match(routes, /due_at,updated_at/);
+  assert.match(routes, /recommended_next_action/);
+});
+
+test("website previews have a dedicated super-admin management route and navigation", () => {
+  const dashboard = read("src/components/SuperAdminDashboard.tsx");
+  const sidebar = read("src/components/Sidebar.tsx");
+  const workspace = read("src/components/SuperAdmin/WebsitePreviewManagement.tsx");
+  assert.match(dashboard, /last === "website_previews"/);
+  assert.match(dashboard, /WebsitePreviewManagement/);
+  assert.match(sidebar, /Website Preview Manager/);
+  assert.match(sidebar, /Lead Management/);
+  assert.match(workspace, /PreviewManager/);
+  assert.match(workspace, /PreviewVisitorsPanel/);
+});

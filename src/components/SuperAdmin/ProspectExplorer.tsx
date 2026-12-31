@@ -88,6 +88,38 @@ const cleanDomain = (value: string) =>
     .replace(/^www\./i, "")
     .split("/")[0];
 
+function safeOutreachFailure(value: unknown) {
+  return formatOutreachRemark(value)
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[recipient email]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\b(?:re|sk)_[A-Za-z0-9_-]{12,}\b/g, "[redacted credential]")
+    .slice(0, 500);
+}
+
+function OutreachFailureDetails({ message }: { message: any }) {
+  if (!message) return null;
+  const status = String(message.status || message.delivery_state || "").toLowerCase();
+  const failed = ["failed", "bounced", "complained", "rejected", "suppressed"].includes(status)
+    || Boolean(message.error || message.delivery_uncertainty_reason);
+  if (!failed) return null;
+  const reason = safeOutreachFailure(message.error || message.delivery_uncertainty_reason)
+    || "No provider error detail was stored for this event. Check the provider mailbox or event log before retrying.";
+  return (
+    <details className="mt-2 max-w-full rounded-lg border border-rose-200 bg-rose-50/70 p-2 text-xs text-rose-900">
+      <summary className="cursor-pointer font-bold text-rose-800">View email failure details</summary>
+      <p className="mt-2 whitespace-pre-wrap break-words leading-5">{reason}</p>
+      {message.delivery_uncertainty_reason && message.error && (
+        <p className="mt-2 whitespace-pre-wrap break-words text-amber-900">Delivery uncertainty: {safeOutreachFailure(message.delivery_uncertainty_reason)}</p>
+      )}
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600">
+        {message.provider_name && <span>Provider: {message.provider_name}</span>}
+        {message.attempted_at && <span>Attempted: {new Date(message.attempted_at).toLocaleString()}</span>}
+        {message.provider_message_id && <span>Provider reference: {String(message.provider_message_id).slice(0, 80)}</span>}
+      </div>
+    </details>
+  );
+}
+
 const toTitle = (value: string) =>
   value
     .replace(/_/g, " ")
@@ -406,7 +438,7 @@ export function ProspectExplorer() {
       ]);
       const sessionPromise = supabase.auth.getSession();
       const deliveryPromise = prospectIds.length
-          ? supabase.from("sales_messages").select("prospect_id,status,delivery_state,sent_at,created_at,error,provider_message_id")
+          ? supabase.from("sales_messages").select("prospect_id,status,delivery_state,sent_at,created_at,attempted_at,error,delivery_uncertainty_reason,provider_name,provider_message_id")
               .in("prospect_id", prospectIds).eq("direction", "outbound").eq("channel", "email")
               .order("created_at", { ascending: false }).limit(PROSPECT_PAGE_SIZE * 10)
           : Promise.resolve({ data: [], error: null });
@@ -1764,7 +1796,7 @@ export function ProspectExplorer() {
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
                         {prospect._latestDelivery && <Badge variant="outline">Email: {toTitle(prospect._latestDelivery.status)}</Badge>}
                         {prospect._suppressed && <Badge className="bg-rose-100 text-rose-700">Suppressed · do not contact</Badge>}
-                        {prospect._latestDelivery?.error && <span className="text-rose-600">{formatOutreachRemark(prospect._latestDelivery.error)}</span>}
+                        <OutreachFailureDetails message={prospect._latestDelivery} />
                         {prospect.outreach_last_bulk_remark && <span className="break-words text-slate-600">Bulk remarks: {prospect.outreach_last_bulk_remark}</span>}
                       </div>
                     )}
@@ -1890,7 +1922,7 @@ export function ProspectExplorer() {
                               Email: {toTitle(prospect._latestDelivery.status)}
                             </span>
                             {prospect._latestDelivery.sent_at && <span className="ml-2 text-slate-400">{format(new Date(prospect._latestDelivery.sent_at), "MMM dd")}</span>}
-                            {prospect._latestDelivery.error && <p className="mt-1 max-w-[220px] truncate text-rose-600" title={formatOutreachRemark(prospect._latestDelivery.error)}>{formatOutreachRemark(prospect._latestDelivery.error)}</p>}
+                            <OutreachFailureDetails message={prospect._latestDelivery} />
                           </div>
                         )}
                         {prospect.outreach_last_bulk_remark && <p className="mt-2 break-words text-xs text-slate-600" title={prospect.outreach_last_bulk_remark}><strong>Bulk remarks ({toTitle(prospect.outreach_last_bulk_status || "review")}):</strong> {prospect.outreach_last_bulk_remark}</p>}

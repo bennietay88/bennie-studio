@@ -97,7 +97,7 @@ export function registerAdminRevenueHealthRoutes({
         const offset = (requested - 1) * pageSize;
         const priority = req.query.priority === "high" ? "high" : null;
         let taskQuery = supabaseAdmin.from("sales_tasks")
-          .select("id,lead_id,prospect_id,title,task_type,priority,notes,status,due_at", { count: "exact" })
+          .select("id,lead_id,prospect_id,title,task_type,priority,notes,status,due_at,updated_at", { count: "exact" })
           .eq("status", "open").lte("due_at", new Date().toISOString());
         if(priority)taskQuery=taskQuery.eq("priority",priority);
         const {data,count,error}=await taskQuery.order("due_at", { ascending: true }).order("id", { ascending: true })
@@ -107,8 +107,8 @@ export function registerAdminRevenueHealthRoutes({
         const leadIds = [...new Set(rows.map((task: any) => task.lead_id).filter(Boolean))];
         const prospectIds = [...new Set(rows.map((task: any) => task.prospect_id).filter(Boolean))];
         const [leads, prospects] = await Promise.all([
-          leadIds.length ? supabaseAdmin.from("leads").select("id,name,email,status,automation_next_action").in("id", leadIds) : Promise.resolve({ data: [], error: null }),
-          prospectIds.length ? supabaseAdmin.from("prospects").select("id,name,contact_email,outreach_status").in("id", prospectIds) : Promise.resolve({ data: [], error: null }),
+          leadIds.length ? supabaseAdmin.from("leads").select("id,name,email,status,automation_next_action,next_follow_up_at").in("id", leadIds) : Promise.resolve({ data: [], error: null }),
+          prospectIds.length ? supabaseAdmin.from("prospects").select("id,name,contact_email,outreach_status,recommended_next_action,next_follow_up_at").in("id", prospectIds) : Promise.resolve({ data: [], error: null }),
         ]);
         if (leads.error || prospects.error) throw leads.error || prospects.error;
         const leadLookup = new Map((leads.data || []).map((lead: any) => [lead.id, lead]));

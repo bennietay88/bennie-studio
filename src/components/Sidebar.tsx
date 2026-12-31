@@ -170,7 +170,8 @@ export function Sidebar({
         { label: "Sales & CRM", items: [
             { to: "/admin/crm", icon: Users, label: "Unified CRM" },
             { to: "/admin/prospect_explorer", icon: Users, label: "Prospect Outreach" },
-            { to: "/admin/inbound_leads", icon: Inbox, label: "Inbound Enquiries" },
+            { to: "/admin/inbound_leads", icon: Inbox, label: "Lead Management" },
+            { to: "/admin/website_previews", icon: Globe, label: "Website Preview Manager" },
             { to: "/admin/overdue_followups", icon: CalendarIcon, label: "Prospect Follow-ups" },
             { to: "/admin/website_reviews", icon: Globe, label: "Website Reviews", moduleId: "website_reviews" },
             { to: "/admin/outreach_lab", icon: MessageSquare, label: "Compose Outreach", moduleId: "outreach" },

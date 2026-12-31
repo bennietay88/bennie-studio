@@ -132,6 +132,7 @@ const SalesAutomation = React.lazy(() => import("./SuperAdmin/SalesAutomation").
 const GrowthOperationsCenter = React.lazy(() => import("./SuperAdmin/GrowthOperationsCenter").then((module) => ({ default: module.GrowthOperationsCenter })));
 const OverdueSalesTasks = React.lazy(() => import("./SuperAdmin/OverdueSalesTasks").then((module) => ({ default: module.OverdueSalesTasks })));
 const ProspectExplorer = React.lazy(() => import("./SuperAdmin/ProspectExplorer").then((module) => ({ default: module.ProspectExplorer })));
+const WebsitePreviewManagement = React.lazy(() => import("./SuperAdmin/WebsitePreviewManagement").then((module) => ({ default: module.WebsitePreviewManagement })));
 const WebsiteReviewAuditor = React.lazy(() => import("./SuperAdmin/WebsiteReviewAuditor").then((module) => ({ default: module.WebsiteReviewAuditor })));
 const OutreachLab = React.lazy(() => import("./SuperAdmin/OutreachLab").then((module) => ({ default: module.OutreachLab })));
 const ProposalsDeals = React.lazy(() => import("./SuperAdmin/ProposalsDeals").then((module) => ({ default: module.ProposalsDeals })));
@@ -232,6 +233,8 @@ export default function SuperAdminDashboard() {
     if (last === "finance") return "finance";
     if (last === "geo_pricing") return "plans";
     if (last === "prospect_explorer") return "prospect_explorer";
+    if (last === "website_previews") return "website_previews";
+    if (last === "lead_management") return "inbound_leads";
     if (last === "website_reviews") return "website_reviews";
     if (last === "neural_auditor") return "website_reviews"; // legacy bookmark compatibility
     if (last === "outreach_lab") return "outreach_lab";
@@ -1480,6 +1483,7 @@ export default function SuperAdminDashboard() {
       {activeTab === "crm" && isSuperAdmin && <UnifiedCrm />}
       {activeTab === "inbound_leads" && <AdminLeadInbox />}
       {activeTab === "prospect_explorer" && <ProspectExplorer />}
+      {activeTab === "website_previews" && isSuperAdmin && <WebsitePreviewManagement />}
       {activeTab === "website_reviews" && <><WebsiteReleaseQueue /><WebsiteReviewAuditor /></>}
       {activeTab === "outreach_lab" && <OutreachLab />}
       {activeTab === "proposals_deals" && <ProposalsDeals />}
