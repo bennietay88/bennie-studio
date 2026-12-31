@@ -662,7 +662,7 @@ test("instant preview blueprint produces five pages with illustrative asset prov
   assert.equal(hero.content?.assetSlots?.heroImage?.source, "fallback");
   const serviceSection = home.sections.find((section) => section.type === "services")!;
   assert.equal(serviceSection.content?.items?.[0]?.title, preview.serviceDetails[0].title);
-  assert.match(String(serviceSection.content?.items?.[0]?.description || ""), /clear overview/i);
+  assert.match(String(serviceSection.content?.items?.[0]?.description || ""), /project scope|planning conversation/i);
   const aboutPage = pages.find((page) => page.slug === "about");
   const aboutSection = aboutPage?.sections.find((section) => section.type === "about");
   assert.equal(aboutSection?.content?.assetSlots?.storyImage?.source, "fallback");
