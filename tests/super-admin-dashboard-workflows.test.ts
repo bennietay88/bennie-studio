@@ -43,6 +43,9 @@ test("website previews have a dedicated super-admin management route and navigat
   assert.match(sidebar, /Lead Management/);
   assert.match(workspace, /PreviewManager/);
   assert.match(workspace, /PreviewVisitorsPanel/);
+  const api = read("api/index.ts");
+  assert.match(api, /import \\{ registerPreviewManager \\} from "\\.\\.\\/server\\/previewManager\\.js"/);
+  assert.match(api, /registerPreviewManager\\(app, authenticate, getProfileForUser, supabaseAdmin\\)/);
 });
 
 
