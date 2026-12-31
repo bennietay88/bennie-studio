@@ -160,14 +160,14 @@ test("instant preview device, expand and design controls respond to clicks", asy
   await preview.getByRole("button", { name: "Preview at tablet size" }).click();
   await expect(frame).toHaveAttribute("data-preview-device", "tablet");
   await expect(preview.getByRole("button", { name: "Preview at tablet size" })).toHaveAttribute("aria-pressed", "true");
-  await expect(frame).toHaveClass(/max-w-\\[820px\\]/);
+  expect(await frame.getAttribute("class")).toContain("max-w-[820px]");
   const tabletWidth = await frame.evaluate(element => element.getBoundingClientRect().width);
   expect(tabletWidth).toBeLessThanOrEqual(820);
 
   await preview.getByRole("button", { name: "Preview at mobile size" }).click();
   await expect(frame).toHaveAttribute("data-preview-device", "mobile");
   await expect(preview.getByRole("button", { name: "Preview at mobile size" })).toHaveAttribute("aria-pressed", "true");
-  await expect(frame).toHaveClass(/max-w-\\[390px\\]/);
+  expect(await frame.getAttribute("class")).toContain("max-w-[390px]");
   const mobileWidth = await frame.evaluate(element => element.getBoundingClientRect().width);
   expect(mobileWidth).toBeLessThanOrEqual(390);
 
