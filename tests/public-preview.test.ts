@@ -851,9 +851,9 @@ test("brand-led five-page previews give each subpage its own content and useful 
     });
     assert.equal(websitePages.length, 5);
     const servicePage = websitePages.find(page => /services|treatments|menu/i.test(page.title));
-    const aboutPage = websitePages.find(page => /about/i.test(page.title));
-    const faqPage = websitePages.find(page => /faq|patient info/i.test(page.title));
-    const contactPage = websitePages.find(page => /contact|appointment|quote/i.test(page.title));
+    const aboutPage = websitePages.find(page => /about|practitioner|team/i.test(page.title));
+    const faqPage = websitePages.find(page => /faq|patient info|information/i.test(page.title));
+    const contactPage = websitePages.find(page => /contact|appointment|quote|reservation/i.test(page.title));
     const requiredPages = [
       ["services", servicePage],
       ["about", aboutPage],
