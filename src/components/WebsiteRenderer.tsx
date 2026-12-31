@@ -2149,7 +2149,11 @@ export function WebsiteRenderer({
           font-size: max(0.9375rem, 1em) !important;
           line-height: 1.7 !important;
         }
-        .bt-website-renderer[data-preview-site="true"] main > section :is(.text-xs, .text-sm) {
+        .bt-website-renderer[data-preview-site="true"] :is(nav, footer) :is(p, li, a, button, label) {
+          font-size: max(0.875rem, 1em) !important;
+          line-height: 1.55 !important;
+        }
+        .bt-website-renderer[data-preview-site="true"] :is(.text-xs, .text-sm) {
           font-size: max(0.875rem, 1em) !important;
           line-height: 1.55 !important;
         }
