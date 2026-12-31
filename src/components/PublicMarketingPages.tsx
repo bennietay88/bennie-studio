@@ -1632,11 +1632,13 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
           ? `Illustrative ${resolvedBusinessType.label.toLowerCase()} image for this website concept.`
           : undefined,
         heroFallbackImageUrl: sourceHeroIsIllustrative ? previewStoryImage : undefined,
-        illustrativeAssets: sourceHeroIsIllustrative || sourceStoryIsIllustrative,
+        heroImageIllustrative: sourceHeroIsIllustrative,
+        illustrativeAssets: false,
         storyImageUrl: sourceStoryImage || undefined,
         storyImageAlt: sourceStoryIsIllustrative
           ? `Illustrative ${resolvedBusinessType.label.toLowerCase()} business setting.`
           : undefined,
+        storyImageIllustrative: sourceStoryIsIllustrative,
         storyFallbackImageUrl: sourceStoryIsIllustrative ? previewStockImage : undefined,
         heroHeadline: previewMode === "website"
           ? profile.heroHeadline || undefined
