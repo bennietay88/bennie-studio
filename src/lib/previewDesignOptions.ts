@@ -11,7 +11,9 @@ export const PREMIUM_HERO_COMPOSITIONS = [
 export type PremiumHeroCompositionId = (typeof PREMIUM_HERO_COMPOSITIONS)[number]["id"];
 
 export function getPreviewDesignPackIds(preferredPack?: unknown): DesignPackId[] {
-  const preferred = typeof preferredPack === "string" && Object.prototype.hasOwnProperty.call(DESIGN_PACKS, preferredPack)
+  const preferred = typeof preferredPack === "string"
+    && Object.prototype.hasOwnProperty.call(DESIGN_PACKS, preferredPack)
+    && DESIGN_PACKS[preferredPack as DesignPackId].status === "approved"
     ? preferredPack as DesignPackId
     : undefined;
   const approved = DESIGN_PACK_LIST.filter((pack) => pack.status === "approved").map((pack) => pack.id);
