@@ -24,6 +24,27 @@ function isHomePage(page: Website["pages"][number]): boolean {
   return !page.slug || page.slug === "home" || page.title.trim().toLowerCase() === "home";
 }
 
+export function applyInteriorHeroComposition(
+  website: Website,
+  variant: PremiumHeroCompositionId,
+): Website {
+  const homeIndex = website.pages.findIndex(isHomePage);
+  const protectedHomeIndex = homeIndex >= 0 ? homeIndex : 0;
+  let changed = false;
+  const pages = website.pages.map((page, index) => {
+    if (index === protectedHomeIndex) return page;
+    const sections = page.sections.map((section) => {
+      if (section.type !== "hero") return section;
+      changed = true;
+      return { ...section, settings: { ...section.settings, variant } };
+    });
+    return sections.some((section, sectionIndex) => section !== page.sections[sectionIndex])
+      ? { ...page, sections }
+      : page;
+  });
+  return changed ? { ...website, pages } : website;
+}
+
 export function applyPremiumHeroComposition(
   website: Website,
   variant: PremiumHeroCompositionId,
