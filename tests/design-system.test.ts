@@ -958,11 +958,12 @@ test("source renderer caps oversized template typography", async () => {
 
 
 test("prospect preview chrome keeps the website visually primary and comparison-ready", async () => {
-  const [page, renderer, generator, packHeroCss] = await Promise.all([
+  const [page, renderer, generator, packHeroCss, deviceViewport] = await Promise.all([
     import("node:fs/promises").then((fs) => fs.readFile(new URL("../src/components/ProspectPreviewPage.tsx", import.meta.url), "utf8")),
     import("node:fs/promises").then((fs) => fs.readFile(new URL("../src/components/WebsiteRenderer.tsx", import.meta.url), "utf8")),
     import("node:fs/promises").then((fs) => fs.readFile(new URL("../src/components/PublicMarketingPages.tsx", import.meta.url), "utf8")),
     import("node:fs/promises").then((fs) => fs.readFile(new URL("../src/components/DesignPackHero.css", import.meta.url), "utf8")),
+    import("node:fs/promises").then((fs) => fs.readFile(new URL("../src/components/DeviceViewport.tsx", import.meta.url), "utf8")),
   ]);
 
   assert.match(page, /Website preview for/);
@@ -991,6 +992,7 @@ test("prospect preview chrome keeps the website visually primary and comparison-
   assert.match(packHeroCss, /white-space:nowrap/);
   assert.match(renderer, /\.bt-website-renderer \.bt-pack-hero button\[data-pack-cta\][\s\S]{0,260}white-space: nowrap !important/);
   assert.match(renderer, /flex-wrap: nowrap !important/);
+  assert.match(deviceViewport, /clone\.href = source\.href/);
 });
 
 
