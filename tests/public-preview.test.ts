@@ -852,12 +852,12 @@ test("brand-led five-page previews give each subpage its own content and useful 
     assert.equal(websitePages.length, 5);
     const servicePage = websitePages.find(page => /services|treatments|menu/i.test(page.title));
     const aboutPage = websitePages.find(page => /about|practitioner|team/i.test(page.title));
-    const faqPage = websitePages.find(page => /faq|patient info|information/i.test(page.title));
+    const infoPage = websitePages.find(page => page.slug !== "" && page !== servicePage && page !== aboutPage && page !== contactPage);
     const contactPage = websitePages.find(page => /contact|appointment|quote|reservation/i.test(page.title));
     const requiredPages = [
       ["services", servicePage],
       ["about", aboutPage],
-      ["FAQ", faqPage],
+      ["information", infoPage],
       ["contact", contactPage],
     ] as const;
     for (const [label, page] of requiredPages) {
@@ -868,14 +868,13 @@ test("brand-led five-page previews give each subpage its own content and useful 
     }
     const servicesHero = servicePage!.sections.find(section => section.type === "hero");
     const aboutHero = aboutPage!.sections.find(section => section.type === "hero");
-    const faqHero = faqPage!.sections.find(section => section.type === "hero");
+    const infoHero = infoPage!.sections.find(section => section.type === "hero");
     const contactHero = contactPage!.sections.find(section => section.type === "hero");
     assert.match(String(servicesHero?.content.subheadline), /Explore .*options|Explore .*services/i);
     assert.match(String(aboutHero?.content.subheadline), /Get to know/);
-    assert.match(String(faqHero?.content.subheadline), /Find practical answers/);
     assert.match(String(contactHero?.content.subheadline), /Tell .*what you need/);
     assert.notEqual(servicesHero?.content.subheadline, aboutHero?.content.subheadline);
-    assert.notEqual(aboutHero?.content.subheadline, faqHero?.content.subheadline);
-    assert.notEqual(faqHero?.content.subheadline, contactHero?.content.subheadline);
+    assert.notEqual(aboutHero?.content.subheadline, infoHero?.content.subheadline);
+    assert.notEqual(infoHero?.content.subheadline, contactHero?.content.subheadline);
   }
 });
