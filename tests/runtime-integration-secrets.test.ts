@@ -88,3 +88,12 @@ test("Hostinger Mail API token validation returns explicit unauthorized and mail
   const empty=await verifyHostingerMailApiToken("no-mailboxes",async()=>new Response(JSON.stringify({data:{mailboxes:[]}}),{status:200}));
   assert.deepEqual(empty,{ok:false,status:403,reason:"empty_mailbox_scope"});
 });
+
+test("Hostinger Mail API token validation fails closed for provider outages and invalid responses",async()=>{
+  const unavailable=await verifyHostingerMailApiToken("network-failure",async()=>{throw new Error("offline");});
+  assert.deepEqual(unavailable,{ok:false,status:0,reason:"network_error"});
+  const malformed=await verifyHostingerMailApiToken("bad-response",async()=>new Response(JSON.stringify({data:{}}),{status:200}));
+  assert.deepEqual(malformed,{ok:false,status:502,reason:"unexpected_response"});
+  const upstream=await verifyHostingerMailApiToken("provider-failure",async()=>new Response("temporarily unavailable",{status:503}));
+  assert.deepEqual(upstream,{ok:false,status:503,reason:"provider_rejected"});
+});
