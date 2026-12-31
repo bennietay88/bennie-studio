@@ -442,7 +442,8 @@ test("generated previews use bundled concept assets and recover failed image loa
     assert.ok(previewSource.includes(`/template-assets/${image}`), `Preview resolver missing ${image}`);
     assert.ok(existsSync(`public/template-assets/${image}`), `Bundled preview image missing: ${image}`);
   }
-  assert.match(previewSource, /heroFallbackImageUrl: previewMode === "website" \? undefined : previewStockImage/);
+  assert.match(previewSource, /heroFallbackImageUrl: sourceHeroIsIllustrative \? previewStoryImage : undefined/);
+  assert.match(previewSource, /storyFallbackImageUrl: sourceStoryIsIllustrative \? previewStockImage : undefined/);
   assert.match(rendererSource, /applySectionImageFallback/);
   assert.match(rendererSource, /fallbackImageUrl/);
 });
