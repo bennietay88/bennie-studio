@@ -29,7 +29,7 @@ test("CRM label updates accept their exact production request origin and reject 
     };
     await handler({
       get(name: string) { return name === "origin" ? origin : host; },
-      protocol: "https",
+      protocol: "http",
       hostname: host,
       socket: { remoteAddress: "203.0.113.10" },
       user: { id: "20000000-0000-4000-8000-000000000002" },
