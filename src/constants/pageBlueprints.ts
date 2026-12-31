@@ -1486,11 +1486,33 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
     : blueprint.pages.slice(0, limit);
 
   return effectivePages.map((blueprintPage) => {
-    const blockPlan = input.sourceDriven
+    const baseBlockPlan = input.sourceDriven
       ? resolveSourceDrivenBlockPlan(blueprintPage, input)
       : blueprintPage.slug === ""
         ? resolveHomeComposition(blueprint.niche, generationMode, blueprintPage.sections, input.compositionSeed || 0, input.businessMaturity)
         : blueprintPage.sections;
+    const blockPlan = !input.sourceDriven && generationMode === "brand_led" && blueprintPage.slug === ""
+      ? (() => {
+          const blocks = [...baseBlockPlan];
+          const insertBeforeTerminal = (block: SectionBlockType) => {
+            const terminalIndex = blocks.indexOf("final_cta");
+            blocks.splice(terminalIndex >= 0 ? terminalIndex : blocks.length, 0, block);
+          };
+          if (input.aboutText && !blocks.includes("about") && !blocks.includes("brand_story")) {
+            blocks.splice(Math.min(2, blocks.length), 0, "brand_story");
+          }
+          if (input.highlightItems?.length && !blocks.includes("highlights")) {
+            blocks.splice(1, 0, "highlights");
+          }
+          if (input.benefitItems?.length && !blocks.includes("benefits") && !blocks.includes("values")) {
+            insertBeforeTerminal("benefits");
+          }
+          if (input.processItems?.length && !blocks.includes("process")) {
+            insertBeforeTerminal("process");
+          }
+          return blocks;
+        })()
+      : baseBlockPlan;
     const sections = blockPlan.map((block, blockIndex) => {
       const sectionType = sectionTypeMap[block];
       const section = cloneSection(sectionType);
