@@ -16,7 +16,7 @@ test("Resources operations snapshot keeps only bounded, useful attribution evide
    {slug:"long-form-guide",title:"A complete practical guide to the topic",keyword:"topic",program:"highlevel",status:"approved",publishAt:"2027-01-02T09:00:00.000Z",revision:4,body:"PRIVATE BODY",sources:[{url:"https://private.invalid"}]},
    {slug:"published-guide",title:"A published guide",status:"published",publishedAt:"2026-12-28T10:00:00.000Z",publishAt:"2026-12-25T10:00:00.000Z"}
   ],runs:[{at:"2026-12-30T00:00:00.000Z",published:["published-guide"]}]},
-  seo:{generatedAt:"2026-12-31T00:00:00.000Z",inventory:{published:20,valid:19,drafts:3,approved:1},geo:{checked:20,eligible:19,passed:12,failed:7,measuredPages:[{page:"https://resources.bennietay.com/learn/guide",pageviews:120,affiliateClicks:4,verifiedCommissionUsd:8},{page:"https://attacker.invalid/"}]},issues:[{priority:"P0",path:"/learn/guide",code:"missing_source",detail:"Add trustworthy sources."}]},
+  seo:{generatedAt:"2026-12-31T00:00:00.000Z",inventory:{published:20,valid:19,drafts:3,approved:1},geo:{directAnswerReady:12,sourceSupported:19},performance:{fresh:true,generatedAt:"2026-12-31T00:00:00.000Z",pages:[{page:"https://resources.bennietay.com/learn/guide",pageviews:120,affiliateClicks:4,revenue:8},{page:"https://attacker.invalid/"}]},search:{fresh:true,period:"2026-12",checkedAt:"2026-12-30T00:00:00.000Z",opportunities:[{query:"best POD printer",page:"/learn/pod-guide",impressions:120,clicks:4,position:8.2,ctr:3.33,action:"Improve the evidence"}]},issues:[{priority:"P0",path:"/learn/guide",code:"missing_source",detail:"Add trustworthy sources."}]},
   delivery:{smtpConfigured:true,counts:{pending:4,sent:3,failed:1,suppressed:2}},
   lifecycle:{delivery:{pending:2,sent:8},recovery:{pending:1,sent:0},needsReview:2,capped:false},
   products:{writeEnabled:false,status:"ready",count:5}
@@ -32,7 +32,7 @@ test("Resources operations snapshot keeps only bounded, useful attribution evide
  assert.equal(snapshot.editorial.articleCounts.scheduled,1);
  assert.equal(snapshot.editorial.articleCounts.published,1);
  assert.equal(snapshot.seo.issues[0].priority,"P0");
- assert.equal(snapshot.seo.measuredPages.length,1);
+ assert.equal(snapshot.seo.measuredPages.length,1);\n assert.equal(snapshot.seo.opportunities[0].query,"best POD printer");\n assert.equal(snapshot.seo.geo.sourceSupported,19);
  assert.equal(snapshot.delivery.counts.failed,1);
  assert.equal(snapshot.lifecycle.needsReview,2);
  assert.equal(snapshot.products.writeEnabled,false);
