@@ -980,7 +980,7 @@ const buildSectionContent = (
       text: input.sourceDriven
         ? sourceAboutText || inferredAboutText
         : `${businessName} helps ${target} in ${location} with ${service}. The approach is clear, practical, and focused on helping every customer understand their options before taking action.\n\nContact the team to discuss your requirements, learn more about the service and confirm the details before making a decision.`,
-      contentSource: input.sourceDriven && !sourceAboutText ? "inferred" : "source",
+      contentSource: input.sourceDriven ? (sourceAboutText ? "source" : "inferred") : "generated",
       imageUrl: input.storyImageUrl || input.storyFallbackImageUrl || undefined,
       fallbackImageUrl: input.storyFallbackImageUrl || undefined,
       assetSlots: {
