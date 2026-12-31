@@ -44,8 +44,8 @@ test("website previews have a dedicated super-admin management route and navigat
   assert.match(workspace, /PreviewManager/);
   assert.match(workspace, /PreviewVisitorsPanel/);
   const api = read("api/index.ts");
-  assert.match(api, /import \\{ registerPreviewManager \\} from "\\.\\.\\/server\\/previewManager\\.js"/);
-  assert.match(api, /registerPreviewManager\\(app, authenticate, getProfileForUser, supabaseAdmin\\)/);
+  assert.ok(api.includes('import { registerPreviewManager } from "../server/previewManager.js"'));
+  assert.ok(api.includes("registerPreviewManager(app, authenticate, getProfileForUser, supabaseAdmin)"));
 });
 
 
@@ -78,8 +78,8 @@ test("every visible admin navigation destination has a dashboard view, including
 test("public and internal preview creation no longer write the removed businesses.admin_notes column", () => {
   const intake = read("server/previewIntakeRoutes.ts");
   const publisher = read("server/publicPreviewPublisherRoutes.ts");
-  assert.doesNotMatch(intake, /admin_notes\\s*:/);
-  assert.doesNotMatch(publisher, /admin_notes\\s*:/);
+  assert.equal(intake.includes("admin_notes:"), false);
+  assert.equal(publisher.includes("admin_notes:"), false);
   assert.match(intake, /admin_business_notes_upsert/);
   assert.match(publisher, /admin_business_notes_upsert/);
 });
@@ -88,11 +88,11 @@ test("public and internal preview creation no longer write the removed businesse
 test("prospect conversion and preview conversion store notes outside businesses.admin_notes", () => {
   const conversion = read("server/prospectConversionRoutes.ts");
   const migration = read("supabase/migrations/20261231000100_preview_conversion_private_business_notes.sql");
-  assert.doesNotMatch(conversion, /admin_notes\\s*:/);
+  assert.equal(conversion.includes("admin_notes:"), false);
   assert.match(conversion, /admin_business_notes_upsert/);
   assert.match(conversion, /internalNote/);
-  assert.match(migration, /INSERT INTO public\\.businesses \\(/);
-  assert.doesNotMatch(migration, /commercial_term_months, onboarding_steps, admin_notes/);
-  assert.match(migration, /app_rpc_impl\\.business_admin_notes/);
+  assert.ok(migration.includes("INSERT INTO public.businesses ("));
+  assert.equal(migration.includes("commercial_term_months, onboarding_steps, admin_notes"), false);
+  assert.ok(migration.includes("app_rpc_impl.business_admin_notes"));
   assert.match(migration, /payload->>'internalNote'/);
 });
