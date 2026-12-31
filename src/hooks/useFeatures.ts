@@ -192,6 +192,9 @@ export function useFeatures() {
       return (business.customEnabledFeatures || []).includes("sales_funnels");
     }
 
+    // Super Admin-assigned custom capabilities are explicit per-business grants.
+    if ((business.customEnabledFeatures || []).includes(featureId)) return true;
+
     if (!planSettings.length) return false;
 
     const currentPlan = business.plan==="internal_owner" ? findPlan(planSettings,business.plan) : planSettings.find((plan) => plan.id === business.plan);
