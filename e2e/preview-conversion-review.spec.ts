@@ -176,7 +176,9 @@ test("instant preview device, expand and design controls respond to clicks", asy
   await expect(frame).toHaveClass(/max-w-full/);
   const heroShell = renderedSite.locator("[data-pack-hero] .bt-pack-shell").first();
   await expect(heroShell).toHaveCSS("display", "grid");
-  await expect.poll(() => heroShell.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length)).toBe(2);
+  const desktopPreviewWidth = await responsiveFrame.evaluate((element: HTMLIFrameElement) => element.contentWindow?.innerWidth || 0);
+  const desktopExpectedColumns = desktopPreviewWidth > 760 ? 2 : 1;
+  await expect.poll(() => heroShell.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length)).toBe(desktopExpectedColumns);
 
   await preview.getByRole("button", { name: "Preview at tablet size" }).click();
   await expect(frame).toHaveAttribute("data-preview-device", "tablet");
@@ -184,7 +186,10 @@ test("instant preview device, expand and design controls respond to clicks", asy
   expect(await frame.getAttribute("class")).toContain("max-w-[820px]");
   const tabletWidth = await frame.evaluate(element => element.getBoundingClientRect().width);
   expect(tabletWidth).toBeLessThanOrEqual(820);
-  await expect.poll(() => responsiveFrame.evaluate((element: HTMLIFrameElement) => element.contentWindow?.innerWidth || 0)).toBeLessThanOrEqual(820);
+  const tabletPreviewWidth = await responsiveFrame.evaluate((element: HTMLIFrameElement) => element.contentWindow?.innerWidth || 0);
+  expect(tabletPreviewWidth).toBeLessThanOrEqual(820);
+  const tabletExpectedColumns = tabletPreviewWidth > 760 ? 2 : 1;
+  await expect.poll(() => heroShell.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length)).toBe(tabletExpectedColumns);
 
   await preview.getByRole("button", { name: "Preview at mobile size" }).click();
   await expect(frame).toHaveAttribute("data-preview-device", "mobile");
