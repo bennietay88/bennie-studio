@@ -1457,8 +1457,12 @@ export function WebsiteRenderer({
     // below must not silently discard the selected pack.
     designPackId: website.theme?.designPackId,
     designPackVersion: website.theme?.designPackVersion,
-    displayFont: website.theme?.designPackVersion === "1.1.0" ? website.theme.displayFont : undefined,
-    bodyFont: website.theme?.designPackVersion === "1.1.0" ? website.theme.bodyFont : undefined,
+    displayFont: website.theme?.typographyProfile || website.theme?.designPackVersion === "1.1.0"
+      ? website.theme.displayFont
+      : undefined,
+    bodyFont: website.theme?.typographyProfile || website.theme?.designPackVersion === "1.1.0"
+      ? website.theme.bodyFont
+      : undefined,
     designProfile: website?.theme?.designProfile,
     typographyProfile: website?.theme?.typographyProfile,
     spacingProfile: website?.theme?.spacingProfile,
