@@ -74,7 +74,14 @@ export function LocalResourcesWorkspace(){
  const tasks:ResourceTask[]=data?.store?.tasks||[];
  const snapshots=data?.store?.snapshots||[];
  const currentSnapshot=snapshots.find((s:any)=>s.period===data?.plan?.period)||snapshots[0];
- const searchRows=data?.search?.rows||[];\n const operations=data?.operations||null;\n const editorialArticles=operations?.editorial?.articles||[];\n const partnerRows=operations?.affiliatePortfolio?.rows||[];\n const attributionRecords=operations?.attribution?.records||[];\n const seoIssues=operations?.seo?.issues||[];\n const lifecycle=operations?.lifecycle||null;\n const delivery=operations?.delivery||null;
+ const searchRows=data?.search?.rows||[];
+ const operations=data?.operations||null;
+ const editorialArticles=operations?.editorial?.articles||[];
+ const partnerRows=operations?.affiliatePortfolio?.rows||[];
+ const attributionRecords=operations?.attribution?.records||[];
+ const seoIssues=operations?.seo?.issues||[];
+ const lifecycle=operations?.lifecycle||null;
+ const delivery=operations?.delivery||null;
  const contribution=data?.plan?.snapshotFresh?data?.plan?.recordedContributionUsd:null;
  const counts={draft:(data?.campaigns||[]).filter(c=>c.status==="draft").length,approved:(data?.campaigns||[]).filter(c=>c.status==="approved").length,published:(data?.campaigns||[]).filter(c=>c.status==="published_recorded").length};
  return <section className="mx-auto max-w-[1480px] space-y-6">
