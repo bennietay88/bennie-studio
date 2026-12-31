@@ -1548,7 +1548,7 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
             if (input.highlightItems?.length && !blocks.includes("highlights")) insertAfterHero("highlights");
             if (input.benefitItems?.length && !blocks.includes("benefits") && !blocks.includes("values")) insertBeforeTerminal("benefits");
             if (input.processItems?.length) insertBeforeTerminal("process");
-          } else if (/^(treatments?|services?|menu|programmes?|programs?|solutions|practice-areas?|collection|listings|work)$/.test(slug)) {
+          } else if (/^(treatments?|services?|menu|programmes?|programs?|projects?|solutions|practice-areas?|collection|listings|work)$/.test(slug)) {
             if (input.highlightItems?.length) insertBeforeTerminal("highlights");
             if (input.processItems?.length) insertBeforeTerminal("process");
             insertBeforeTerminal("faq");
