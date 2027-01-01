@@ -1261,7 +1261,16 @@ export function ProspectExplorer() {
               if(previewFallbackCandidate)setPreviewGenerationRequest(previewFallbackCandidate);
               return;
             }
-            if(reviewedPreviewUrlRef.current!==asset.url){setPreviewForReview({prospect:{...prospect,design_preview_url:asset.url},url:asset.url,opened:false});return;}
+            if(reviewedPreviewUrlRef.current!==asset.url){
+              if(LOCAL_OUTREACH_WORKSPACE){
+                // Local website-preview outreach auto-approves a persisted, prospect-bound preview.
+                // The sending endpoint revalidates the asset and recipient permission.
+                reviewedPreviewUrlRef.current=asset.url;
+              }else{
+                setPreviewForReview({prospect:{...prospect,design_preview_url:asset.url},url:asset.url,opened:false});
+                return;
+              }
+            }
           }
           const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding||"").trim() : "";
           const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind, next.policy) as ProspectEmailTemplateKey;
@@ -1349,7 +1358,15 @@ export function ProspectExplorer() {
     setPreviewGenerationRequest(null);
     try{
       const url=await ensureProspectPreview(request.prospect);
-      setPreviewForReview({prospect:{...request.prospect,design_preview_url:url},url,opened:false});
+      const prospect={...request.prospect,design_preview_url:url};
+      if(LOCAL_OUTREACH_WORKSPACE){
+        // Preview generation returns only after server QA and share-link persistence succeed.
+        reviewedPreviewUrlRef.current=url;
+        toast.success("Website preview passed automated checks. Review the email before sending.");
+        await openOutreachComposer(prospect);
+        return;
+      }
+      setPreviewForReview({prospect,url,opened:false});
     }catch(error:any){
       setPreviewFallback(request);
       toast.error(error?.message||"Preview could not be prepared.");
@@ -2346,12 +2363,14 @@ export function ProspectExplorer() {
       <Dialog open={Boolean(previewGenerationRequest)} onOpenChange={(open)=>{if(!open)setPreviewGenerationRequest(null);}}>
         <DialogContent className="max-w-lg rounded-3xl">
           <DialogHeader>
-            <DialogTitle>Generate a website preview?</DialogTitle>
-            <DialogDescription>No prospect-specific preview exists yet. Preview generation uses the prospect’s website and creates a share link. You can instead prepare a follow-up using the portfolio link.</DialogDescription>
+            <DialogTitle>{LOCAL_OUTREACH_WORKSPACE?"Generate and auto-approve the website preview?":"Generate a website preview?"}</DialogTitle>
+            <DialogDescription>{LOCAL_OUTREACH_WORKSPACE
+              ?"The local workspace approves a prospect-specific preview automatically after server-side design checks and share-link persistence. The email remains separate: review it and choose Send."
+              :"No prospect-specific preview exists yet. Preview generation uses the prospect’s website and creates a share link. You can instead prepare a follow-up using the portfolio link."}</DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-wrap">
             <Button variant="outline" onClick={()=>{const item=previewGenerationRequest;setPreviewGenerationRequest(null);if(item)setPreviewFallback(item);}}>Use portfolio instead</Button>
-            <Button disabled={Boolean(preparingPreviewId)} onClick={()=>void generatePreviewForReview()} className="bg-indigo-600 text-white hover:bg-indigo-700">Generate and inspect preview</Button>
+            <Button disabled={Boolean(preparingPreviewId)} onClick={()=>void generatePreviewForReview()} className="bg-indigo-600 text-white hover:bg-indigo-700">{LOCAL_OUTREACH_WORKSPACE?"Generate & auto-approve":"Generate and inspect preview"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
