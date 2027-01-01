@@ -29,7 +29,7 @@ test("preview cadence has two follow-ups and sequence cap uses only confirmed se
 test("replies, closed records and queued stage sends cannot cause duplicate outreach", () => {
   assert.equal(chooseProspectFollowUp(prospect, [first, { direction: "inbound" }], new Date("2026-11-10")).kind, "stop");
   assert.equal(chooseProspectFollowUp({outreach_status:"lost"}, [first], new Date("2026-11-10")).kind, "stop");
-  assert.equal(chooseProspectFollowUp(prospect, [first, {direction:"outbound",status:"queued", provider_payload:{directStage:1}}],new Date("2026-11-10")).kind,"stop");
+  assert.equal(chooseProspectFollowUp(prospect, [first, {direction:"outbound",channel:"email",status:"queued", provider_payload:{directStage:1}}],new Date("2026-11-10")).kind,"stop");
   assert.equal(chooseProspectFollowUp(prospect, [first, {direction:"outbound",status:"draft",provider_payload:{directStage:1}}],new Date("2026-11-10")).kind,"follow_up");
   assert.equal(isStagedFollowUpTemplate("day3_portfolio_no_site"), true);
   assert.equal(isStagedFollowUpTemplate("general-introduction"), false);

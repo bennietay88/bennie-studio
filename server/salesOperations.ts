@@ -976,6 +976,17 @@ export async function sendDirectProspectOutreach(
     if (suppression) throw new Error("CONTACT_SUPPRESSED");
   }
 
+  const recipient = input.channel === "email" ? email : phone;
+  const isColdIntroduction = input.channel === "email" && !input.replyToMessageId && !input.experimentId
+    && !followUpStage && ["intro", "introduction", "general-introduction", "bulk-introduction",
+      "preview_existing_intro", "preview_no_site_intro", "verified_no_site_intro", "verified_existing_site_intro",
+      "social_first_intro", "recent_launch_intro", "booking_friction_intro"].includes(String(input.templateId || ""));
+  // One immutable idempotency key per prospect-stage prevents a refreshed client,
+  // regenerated request UUID, or concurrent batch from sending the same stage twice.
+  const key = followUpStage
+    ? `direct-prospect-stage:${prospect.id}:${followUpStage}`
+    : isColdIntroduction ? `direct-prospect-intro:${prospect.id}`
+      : `direct-outreach:${input.channel}:${input.requestId}`;
   const { data: prior } = checked(await db.from("sales_messages").select("*").eq("idempotency_key", key).maybeSingle());
   if (prior && prior.prospect_id !== prospect.id) throw new Error("OUTREACH_REQUEST_CONFLICT");
 
@@ -1034,17 +1045,6 @@ export async function sendDirectProspectOutreach(
     experimentIdentity = { id: experiment.id, variant,revision:createHash("sha256").update(rawVariant.subject+"\n"+rawVariant.body).digest("hex").slice(0,16) };
   }
 
-  const recipient = input.channel === "email" ? email : phone;
-  const isColdIntroduction = input.channel === "email" && !input.replyToMessageId && !input.experimentId
-    && !followUpStage && ["intro", "introduction", "general-introduction", "bulk-introduction",
-      "preview_existing_intro", "preview_no_site_intro", "verified_no_site_intro", "verified_existing_site_intro",
-      "social_first_intro", "recent_launch_intro", "booking_friction_intro"].includes(String(input.templateId || ""));
-  // One immutable idempotency key per prospect-stage prevents a refreshed client,
-  // regenerated request UUID, or concurrent batch from sending the same stage twice.
-  const key = followUpStage
-    ? `direct-prospect-stage:${prospect.id}:${followUpStage}`
-    : isColdIntroduction ? `direct-prospect-intro:${prospect.id}`
-      : `direct-outreach:${input.channel}:${input.requestId}`;
   // Direct prospect emails use the same three-stage policy as automated enrolments.
   // Follow-up 2/3 stay dormant until the preceding stage is confirmed sent.
   const scheduleAuditFollowUp = async (firstMessage: Row, contact: Row) => {
