@@ -212,7 +212,7 @@ export function PreviewOrderPage() {
                 Turn the {businessName} direction into the real site.
               </h1>
               <p className="mt-5 max-w-2xl text-lg leading-8 text-[#526071]">
-                Your business information and preview are already connected to this order. Pay first, then activate your account and confirm the remaining launch details.
+                Your preview and enquiry are already linked. Review the setup fee, first-month charge and monthly renewal below before you pay. After secure payment, activate your account using the same email address, then share any remaining business details, real images, copy and domain information. We will prepare the first draft within the target shown in your selected plan. You review and approve the finished website before anything goes live.
               </p>
             </div>
             <div className="lg:col-span-4 lg:text-right">
@@ -294,9 +294,9 @@ export function PreviewOrderPage() {
 
             <div className="mt-6 grid gap-4 sm:grid-cols-3">
               {[
-                [ShieldCheck, "No signup before payment", "Your lead and preview identify the order."],
-                [CreditCard, "Secure Stripe checkout", "Payment details stay with Stripe."],
-                [Check, "Preview carries forward", "We do not ask you to re-enter the same business brief."],
+                [ShieldCheck, "Your preview is attached", "Your saved direction and enquiry details are already linked to this order."],
+                [CreditCard, "Secure Stripe checkout", "The setup fee and first month are itemised before you pay."],
+                [Check, "Review before launch", "Complete onboarding after payment, then review and approve the website before publication."],
               ].map(([Icon, title, body]: any) => (
                 <div key={title} className="border border-[#dfe2ea] bg-white p-5">
                   <Icon className="h-5 w-5 text-[#5746e8]" />
