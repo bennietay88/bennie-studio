@@ -22,6 +22,7 @@
 .demo-site-header * { box-sizing: border-box; }
 .demo-site-header button { cursor: pointer; }
 .demo-site-header button:disabled { cursor: default; }
+.demo-site-header--cafe { --nav-bg:#faf0dc;--nav-ink:#4d221c;--nav-muted:#93665b;--nav-accent:#a85e3d;--nav-tray:#f5e5c7;--nav-border:rgba(77,34,28,.16); }
 .demo-site-header--editorial { --nav-bg:#f7f5f0;--nav-ink:#292923;--nav-muted:#726d63;--nav-accent:#75664f;--nav-tray:#eeeae1;--nav-border:rgba(41,41,35,.13); }
 .demo-site-header--organic { --nav-bg:#f4f7f1;--nav-ink:#24483c;--nav-muted:#61786c;--nav-accent:#3d7662;--nav-tray:#e6eee5;--nav-border:rgba(36,72,60,.14); }
 .demo-site-header--authority { --nav-bg:#142f40;--nav-ink:#f5f7f8;--nav-muted:#c0d0d8;--nav-accent:#b4dce9;--nav-tray:#204355;--nav-border:rgba(255,255,255,.14); }
