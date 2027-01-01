@@ -14,7 +14,7 @@ test("portfolio presents four signature concepts and a distinct sixteen-study ar
   await expect(page.locator(".portfolio-selected-card")).toHaveCount(4);
   await expect(page.locator(".portfolio-more-card")).toHaveCount(16);
   for (const title of ["Kinfolk Property", "Form & Field", "Solace Physio", "Arcana Creative"]) {
-    await expect(page.getByRole("link", { name: new RegExp(title + " View design study") })).toBeVisible();
+    await expect(page.getByRole("link", { name: new RegExp("View " + title + " design study") })).toBeVisible();
   }
   const layoutAssignments = await page.locator(".portfolio-more-card").evaluateAll(nodes =>
     nodes.map(node => node.getAttribute("data-layout")),
@@ -31,7 +31,6 @@ test("portfolio sector filters and mobile layout remain usable", async ({ page }
   await expect(page.locator(".portfolio-selected-card")).toHaveCount(4);
   await expect(page.locator(".portfolio-more-card")).toHaveCount(16);
   await page.getByRole("button", { name: "Professional", exact: true }).click();
-  await expect(page.locator(".portfolio-more-card")).toHaveCount(4);
   await expect(page.locator(".portfolio-more-card")).toHaveCount(4);
   await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(page.locator(".portfolio-more-card")).toHaveCount(16);
