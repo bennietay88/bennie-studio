@@ -601,6 +601,25 @@ export async function recordSalesDeliveryEvent(db: Db, event: Row, now: string) 
     match_method: message ? (matchedMessage ? "provider_message_id" : "verified_message_tag") : "unmatched",
     event_payload: event.data || {},
   }, { onConflict: "provider,event_key", ignoreDuplicates: true }));
+
+  // A signed provider event is direct evidence about the actual recipient even
+  // when its message ID/tag cannot be reconciled to a CRM row. Never let a
+  // correlation failure make a permanent bounce or complaint contactable again.
+  // Transient and undetermined bounces are recorded but are not global opt-outs.
+  const bounceType = String(event.data?.bounce?.type || "").toLowerCase();
+  const suppressionReason = state === "complained" || state === "rejected"
+    ? (state === "complained" ? "complained" : "bounced")
+    : state === "bounced" && bounceType === "permanent" ? "bounced" : null;
+  if (suppressionReason) {
+    const eventRecipients: string[] = (Array.isArray(event.data?.to) ? event.data.to : [event.data?.to])
+      .map((recipient: unknown) => normalizeSalesEmail(recipient)).filter((recipient: string) => Boolean(recipient));
+    const recipients: string[] = eventRecipients.length
+      ? [...new Set<string>(eventRecipients)]
+      : (message?.recipient ? [normalizeSalesEmail(message.recipient)] : []);
+    for (const recipient of recipients) {
+      if (recipient) await suppressSalesRecipient(db, recipient, suppressionReason, "resend_webhook", now);
+    }
+  }
   if (!message) return;
   const rfcMessageId = String(event.data.message_id || "").replace(/[<>]/g, "").trim();
   if (rfcMessageId && !/[\r\n\s]/.test(rfcMessageId)) {
@@ -628,7 +647,6 @@ export async function recordSalesDeliveryEvent(db: Db, event: Row, now: string) 
     // Preserve the provider outcome for support diagnostics without exposing it in an email.
     const reason = String(event.data?.bounce?.message || event.data?.bounce?.reason || event.data?.reason || "").slice(0, 500);
     if (reason) checked(await db.from("sales_messages").update({ error: reason, updated_at: now }).eq("id", message.id));
-    await suppressSalesRecipient(db, message.recipient, state === "complained" ? "complained" : "bounced", "resend_webhook", now);
   }
 }
 

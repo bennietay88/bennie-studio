@@ -473,11 +473,47 @@ test("delivery callbacks confirm delivery without rewriting engagement status or
   assert.equal(db.tables.sales_messages[0].delivery_state, "delivery_confirmed");
   assert.equal(db.tables.sales_messages[0].delivery_uncertainty_reason, null);
   assert.equal(db.tables.sales_email_provider_events.length, 3);
-  await recordSalesDeliveryEvent(db as any, { id: "evt-bounce", type: "email.bounced", created_at: NOW, data: { email_id: "r1", bounce: { reason: "hard bounce" } } }, NOW);
+  await recordSalesDeliveryEvent(db as any, { id: "evt-bounce", type: "email.bounced", created_at: NOW, data: { email_id: "r1", to: ["clinic@example.com"], bounce: { type: "Permanent", reason: "hard bounce" } } }, NOW);
   await recordSalesDeliveryEvent(db as any, { id: "evt-late-delivered", type: "email.delivered", created_at: NOW, data: { email_id: "r1" } }, NOW);
   assert.equal(db.tables.sales_messages[0].delivery_state, "bounced");
   assert.equal(db.tables.sales_suppressions[0].reason, "bounced");
   assert.equal(deliveryStatus("suppressed", "opened"), "suppressed");
+});
+
+test("unmatched permanent bounces and complaints suppress recipients from signed provider evidence", async () => {
+  const db = new MemoryDb();
+  await recordSalesDeliveryEvent(db as any, {
+    id: "evt-unmatched-permanent-bounce",
+    type: "email.bounced",
+    created_at: NOW,
+    data: { email_id: "provider-only-bounce", to: ["Bad.Address@example.com"], bounce: { type: "Permanent", reason: "mailbox does not exist" } },
+  }, NOW);
+  await recordSalesDeliveryEvent(db as any, {
+    id: "evt-unmatched-complaint",
+    type: "email.complained",
+    created_at: NOW,
+    data: { email_id: "provider-only-complaint", to: ["Opted.Out@example.com"] },
+  }, NOW);
+
+  assert.deepEqual(db.tables.sales_suppressions.map(row => [row.email, row.reason]).sort(), [
+    ["bad.address@example.com", "bounced"],
+    ["opted.out@example.com", "complained"],
+  ]);
+  assert.equal(db.tables.sales_email_provider_events.every(row => row.match_method === "unmatched"), true);
+});
+
+test("unmatched transient and undetermined bounces are recorded without global suppression", async () => {
+  const db = new MemoryDb();
+  for (const [emailId, bounceType] of [["transient-event", "Transient"], ["undetermined-event", "Undetermined"]]) {
+    await recordSalesDeliveryEvent(db as any, {
+      id: "evt-" + emailId,
+      type: "email.bounced",
+      created_at: NOW,
+      data: { email_id: emailId, to: ["Temporary@example.com"], bounce: { type: bounceType, reason: "temporary delivery issue" } },
+    }, NOW);
+  }
+  assert.equal(db.tables.sales_email_provider_events.length, 2);
+  assert.equal(db.tables.sales_suppressions.length, 0);
 });
 
 const inbound = { type: "email.received", created_at: NOW, data: { email_id: "inbound-1", from: "Example Clinic <CLINIC@example.com>", subject: "Website review", in_reply_to: "outbound-provider-1" } };
