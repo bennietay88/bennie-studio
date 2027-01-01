@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {ArrowRight,ArrowUpRight,Check,ChevronRight,Compass,Layers,Leaf,MapPin,MoveRight,Sparkles} from "lucide-react";
+import {ArrowRight,Check} from "lucide-react";
 import type {WorkSample} from "../../lib/unifiedPortfolioStudies";
 import {useDemoContent} from "../hooks/portfolioSiteContext";
 import {useDemoPage} from "../hooks/useDemoPage";
