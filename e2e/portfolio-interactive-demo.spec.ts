@@ -11,6 +11,14 @@ async function mockDemoServices(page: import("@playwright/test").Page) {
 
 test.beforeEach(async ({ page }) => {
   await mockDemoServices(page);
+  // A public cookie-preferences dialog overlays the viewport until a choice is
+  // saved. These demo tests exercise the site journeys, not consent UI.
+  await page.addInitScript(() => {
+    localStorage.setItem("bt_sales_cookie_consent", JSON.stringify({
+      necessary: true, functional: false, analytics: false, marketing: false,
+      timestamp: new Date().toISOString(), version: "uk-sales-consent-v1",
+    }));
+  });
   await page.setViewportSize({ width: 1440, height: 960 });
 });
 
@@ -74,8 +82,8 @@ test("Arcana has filterable work, expanded capability detail and a project brief
   await nav.getByRole("button", { name: "Work" }).click();
   await expect(page.getByRole("heading", { name: "Selected work." })).toBeVisible();
   await page.getByRole("button", { name: "Digital", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "A digital experience" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "A distinctive identity" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Vaultcloud / Product site" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bloom & Root / Identity" })).toHaveCount(0);
 
   await nav.getByRole("button", { name: "Capabilities" }).click();
   await expect(page.getByRole("heading", { name: "From the first idea to the final experience." })).toBeVisible();
@@ -103,7 +111,7 @@ test("Kinfolk has searchable listings, saved homes, property details and a viewi
   await page.getByRole("article").getByRole("button", { name: "Save Riverside Apartment" }).click();
   await page.getByRole("article").getByRole("button", { name: "View property" }).click();
   await expect(page.getByRole("heading", { name: "Riverside Apartment" })).toBeVisible();
-  await page.getByRole("button", { name: "Arrange a viewing" }).click();
+  await page.getByRole("complementary").getByRole("button", { name: "Arrange a viewing" }).click();
   await page.getByLabel("Preferred time").selectOption("Weekday evening");
   await page.getByRole("button", { name: /Preview viewing request/ }).click();
   await expect(page.getByRole("status")).toContainText("Viewing preview ready");
@@ -146,7 +154,7 @@ test("Peak makes programme comparison and a first-session preview interactive", 
   await nav.getByRole("button", { name: "Programmes" }).click();
   await expect(page.getByRole("heading", { name: "Choose a way to get moving." })).toBeVisible();
   await page.getByRole("button", { name: /Small-group training/ }).click();
-  await expect(page.getByRole("heading", { name: "Small-group training" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Small-group training" }).last()).toBeVisible();
   await page.getByRole("button", { name: /Preview an introduction/ }).click();
   await page.getByLabel("What would you like to focus on?").selectOption("Improve movement confidence");
   await page.getByRole("button", { name: /Preview first-visit plan/ }).click();

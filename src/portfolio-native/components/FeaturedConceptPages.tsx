@@ -238,7 +238,7 @@ export function isFeaturedConcept(id: string) {
 
 export function FeaturedConceptPages({ sample, view, hero, interactive, onNavigate }: FeaturedProps) {
   const [selectedCare, setSelectedCare] = useState(careOptions[0].name);
-  const [activeStep, setActiveStep] = useState(0);
+  const [activeStep, setActiveStep] = useState(-1);
   const isArchitecture = sample.id === "form-and-field-architecture";
   const isPhysio = sample.id === "solace-physiotherapy";
   const isCreative = sample.id === "arcana-creative-agency";

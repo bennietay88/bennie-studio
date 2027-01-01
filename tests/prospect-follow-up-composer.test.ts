@@ -36,6 +36,18 @@ test("replies, closed records and queued stage sends cannot cause duplicate outr
 });
 
 
+test("uncertain failed stage attempts block re-sends while confirmed provider rejections remain retryable", () => {
+  const now = new Date("2026-11-10T00:00:00Z");
+  const failedUncertain = {
+    direction: "outbound", channel: "email", status: "failed", delivery_state: "uncertain",
+    provider_payload: { directStage: 1 },
+  };
+  const failedRejected = { ...failedUncertain, delivery_state: "failed" };
+  assert.equal(chooseProspectFollowUp(prospect, [first, failedUncertain], now).kind, "stop");
+  assert.match(String(chooseProspectFollowUp(prospect, [first, failedUncertain], now).reason), /uncertain delivery outcome/i);
+  assert.equal(chooseProspectFollowUp(prospect, [first, failedRejected], now).kind, "follow_up");
+});
+
 test("old and missing policy snapshots normalize to the supported preview flow", () => {
   for (const policy of [undefined, "preview_led_v1", "review_first_v2"]) {
     const intro = {...first, sent_at: "2026-12-01T00:00:00Z", provider_payload: {outreachPolicy: policy, outreachOffsets: [2,5,7]}};
