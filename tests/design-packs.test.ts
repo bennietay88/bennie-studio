@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { parseDesignDirection } from "../src/lib/designDirector.ts";
 import { DESIGN_PACK_LIST, DESIGN_PACKS, applyDesignPack, applyApprovedDesignDirection, assessDesignPackRelease, recommendDesignPack } from "../src/lib/designPacks.ts";
 
-test("twelve stable approved design packs have valid renderer variants", () => {
-  assert.equal(DESIGN_PACK_LIST.length, 12);
+test("sixteen stable approved design packs have valid renderer variants", () => {
+  assert.equal(DESIGN_PACK_LIST.length, 16);
   for (const pack of DESIGN_PACK_LIST) {
     assert.equal(pack.status, "approved");
     assert.deepEqual(assessDesignPackRelease(pack), []);
@@ -14,6 +14,10 @@ test("recommendation is deterministic and industry grounded", () => {
   assert.equal(recommendDesignPack({industry:"Dental Clinic"}).pack.id, "editorial_authority");
   assert.equal(recommendDesignPack({industry:"Wellness Spa"}).pack.id, "organic_human");
   assert.equal(recommendDesignPack({industry:"Plumbing"}).pack.id, "conversion_local");
+  assert.equal(recommendDesignPack({industry:"Real Estate"}).pack.id, "kinfolk_property");
+  assert.equal(recommendDesignPack({industry:"Architecture & Interiors"}).pack.id, "form_field_architecture");
+  assert.equal(recommendDesignPack({industry:"Physiotherapy"}).pack.id, "solace_physiotherapy");
+  assert.equal(recommendDesignPack({industry:"Creative Agency"}).pack.id, "arcana_creative");
 });
 test("applying a pack does not invent content or publish the website", () => {
   const original = {
