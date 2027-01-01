@@ -2325,7 +2325,7 @@ export function ProspectExplorer() {
               className="rounded-xl">
               <Copy className="mr-2 h-4 w-4" />Copy email draft
             </Button>
-            <Button type="button" onClick={sendOutreach}
+            <Button type="button" onClick={() => void sendOutreach()}
               disabled={outreachSending || !outreachBody.trim() || !outreachSubject.trim() ||
                 (!outreachReplyToMessageId && !["introduction", "general-introduction"].includes(outreachTemplateId) && !isStagedFollowUpTemplate(outreachTemplateId) && outreachObservation.trim().length < 10) ||
                 hasUnresolvedEmailPlaceholders(outreachSubject + "\n" + outreachBody)}
