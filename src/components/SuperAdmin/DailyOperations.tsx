@@ -10,6 +10,7 @@ import { Badge } from "../ui/badge";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { durationMinutes, fulfilmentSlaStatus } from "../../lib/fulfilmentTiming";
+import { ClickableMetricCard } from "./ClickableMetricCard";
 
 type OperatorLead = {
   id: string;
@@ -167,10 +168,10 @@ export function DailyOperations() {
       {error && <Card className="border-red-200 bg-red-50"><CardContent className="p-5 text-sm font-semibold text-red-700">{error}</CardContent></Card>}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card className="rounded-2xl"><CardContent className="p-6"><div className="flex items-center justify-between"><p className="text-xs font-black uppercase tracking-widest text-slate-400">New enquiries</p><Inbox className="h-5 w-5 text-indigo-600" /></div><p className="mt-3 text-4xl font-black text-slate-950">{newLeads.length}</p><p className="mt-2 text-sm text-slate-500">Uncontacted customer CRM records</p></CardContent></Card>
-        <Card className="rounded-2xl"><CardContent className="p-6"><div className="flex items-center justify-between"><p className="text-xs font-black uppercase tracking-widest text-slate-400">Delivery active</p><Briefcase className="h-5 w-5 text-indigo-600" /></div><p className="mt-3 text-4xl font-black text-slate-950">{activeProjects.length}</p><p className="mt-2 text-sm text-slate-500">{reviewProjects.length} currently in review/approval</p></CardContent></Card>
-        <Card className={`rounded-2xl ${overdueProjects.length ? "border-rose-200 bg-rose-50/40" : ""}`}><CardContent className="p-6"><div className="flex items-center justify-between"><p className="text-xs font-black uppercase tracking-widest text-slate-400">Delivery SLA</p><AlertTriangle className={`h-5 w-5 ${overdueProjects.length ? "text-rose-600" : "text-emerald-600"}`} /></div><p className="mt-3 text-4xl font-black text-slate-950">{overdueProjects.length}</p><p className="mt-2 text-sm text-slate-500">Overdue · {atRiskProjects} approaching target · {unassignedProjects.length} unassigned</p></CardContent></Card>
-        <Card className="rounded-2xl"><CardContent className="p-6"><div className="flex items-center justify-between"><p className="text-xs font-black uppercase tracking-widest text-slate-400">Today&apos;s appointments</p><CalendarDays className="h-5 w-5 text-emerald-600" /></div><p className="mt-3 text-4xl font-black text-slate-950">{todayAppointments.length}</p><p className="mt-2 text-sm text-slate-500">{dueFollowUps.length} lead follow-up(s) due</p></CardContent></Card>
+        <ClickableMetricCard label="New enquiries" value={newLeads.length} note="Uncontacted customer CRM records" icon={Inbox} onClick={() => navigate("/admin/inbound_leads?filter=new")} actionLabel="Open enquiries" />
+        <ClickableMetricCard label="Delivery active" value={activeProjects.length} note={`${reviewProjects.length} currently in review/approval`} icon={Briefcase} onClick={() => navigate("/admin/projects")} actionLabel="Open delivery projects" />
+        <ClickableMetricCard label="Delivery SLA" value={overdueProjects.length} note={`Overdue · ${atRiskProjects} approaching target · ${unassignedProjects.length} unassigned`} icon={AlertTriangle} attention={overdueProjects.length > 0} onClick={() => navigate("/admin/projects")} actionLabel="Review delivery" />
+        <ClickableMetricCard label="Today's appointments" value={todayAppointments.length} note={`${dueFollowUps.length} lead follow-up(s) due`} icon={CalendarDays} onClick={() => navigate("/admin/businesses")} actionLabel="Review appointments" />
       </div>
 
       <Card className="rounded-2xl">
