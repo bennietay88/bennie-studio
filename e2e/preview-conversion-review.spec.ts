@@ -1,5 +1,25 @@
 import { expect, test } from "@playwright/test";
 
+test("saved-preview order page explains onboarding, approval and USD conversion", async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("bt_preview_intent", JSON.stringify({
+      previewId: "preview_e2e_currency_disclosure",
+      leadId: "test-lead-id",
+      email: "buyer@example.com",
+      businessName: "Sample Dental",
+      previewProfile: { businessName: "Sample Dental" },
+    }));
+  });
+  await page.route("**/api/public/pricing?market=INTL", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ products: [] }) });
+  });
+  await page.goto("/preview-order", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Turn the Sample Dental direction into the real site/i })).toBeVisible();
+  await expect(page.getByText(/After Stripe confirms payment, activate your account using the same email address/i)).toBeVisible();
+  await expect(page.getByText(/Nothing is published until you review and approve it/i)).toBeVisible();
+  await expect(page.getByText(/Checkout is charged in USD/i)).toBeVisible();
+});
+
 test("free-preview visitor can explore locally without entering an email or submitting a lead", async ({ page }) => {
   const postRequests: string[] = [];
   page.on("request", (request) => {
