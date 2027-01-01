@@ -68,6 +68,7 @@ export function WebsiteDemo({sample,interactive=false}:{sample:WorkSample,intera
  else if (sample.id === "kinfolk-property-group") demo = <PropertyDemo sample={sample} interactive={interactive}/>;
  else if (["form-and-field-architecture","solace-physiotherapy","arcana-creative-agency","the-willow-house","forge-industrial-solutions","peak-performance-studio","vaultcloud-saas","copperline-automotive","little-makers-lab","terra-landscape-works"].includes(sample.id)) demo = <DistinctiveConceptDemo sample={sample} interactive={interactive}/>;
  else if (["ledgerline-advisory","aurelia-skin-studio","harbor-law-partners"].includes(sample.id)) demo = <ProfessionalConceptJourney sample={sample} interactive={interactive}/>;
+ else if (["renovation-consultation-funnel","professional-service-consultation-funnel","clinic-booking-funnel"].includes(sample.id)) demo = <Flagship sample={sample} interactive={interactive}/>;
  else if (sample.profile) demo = <ConceptWebsiteDemo sample={sample} interactive={interactive}/>;
  else demo = <Flagship sample={sample} interactive={interactive}/>;
  return <>{demo}<DemoStudioConversion/></>;
