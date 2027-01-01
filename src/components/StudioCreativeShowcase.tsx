@@ -157,8 +157,8 @@ export function StudioSelectedWork({studies}:{studies:readonly StudioShowcase[]}
   return <section className="sfn-work-section" aria-labelledby="sfn-work-title">
     <div className="brand-shell">
       <div className="sfn-work-heading">
-        <div><p className="sfn-kicker">DESIGN IS NOT A TEMPLATE</p><h2 id="sfn-work-title">Different businesses. Different design directions.</h2></div>
-        <div><p>Explore designs shaped around different businesses.</p><Link to="/examples">Explore more examples <MoveUpRight size={17}/></Link></div>
+        <div><h2 id="sfn-work-title">Website design examples</h2></div>
+        <div><Link to="/examples">See all examples <MoveUpRight size={17}/></Link></div>
       </div>
       <div className="sfn-work-grid">
         {curated.map((study,index)=>{
