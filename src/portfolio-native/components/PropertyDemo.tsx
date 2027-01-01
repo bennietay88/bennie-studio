@@ -6,6 +6,7 @@ import type { WorkSample } from "../../lib/unifiedPortfolioStudies";
 import { useDemoPage } from "../hooks/useDemoPage";
 import { demoPhoto } from "../data/demoPhotos";
 import { trackEvent } from "../utils/analytics";
+import { DemoSiteHeader } from "./DemoSiteHeader";
 
 const listings = [
   {id:"oak",name:"The Oak Residence",area:"Suburban",type:"House",beds:4,price:1280000,photo:"property-1",copy:"Generous living spaces, garden views and a quieter residential setting.",features:["4 bedrooms","Family living","Garden setting"]},
@@ -62,14 +63,7 @@ export function PropertyDemo({sample,interactive}:{sample:WorkSample;interactive
   </article>;
 
   return <div data-testid="website-demo" data-mode={interactive?"interactive":"preview"} className="min-h-dvh bg-[#f1f0e8] text-[#233128]">
-    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#233128]/25 px-5 py-5 sm:px-10">
-      <button disabled={!interactive} className="font-serif text-3xl" onClick={()=>open("home")}>{content?.brand||<>kinfolk<span className="text-[#8a5e39]">.</span></>}</button>
-      <nav className="flex flex-wrap items-center gap-4 text-sm font-medium" aria-label="Property navigation">
-        <button disabled={!interactive} onClick={()=>open("listings")}>Find a home</button>
-        <button disabled={!interactive} onClick={()=>{setSavedOnly(true);open("listings");}}>Saved ({saved.length})</button>
-        <button disabled={!interactive} onClick={()=>open("viewing")}>Arrange a viewing</button>
-      </nav>
-    </header>
+    <DemoSiteHeader brand={content?.brand||<>kinfolk<span className="text-[#8a5e39]">.</span></>} links={[{page:"listings",label:"Find a home"}]} active={view==="viewing"?"viewing":view==="property"?"listings":view} ctaLabel="Arrange a viewing" ctaPage="viewing" onNavigate={next=>open(next as "home"|"listings"|"property"|"viewing")} theme="property" interactive={interactive}/>
 
     {view==="home"?<main>
       <section className="relative flex min-h-[560px] items-end overflow-hidden px-5 pb-10 pt-28 sm:px-12">
