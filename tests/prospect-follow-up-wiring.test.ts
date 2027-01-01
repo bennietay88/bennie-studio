@@ -48,12 +48,12 @@ test("bulk outreach uses in-page popup dialogs and sends after either batch prep
   const launcherStart = front.indexOf("const openBulkComposerWindow =");
   const launcherEnd = front.indexOf("const personalizedIntro", launcherStart);
   const launcher = front.slice(launcherStart, launcherEnd);
-  assert.doesNotMatch(launcher, /window\\.open|localStorage|window\\.close/);
-  assert.match(launcher, /setManualBulkIntroOpen\\(true\\)/);
-  assert.match(launcher, /setManualBulkOpen\\(true\\)/);
+  assert.doesNotMatch(launcher, /window\.open|localStorage|window\.close/);
+  assert.match(launcher, /setManualBulkIntroOpen\(true\)/);
+  assert.match(launcher, /setManualBulkOpen\(true\)/);
   assert.match(bulkFollowUps, /Preview all & send/);
   assert.match(bulkFollowUps, /Portfolio all & send/);
-  assert.match(bulkFollowUps, /await sendRows\\(workingRows,sendable\\)/);
-  assert.match(bulkFollowUps, /await sendRows\\(portfolioRows,sendable\\)/);
+  assert.match(bulkFollowUps, /await sendRows\(workingRows,sendable\)/);
+  assert.match(bulkFollowUps, /await sendRows\(portfolioRows,sendable\)/);
   assert.doesNotMatch(bulkFollowUps, /previewReviewUrl|previewOpened|Open each generated preview|I checked the previews/);
 });
