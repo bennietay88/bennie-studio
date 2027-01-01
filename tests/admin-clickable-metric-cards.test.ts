@@ -67,6 +67,20 @@ test("studio growth and monetisation metrics use actionable buttons", () => {
   assert.match(monetisation, /return <button[\s\S]*?navigate\(destination\)/);
 });
 
+test("owner overview KPI tiles open Studio and Resources detail views", () => {
+  const source = read("src/components/SuperAdmin/LocalBusinessOverview.tsx");
+  for (const route of [
+    "/admin/studio/prospects",
+    "/admin/studio/customers",
+    "/admin/projects",
+    "/admin/studio/followups",
+    "/admin/resources",
+    "/admin/resources?tab=campaigns",
+    "/admin/resources?tab=tasks",
+    "/admin/resources?tab=search",
+  ]) assert.ok(source.includes(route), `Missing owner overview destination ${route}`);
+});
+
 test("lead inbox filter URLs accept all card-supported statuses", () => {
   const source = read("src/components/SuperAdmin/AdminLeadInbox.tsx");
   assert.match(source, /"all","new","contacted","qualified","meeting","proposal","won","lost","closed","overdue","reviews"/);
