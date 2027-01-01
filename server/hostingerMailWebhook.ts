@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Express } from "express";
-import { HostingerMailApiError, getHostingerMailAccount, selectHostingerMailbox, getHostingerMessage, listHostingerMessages } from "./hostingerMailApi.js";
+import { HostingerMailApiError, getHostingerMailAccount, selectHostingerMailbox, getHostingerMessage, listHostingerMessages, searchHostingerMessages } from "./hostingerMailApi.js";
 import { structuredLog } from "./observability.js";
 
 type Dependencies = {
@@ -105,12 +105,41 @@ export function registerHostingerMailWebhook({
       if (!uid) {
         // Webhook payloads intentionally contain only a preview. Resolve the actual UID
         // against the mailbox before fetching the complete message body.
-        const recent = await listHostingerMessages(token, mailbox.resourceId, "INBOX", 1, 50);
-        const candidates = recent.data.filter((message) =>
+        const suppliedMessageId = firstString(detail.messageId, detail.message_id, payload.messageId, payload.message_id);
+        const preview = firstString(detail.preview, detail.snippet, detail.bodyPreview, detail.body_preview,
+          payload.preview, payload.snippet, payload.bodyPreview, payload.body_preview);
+        const recent = await listHostingerMessages(token, mailbox.resourceId, folder, 1, 100);
+        let candidates = recent.data.filter((message) =>
           normalizeEmail(message.from?.address) === normalizeEmail(senderAddress)
           && String(message.subject || "").trim() === subject.trim()
         );
-        const suppliedMessageId = firstString(detail.messageId, detail.message_id, payload.messageId, payload.message_id);
+        if (suppliedMessageId) {
+          const byId = candidates.filter((message) => String(message.messageId || "") === suppliedMessageId);
+          if (byId.length === 1) candidates = byId;
+        }
+        if (candidates.length > 1 && preview) {
+          const byPreview = candidates.filter((message) =>
+            String((message as any).preview || (message as any).snippet || (message as any).bodyPreview || "").trim() === preview.trim()
+          );
+          if (byPreview.length === 1) candidates = byPreview;
+        }
+        if (candidates.length > 1 && eventTime) {
+          const from = new Date(eventTime.getTime() - 31 * 60_000).toISOString();
+          const before = new Date(eventTime.getTime() + 31 * 60_000).toISOString();
+          try {
+            const narrowed = await searchHostingerMessages(token, mailbox.resourceId, folder, {
+              from: normalizeEmail(senderAddress), subject, since: from, before,
+              ...(preview ? { body: preview } : {}),
+            }, 1, 100);
+            const matching = narrowed.data.filter((message) =>
+              normalizeEmail(message.from?.address) === normalizeEmail(senderAddress)
+              && String(message.subject || "").trim() === subject.trim()
+            );
+            if (matching.length) candidates = matching;
+          } catch {
+            // Keep the mailbox list as a safe fallback; never select a result by arrival order.
+          }
+        }
         const messageIdMatches = suppliedMessageId
           ? candidates.filter((message) => String(message.messageId || "") === suppliedMessageId)
           : [];
