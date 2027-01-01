@@ -178,7 +178,14 @@ export function publicRouteHtml(fetcher: typeof fetch = fetch): Plugin {
           if (asset.type !== "asset" || !filename.endsWith("/index.html")) continue;
           const pathname = "/" + filename.slice(0, -"/index.html".length);
           const html = applyAuditDescription(withPublicFirstPaint(String(asset.source), pathname), pathname);
-          asset.source = html.includes('id="server-page-summary"') ? html : publicDocumentSummary(html, pathname);
+          if (pathname === "/generate-preview") {
+            // Regenerate this summary on every build so pre-hydration copy cannot
+            // drift back to the old email-required journey.
+            const withoutOldSummary = html.replace(/<section id="server-page-summary"[\\s\\S]*?<\\/section>\\s*(?=<\\/body>)/i, "");
+            asset.source = publicDocumentSummary(withoutOldSummary, pathname);
+          } else {
+            asset.source = html.includes('id="server-page-summary"') ? html : publicDocumentSummary(html, pathname);
+          }
         }
       },
     },
