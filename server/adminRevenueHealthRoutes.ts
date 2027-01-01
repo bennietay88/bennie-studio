@@ -54,7 +54,7 @@ export function registerAdminRevenueHealthRoutes({
         const needle=search.replace(/[^\p{L}\p{N}\s@.+-]/gu," ").trim().replace(/\s+/g," ");
         if(search&&!needle)return res.status(400).json({error:"Enter a searchable task title or note."});
         const pageSize=25,offset=(page-1)*pageSize,now=new Date().toISOString();
-        let query=supabaseAdmin.from("sales_tasks").select("id,lead_id,prospect_id,title,task_type,priority,notes,status,due_at,updated_at",{count:"exact"});
+        let query=supabaseAdmin.from("sales_tasks").select("id,lead_id,prospect_id,title,task_type,priority,notes,status,due_at,updated_at,metadata",{count:"exact"});
         if(taskId)query=query.eq("id",taskId);
         else{
           if(status!=="all")query=query.eq("status",status);
@@ -97,7 +97,7 @@ export function registerAdminRevenueHealthRoutes({
         const offset = (requested - 1) * pageSize;
         const priority = req.query.priority === "high" ? "high" : null;
         let taskQuery = supabaseAdmin.from("sales_tasks")
-          .select("id,lead_id,prospect_id,title,task_type,priority,notes,status,due_at,updated_at", { count: "exact" })
+          .select("id,lead_id,prospect_id,title,task_type,priority,notes,status,due_at,updated_at,metadata", { count: "exact" })
           .eq("status", "open").lte("due_at", new Date().toISOString());
         if(priority)taskQuery=taskQuery.eq("priority",priority);
         const {data,count,error}=await taskQuery.order("due_at", { ascending: true }).order("id", { ascending: true })

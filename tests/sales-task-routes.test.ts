@@ -96,3 +96,107 @@ test("manual follow-up scheduling uses one atomic database operation",async()=>{
   assert.equal(rpcCall.args.p_note,"Call back");
 });
 
+
+test("sales task owners can claim an unassigned task without overwriting metadata", async () => {
+  let handler: ((req: any, res: any) => Promise<any>) | undefined;
+  const original = {
+    id: "20000000-0000-4000-8000-000000000010",
+    task_type: "reply_reconciliation",
+    status: "open",
+    updated_at: "2027-01-01T10:00:00.000Z",
+    metadata: { source: "reply_matcher", requiresOperatorReview: true },
+  };
+  let updatePayload: any = null;
+  let reads = 0;
+  const readQuery = {
+    select() { return this; },
+    eq() { return this; },
+    async maybeSingle() { return { data: original, error: null }; },
+  };
+  const writeQuery = {
+    update(value: any) { updatePayload = value; return this; },
+    eq() { return this; },
+    select() { return this; },
+    async maybeSingle() { return { data: { ...original, ...updatePayload }, error: null }; },
+  };
+  registerSalesTaskRoutes({
+    app: {
+      post() {},
+      patch(_path: string, ...handlers: any[]) { handler = handlers.at(-1); },
+    } as any,
+    authenticate: () => undefined,
+    supabaseAdmin: {
+      from(table: string) {
+        assert.equal(table, "sales_tasks");
+        reads++;
+        return reads === 1 ? readQuery : writeQuery;
+      },
+    },
+    getProfileForUser: async () => ({ role: "super_admin", status: "active" }),
+    validateBody: (schema: any, req: any) => schema.parse(req.body),
+    uuidSchema: z.string().uuid(),
+  });
+  const response: any = {
+    statusCode: 200,
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: any) { this.body = body; return this; },
+  };
+  await handler!({
+    params: { taskId: original.id },
+    user: { id: "20000000-0000-4000-8000-000000000020" },
+    body: { claimToMe: true, expectedUpdatedAt: original.updated_at },
+  }, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(updatePayload.metadata.source, "reply_matcher");
+  assert.equal(updatePayload.metadata.requiresOperatorReview, true);
+  assert.equal(updatePayload.metadata.assignedToId, "20000000-0000-4000-8000-000000000020");
+  assert.equal(updatePayload.metadata.assignedById, "20000000-0000-4000-8000-000000000020");
+});
+
+test("sales task claim cannot steal a task already claimed by another operator", async () => {
+  let handler: ((req: any, res: any) => Promise<any>) | undefined;
+  const original = {
+    id: "20000000-0000-4000-8000-000000000011",
+    task_type: "reply",
+    status: "open",
+    updated_at: "2027-01-01T10:00:00.000Z",
+    metadata: { assignedToId: "20000000-0000-4000-8000-000000000030" },
+  };
+  let writes = 0;
+  const readQuery = {
+    select() { return this; },
+    eq() { return this; },
+    async maybeSingle() { return { data: original, error: null }; },
+  };
+  registerSalesTaskRoutes({
+    app: {
+      post() {},
+      patch(_path: string, ...handlers: any[]) { handler = handlers.at(-1); },
+    } as any,
+    authenticate: () => undefined,
+    supabaseAdmin: {
+      from() {
+        return {
+          ...readQuery,
+          update() { writes++; return this; },
+        };
+      },
+    },
+    getProfileForUser: async () => ({ role: "super_admin", status: "active" }),
+    validateBody: (schema: any, req: any) => schema.parse(req.body),
+    uuidSchema: z.string().uuid(),
+  });
+  const response: any = {
+    statusCode: 200,
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: any) { this.body = body; return this; },
+  };
+  await handler!({
+    params: { taskId: original.id },
+    user: { id: "20000000-0000-4000-8000-000000000020" },
+    body: { claimToMe: true, expectedUpdatedAt: original.updated_at },
+  }, response);
+  assert.equal(response.statusCode, 409);
+  assert.equal(response.body.error, "This task is already claimed by another operator.");
+  assert.equal(writes, 0);
+});
