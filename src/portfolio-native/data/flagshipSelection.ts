@@ -13,8 +13,11 @@ export function websiteType(sample: WorkSample): WebsiteType {
 export function flagshipRank(sample: WorkSample): number { const i = FLAGSHIP_IDS.findIndex(id => id === sample.id); return i === -1 ? 99 : i; }
 
 /** Live demos are deliberately curated; archived designs retain their case study URLs. */
-export const ACTIVE_DEMO_IDS = [...FLAGSHIP_IDS, "kinfolk-property-group", "form-and-field-architecture", "solace-physiotherapy", "arcana-creative-agency", "the-willow-house", "forge-industrial-solutions", "peak-performance-studio", "vaultcloud-saas", "copperline-automotive", "little-makers-lab", "terra-landscape-works"] as const;
+export const ACTIVE_DEMO_IDS = [...FLAGSHIP_IDS, "ledgerline-advisory", "aurelia-skin-studio", "harbor-law-partners", "kinfolk-property-group", "form-and-field-architecture", "solace-physiotherapy", "arcana-creative-agency", "the-willow-house", "forge-industrial-solutions", "peak-performance-studio", "vaultcloud-saas", "copperline-automotive", "little-makers-lab", "terra-landscape-works"] as const;
 export const DEMO_PAGES: Record<string, readonly string[]> = {
+  "ledgerline-advisory": ["home","services","process","contact"],
+  "aurelia-skin-studio": ["home","services","care","contact"],
+  "harbor-law-partners": ["home","expertise","process","contact"],
   "renovation-consultation-funnel": ["home", "services", "gallery", "contact"],
   "professional-service-consultation-funnel": ["home", "services", "approach", "contact"],
   "clinic-booking-funnel": ["home", "services", "first-visit", "contact"],
@@ -34,7 +37,7 @@ export const DEMO_PAGES: Record<string, readonly string[]> = {
   "terra-landscape-works":["home","projects","services","contact"]
 };
 export function isActiveDemo(id:string) { return ACTIVE_DEMO_IDS.some(value=>value===id); }
-export const ARCHIVED_DEMO_IDS = ["ledgerline-advisory","aurelia-skin-studio","harbor-law-partners"] as const;
+export const ARCHIVED_DEMO_IDS: readonly string[] = [];
 export type DemoStatus = "draft"|"published"|"archived";
 export function demoStatus(id:string): DemoStatus { return isActiveDemo(id) ? "published" : ARCHIVED_DEMO_IDS.some(value=>value===id) ? "archived" : "draft"; }
 export type DemoControls=Record<string,{visible:boolean;displayOrder:number;featured:boolean}>;

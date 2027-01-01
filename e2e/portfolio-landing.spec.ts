@@ -72,7 +72,7 @@ test("portfolio cards use fixed artwork and previews lead to related pages", asy
     cover.loading = "eager";
     return cover.decode();
   })));
-  await expect(page.getByText("Study only")).toHaveCount(3);
+  await expect(page.getByRole("link", {name: "Interactive preview"})).toHaveCount(20);
   await page.goto("/portfolio/demo/arcana-creative-agency/capabilities");
   await page.getByRole("button", {name: /Digital identity/}).click();
   await expect(page.getByRole("heading", {name: "Vaultcloud / Product site"})).toBeVisible();

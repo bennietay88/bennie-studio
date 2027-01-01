@@ -34,7 +34,7 @@ const FEATURED_IDS = [
 const conceptPath = (sample: WorkSample) => "/portfolio/studies/" + sample.id;
 
 function InteractivePreviewLink({ sample }: { sample: WorkSample }) {
-  if (!isActiveDemo(sample.id)) return <span>Study only</span>;
+  if (!isActiveDemo(sample.id)) return null;
   return <Link to={"/portfolio/demo/" + sample.id}>Interactive preview <ArrowUpRight size={14} aria-hidden="true"/></Link>;
 }
 
@@ -55,7 +55,7 @@ export function PortfolioLanding({ items, publishedState, onConsult }: Portfolio
       <section className="portfolio-intro" aria-labelledby="portfolio-title">
         <div className="portfolio-intro__copy">
           <h1 id="portfolio-title">Website design portfolio</h1>
-          <p>Try a property search, explore a treatment plan or build a bouquet order. Open a preview to see how each website works.</p>
+          <p>Explore 20 interactive websites. Search for a home, choose a bouquet or plan a studio visit.</p>
           <div className="portfolio-intro__actions">
             <Link
               className="portfolio-button"

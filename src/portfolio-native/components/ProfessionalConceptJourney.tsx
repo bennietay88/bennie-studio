@@ -1,106 +1,115 @@
-import { useState, type FormEvent } from "react";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronUp } from "lucide-react";
+import { useState } from "react";
 import type { WorkSample } from "../../lib/unifiedPortfolioStudies";
-import { DemoSiteHeader } from "./DemoSiteHeader";
+import { DEMO_PAGES } from "../data/flagshipSelection";
+import { useDemoContent } from "../hooks/portfolioSiteContext";
 import { useDemoPage } from "../hooks/useDemoPage";
-import { demoPhoto } from "../data/demoPhotos";
+import { DemoSiteHeader } from "./DemoSiteHeader";
+import { DemoGuide } from "./DemoGuide";
+import { professionalSites } from "./professionalSites";
+import "./professional-sites.css";
+
+const reports = {
+  "Overview": [["Sales","$48,200"],["Expenses","$31,600"],["Net income","$16,600"]],
+  "Cash flow": [["Opening cash","$23,800"],["Net movement","+$5,400"],["Closing cash","$29,200"]],
+  "Tax calendar": [["Collect records","Week 1"],["Review draft","Week 2"],["Approve figures","Week 3"]]
+};
+function BusinessView() {
+  const [tab,setTab] = useState<keyof typeof reports>("Overview");
+  return <section className="business-view">
+    <small>Illustrative data / June</small><h2>Business snapshot</h2>
+    <div className="report-tabs">{(Object.keys(reports) as Array<keyof typeof reports>).map(key=>
+      <button key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{key}</button>)}</div>
+    <dl aria-live="polite">{reports[tab].map(([label,value])=>
+      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  </section>;
+}
 
 type Props = { sample: WorkSample; interactive: boolean };
-type Option = { name: string; intro: string; detail: string };
-
-const ledgerServices: Option[] = [
-  { name: "Corporate tax", intro: "A clearer view of obligations and upcoming decisions.", detail: "Present tax planning, compliance responsibilities, document preparation and review as one connected service journey." },
-  { name: "Accounting services", intro: "Useful reporting, organised records and reliable routines.", detail: "Explain monthly bookkeeping, management accounts, year-end preparation and how information can support better decisions." },
-  { name: "Business advisory", intro: "Turn financial information into a practical next step.", detail: "Show how a business can structure a discussion around growth, cash flow, operating decisions and the information needed to evaluate options." },
-];
-const skinServices: Option[] = [
-  { name: "Skin consultation", intro: "Start with a conversation about goals, preferences and routine.", detail: "A consultation pathway can explain what information a qualified practitioner will discuss, what questions a visitor may ask and how next steps are agreed." },
-  { name: "Facial treatments", intro: "Understand the experience before choosing a service.", detail: "A treatment menu should explain each service accurately, including suitability, preparation, expected experience, possible limitations and aftercare as reviewed by the provider." },
-  { name: "Aftercare guidance", intro: "Keep useful information clear before and after a visit.", detail: "Organise practitioner-approved preparation and aftercare information so visitors can find the right guidance without relying on broad promises or unverified results." },
-];
-const legalServices: Option[] = [
-  { name: "Corporate matters", intro: "Practical legal support for business decisions.", detail: "Create a clear overview of business structuring, commercial agreements, governance and the documents a legal professional may need to review." },
-  { name: "Dispute resolution", intro: "Understand the process and the possible next steps.", detail: "Explain how an initial discussion, document review, options assessment and agreed strategy can be presented without promising an outcome." },
-  { name: "Legal guidance", intro: "Find the right practice area and start with context.", detail: "Help a prospective client identify the relevant practice area and understand how an initial conflict check and consultation process could work." },
-];
-
-function BlockTitle({ eyebrow, title, copy, dark = false }: { eyebrow: string; title: string; copy: string; dark?: boolean }) {
-  return <div className="max-w-3xl"><p className={"text-xs font-bold uppercase tracking-[.18em] " + (dark ? "text-white/85" : "opacity-60")}>{eyebrow}</p><h2 className="mt-4 text-4xl font-semibold leading-[1.04] tracking-[-.055em] sm:text-6xl">{title}</h2><p className={"mt-5 max-w-2xl text-sm leading-7 sm:text-base " + (dark ? "text-white/85" : "opacity-70")}>{copy}</p></div>;
-}
-
-function EnquiryState({ title, lines, onEdit, dark = false }: { title: string; lines: string[]; onEdit: () => void; dark?: boolean }) {
-  return <div role="status" className={"border p-6 sm:p-8 " + (dark ? "border-white/20 bg-white/5 text-white" : "border-current/20 bg-white/75")}>
-    <p className="flex items-center gap-2 text-sm font-semibold"><Check size={17}/> Preview prepared</p><h3 className="mt-4 text-2xl font-semibold">{title}</h3>
-    <div className="mt-4 grid gap-2 text-sm">{lines.map(line=><p key={line}>{line}</p>)}</div>
-    <p className="mt-5 text-xs opacity-60">Demonstration only. Nothing has been sent, saved or booked.</p>
-    <button type="button" onClick={onEdit} className="mt-5 min-h-10 border border-current/40 px-4 py-2 text-sm font-semibold">Edit preview</button>
-  </div>;
-}
-
-function Ledgerline({ sample, view, interactive, onNavigate }: { sample: WorkSample; view: string; interactive: boolean; onNavigate: (page:string)=>void }) {
-  const [tab,setTab]=useState("Overview");
-  const [service,setService]=useState(ledgerServices[0].name);
-  const [business,setBusiness]=useState("Growing business");
-  const [need,setNeed]=useState("Accounting and reporting");
-  const [complete,setComplete]=useState(false);
-  const active=ledgerServices.find(x=>x.name===service)||ledgerServices[0];
-  const labels=["Overview","Cash flow","Tax calendar"];
-  const submit=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(interactive)setComplete(true);};
-  const board=<div className="overflow-hidden border border-[#b9cbd1] bg-white shadow-xl shadow-[#173347]/10"><div className="flex items-center justify-between border-b border-[#d9e2e5] px-5 py-4"><strong className="text-sm tracking-wide">LEDGERLINE / BUSINESS VIEW</strong><span className="rounded-full bg-[#e7eff1] px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#426572]">Illustrative data</span></div><div className="flex flex-wrap gap-2 border-b border-[#d9e2e5] bg-[#f5f8f8] px-4 py-3">{labels.map(x=><button key={x} type="button" disabled={!interactive} onClick={()=>setTab(x)} className={"rounded-full px-3 py-2 text-xs font-semibold " +(tab===x?"bg-[#173c4b] text-white":"text-[#526a72] hover:bg-white")}>{x}</button>)}</div><div className="p-5 sm:p-6"><p className="text-xs font-bold uppercase tracking-widest text-[#67828b]">{tab==="Overview"?"Business snapshot":tab==="Cash flow"?"Cash-flow planning":"Upcoming compliance"}</p><div className="mt-5 grid gap-3 sm:grid-cols-3">{(tab==="Overview"?[["Revenue view","Monthly"],["Records","Organised"],["Next review","Planned"]]:tab==="Cash flow"?[["Inflow","Forecast"],["Outflow","Reviewed"],["Runway","Scenario"]]:[["Tax review","Upcoming"],["Records","To prepare"],["Filing","To confirm"]]).map(([k,v])=><div key={k} className="bg-[#f0f5f5] p-4"><p className="text-xs text-[#67828b]">{k}</p><p className="mt-3 text-xl font-semibold text-[#173c4b]">{v}</p><span className="mt-2 block text-[10px] text-[#67828b]">Example module</span></div>)}</div><div className="mt-4 grid gap-3 sm:grid-cols-[1.2fr_.8fr]"><div className="bg-[#f0f5f5] p-4"><p className="text-xs font-bold text-[#526a72]">{tab==="Tax calendar"?"Preparation checklist":"Reporting overview"}</p>{["Review source records","Check outstanding items","Agree the next review"].map((x,i)=><div key={x} className="mt-4 flex items-center justify-between gap-3 border-b border-[#d6e1e2] pb-3 text-xs"><span>{x}</span><span className="text-[#65818c]">{["Ready","In progress","Planned"][i]}</span></div>)}</div><div className="flex min-h-32 flex-col justify-between bg-[#173c4b] p-4 text-white"><span className="text-xs text-white/85">Planning note</span><p className="text-sm leading-6">Use current figures and verified obligations to support decisions.</p></div></div></div></div>;
-  if(view==="home")return <div className="bg-[#edf3f4] px-5 py-14 text-[#173347] sm:px-10 sm:py-20"><section className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[.78fr_1.22fr] lg:items-center"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#5c7e89]">Finance, made clearer</p><h2 className="mt-5 max-w-[10ch] text-5xl font-semibold leading-[.97] tracking-[-.06em] sm:text-7xl">Know the numbers. Move with confidence.</h2><p className="mt-6 max-w-lg leading-7 text-[#58717b]">A professional advisory website should do more than list services. It should make complex work understandable and show how a useful conversation starts.</p><button type="button" disabled={!interactive} onClick={()=>onNavigate("services")} className="mt-8 inline-flex min-h-12 items-center gap-3 bg-[#173c4b] px-6 py-3 text-sm font-semibold text-white">Explore services <ArrowUpRight size={16}/></button><p className="mt-5 text-xs text-[#6e858c]">Accounting · Tax · Business advisory</p></div><div>{board}</div></section><section className="mx-auto mt-16 max-w-7xl border-t border-[#c7d5d8] pt-9"><div className="grid gap-5 md:grid-cols-3">{["Understand the position","Make informed choices","Keep the essentials in order"].map((x,i)=><article key={x}><p className="text-xs font-bold uppercase tracking-widest text-[#64818a]">0{i+1} / THE VALUE</p><h3 className="mt-3 text-xl font-semibold">{x}</h3><p className="mt-2 max-w-sm text-sm leading-6 text-[#66808a]">Clear information and a structured working relationship help a business decide what to do next.</p></article>)}</div></section></div>;
-  if(view==="services")return <main className="bg-[#f3f7f7] px-5 py-14 text-[#173347] sm:px-10 sm:py-20"><div className="mx-auto max-w-7xl"><BlockTitle eyebrow="Services / expertise" title="Support for the decisions behind the numbers." copy="Select a service area to see how an accounting and advisory site can explain scope, useful information and the next step."/><div className="mt-10 grid gap-8 lg:grid-cols-[.8fr_1.2fr]"><div className="grid gap-2">{ledgerServices.map(x=><button key={x.name} type="button" disabled={!interactive} onClick={()=>setService(x.name)} aria-pressed={service===x.name} className={"flex items-center justify-between border-b py-5 text-left text-lg font-semibold "+(service===x.name?"border-[#316476] text-[#316476]":"border-[#cbd8da] text-[#71858a]")}>{x.name}<ArrowRight size={17}/></button>)}</div><article className="bg-[#173c4b] p-7 text-white sm:p-10"><p className="text-xs font-bold uppercase tracking-widest text-[#b3d3db]">Service detail</p><h3 className="mt-4 text-3xl font-semibold">{active.name}</h3><p className="mt-3 text-lg text-white/75">{active.intro}</p><p className="mt-5 max-w-xl text-sm leading-7 text-white/85">{active.detail}</p><div className="mt-7 border-t border-white/20 pt-5"><p className="text-xs uppercase tracking-widest text-[#b3d3db]">A useful first step</p><p className="mt-2 text-sm leading-6">Choose the area that best describes the question, then prepare the relevant records and background for a structured discussion.</p></div><button type="button" disabled={!interactive} onClick={()=>onNavigate("contact")} className="mt-7 inline-flex min-h-11 items-center gap-2 bg-white px-5 py-3 text-sm font-bold text-[#173c4b]">Discuss this service <ArrowUpRight size={16}/></button></article></div></div></main>;
-  if(view==="process")return <main className="bg-[#e6eef0] px-5 py-14 text-[#173347] sm:px-10 sm:py-20"><div className="mx-auto max-w-7xl"><BlockTitle eyebrow="How we work" title="A steady process, with the details in view." copy="Show prospective clients what happens after they get in touch, what information is useful and how the work can be structured."/><div className="mt-10 grid gap-4 md:grid-cols-4">{[["01","Understand","Clarify the business, the decision and current records."],["02","Review","Identify relevant information, gaps and questions."],["03","Advise","Explain options and practical considerations."],["04","Support","Agree a working rhythm and next review."]].map(([n,t,d])=><article key={n} className="border-t-2 border-[#4c7d8c] pt-5"><p className="text-xs font-bold text-[#4c7d8c]">{n}</p><h3 className="mt-3 text-xl font-semibold">{t}</h3><p className="mt-3 text-sm leading-6 text-[#607b84]">{d}</p></article>)}</div><div className="mt-12 grid gap-7 bg-white p-7 sm:p-10 md:grid-cols-[.8fr_1.2fr]"><div><p className="text-xs font-bold uppercase tracking-widest text-[#64818a]">Interactive information view</p><h3 className="mt-3 text-3xl font-semibold">Explore a sample business view.</h3><p className="mt-3 text-sm leading-6 text-[#66808a]">Switch the dashboard tabs to preview how information architecture could make a technical service feel accessible.</p></div>{board}</div></div></main>;
-  return <main className="bg-[#f3f7f7] px-5 py-14 text-[#173347] sm:px-10 sm:py-20"><div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[.8fr_1.2fr]"><BlockTitle eyebrow="Start a conversation" title="Tell us what your business needs." copy="A first enquiry can identify the business stage and the broad topic, without asking for financial statements or sensitive figures in a web form."/><div>{complete?<EnquiryState title="Advisory enquiry preview" onEdit={()=>setComplete(false)} lines={["Business stage: "+business,"Area of interest: "+need]}/>:<form onSubmit={submit} className="grid gap-5 border border-[#cbd8da] bg-white p-6 sm:p-8"><label className="grid gap-2 text-sm font-semibold">Business stage<select value={business} onChange={e=>setBusiness(e.target.value)} disabled={!interactive} className="min-h-12 border border-[#cbd8da] bg-[#f8fbfb] px-3">{["New venture","Growing business","Established business","Planning a transition"].map(x=><option key={x}>{x}</option>)}</select></label><label className="grid gap-2 text-sm font-semibold">What would you like to discuss?<select value={need} onChange={e=>setNeed(e.target.value)} disabled={!interactive} className="min-h-12 border border-[#cbd8da] bg-[#f8fbfb] px-3">{["Accounting and reporting","Tax planning","Business decisions","Not sure yet"].map(x=><option key={x}>{x}</option>)}</select></label><button disabled={!interactive} className="min-h-12 bg-[#173c4b] px-5 py-3 text-sm font-semibold text-white">Preview enquiry <ArrowRight size={16} className="ml-2 inline"/></button></form>}</div></div></main>;
-}
-
-function Aurelia({ sample, view, interactive, onNavigate }: { sample: WorkSample; view: string; interactive: boolean; onNavigate: (page:string)=>void }) {
-  const [service,setService]=useState(skinServices[0].name);
-  const [concern,setConcern]=useState("Understanding my current routine");
-  const [faq,setFaq]=useState("");
-  const [complete,setComplete]=useState(false);
-  const active=skinServices.find(x=>x.name===service)||skinServices[0];
-  const submit=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(interactive)setComplete(true);};
-  const faqs=[
-    ["What happens during a consultation?","A qualified provider can discuss your goals, current routine, relevant history and any questions before explaining suitable options."],
-    ["How do I choose a treatment?","Treatment suitability depends on an individual assessment. Clear service descriptions should explain the experience and any important limitations."],
-    ["Where can I find aftercare?","Publish provider-reviewed aftercare for the specific service and make it available before and after the appointment."],
-  ];
-  if(view==="home")return <div className="bg-[#f9efec] px-5 py-14 text-[#553e47] sm:px-10 sm:py-20"><section className="mx-auto grid max-w-7xl gap-9 lg:grid-cols-[.86fr_1.14fr] lg:items-center"><div><p className="text-xs font-bold uppercase tracking-[.22em] text-[#a17a82]">A considered approach to skin</p><h2 className="mt-5 max-w-[10ch] font-serif text-5xl italic leading-[.98] sm:text-7xl">Care that begins with you.</h2><p className="mt-6 max-w-lg text-base leading-7 text-[#886f77]">A thoughtful wellness website should make its services, practitioner information and consultation process easy to understand — with no pressure and no exaggerated promises.</p><button type="button" disabled={!interactive} onClick={()=>onNavigate("services")} className="mt-8 inline-flex min-h-12 items-center gap-3 rounded-full bg-[#704d5d] px-6 py-3 text-sm font-semibold text-white">Explore treatments <ArrowUpRight size={16}/></button></div><div className="relative"><img src={sample.image||demoPhoto("interior")} alt="Wellness design direction" className="aspect-[4/5] max-h-[650px] w-full rounded-t-[48%] object-cover"/><div className="absolute -bottom-4 left-0 bg-[#f0deda] px-5 py-4 font-serif text-xl italic">A slower, more personal experience.</div></div></section><section className="mx-auto mt-20 max-w-7xl border-t border-[#dfc9c9] pt-10"><div className="grid gap-8 md:grid-cols-[.7fr_1.3fr]"><div><p className="text-xs font-bold uppercase tracking-widest text-[#a17a82]">The experience</p><h3 className="mt-3 font-serif text-3xl">Explore with confidence.</h3></div><div className="grid gap-4 sm:grid-cols-3">{skinServices.map((x,i)=><button type="button" key={x.name} disabled={!interactive} onClick={()=>{setService(x.name);onNavigate("services");}} className="border-t border-[#cbaeb4] pt-4 text-left"><span className="text-xs text-[#aa7b86]">0{i+1}</span><h4 className="mt-3 font-serif text-xl">{x.name}</h4><p className="mt-2 text-sm leading-6 text-[#886f77]">{x.intro}</p></button>)}</div></div></section><section className="mx-auto mt-16 grid max-w-7xl gap-7 bg-[#704d5d] p-7 text-white sm:p-10 md:grid-cols-[1fr_auto] md:items-center"><div><p className="text-xs font-bold uppercase tracking-widest text-[#efcdd2]">A personal first step</p><h3 className="mt-3 font-serif text-3xl italic">Begin with a conversation.</h3><p className="mt-3 max-w-xl text-sm leading-6 text-white/85">Let visitors share what they hope to understand before selecting any treatment.</p></div><button type="button" disabled={!interactive} onClick={()=>onNavigate("contact")} className="min-h-12 bg-[#f9efec] px-6 py-3 text-sm font-bold text-[#704d5d]">Preview consultation <ArrowUpRight size={16} className="ml-2 inline"/></button></section></div>;
-  if(view==="services")return <main className="bg-[#fbf3f0] px-5 py-14 text-[#553e47] sm:px-10 sm:py-20"><div className="mx-auto max-w-7xl"><BlockTitle eyebrow="Treatments & guidance" title="Explore the experience before deciding." copy="Choose a service area to see how clear descriptions and an informed next step can work together. All descriptions must be reviewed by the actual provider before use."/><div className="mt-10 grid gap-8 lg:grid-cols-[.8fr_1.2fr]"><div className="grid gap-2">{skinServices.map(x=><button key={x.name} type="button" disabled={!interactive} onClick={()=>setService(x.name)} aria-pressed={service===x.name} className={"flex items-center justify-between border-b py-5 text-left font-serif text-2xl "+(service===x.name?"border-[#a16f7d] text-[#a16f7d]":"border-[#e1cbca] text-[#987f83]")}>{x.name}<ArrowRight size={17}/></button>)}</div><article className="bg-[#f0deda] p-7 sm:p-10"><p className="text-xs font-bold uppercase tracking-widest text-[#a17a82]">Service guide</p><h3 className="mt-4 font-serif text-4xl italic">{active.name}</h3><p className="mt-4 text-lg leading-7 text-[#775c66]">{active.intro}</p><p className="mt-5 text-sm leading-7 text-[#886f77]">{active.detail}</p><button type="button" disabled={!interactive} onClick={()=>onNavigate("care")} className="mt-7 inline-flex min-h-11 items-center gap-2 border-b border-[#704d5d] pb-2 text-sm font-semibold text-[#704d5d]">Read care guidance <ArrowUpRight size={16}/></button></article></div></div></main>;
-  if(view==="care")return <main className="bg-[#f6e7e4] px-5 py-14 text-[#553e47] sm:px-10 sm:py-20"><div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[.8fr_1.2fr]"><BlockTitle eyebrow="Guidance & answers" title="The details matter." copy="Give visitors a reliable place for practitioner-approved preparation and aftercare, with clear answers to common questions."/><div className="grid content-start gap-3">{faqs.map(([q,a])=><article key={q} className="border-b border-[#d8bdc0] pb-3"><button type="button" disabled={!interactive} onClick={()=>setFaq(faq===q?"":q)} aria-expanded={faq===q} className="flex min-h-14 w-full items-center justify-between gap-4 text-left font-semibold">{q}{faq===q?<ChevronUp size={18}/>:<ChevronDown size={18}/>}</button>{faq===q&&<p className="pb-4 text-sm leading-7 text-[#886f77]">{a}</p>}</article>)}</div></div><div className="mx-auto mt-10 max-w-7xl border-t border-[#d8bdc0] pt-7"><button type="button" disabled={!interactive} onClick={()=>onNavigate("contact")} className="inline-flex min-h-11 items-center gap-2 bg-[#704d5d] px-5 py-3 text-sm font-semibold text-white">Ask about a consultation <ArrowUpRight size={15}/></button></div></main>;
-  return <main className="bg-[#fbf3f0] px-5 py-14 text-[#553e47] sm:px-10 sm:py-20"><div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[.8fr_1.2fr]"><BlockTitle eyebrow="Consultation enquiry" title="Start with what you would like to understand." copy="This concept lets visitors preview the kind of conversation they may want to have. It does not collect personal or medical information."/><div>{complete?<EnquiryState title="Consultation preview" onEdit={()=>setComplete(false)} lines={["Area of interest: "+service,"What you would like to discuss: "+concern]}/>:<form onSubmit={submit} className="grid gap-5 border border-[#e1cbca] bg-white p-6 sm:p-8"><label className="grid gap-2 text-sm font-semibold">Area of interest<select value={service} onChange={e=>setService(e.target.value)} disabled={!interactive} className="min-h-12 border border-[#e1cbca] bg-[#fffafa] px-3">{skinServices.map(x=><option key={x.name}>{x.name}</option>)}</select></label><label className="grid gap-2 text-sm font-semibold">What would you like to discuss?<select value={concern} onChange={e=>setConcern(e.target.value)} disabled={!interactive} className="min-h-12 border border-[#e1cbca] bg-[#fffafa] px-3">{["Understanding my current routine","Treatment options","Preparing for a visit","Aftercare information"].map(x=><option key={x}>{x}</option>)}</select></label><button disabled={!interactive} className="min-h-12 rounded-full bg-[#704d5d] px-5 py-3 text-sm font-semibold text-white">Preview consultation request <ArrowRight size={16} className="ml-2 inline"/></button></form>}</div></div></main>;
-}
-
-function Harbor({ sample, view, interactive, onNavigate }: { sample: WorkSample; view: string; interactive: boolean; onNavigate: (page:string)=>void }) {
-  const [practice,setPractice]=useState(legalServices[0].name);
-  const [stage,setStage]=useState("Early assessment");
-  const [faq,setFaq]=useState("");
-  const [complete,setComplete]=useState(false);
-  const active=legalServices.find(x=>x.name===practice)||legalServices[0];
-  const submit=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(interactive)setComplete(true);};
-  const faqs=[
-    ["What should I prepare?","A general description of the issue and the relevant documents can help a legal professional understand what needs to be reviewed."],
-    ["Will an enquiry create a legal relationship?","A website should clearly explain its actual engagement and conflict-check process. An enquiry form alone should not imply that a lawyer has been retained."],
-    ["Can I share sensitive documents here?","Use a verified and secure channel only after the practice has explained how information should be provided. This sample does not collect files or confidential details."],
-  ];
-  if(view==="home")return <div className="bg-[#e9edf0] px-5 py-14 text-[#203746] sm:px-10 sm:py-20"><section className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[.8fr_1.2fr] lg:items-center"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#8a6d69]">Independent legal counsel</p><h2 className="mt-5 max-w-[11ch] font-serif text-5xl leading-[.98] tracking-[-.05em] sm:text-7xl">Clear counsel. Considered next steps.</h2><p className="mt-6 max-w-lg leading-7 text-[#627784]">A legal practice website should help visitors find the relevant expertise, understand the initial process and know how to make a careful first approach.</p><button type="button" disabled={!interactive} onClick={()=>onNavigate("expertise")} className="mt-8 inline-flex min-h-12 items-center gap-3 bg-[#203746] px-6 py-3 text-sm font-semibold text-white">Explore practice areas <ArrowUpRight size={16}/></button></div><div className="relative"><img src={sample.image||demoPhoto("advisory")} alt="Legal practice design direction" className="aspect-[5/4] w-full object-cover"/><div className="absolute bottom-0 left-0 bg-[#203746] px-5 py-4 text-sm text-white">Clarity · Diligence · Perspective</div></div></section><section className="mx-auto mt-16 max-w-7xl border-t border-[#c6d1d8] pt-9"><div className="grid gap-7 md:grid-cols-[.7fr_1.3fr]"><div><p className="text-xs font-bold uppercase tracking-widest text-[#8a6d69]">Areas of practice</p><h3 className="mt-3 font-serif text-3xl">Specialist insight, clearly presented.</h3></div><div className="grid gap-4 sm:grid-cols-3">{legalServices.map((x,i)=><button key={x.name} type="button" disabled={!interactive} onClick={()=>{setPractice(x.name);onNavigate("expertise");}} className="border-t border-[#aebfc9] pt-4 text-left"><span className="text-xs text-[#8a6d69]">0{i+1}</span><h4 className="mt-3 font-serif text-xl">{x.name}</h4><p className="mt-2 text-sm leading-6 text-[#627784]">{x.intro}</p></button>)}</div></div></section><section className="mx-auto mt-16 max-w-7xl grid gap-8 bg-[#203746] p-7 text-white sm:p-10 md:grid-cols-[1fr_auto] md:items-center"><div><p className="text-xs font-bold uppercase tracking-widest text-[#cfb2a8]">A useful first approach</p><h3 className="mt-3 font-serif text-3xl">Start with the right context.</h3><p className="mt-3 max-w-xl text-sm leading-6 text-white/85">Show clients what to expect before inviting a conversation about a legal matter.</p></div><button type="button" disabled={!interactive} onClick={()=>onNavigate("contact")} className="min-h-12 bg-[#f1e8e2] px-6 py-3 text-sm font-bold text-[#203746]">Preview an enquiry <ArrowUpRight size={16} className="ml-2 inline"/></button></section></div>;
-  if(view==="expertise")return <main className="bg-[#f2f4f5] px-5 py-14 text-[#203746] sm:px-10 sm:py-20"><div className="mx-auto max-w-7xl"><BlockTitle eyebrow="Practice areas" title="Find the expertise relevant to your matter." copy="Choose a practice area to view a focused summary. Descriptions, service scope and legal advertising content must be verified for the relevant jurisdiction."/><div className="mt-10 grid gap-8 lg:grid-cols-[.8fr_1.2fr]"><div className="grid gap-2">{legalServices.map(x=><button key={x.name} type="button" disabled={!interactive} onClick={()=>setPractice(x.name)} aria-pressed={practice===x.name} className={"flex items-center justify-between border-b py-5 text-left font-serif text-2xl "+(practice===x.name?"border-[#8a6d69] text-[#8a6d69]":"border-[#c6d1d8] text-[#71818b]")}>{x.name}<ArrowRight size={17}/></button>)}</div><article className="bg-[#203746] p-7 text-white sm:p-10"><p className="text-xs font-bold uppercase tracking-widest text-[#cfb2a8]">Practice overview</p><h3 className="mt-4 font-serif text-4xl">{active.name}</h3><p className="mt-4 text-lg text-white/75">{active.intro}</p><p className="mt-5 text-sm leading-7 text-white/85">{active.detail}</p><button type="button" disabled={!interactive} onClick={()=>onNavigate("process")} className="mt-7 inline-flex min-h-11 items-center gap-2 border border-white/50 px-5 py-3 text-sm font-semibold text-white">Understand the process <ArrowUpRight size={16}/></button></article></div></div></main>;
-  if(view==="process")return <main className="bg-[#e9edf0] px-5 py-14 text-[#203746] sm:px-10 sm:py-20"><div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[.8fr_1.2fr]"><BlockTitle eyebrow="Working together" title="A clear process protects the next step." copy="Explain the actual engagement process and how a prospective client can make an initial enquiry. These stages are illustrative and should be aligned to the practice's real policies."/><div className="grid content-start gap-3">{[["01","Initial context","A high-level summary helps identify the relevant practice area."],["02","Conflict and scope review","The practice explains any required conflict check and whether it can consider the matter."],["03","Engagement and next steps","Any engagement terms, scope, fees and next steps are explained before work begins."]].map(([n,t,d])=><article key={n} className="border-l-2 border-[#8a6d69] bg-white p-5"><span className="text-xs font-bold text-[#8a6d69]">{n}</span><h3 className="mt-2 font-semibold">{t}</h3><p className="mt-2 text-sm leading-6 text-[#627784]">{d}</p></article>)}</div></div><div className="mx-auto mt-10 max-w-7xl border-t border-[#c6d1d8] pt-7"><div className="grid gap-3">{faqs.map(([q,a])=><article key={q} className="border-b border-[#c6d1d8] pb-3"><button type="button" disabled={!interactive} onClick={()=>setFaq(faq===q?"":q)} aria-expanded={faq===q} className="flex min-h-12 w-full items-center justify-between text-left font-semibold">{q}{faq===q?<ChevronUp size={17}/>:<ChevronDown size={17}/>}</button>{faq===q&&<p className="pb-3 text-sm leading-7 text-[#627784]">{a}</p>}</article>)}</div></div></main>;
-  return <main className="bg-[#f2f4f5] px-5 py-14 text-[#203746] sm:px-10 sm:py-20"><div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[.8fr_1.2fr]"><BlockTitle eyebrow="Initial enquiry" title="A careful first conversation." copy="Keep the initial website enquiry high-level and give clear instructions about what is and is not appropriate to share. Do not submit confidential material through this concept."/><div>{complete?<EnquiryState title="Initial enquiry preview" onEdit={()=>setComplete(false)} lines={["Practice area: "+practice,"Stage: "+stage]}/>:<form onSubmit={submit} className="grid gap-5 border border-[#c6d1d8] bg-white p-6 sm:p-8"><label className="grid gap-2 text-sm font-semibold">Practice area<select value={practice} onChange={e=>setPractice(e.target.value)} disabled={!interactive} className="min-h-12 border border-[#c6d1d8] bg-[#fafcfc] px-3">{legalServices.map(x=><option key={x.name}>{x.name}</option>)}</select></label><label className="grid gap-2 text-sm font-semibold">Where are you in the process?<select value={stage} onChange={e=>setStage(e.target.value)} disabled={!interactive} className="min-h-12 border border-[#c6d1d8] bg-[#fafcfc] px-3">{["Early assessment","Need to understand options","Have documents to review","Seeking ongoing support"].map(x=><option key={x}>{x}</option>)}</select></label><p className="text-xs leading-6 text-[#71818b]">Please do not include confidential or sensitive details in this preview.</p><button disabled={!interactive} className="min-h-12 bg-[#203746] px-5 py-3 text-sm font-semibold text-white">Preview initial enquiry <ArrowRight size={16} className="ml-2 inline"/></button></form>}</div></div></main>;
-}
-
-export function ProfessionalConceptJourney({ sample, interactive=false }: Props) {
-  const pages = sample.id==="ledgerline-advisory" ? ["home","services","process","contact"] : sample.id==="aurelia-skin-studio" ? ["home","services","care","contact"] : ["home","expertise","process","contact"];
-  const [view,setView]=useDemoPage(pages,interactive,sample.id);
-  const navigate=(page:string)=>{if(interactive)setView(page);};
-  const config = sample.id==="ledgerline-advisory"
-    ? { theme:"authority" as const, links:[{page:"services",label:"Services"},{page:"process",label:"Our process"}], brand:"LEDGERLINE", cta:"Discuss your business", title:"Ledgerline Advisory", note:"Illustrative accounting and tax concept. Confirm all service details and credentials before publication."}
-    : sample.id==="aurelia-skin-studio"
-      ? { theme:"wellness" as const, links:[{page:"services",label:"Treatments"},{page:"care",label:"Care guide"}], brand:"AURELIA", cta:"Consultation", title:"Aurelia Skin Studio", note:"Illustrative skin and wellness concept. Provider qualifications, treatment descriptions and aftercare require review."}
-      : { theme:"authority" as const, links:[{page:"expertise",label:"Practice areas"},{page:"process",label:"How we work"}], brand:"HARBOR / LAW", cta:"Initial enquiry", title:"Harbor Law Partners", note:"Illustrative legal practice concept. Confirm jurisdiction, practice areas, lawyer credentials and legal advertising requirements."};
-  return <div data-testid="website-demo" data-mode={interactive?"interactive":"preview"} className="min-h-screen">
-    <DemoSiteHeader brand={config.brand} links={config.links} active={view} ctaLabel={config.cta} onNavigate={navigate} theme={config.theme} interactive={interactive}/>
-    {sample.id==="ledgerline-advisory" ? <Ledgerline sample={sample} view={view} interactive={interactive} onNavigate={navigate}/> : sample.id==="aurelia-skin-studio" ? <Aurelia sample={sample} view={view} interactive={interactive} onNavigate={navigate}/> : <Harbor sample={sample} view={view} interactive={interactive} onNavigate={navigate}/>}
-    <footer className="border-t border-current/15 bg-white px-5 py-7 text-xs leading-6 text-slate-500 sm:px-10"><strong className="text-slate-700">{config.title}</strong> · {config.note} This concept is not a real professional service and does not collect enquiries.</footer>
+export function ProfessionalConceptJourney({sample,interactive}: Props) {
+  const site = professionalSites[sample.id as keyof typeof professionalSites];
+  const content = useDemoContent(sample.id);
+  const pages = DEMO_PAGES[sample.id];
+  const [,catalog,guide] = pages;
+  const [view,open] = useDemoPage(pages,interactive,sample.id);
+  const [index,select] = useState(0);
+  const [focus,setFocus] = useState(site.options[0]);
+  const [preference,setPreference] = useState(site.choices[0]);
+  const [complete,setComplete] = useState(false);
+  const [question,setQuestion] = useState(-1);
+  const active = site.offerings[index];
+  const choose = (i:number) => { select(i); setComplete(false); };
+  const photo = content?.heroImage || "/images/concepts/"+sample.id+".webp";
+  const links = [{page:catalog,label:site.catalog},{page:guide,label:site.guide}];
+  const intro = <div><small>{sample.industry}</small><h1>{content?.headline || site.heading}</h1>
+    <p>{content?.intro || site.intro}</p>
+    <button className="pro-action" onClick={()=>open(catalog)}>Explore {site.catalog.toLowerCase()} →</button></div>;
+  const steps = <section><small>{site.guide}</small><h2>{site.guideTitle}</h2>
+    <div className="pro-list">{site.steps.map(([name,description],i)=>
+      <article key={name}><small>0{i+1}</small><h3>{name}</h3><p>{description}</p></article>)}</div></section>;
+  const faq = <section><h2>Common questions</h2>{site.questions.map(([q,a],i)=>
+    <div key={q} className="pro-question">
+      <button aria-expanded={i===question} onClick={()=>setQuestion(question===i?-1:i)}>{q}<span aria-hidden>{question===i?"−":"+"}</span></button>
+      {question===i && <p>{a}</p>}
+    </div>)}</section>;
+  return <div data-testid="website-demo" data-mode={interactive?"interactive":"preview"} data-layout={site.style}
+    className={"professional-site pro-"+site.style}>
+    <DemoSiteHeader brand={content?.brand || site.brand} links={links} active={view} ctaLabel={content?.cta || site.action}
+      onNavigate={open} theme={site.style==="skin"?"wellness":"authority"} interactive={interactive}/>
+    <main key={view}>
+      <fieldset disabled={!interactive}>
+      {view==="home" && <>
+        <section className="pro-hero pro-split">{intro}
+          {site.style==="ledger" ? <BusinessView/> : <img src={photo} fetchPriority="high" alt=""/>}
+        </section>
+        <section><small>{site.catalog}</small><h2>{site.title}</h2>
+          <div className="pro-list">{site.offerings.map(([name,meta,description],i)=>
+            <article key={name}><small>{meta}</small><h3>{name}</h3><p>{description}</p>
+              <button onClick={()=>{choose(i);open(catalog)}}>Explore {name.toLowerCase()} →</button></article>)}</div>
+        </section>
+        {steps}
+      </>}
+      {view===catalog && <>
+        <section><small>{site.catalog}</small><h1>{site.title}</h1>
+          <div className="pro-split pro-picker">
+            <div>{site.offerings.map(([name],i)=>
+              <button key={name} aria-pressed={index===i} onClick={()=>choose(i)}>{name}<span aria-hidden>↗</span></button>)}</div>
+            <article className="pro-panel" aria-live="polite"><small>{active[1]}</small>
+              <h2>{active[0]}</h2><p>{active[2]}</p><h3>What’s included</h3><p>{active[3]}</p>
+              <button className="pro-action" onClick={()=>open("contact")}>Enquire about this service →</button>
+            </article>
+          </div>
+        </section>
+        {site.style==="ledger" ? <BusinessView/> : steps}
+      </>}
+      {view===guide && <>
+        <section className="pro-split"><div><small>{site.guide}</small><h1>{site.guideTitle}</h1>
+          {site.steps.map(([name,description],i)=><article key={name}><h3>0{i+1} / {name}</h3><p>{description}</p></article>)}</div>
+          <img src={photo} alt=""/></section>
+        {faq}
+      </>}
+      {view==="contact" && <>
+        <section className="pro-split">
+          <div><small>{site.name}</small><h1>{site.action}</h1><p>{site.notice}</p>
+            <p>Try a sample request. Nothing is sent, saved or booked.</p></div>
+          {complete ? <article role="status" className="pro-panel">
+            <small>Preview prepared</small><h2>Your request</h2>
+            <p>{site.topic} · {active[0]}</p><p>{site.field} · {focus}</p><p>{site.preference} · {preference}</p>
+            <button className="pro-action" onClick={()=>setComplete(false)}>Edit preview</button>
+          </article> : <form className="pro-panel" onSubmit={e=>{e.preventDefault();setComplete(true)}}>
+            <label>{site.topic}<select value={index} onChange={e=>choose(Number(e.target.value))}>
+              {site.offerings.map(([name],i)=><option key={name} value={i}>{name}</option>)}</select></label>
+            <label>{site.field}<select value={focus} onChange={e=>setFocus(e.target.value)}>
+              {site.options.map(value=><option key={value}>{value}</option>)}</select></label>
+            <label>{site.preference}<select value={preference} onChange={e=>setPreference(e.target.value)}>
+              {site.choices.map(value=><option key={value}>{value}</option>)}</select></label>
+            <button className="pro-action">{site.submit} →</button>
+          </form>}
+        </section>
+        {faq}
+      </>}
+      </fieldset>
+    </main>
+    {interactive && <DemoGuide id={sample.id}/>}
+    <footer className="px-6 py-7 text-sm">{site.name} · Independent design concept. {site.notice}</footer>
   </div>;
 }

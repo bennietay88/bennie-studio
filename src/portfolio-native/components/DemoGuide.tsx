@@ -3,6 +3,9 @@ import { DEMO_PAGES } from "../data/flagshipSelection";
 
 // One visitor question per destination, in each site's navigation order.
 const guides: Record<string, string[]> = {
+  "ledgerline-advisory": ["Your business review", "Compare bookkeeping, tax and advisory support.", "See how records become a monthly review.", "Choose a business stage and a topic for your call."],
+  "aurelia-skin-studio": ["Plan a studio visit", "Compare appointments and session lengths.", "Explore your first visit and aftercare questions.", "Pick your preferred consultation time."],
+  "harbor-law-partners": ["Approaching the firm", "Find the practice area that fits your question.", "Understand conflict checks, scope and fees.", "Prepare a general enquiry without confidential details."],
   "renovation-consultation-funnel": ["Planning a renovation", "Decide which rooms need a new layout and which only need finishes.", "Compare kitchen storage, lighting and circulation in the finished spaces.", "Bring a floor plan, target budget and preferred move-in date."],
   "professional-service-consultation-funnel": ["Preparing for an advisory call", "Identify the decision your team needs to make.", "See how we turn a first conversation into a set of priorities.", "Outline the deadline and who needs to be involved."],
   "clinic-booking-funnel": ["Your first appointment", "Compare routine checks with appointments for a specific concern.", "See what to expect from check-in through the consultation.", "Choose the type of visit and a convenient time."],
