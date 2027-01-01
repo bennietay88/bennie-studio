@@ -30,6 +30,8 @@ test("free-preview visitor can explore locally without entering an email or subm
   const saveButton = page.getByRole("button", { name: /Save website & choose a plan/i });
   await expect(saveButton).toBeDisabled();
   await page.locator("#preview-save-email").fill("visitor@example.com");
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText("Sample Dental");
   if (await page.locator('[aria-label="Human verification"]').count() === 0) {
     await expect(saveButton).toBeEnabled();
   } else {
