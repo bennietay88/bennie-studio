@@ -6,9 +6,8 @@ import { ServicePathChooser } from "./ServicePathChooser";
 import { PublicSiteHeader, PublicSiteFooter } from "./PublicSiteChrome";
 import { trackPublicEvent } from "../lib/publicTracking";
 import { WORK_SAMPLES } from "../lib/unifiedPortfolioStudies";
-import { portfolioStudyLayout } from "../lib/portfolioStudyLayouts";
 import { PortfolioStudyCase } from "./PortfolioStudyCase";
-import "../styles/portfolio-study-layouts.css";
+import { PortfolioLanding, type PublishedPortfolioItem } from "./PortfolioLanding";
 
 const ORIGIN = "https://app.bennietay.com";
 import { isActiveDemo } from "../portfolio-native/data/flagshipSelection";
@@ -19,10 +18,10 @@ import {WorkflowDemo} from "./WorkflowDemo";
 const cta = "c27-button";
 const outline = "c27-quiet";
 function record(label:string,target:string){trackPublicEvent({eventType:"sales_cta_clicked",label,target});}
-function Shell({title,description,path,children}:{title:string;description:string;path:string;children:React.ReactNode}){
- return <div className="brand-public c27-no-template-look min-h-screen"><Helmet><title>{title} | Bennie Studio</title><meta name="description" content={description}/><link rel="canonical" href={ORIGIN+path}/></Helmet><PublicSiteHeader/><main id="main-content" className="brand-shell py-16 lg:py-24">{children}</main><PublicSiteFooter/></div>;
+function Shell({title,description,path,children,mainClassName=""}:{title:string;description:string;path:string;children:React.ReactNode;mainClassName?:string}){
+ return <div className="brand-public c27-no-template-look min-h-screen"><Helmet><title>{title} | Bennie Studio</title><meta name="description" content={description}/><link rel="canonical" href={ORIGIN+path}/></Helmet><PublicSiteHeader/><main id="main-content" className={"brand-shell py-16 lg:py-24 "+mainClassName}>{children}</main><PublicSiteFooter/></div>;
 }
-type PublishedItem={id:string;title:string;description:string;image:string;classification:string;industry:string;challenge:string;solution:string};
+type PublishedItem = PublishedPortfolioItem;
 function cleanItem(raw:unknown):PublishedItem|null{
  if(!raw||typeof raw!=="object")return null;
  const r=raw as Record<string,unknown>;
@@ -40,16 +39,8 @@ function usePublishedItems(){
 }
 export function UnifiedPortfolio(){
  const {items,state}=usePublishedItems();
- const [filter,setFilter]=React.useState("All");
- const categories=["All",...new Set(WORK_SAMPLES.map(s=>s.category))];
- const studies=WORK_SAMPLES.filter(s=>filter==="All"||s.category===filter);
- return <Shell title="Portfolio and website design studies" path="/portfolio" description="Explore independent website concepts and approved published work from Bennie Studio.">
- <p className="brand-kicker text-xs font-semibold uppercase tracking-widest">Selected work</p><h1 className="mt-4 text-5xl font-semibold tracking-tight sm:text-6xl">Explore our website work.</h1><p className="mt-5 max-w-2xl brand-copy">Independent design studies demonstrate our approach. Published client projects are identified separately; concepts are not commissioned work or evidence of commercial results.</p>
- <div className="mt-8 flex flex-wrap gap-3"><Link className={cta} to="/book-demo?product=custom-wordpress&market=INTL&source=portfolio" onClick={()=>record("Unified portfolio consultation","/book-demo")}>Discuss your website</Link><Link className={outline} to="/examples">Explore managed website examples</Link></div>
- {items.length>0&&<section className="mt-14"><h2 className="text-3xl font-semibold">Published portfolio</h2><div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{items.map(item=><Link key={item.id} to={"/portfolio/project/"+encodeURIComponent(item.id)} className="overflow-hidden bt-premium-card p-5">{item.image&&<img src={item.image} alt="" loading="lazy" className="aspect-video w-full rounded-lg object-cover"/>}<p className="mt-4 text-xs font-semibold uppercase">{item.classification}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-2 text-sm text-slate-600">{item.description}</p></Link>)}</div></section>}
- {state==="error"&&<p role="status" className="mt-8 text-sm text-slate-600">Published work is temporarily unavailable. Independent studies remain available below.</p>}
- <section className="mt-14"><h2 className="text-3xl font-semibold">Independent design studies</h2><div className="mt-5 flex flex-wrap gap-2" aria-label="Filter studies">{categories.map(c=><button type="button" key={c} aria-pressed={filter===c} onClick={()=>setFilter(c)} className={"rounded-full border px-4 py-2 text-sm "+(filter===c?"bg-slate-900 text-white":"bg-white text-slate-700")}>{c}</button>)}</div><div className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{studies.map(s=>{const layout=portfolioStudyLayout(s.id);return <Link key={s.id} data-layout={layout} to={"/portfolio/studies/"+s.id} className={"portfolio-study-card portfolio-study-card--"+layout}><div className="portfolio-study-card__media"><img src={"/portfolio-artwork/covers/"+s.id+"-cover.webp"} alt={s.title+" independent concept artwork"} loading="lazy"/></div><div className="portfolio-study-card__body"><p className="portfolio-study-card__eyebrow">{s.industry} · Concept</p><h3>{s.title}</h3><p>{s.description}</p><span className="portfolio-study-card__action">View design study →</span></div></Link>})}</div></section>
- <div className="mt-20"><WorkflowDemo/></div>
+ return <Shell title="Website Design Portfolio | Bennie Studio" path="/portfolio" description="Explore distinctive website design concepts across property, architecture, healthcare, creative studios and more." mainClassName="portfolio-shell">
+  <PortfolioLanding items={items} publishedState={state} onConsult={()=>record("Unified portfolio consultation","/book-demo")}/>
  </Shell>;
 }
 export function UnifiedPortfolioStudy(){

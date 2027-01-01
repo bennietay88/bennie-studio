@@ -93,3 +93,28 @@ test("template marketplace carries the chosen template into the generator",()=>{
   assert.match(generator,/new URLSearchParams\(window\.location\.search\)\.get\("templateId"\)/);
   assert.match(generator,/setValue\("designPackId"/);
 });
+
+
+test("portfolio landing is a curated visual showcase, not a generic list or workflow explainer",()=>{
+  const landing=readFileSync("src/components/PortfolioLanding.tsx","utf8");
+  const styles=readFileSync("src/styles/portfolio-landing.css","utf8");
+  for(const id of ["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"]){
+    assert.ok(landing.includes('"'+id+'"'),id+" must be one of the four featured projects");
+  }
+  assert.match(landing,/Good websites/);
+  assert.match(landing,/portfolio-hero__art/);
+  assert.match(landing,/portfolio-featured__grid/);
+  assert.match(landing,/portfolio-archive__filters/);
+  assert.match(landing,/independent design studies, not commissioned client projects/);
+  assert.doesNotMatch(landing,/WorkflowDemo/);
+  assert.match(styles,/portfolio-hero/);
+  assert.match(styles,/grid-auto-flow:dense/);
+  assert.match(styles,/portfolio-archive-card--saas/);
+  const featuredIds = new Set(["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"]);
+  const archive = WORK_SAMPLES.filter(sample=>!featuredIds.has(sample.id));
+  assert.equal(archive.length,16);
+  for(const sample of archive){
+    assert.ok(styles.includes(".portfolio-archive-card--"+portfolioStudyLayout(sample.id)),sample.id+" needs a distinct archive treatment");
+  }
+  assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
+});
