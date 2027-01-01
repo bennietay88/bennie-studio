@@ -95,25 +95,26 @@ test("template marketplace carries the chosen template into the generator",()=>{
 });
 
 
-test("portfolio landing leads with editorial previews, visitor rationale and a calm archive",()=>{
+test("portfolio uses the main site's simple typography and project-grid layout",()=>{
   const landing=readFileSync("src/components/PortfolioLanding.tsx","utf8");
   const styles=readFileSync("src/styles/portfolio-redesign.css","utf8");
   for(const id of ["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"]){
-    assert.ok(landing.includes('"'+id+'"'),id+" must be one of the four featured projects");
+    assert.ok(landing.includes('"'+id+'"'),id+" must be one of the selected concepts");
   }
-  assert.match(landing,/Every good website begins with a/);
-  assert.match(landing,/portfolio-redesign__browser-image/);
-  assert.match(landing,/THE CHALLENGE/);
-  assert.match(landing,/THE DESIGN RESPONSE/);
-  assert.match(landing,/PRIMARY VISITOR ACTION/);
-  assert.match(landing,/Try interactive concept/);
-  assert.match(landing,/Independent design studies, not commissioned client projects/);
-  assert.doesNotMatch(landing,/WorkflowDemo/);
-  assert.match(styles,/portfolio-redesign__hero/);
-  assert.match(styles,/portfolio-redesign__archive-grid/);
-  assert.match(styles,/prefers-reduced-motion:reduce/);
+  assert.match(landing,/Website design portfolio/);
+  assert.match(landing,/Selected concepts/);
+  assert.match(landing,/More concepts/);
+  assert.match(landing,/portfolio-selected-card/);
+  assert.match(landing,/portfolio-more-card/);
+  assert.doesNotMatch(landing,/Every good website begins/);
+  assert.doesNotMatch(landing,/THE CHALLENGE|THE DESIGN RESPONSE|PRIMARY VISITOR ACTION/);
+  assert.doesNotMatch(landing,/signature collection|signature directions|digital experiences, with intention/i);
+  assert.match(styles,/font-family:inherit/);
+  assert.match(styles,/portfolio-selected__grid/);
+  assert.match(styles,/portfolio-more__grid/);
+  assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
   const featuredIds=new Set(["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"]);
   const archive=WORK_SAMPLES.filter(sample=>!featuredIds.has(sample.id));
   assert.equal(archive.length,16);
-  assert.ok(landing.includes("data-layout={portfolioStudyLayout(sample.id)}"),"Archive concepts must retain their unique visual identity");
+  assert.ok(landing.includes("data-layout={portfolioStudyLayout(sample.id)}"),"Archive concepts retain their layout identifiers");
 });
