@@ -11,7 +11,7 @@ type DemoSiteHeaderProps = {
   ctaLabel: string;
   ctaPage?: string;
   onNavigate: (page: string) => void;
-  theme?: "editorial" | "organic" | "authority" | "bold" | "modern" | "hospitality" | "industrial" | "fitness" | "saas" | "automotive" | "playful" | "landscape" | "wellness" | "property" | "clinical" | "education" | "retail";
+  theme?: "cafe" | "editorial" | "organic" | "authority" | "bold" | "modern" | "hospitality" | "industrial" | "fitness" | "saas" | "automotive" | "playful" | "landscape" | "wellness" | "property" | "clinical" | "education" | "retail";
   interactive?: boolean;
 };
 
@@ -88,7 +88,7 @@ export function DemoSiteHeader({
               {active === link.page && <span className="demo-site-header__current">Current page</span>}
             </button>
           ))}
-          <button type="button" disabled={!interactive} onClick={() => navigate("contact")}>
+          <button type="button" disabled={!interactive} onClick={() => navigate(ctaPage)}>
             <span>{ctaLabel}</span>
             <ArrowUpRight size={15} aria-hidden="true" />
           </button>
