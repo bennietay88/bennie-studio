@@ -45,7 +45,22 @@ export function publicDocumentSummary(html: string, pathname: string) {
   if (study) body = "<h1>" + escapeHtml(study.headline) + "</h1>" + paragraph("Illustrative website design concept by Bennie Studio, not a commissioned customer project.") + section("The business challenge",study.challenge) + section("Our design approach",study.approach) + section("Primary enquiry goal",study.goal) + "<h2>Website sections</h2><ul>" + study.sections.map(item => "<li>" + escapeHtml(item) + "</li>").join("") + '</ul><p><a href="/examples">Browse website examples</a></p>';
   const importedStudy = WORK_SAMPLES.find(item => pathname === "/portfolio/studies/" + item.id);
   if (importedStudy) body = "<h1>" + escapeHtml(importedStudy.title) + "</h1>" + paragraph("Independent concept study, not commissioned client work.") + paragraph(importedStudy.description) + section("The brief", importedStudy.challenge || "") + section("Design approach", importedStudy.approach || "") + '<p><a href="/portfolio">Browse portfolio</a> · <a href="/book-demo">Discuss a similar website</a></p>';
-  if (pathname === "/portfolio") body = "<h1>Explore our website work.</h1>" + paragraph("Independent design studies, not commissioned client work.") + WORK_SAMPLES.map(item => '<h2><a href="/portfolio/studies/' + escapeHtml(item.id) + '">' + escapeHtml(item.title) + "</a></h2>" + paragraph(item.description)).join("") + '<p><a href="/examples">Managed website examples</a></p>';
+  if (pathname === "/portfolio") {
+    const featuredIds = ["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"];
+    const featured = WORK_SAMPLES.filter(item => featuredIds.includes(item.id));
+    const archive = WORK_SAMPLES.filter(item => !featuredIds.includes(item.id));
+    body = "<h1>Every good website begins with a clear next step.</h1>"
+      + paragraph("Explore twenty independent website concepts built around how people choose, compare, book and buy. These are design studies, not commissioned client projects.")
+      + "<h2>Four directions. Four different journeys.</h2>"
+      + featured.map(item => "<h3><a href=\"/portfolio/studies/" + escapeHtml(item.id) + "\">" + escapeHtml(item.title) + "</a></h3>"
+        + paragraph(item.headline || item.description)
+        + section("The challenge", item.challenge || "")
+        + section("THE DESIGN RESPONSE", item.approach || "")
+        + section("Primary visitor action", item.action || "Explore the service")).join("")
+      + "<h2>More concepts, more contexts.</h2>"
+      + archive.map(item => "<h3><a href=\"/portfolio/studies/" + escapeHtml(item.id) + "\">" + escapeHtml(item.title) + "</a></h3>" + paragraph(item.description)).join("")
+      + '<p><a href="/examples">Explore managed website examples</a></p>';
+  }
   if (pathname === "/ecommerce") body = "<h1>Build an online store you can manage.</h1>" + paragraph("A scoped WooCommerce build. The starting budget is "+formatCustomServicePrice(mainProjectServices.find(s=>s.id==="online-store")!,"INTL").replace("From ","")+" USD, subject to written scope and quotation.") + section("What we agree before the build", "Product catalogue size, payment provider, shipping regions, taxes, fulfilment, licences, hosting, integrations and acceptance criteria are agreed in writing. No payment is collected from this enquiry.") + '<p><a href="/book-demo?product=custom-wordpress&amp;market=INTL&amp;service=online-store&amp;package=online-store">Request a store quotation</a> · <a href="/custom-websites">Compare custom website projects</a></p>';
   if (pathname === "/agency-partners") body = "<h1>Extend your agency\'s website delivery capacity.</h1>" + paragraph("Discuss scoped website builds, white-label delivery and ownership. Written terms and feasibility are confirmed before commitments.") + '<p><a href="/book-demo?product=agency-partner">Discuss a partnership</a></p>';
   if (pathname === "/custom-websites") {
