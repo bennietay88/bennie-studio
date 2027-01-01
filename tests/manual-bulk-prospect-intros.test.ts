@@ -71,7 +71,7 @@ test("bulk send uses an explicit send action without separate permission managem
     assert.match(bulk, /if\s*\(\s*sending\s*\|\|\s*finished\s*\|\|\s*loading\s*\|\|\s*!(?:ready|sendable)\.length\s*\|\|\s*loadError(?:\s*\|\|\s*dispatchLock\.current)?\s*\)\s*return;/);
     assert.match(bulk, /Authorization: "Bearer " \+ session.access_token/);
     assert.doesNotMatch(bulk, /InlineRecipientPermission|Recipient Consent Import|recipientPermissionConfirmed|permissionConfirmed/);
-    assert.match(bulk, /dispatchLock.current = true/);
+    assert.match(bulk, /dispatchLock\.current\s*=\s*true/);
     assert.match(bulk, /executeBulkOutreach\((?:ready|sendable),/);
     assert.match(bulk, /submitOutreachRequest\(/);
     const bulkResults = readFileSync("src/lib/bulkOutreachResults.ts", "utf8");
