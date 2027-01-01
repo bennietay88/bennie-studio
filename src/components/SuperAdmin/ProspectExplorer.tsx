@@ -64,7 +64,7 @@ import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../../lib
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, isStagedFollowUpTemplate, requiredFollowUpAssetKind } from "../../lib/prospectFollowUpComposer";
 import { applyProspectStageEvidence, filterProspectStage, prospectStageLabel, PROSPECT_STAGE_SELECT } from "../../lib/prospectOutreachLifecycle";
 import { PROSPECT_EMAIL_FILTERS, applyProspectEmailEvidence, matchesProspectEmailIssue, normalizeProspectEmail, readMatchingProspectPage, readProspectSuppressions, type ProspectEmailFilter } from "../../lib/prospectEmailHealth";
-import { MAX_MANUAL_BULK_FOLLOW_UP } from "../../lib/manualBulkProspectFollowUps";
+import { MAX_MANUAL_BULK_FOLLOW_UP, safeProspectFollowUpAsset } from "../../lib/manualBulkProspectFollowUps";
 import { ManualBulkProspectFollowUps } from "./ManualBulkProspectFollowUps";
 import { MAX_MANUAL_BULK_INTRO } from "../../lib/manualBulkProspectIntros";
 import { ManualBulkProspectIntros } from "./ManualBulkProspectIntros";
@@ -127,35 +127,11 @@ const toTitle = (value: string) =>
 
 const LOCAL_OUTREACH_WORKSPACE = String(import.meta.env.VITE_LOCAL_OUTREACH_WORKSPACE) === "true";
 type BulkComposerKind = "intro" | "followup";
-type BulkComposerLaunch = { kind: BulkComposerKind; token: string; ids: string[] };
-const BULK_COMPOSER_STORAGE_PREFIX = "bennie.studio.prospect-bulk-popup.";
-function readBulkComposerLaunch(): BulkComposerLaunch | null {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const kind = params.get("bennieBulkComposer");
-    const token = params.get("bennieBulkLaunch") || "";
-    if ((kind !== "intro" && kind !== "followup") || !/^[0-9a-f-]{36}$/i.test(token)) return null;
-    const raw = window.localStorage.getItem(BULK_COMPOSER_STORAGE_PREFIX + token);
-    if (!raw) return null;
-    const value = JSON.parse(raw) as { ids?: unknown; createdAt?: unknown };
-    if (!Array.isArray(value.ids) || value.ids.length < 1 || value.ids.length > 25
-      || value.ids.some(id => typeof id !== "string" || !id.trim() || id.length > 128)
-      || typeof value.createdAt !== "number" || Date.now() - value.createdAt > 30 * 60 * 1000
-      || value.createdAt > Date.now() + 60_000) return null;
-    return { kind, token, ids: Array.from(new Set(value.ids as string[])) };
-  } catch {
-    return null;
-  }
-}
 export function ProspectExplorer() {
-  const [detachedBulkLaunch] = useState<BulkComposerLaunch | null>(() => readBulkComposerLaunch());
   const [prospects, setProspects] = useState<any[]>([]);
   const [preparingPreviewId,setPreparingPreviewId]=useState<string|null>(null);
   const [previewVisitorsOpen,setPreviewVisitorsOpen]=useState(false);
-  const [previewForReview,setPreviewForReview]=useState<{prospect:any;url:string;opened:boolean}|null>(null);
   const [previewFallback,setPreviewFallback]=useState<{prospect:any;stage:1|2|3;websiteStatus:boolean|"unknown";overrides:ProspectEmailOverrides}|null>(null);
-  const [previewGenerationRequest,setPreviewGenerationRequest]=useState<{prospect:any;stage:1|2|3;websiteStatus:boolean|"unknown";overrides:ProspectEmailOverrides}|null>(null);
-  const reviewedPreviewUrlRef=useRef("");
   const [loading, setLoading] = useState(true);
   const prospectFetchRequest = useRef(0);
   const [prospectTotal, setProspectTotal] = useState(0);
@@ -206,7 +182,7 @@ export function ProspectExplorer() {
   const [importingCsv, setImportingCsv] = useState(false);
   const csvFileInputRef = useRef<HTMLInputElement | null>(null);
   const [saving, setSaving] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>(() => detachedBulkLaunch?.ids || []);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [scheduleProspect, setScheduleProspect] = useState<any | null>(null);
   const [followUpDays, setFollowUpDays] = useState("2,5,7");
   const [followUpStartDate, setFollowUpStartDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
@@ -214,8 +190,8 @@ export function ProspectExplorer() {
   const [bulkAction, setBulkAction] = useState<"stop_follow_up" | "delete" | null>(null);
   const [bulkSaving, setBulkSaving] = useState(false);
   const [reactivatingId, setReactivatingId] = useState<string | null>(null);
-  const [manualBulkOpen, setManualBulkOpen] = useState(detachedBulkLaunch?.kind === "followup");
-  const [manualBulkIntroOpen, setManualBulkIntroOpen] = useState(detachedBulkLaunch?.kind === "intro");
+  const [manualBulkOpen, setManualBulkOpen] = useState(false);
+  const [manualBulkIntroOpen, setManualBulkIntroOpen] = useState(false);
 
 
   const openBulkComposerWindow = (kind: BulkComposerKind) => {
@@ -224,50 +200,14 @@ export function ProspectExplorer() {
       toast.error("Select between 1 and " + limit + " prospects before opening this composer.");
       return;
     }
-    const token = crypto.randomUUID();
-    const key = BULK_COMPOSER_STORAGE_PREFIX + token;
-    try {
-      window.localStorage.setItem(key, JSON.stringify({ kind, ids: selectedIds, createdAt: Date.now() }));
-      const url = new URL(window.location.href);
-      url.searchParams.set("bennieBulkComposer", kind);
-      url.searchParams.set("bennieBulkLaunch", token);
-      const popup = window.open(
-        url.toString(),
-        "bennie-bulk-" + kind,
-        "popup=yes,width=1120,height=900,resizable=yes,scrollbars=yes",
-      );
-      if (!popup) {
-        window.localStorage.removeItem(key);
-        if (kind === "intro") setManualBulkIntroOpen(true);
-        else setManualBulkOpen(true);
-        toast.warning("Your browser blocked the separate composer window. The composer has opened in this tab instead; allow pop-ups for this local app to use a separate window.");
-        return;
-      }
-      popup.focus();
-      toast.info("The composer is open in its own window. It stays open while you switch browser tabs and closes when you choose Close.");
-    } catch {
-      try { window.localStorage.removeItem(key); } catch { /* Ignore unavailable storage. */ }
-      if (kind === "intro") setManualBulkIntroOpen(true);
-      else setManualBulkOpen(true);
-      toast.warning("The separate composer window could not be opened. The composer has opened in this tab instead.");
-    }
+    if (kind === "intro") setManualBulkIntroOpen(true);
+    else setManualBulkOpen(true);
   };
 
   const closeBulkComposer = (kind: BulkComposerKind, open: boolean) => {
-    if (open) {
-      if (kind === "intro") setManualBulkIntroOpen(true);
-      else setManualBulkOpen(true);
-      return;
-    }
-    if (detachedBulkLaunch?.kind === kind) {
-      try { window.localStorage.removeItem(BULK_COMPOSER_STORAGE_PREFIX + detachedBulkLaunch.token); } catch { /* Ignore unavailable storage. */ }
-      window.close();
-      return;
-    }
-    if (kind === "intro") setManualBulkIntroOpen(false);
-    else setManualBulkOpen(false);
+    if (kind === "intro") setManualBulkIntroOpen(open);
+    else setManualBulkOpen(open);
   };
-
 
   const personalizedIntro = (prospect: any, overrides: ProspectEmailOverrides = outreachEmailOverrides) =>
     renderProspectIntroduction(prospect, overrides);
@@ -1341,19 +1281,6 @@ export function ProspectExplorer() {
     const draft=renderProspectEmailTemplate(templateId,{first_name:safeContactGreeting(prospect.contact_first_name||prospect.contact_name,name),business_name:name,industry:prospect.industry,portfolio_url:PORTFOLIO_URL,asset_url:""},overrides);
     setOutreachProspect(prospect);setOutreachReplyToMessageId(null);setOutreachTemplateId(templateId);setOutreachObservation("");setOutreachSubject(draft.subject);setOutreachBody(draft.body_text);setOutreachDraftTouched(true);setOutreachRequestId(crypto.randomUUID());setPreviewFallback(null);
     toast.info("Portfolio-only follow-up prepared. No prospect preview link is included.");
-  };
-
-  const generatePreviewForReview=async()=>{
-    const request=previewGenerationRequest;
-    if(!request||preparingPreviewId)return;
-    setPreviewGenerationRequest(null);
-    try{
-      const url=await ensureProspectPreview(request.prospect);
-      setPreviewForReview({prospect:{...request.prospect,design_preview_url:url},url,opened:false});
-    }catch(error:any){
-      setPreviewFallback(request);
-      toast.error(error?.message||"Preview could not be prepared.");
-    }
   };
 
   const closeOutreachComposer = () => {
