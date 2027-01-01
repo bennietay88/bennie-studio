@@ -19,7 +19,7 @@ test("Form & Field has project browsing, detail panels, approach and a local enq
   await expect(page.getByRole("heading", { name: "Where form meets living." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Spaces shaped around everyday life." })).toBeVisible();
 
-  const nav = page.getByRole("navigation", { name: "Concept website navigation" });
+  const nav = page.getByRole("navigation", { name: "Website navigation" });
   await nav.getByRole("button", { name: "Projects" }).click();
   await expect(page).toHaveURL(/\/projects$/);
   await expect(page.getByRole("heading", { name: "Selected projects." })).toBeVisible();
@@ -46,7 +46,7 @@ test("Solace has selectable care pathways, first-visit FAQs and an appointment e
   await page.goto("/portfolio/demo/solace-physiotherapy", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Move better. Feel more yourself." })).toBeVisible();
 
-  const nav = page.getByRole("navigation", { name: "Concept website navigation" });
+  const nav = page.getByRole("navigation", { name: "Website navigation" });
   await nav.getByRole("button", { name: "Care" }).click();
   await expect(page.getByRole("heading", { name: "Explore care pathways." })).toBeVisible();
   await page.getByRole("button", { name: "Sports recovery" }).click();
@@ -70,7 +70,7 @@ test("Arcana has filterable work, expanded capability detail and a project brief
   await page.goto("/portfolio/demo/arcana-creative-agency", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Make a little noise. Mean every word." })).toBeVisible();
 
-  const nav = page.getByRole("navigation", { name: "Concept website navigation" });
+  const nav = page.getByRole("navigation", { name: "Website navigation" });
   await nav.getByRole("button", { name: "Work" }).click();
   await expect(page.getByRole("heading", { name: "Selected work." })).toBeVisible();
   await page.getByRole("button", { name: "Digital", exact: true }).click();
@@ -109,4 +109,156 @@ test("Kinfolk has searchable listings, saved homes, property details and a viewi
   await expect(page.getByRole("status")).toContainText("Viewing preview ready");
   await expect(page.getByRole("status")).toContainText("Weekday evening");
   await expect(page.getByRole("status")).toContainText("Nothing has been sent");
+});
+
+
+test("Willow House gives guests room comparison, stay inspiration and a stay enquiry", async ({ page }) => {
+  await page.goto("/portfolio/demo/the-willow-house", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Stay for the feeling." })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Rooms" }).click();
+  await expect(page.getByRole("heading", { name: "Find the room that feels right." })).toBeVisible();
+  await page.getByRole("button", { name: /Garden suite/ }).click();
+  await expect(page.getByRole("heading", { name: "Garden suite" }).last()).toBeVisible();
+  await page.getByRole("button", { name: /Preview a stay enquiry/ }).click();
+  await page.getByLabel("Length of stay").selectOption("3–4 nights");
+  await page.getByRole("button", { name: /Preview stay enquiry/ }).click();
+  await expect(page.getByRole("status")).toContainText("3–4 nights");
+});
+
+test("Forge explains B2B capability, project examples and scope-led enquiry", async ({ page }) => {
+  await page.goto("/portfolio/demo/forge-industrial-solutions", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Built to perform under pressure." })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Capabilities" }).click();
+  await expect(page.getByRole("heading", { name: "Understand what the work involves." })).toBeVisible();
+  await page.getByRole("button", { name: /Project delivery/ }).click();
+  await expect(page.getByRole("heading", { name: "Project delivery" })).toBeVisible();
+  await page.getByRole("button", { name: /Discuss this scope/ }).click();
+  await page.getByLabel("Project stage").selectOption("Preparing procurement");
+  await page.getByRole("button", { name: /Preview project brief/ }).click();
+  await expect(page.getByRole("status")).toContainText("Preparing procurement");
+});
+
+test("Peak makes programme comparison and a first-session preview interactive", async ({ page }) => {
+  await page.goto("/portfolio/demo/peak-performance-studio", { waitUntil: "domcontentloaded" });
+  const nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Programmes" }).click();
+  await expect(page.getByRole("heading", { name: "Choose a way to get moving." })).toBeVisible();
+  await page.getByRole("button", { name: /Small-group training/ }).click();
+  await expect(page.getByRole("heading", { name: "Small-group training" })).toBeVisible();
+  await page.getByRole("button", { name: /Preview an introduction/ }).click();
+  await page.getByLabel("What would you like to focus on?").selectOption("Improve movement confidence");
+  await page.getByRole("button", { name: /Preview first-visit plan/ }).click();
+  await expect(page.getByRole("status")).toContainText("Improve movement confidence");
+});
+
+test("Vaultcloud lets prospects explore product modules and a tailored demo request", async ({ page }) => {
+  await page.goto("/portfolio/demo/vaultcloud-saas", { waitUntil: "domcontentloaded" });
+  const nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Platform" }).click();
+  await expect(page.getByRole("heading", { name: "A product tour, not another feature list." })).toBeVisible();
+  await page.getByRole("button", { name: "Automations", exact: true }).last().click();
+  await expect(page.getByText("Automation activity")).toBeVisible();
+  await page.getByRole("button", { name: /Request a demo/ }).click();
+  await page.getByLabel("Team size").selectOption("21–50 people");
+  await page.getByRole("button", { name: /Preview product-tour request/ }).click();
+  await expect(page.getByRole("status")).toContainText("21–50 people");
+});
+
+test("Copperline provides service guidance, workshop details and a service request preview", async ({ page }) => {
+  await page.goto("/portfolio/demo/copperline-automotive", { waitUntil: "domcontentloaded" });
+  const nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Services" }).click();
+  await expect(page.getByRole("heading", { name: "Choose the right service path." })).toBeVisible();
+  await page.getByRole("button", { name: "Vehicle inspection" }).click();
+  await expect(page.getByRole("heading", { name: "Vehicle inspection" })).toBeVisible();
+  await page.getByRole("button", { name: /Preview service enquiry/ }).click();
+  await page.getByLabel("Preferred timing").selectOption("This month");
+  await page.getByRole("button", { name: /Preview service request/ }).click();
+  await expect(page.getByRole("status")).toContainText("This month");
+});
+
+test("Little Makers gives parents age filters, a guide and a trial preview", async ({ page }) => {
+  await page.goto("/portfolio/demo/little-makers-lab", { waitUntil: "domcontentloaded" });
+  const nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Workshops" }).click();
+  await expect(page.getByRole("heading", { name: "Find a workshop that fits." })).toBeVisible();
+  await page.getByLabel("Age group").selectOption("Ages 9–12");
+  await expect(page.getByRole("heading", { name: "Design thinking" })).toBeVisible();
+  await nav.getByRole("button", { name: "Parent guide" }).click();
+  const faq = page.getByRole("button", { name: /What happens in a session/ });
+  await faq.click();
+  await expect(faq).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: /Explore classes/ }).click();
+  await page.getByLabel("Age range").selectOption("Ages 9–12");
+  await page.getByRole("button", { name: /Preview trial class/ }).click();
+  await expect(page.getByRole("status")).toContainText("Design thinking");
+});
+
+test("Terra showcases filtered landscape stories and a brief-led project enquiry", async ({ page }) => {
+  await page.goto("/portfolio/demo/terra-landscape-works", { waitUntil: "domcontentloaded" });
+  const nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Projects" }).click();
+  await expect(page.getByRole("heading", { name: "Projects shaped by place." })).toBeVisible();
+  await page.getByRole("button", { name: "Planting", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "A softer arrival" })).toBeVisible();
+  await nav.getByRole("button", { name: "Services" }).click();
+  await expect(page.getByRole("heading", { name: "Build a space around the way you live." })).toBeVisible();
+  await page.getByRole("button", { name: /Discuss an outdoor space/ }).click();
+  await page.getByLabel("What kind of space?").selectOption("Commercial landscape");
+  await page.getByRole("button", { name: /Preview landscape brief/ }).click();
+  await expect(page.getByRole("status")).toContainText("Commercial landscape");
+});
+
+test("Ledgerline, Aurelia and Harbor have distinct professional-service journeys", async ({ page }) => {
+  await page.goto("/portfolio/demo/ledgerline-advisory", { waitUntil: "domcontentloaded" });
+  let nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Services" }).click();
+  await expect(page.getByRole("heading", { name: "Support for the decisions behind the numbers." })).toBeVisible();
+  await page.getByRole("button", { name: "Business advisory" }).click();
+  await expect(page.getByheading?.("Business advisory") ?? page.getByText("Turn financial information into a practical next step.")).toBeVisible();
+  await page.getByRole("button", { name: /Discuss your business/ }).click();
+  await page.getByLabel("Business stage").selectOption("Growing business");
+  await page.getByRole("button", { name: /Preview enquiry/ }).click();
+  await expect(page.getByRole("status")).toContainText("Growing business");
+
+  await page.goto("/portfolio/demo/aurelia-skin-studio", { waitUntil: "domcontentloaded" });
+  nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Treatments" }).click();
+  await expect(page.getByRole("heading", { name: "Explore the experience before deciding." })).toBeVisible();
+  await page.getByRole("button", { name: "Facial treatments" }).click();
+  await page.getByRole("button", { name: "Care guide" }).click();
+  const skinFaq = page.getByRole("button", { name: /What happens during a consultation/ });
+  await skinFaq.click();
+  await expect(skinFaq).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: /Consultation/ }).last().click();
+  await page.getByLabel("What would you like to discuss?").selectOption("Treatment options");
+  await page.getByRole("button", { name: /Preview consultation request/ }).click();
+  await expect(page.getByRole("status")).toContainText("Treatment options");
+
+  await page.goto("/portfolio/demo/harbor-law-partners", { waitUntil: "domcontentloaded" });
+  nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Practice areas" }).click();
+  await expect(page.getByRole("heading", { name: "Find the expertise relevant to your matter." })).toBeVisible();
+  await page.getByRole("button", { name: "Dispute resolution" }).click();
+  await page.getByRole("button", { name: "How we work" }).click();
+  const legalFaq = page.getByRole("button", { name: /What should I prepare/ });
+  await legalFaq.click();
+  await expect(legalFaq).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: /Initial enquiry/ }).last().click();
+  await page.getByLabel("Where are you in the process?").selectOption("Seeking ongoing support");
+  await page.getByRole("button", { name: /Preview initial enquiry/ }).click();
+  await expect(page.getByRole("status")).toContainText("Seeking ongoing support");
+});
+
+test("the shared demo navigation has a simple mobile menu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/portfolio/demo/the-willow-house", { waitUntil: "domcontentloaded" });
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  await expect(menu).toBeVisible();
+  await menu.click();
+  const mobileNav = page.getByRole("navigation", { name: "Mobile website navigation" });
+  await mobileNav.getByRole("button", { name: "Rooms" }).click();
+  await expect(page.getByRole("heading", { name: "Find the room that feels right." })).toBeVisible();
 });
