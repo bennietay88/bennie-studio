@@ -31,7 +31,7 @@ export function PortfolioLanding({items,publishedState,onConsult}:PortfolioLandi
  const heroSample=featured.find(sample=>sample.id==="form-and-field-architecture")||featured[0];
 
  return <div className="portfolio-redesign">
-  <section className="portfolio-redesign__hero" aria-labelledby="portfolio-redesign-title">
+  <section className="portfolio-redesign__hero portfolio-hero" aria-labelledby="portfolio-redesign-title">
    <div className="portfolio-redesign__hero-topline">
     <Link to="/" className="portfolio-redesign__wordmark">BENNIE STUDIO <span>/</span> SELECTED WORK</Link>
     <span className="portfolio-redesign__hero-note">20 INDEPENDENT CONCEPT STUDIES</span>
@@ -62,7 +62,7 @@ export function PortfolioLanding({items,publishedState,onConsult}:PortfolioLandi
   </section>
 
   {items.length>0&&<section className="portfolio-redesign__published" aria-labelledby="portfolio-published-title">
-   <div className="portfolio-redesign__section-heading"><div><p className="portfolio-redesign__section-kicker">CLIENT ENGAGEMENTS</p><h2 id="portfolio-published-title">Published work.</h2></div><p>Approved client projects are shown separately from our self-initiated design studies.</p></div>
+   <div className="portfolio-redesign__section-heading"><div><p className="portfolio-redesign__section-kicker">CLIENT ENGAGEMENTS</p><h2 id="portfolio-published-title">Published projects.</h2></div><p>Approved client projects are shown separately from our self-initiated design studies.</p></div>
    <div className="portfolio-redesign__published-grid">{items.map(item=><Link key={item.id} to={"/portfolio/project/"+encodeURIComponent(item.id)} className="portfolio-redesign__published-card">
     {item.image&&<img src={item.image} alt="" loading="lazy"/>}<div><p>{item.classification} <span>·</span> {item.industry}</p><h3>{item.title}</h3><span>VIEW PROJECT ↗</span></div>
    </Link>)}</div>
@@ -71,7 +71,7 @@ export function PortfolioLanding({items,publishedState,onConsult}:PortfolioLandi
 
   <section className="portfolio-redesign__signature" id="portfolio-signature" aria-labelledby="portfolio-signature-title">
    <div className="portfolio-redesign__section-heading"><div><p className="portfolio-redesign__section-kicker">THE SIGNATURE COLLECTION / 01—04</p><h2 id="portfolio-signature-title">Four directions. Four different journeys.</h2></div><p>Explore the challenge each concept addresses, how the experience is structured and where its visitor journey leads.</p></div>
-   <div className="portfolio-redesign__signature-list">{featured.map((sample,index)=><article key={sample.id} className={"portfolio-redesign__case portfolio-redesign__case--"+(index%2===0?"image-first":"copy-first")} data-layout={portfolioStudyLayout(sample.id)}>
+   <div className="portfolio-redesign__signature-list">{featured.map((sample,index)=><article key={sample.id} className={"portfolio-redesign__case portfolio-feature-card portfolio-redesign__case--"+(index%2===0?"image-first":"copy-first")} data-layout={portfolioStudyLayout(sample.id)}>
     <Link to={conceptPath(sample)} className="portfolio-redesign__case-visual" aria-label={"View "+sample.title+" design study"}>
      <img src={"/portfolio-artwork/covers/"+sample.id+"-cover.webp"} alt={sample.title+" independent website design concept"} loading="lazy"/>
      <span className="portfolio-redesign__case-number">0{index+1} <i>/ 04</i></span><span className="portfolio-redesign__case-image-action">VIEW CONCEPT <b aria-hidden="true">↗</b></span>
@@ -100,8 +100,8 @@ export function PortfolioLanding({items,publishedState,onConsult}:PortfolioLandi
    <div className="portfolio-redesign__section-heading"><div><p className="portfolio-redesign__section-kicker">THE FULL COLLECTION / 05—20</p><h2 id="portfolio-archive-title">More concepts, more contexts.</h2></div><p>{archive.length} further independent studies across professional services, hospitality, commerce, education, technology and local businesses.</p></div>
    <div className="portfolio-redesign__toolbar"><span>FILTER BY SECTOR</span><div className="portfolio-redesign__filters" aria-label="Filter concepts by sector">
     {categories.map(category=><button type="button" key={category} aria-pressed={activeCategory===category} onClick={()=>setActiveCategory(category)} className={activeCategory===category?"is-active":""}>{category}</button>)}
-   </div><span className="portfolio-redesign__count">{String(visibleArchive.length).padStart(2,"0")} / {String(archive.length).padStart(2,"0")}</span></div>
-   <div className="portfolio-redesign__archive-grid">{visibleArchive.map(sample=><article key={sample.id} className="portfolio-redesign__archive-card" data-layout={portfolioStudyLayout(sample.id)}>
+   </div><span className="portfolio-redesign__count portfolio-archive__count">{String(visibleArchive.length).padStart(2,"0")} / {String(archive.length).padStart(2,"0")}</span></div>
+   <div className="portfolio-redesign__archive-grid">{visibleArchive.map(sample=><article key={sample.id} className="portfolio-redesign__archive-card portfolio-archive-card" data-layout={portfolioStudyLayout(sample.id)}>
     <Link to={conceptPath(sample)} className="portfolio-redesign__archive-image" aria-label={"View "+sample.title+" design study"}><img src={"/portfolio-artwork/covers/"+sample.id+"-cover.webp"} alt={sample.title+" independent design concept"} loading="lazy"/><span>CONCEPT STUDY</span></Link>
     <div className="portfolio-redesign__archive-copy"><p>{sample.category} <span>·</span> {sample.industry}</p><h3><Link to={conceptPath(sample)}>{sample.title}</Link></h3><p className="portfolio-redesign__archive-description">{sample.description}</p>
      <div className="portfolio-redesign__archive-links"><Link to={conceptPath(sample)}>View design rationale ↗</Link>{isActiveDemo(sample.id)&&<Link to={"/portfolio/demo/"+sample.id}>Try concept ↗</Link>}</div>
