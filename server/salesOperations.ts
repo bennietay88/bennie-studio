@@ -611,10 +611,10 @@ export async function recordSalesDeliveryEvent(db: Db, event: Row, now: string) 
     ? (state === "complained" ? "complained" : "bounced")
     : state === "bounced" && bounceType === "permanent" ? "bounced" : null;
   if (suppressionReason) {
-    const eventRecipients = (Array.isArray(event.data?.to) ? event.data.to : [event.data?.to])
-      .map(normalizeSalesEmail).filter(Boolean);
-    const recipients = eventRecipients.length
-      ? [...new Set(eventRecipients)]
+    const eventRecipients: string[] = (Array.isArray(event.data?.to) ? event.data.to : [event.data?.to])
+      .map((recipient: unknown) => normalizeSalesEmail(recipient)).filter((recipient: string) => Boolean(recipient));
+    const recipients: string[] = eventRecipients.length
+      ? [...new Set<string>(eventRecipients)]
       : (message?.recipient ? [normalizeSalesEmail(message.recipient)] : []);
     for (const recipient of recipients) {
       if (recipient) await suppressSalesRecipient(db, recipient, suppressionReason, "resend_webhook", now);
