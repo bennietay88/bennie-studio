@@ -294,3 +294,13 @@ test("Citrine, Northstar and Bloom share the improved top bar while keeping thei
   await page.getByRole("button", { name: /Bag \(1\)/ }).click();
   await expect(page.getByRole("heading", { name: "Your bag." })).toBeVisible();
 });
+
+
+test("every demo leads to a real Bennie Studio project enquiry route", async ({ page }) => {
+  await page.goto("/portfolio/demo/vaultcloud-saas", { waitUntil: "domcontentloaded" });
+  const conversion = page.getByTestId("studio-conversion");
+  await expect(conversion).toBeVisible();
+  await expect(conversion.getByRole("heading", { name: "Want a website experience like this for your business?" })).toBeVisible();
+  await conversion.getByRole("link", { name: /Talk to Bennie Studio/ }).click();
+  await expect(page).toHaveURL(/\/contact$/);
+});
