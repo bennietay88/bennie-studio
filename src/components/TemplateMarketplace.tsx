@@ -92,7 +92,7 @@ export function TemplateMarketplace() {
             CTA logic, preview support, and SEO-ready structure.
           </p>
         </div>
-        <Button onClick={() => navigate("/dashboard/website/regenerate")} className="gap-2 rounded-xl bg-indigo-600 text-white">
+        <Button onClick={() => navigate("/dashboard/website/regenerate?templateId=" + encodeURIComponent(template.id))} className="gap-2 rounded-xl bg-indigo-600 text-white">
           <Sparkles className="h-4 w-4" />
           Generate Website
         </Button>
