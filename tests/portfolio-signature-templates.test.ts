@@ -110,5 +110,11 @@ test("portfolio landing is a curated visual showcase, not a generic list or work
   assert.match(styles,/portfolio-hero/);
   assert.match(styles,/grid-auto-flow:dense/);
   assert.match(styles,/portfolio-archive-card--saas/);
+  const featuredIds = new Set(["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"]);
+  const archive = WORK_SAMPLES.filter(sample=>!featuredIds.has(sample.id));
+  assert.equal(archive.length,16);
+  for(const sample of archive){
+    assert.ok(styles.includes(".portfolio-archive-card--"+portfolioStudyLayout(sample.id)),sample.id+" needs a distinct archive treatment");
+  }
   assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
 });
