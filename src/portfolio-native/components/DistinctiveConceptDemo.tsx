@@ -7,48 +7,48 @@ import {AdditionalIndustryJourney} from "./AdditionalIndustryJourney";
 import {DemoSiteHeader} from "./DemoSiteHeader";
 
 type ConceptSpec={
- brand:string;eyebrow:string;headline:string;intro:string;cta:string;visual:"architecture"|"physio"|"creative"|"stay"|"industrial"|"movement"|"saas"|"automotive"|"playful"|"landscape";
+ brand:string;eyebrow:string;headline:string;intro:string;cta:string;navCta:string;visual:"architecture"|"physio"|"creative"|"stay"|"industrial"|"movement"|"saas"|"automotive"|"playful"|"landscape";
  pages:string[];nav:Record<string,string>;features:string[];options:string[];action:string;note:string;
 };
 const SPECS:Record<string,ConceptSpec>={
  "form-and-field-architecture":{
-  brand:"FORM / FIELD",eyebrow:"ARCHITECTURE & PLACE",headline:"Where form meets living.",intro:"Places designed with intention. A thoughtful balance of structure, light and everyday life.",cta:"Explore selected work",visual:"architecture",
+  brand:"FORM / FIELD",eyebrow:"ARCHITECTURE & PLACE",headline:"Where form meets living.",intro:"Places designed with intention. A thoughtful balance of structure, light and everyday life.",cta:"Explore selected work",navCta:"Start a project",visual:"architecture",
   pages:["home","projects","approach","studio","contact"],nav:{projects:"Projects",approach:"Approach",studio:"Studio",contact:"Contact"},features:["Residential architecture","Spatial planning","Interior concepts"],options:["Residential","Hospitality","Workplace"],action:"Explore this project direction",note:"Illustrative architecture concept. Replace sample imagery and copy with approved studio work before launch."
  },
  "solace-physiotherapy":{
-  brand:"solace.",eyebrow:"PHYSIOTHERAPY & RECOVERY",headline:"Move better. Feel more yourself.",intro:"Thoughtful, individual care for recovery, mobility and everyday movement.",cta:"Plan your first visit",visual:"physio",
+  brand:"solace.",eyebrow:"PHYSIOTHERAPY & RECOVERY",headline:"Move better. Feel more yourself.",intro:"Thoughtful, individual care for recovery, mobility and everyday movement.",cta:"Plan your first visit",navCta:"Plan a first visit",visual:"physio",
   pages:["home","care","first-visit","practitioners","contact"],nav:{care:"Care", "first-visit":"First visit",practitioners:"Practitioners",contact:"Contact"},features:["Initial assessment","Sports recovery","Mobility care"],options:["Everyday mobility","Sports recovery","Post-injury support"],action:"Preview a care pathway",note:"Illustrative healthcare concept. Treatment descriptions and practitioner credentials must be clinically reviewed."
  },
  "arcana-creative-agency":{
-  brand:"ARCANA®",eyebrow:"INDEPENDENT CREATIVE PRACTICE",headline:"Make a little noise. Mean every word.",intro:"Bold ideas, considered strategy and design that gives brands a recognizable point of view.",cta:"Start something",visual:"creative",
+  brand:"ARCANA®",eyebrow:"INDEPENDENT CREATIVE PRACTICE",headline:"Make a little noise. Mean every word.",intro:"Bold ideas, considered strategy and design that gives brands a recognizable point of view.",cta:"Start something",navCta:"Start a project",visual:"creative",
   pages:["home","work","capabilities","studio","contact"],nav:{work:"Work",capabilities:"Capabilities",studio:"Studio",contact:"Contact"},features:["Brand strategy","Digital identity","Campaign concepts"],options:["Brand strategy","Digital experience","Campaign direction"],action:"Explore a creative direction",note:"Independent creative concept. Use permissioned project work and accurate attribution before publication."
  },
  "the-willow-house":{
-  brand:"THE WILLOW HOUSE",eyebrow:"SLOW DAYS, GOOD STAYS",headline:"Stay for the feeling.",intro:"A quiet place to gather your thoughts, discover a new neighbourhood and feel at home.",cta:"Explore your stay",visual:"stay",
+  brand:"THE WILLOW HOUSE",eyebrow:"SLOW DAYS, GOOD STAYS",headline:"Stay for the feeling.",intro:"A quiet place to gather your thoughts, discover a new neighbourhood and feel at home.",cta:"Explore your stay",navCta:"Plan a stay",visual:"stay",
   pages:["home","rooms","stay","contact"],nav:{rooms:"Rooms",stay:"The stay",contact:"Contact"},features:["Rooms","Neighbourhood guide","Guest information"],options:["Garden suite","Courtyard room","Family stay"],action:"Preview a stay selection",note:"Independent hospitality concept. Room descriptions, availability and booking links are illustrative."
  },
  "forge-industrial-solutions":{
-  brand:"FORGE / INDUSTRIAL",eyebrow:"ENGINEERING & DELIVERY",headline:"Built to perform under pressure.",intro:"Practical engineering support for complex works and demanding operations.",cta:"Discuss a requirement",visual:"industrial",
+  brand:"FORGE / INDUSTRIAL",eyebrow:"ENGINEERING & DELIVERY",headline:"Built to perform under pressure.",intro:"Practical engineering support for complex works and demanding operations.",cta:"Discuss a requirement",navCta:"Discuss a project",visual:"industrial",
   pages:["home","capabilities","projects","contact"],nav:{capabilities:"Capabilities",projects:"Projects",contact:"Contact"},features:["Fabrication","Project delivery","Technical support"],options:["Fabrication","Installation","Technical support"],action:"Preview a capability path",note:"Industrial concept. Certifications, safety standards and project credentials require verification."
  },
  "peak-performance-studio":{
-  brand:"PEAK / MOVEMENT",eyebrow:"TRAIN WITH PURPOSE",headline:"Build your kind of strong.",intro:"Coaching for real life, steady progress and a better relationship with movement.",cta:"Explore training",visual:"movement",
+  brand:"PEAK / MOVEMENT",eyebrow:"TRAIN WITH PURPOSE",headline:"Build your kind of strong.",intro:"Coaching for real life, steady progress and a better relationship with movement.",cta:"Explore training",navCta:"Book a trial",visual:"movement",
   pages:["home","programmes","approach","contact"],nav:{programmes:"Programmes",approach:"Our approach",contact:"Contact"},features:["Personal coaching","Group sessions","First visit"],options:["Personal coaching","Small group","Movement foundations"],action:"Preview a training path",note:"Independent fitness concept. Coach credentials, programmes and schedules need verification."
  },
  "vaultcloud-saas":{
-  brand:"VAULTCLOUD",eyebrow:"A CLEARER WAY TO WORK",headline:"Make every workflow feel lighter.",intro:"One thoughtful workspace for teams that need less friction and more momentum.",cta:"Explore the platform",visual:"saas",
+  brand:"VAULTCLOUD",eyebrow:"A CLEARER WAY TO WORK",headline:"Make every workflow feel lighter.",intro:"One thoughtful workspace for teams that need less friction and more momentum.",cta:"Explore the platform",navCta:"Request a demo",visual:"saas",
   pages:["home","platform","use-cases","contact"],nav:{platform:"Platform","use-cases":"Use cases",contact:"Request a demo"},features:["Workflow visibility","Team collaboration","Operational insights"],options:["Operations","Client delivery","Team workflows"],action:"Preview a product workflow",note:"Illustrative SaaS concept. Product functionality, integrations and performance statements are not live claims."
  },
  "copperline-automotive":{
-  brand:"COPPERLINE",eyebrow:"AUTOMOTIVE CARE, REDEFINED",headline:"Look after the drive.",intro:"Carefully considered servicing from routine maintenance through specialist attention.",cta:"Plan a service",visual:"automotive",
+  brand:"COPPERLINE",eyebrow:"AUTOMOTIVE CARE, REDEFINED",headline:"Look after the drive.",intro:"Carefully considered servicing from routine maintenance through specialist attention.",cta:"Plan a service",navCta:"Request service",visual:"automotive",
   pages:["home","services","workshop","contact"],nav:{services:"Services",workshop:"The workshop",contact:"Contact"},features:["Vehicle servicing","Inspections","Workshop support"],options:["Routine service","Vehicle inspection","Repair enquiry"],action:"Preview a service path",note:"Independent automotive concept. Service coverage, operating hours and workshop credentials require confirmation."
  },
  "little-makers-lab":{
-  brand:"LITTLE MAKERS",eyebrow:"BRAVE IDEAS START SMALL",headline:"Big ideas begin with play.",intro:"Hands-on workshops that help young minds explore, invent and create with confidence.",cta:"Explore classes",visual:"playful",
+  brand:"LITTLE MAKERS",eyebrow:"BRAVE IDEAS START SMALL",headline:"Big ideas begin with play.",intro:"Hands-on workshops that help young minds explore, invent and create with confidence.",cta:"Explore classes",navCta:"Try a workshop",visual:"playful",
   pages:["home","workshops","parent-guide","contact"],nav:{workshops:"Workshops","parent-guide":"Parent guide",contact:"Contact"},features:["Weekend workshops","Creative camps","Parent guide"],options:["Art & making","Design thinking","Creative exploration"],action:"Preview a workshop path",note:"Illustrative education concept. Age ranges, tutor credentials, safeguarding and schedules require verification."
  },
  "terra-landscape-works":{
-  brand:"TERRA / LANDSCAPE",eyebrow:"SPACES FOR OUTSIDE LIFE",headline:"Grow a place of your own.",intro:"Outdoor spaces, thoughtfully designed for every season of your life.",cta:"Discuss your outdoor space",visual:"landscape",
+  brand:"TERRA / LANDSCAPE",eyebrow:"SPACES FOR OUTSIDE LIFE",headline:"Grow a place of your own.",intro:"Outdoor spaces, thoughtfully designed for every season of your life.",cta:"Discuss your outdoor space",navCta:"Discuss a project",visual:"landscape",
   pages:["home","projects","services","contact"],nav:{projects:"Projects",services:"Services",contact:"Contact"},features:["Garden design","Landscape works","Maintenance"],options:["Garden design","Outdoor living","Landscape care"],action:"Explore an outdoor direction",note:"Independent landscape concept. Use genuine project photography and confirm service areas before launch."
  }
 };
@@ -64,7 +64,7 @@ export function DistinctiveConceptDemo({sample,interactive}:{sample:WorkSample;i
  const open=(next:string)=>{if(!interactive)return;setView(next);trackEvent("demo_engagement",{project:sample.id,action:"view_"+next});};
  const isHome=view==="home";
  const headerTheme: "editorial"|"clinical"|"bold"|"hospitality"|"industrial"|"fitness"|"saas"|"automotive"|"playful"|"landscape" = spec.visual==="physio"?"clinical":spec.visual==="creative"?"bold":spec.visual==="stay"?"hospitality":spec.visual==="industrial"?"industrial":spec.visual==="movement"?"fitness":spec.visual==="saas"?"saas":spec.visual==="automotive"?"automotive":spec.visual==="playful"?"playful":spec.visual==="landscape"?"landscape":"editorial";
- const header=<DemoSiteHeader brand={brand} links={spec.pages.filter(page=>page!=="home"&&page!=="contact").map(page=>({page,label:spec.nav[page]||page}))} active={view} ctaLabel={cta} onNavigate={open} theme={headerTheme} interactive={interactive}/>;
+ const header=<DemoSiteHeader brand={brand} links={spec.pages.filter(page=>page!=="home"&&page!=="contact").map(page=>({page,label:spec.nav[page]||page}))} active={view} ctaLabel={spec.navCta} onNavigate={open} theme={headerTheme} interactive={interactive}/>;
  const media=<div className="relative min-h-[280px] overflow-hidden bg-slate-200">{image&&<img src={image} alt={sample.title+" concept imagery"} className="absolute inset-0 h-full w-full object-cover" loading="eager" decoding="async"/>}</div>;
  let hero:any;
  switch(spec.visual){
