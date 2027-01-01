@@ -1,6 +1,7 @@
 import { getConceptDemoNotes } from "../utils/conceptDemoNotes";
 import { useState } from "react";
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { DemoSiteHeader } from "./DemoSiteHeader";
 import type { WorkSample } from "../../lib/unifiedPortfolioStudies";
 import "./concept-website-demo.css";
 
@@ -9,7 +10,6 @@ type Props = { sample: WorkSample; interactive?: boolean };
 
 export function ConceptWebsiteDemo({ sample, interactive = false }: Props) {
   const [section, setSection] = useState<Section>("home");
-  const [menu, setMenu] = useState(false);
   const open = (page: Section) => { if (!interactive) return; setSection(page); setMenu(false); };
   const services = sample.services || ["Our approach", "Services", "Start a project"];
   const brand = sample.brand || sample.title;
@@ -26,29 +26,7 @@ export function ConceptWebsiteDemo({ sample, interactive = false }: Props) {
       data-testid="website-demo"
       data-mode={interactive ? "interactive" : "preview"}
     >
-      <header className="concept-top">
-        <button type="button" disabled={!interactive} onClick={() => open("home")} className="concept-brand">
-          {brand}
-        </button>
-        <nav aria-label="Concept website navigation" className="concept-nav">
-          <button type="button" disabled={!interactive} onClick={() => open("home")}>Home</button>
-          <button type="button" disabled={!interactive} onClick={() => open("services")}>Services</button>
-          <button type="button" disabled={!interactive} onClick={() => open("contact")} className="concept-nav-cta">
-            Enquire <ArrowUpRight size={13} aria-hidden="true" />
-          </button>
-        </nav>
-        {interactive && (
-          <button type="button" className="concept-menu-btn" aria-label={menu ? "Close demo menu" : "Open demo menu"}
-            aria-expanded={menu} onClick={() => setMenu((value) => !value)}>{menu ? <X size={19} /> : <Menu size={19} />}</button>
-        )}
-      </header>
-      {menu && interactive && (
-        <nav className="concept-mobile-nav" aria-label="Mobile concept navigation">
-          <button type="button" onClick={() => open("home")}>Home</button>
-          <button type="button" onClick={() => open("services")}>Services</button>
-          <button type="button" onClick={() => open("contact")}>Contact</button>
-        </nav>
-      )}
+      <DemoSiteHeader brand={brand} links={[{page:"services",label:"Services"}]} active={section} ctaLabel="Enquire" ctaPage="contact" onNavigate={page=>open(page as Section)} theme={profile==="authority"?"authority":profile==="organic"?"wellness":profile==="modern"?"modern":profile==="bold"?"bold":"editorial"} interactive={interactive}/>
       {section === "home" ? (
         <main className="concept-main">
           <div className="concept-hero">
