@@ -63,6 +63,7 @@ export function DailyOperations() {
   const [projects, setProjects] = useState<DeliveryProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showAppointments, setShowAppointments] = useState(false);
   const refreshController = useRef<ReturnType<typeof createCoalescedRefresh> | null>(null);
 
   const load = useCallback(async () => {
@@ -171,8 +172,23 @@ export function DailyOperations() {
         <ClickableMetricCard label="New enquiries" value={newLeads.length} note="Uncontacted customer CRM records" icon={Inbox} onClick={() => navigate("/admin/inbound_leads?filter=new")} actionLabel="Open enquiries" />
         <ClickableMetricCard label="Delivery active" value={activeProjects.length} note={`${reviewProjects.length} currently in review/approval`} icon={Briefcase} onClick={() => navigate("/admin/projects")} actionLabel="Open delivery projects" />
         <ClickableMetricCard label="Delivery SLA" value={overdueProjects.length} note={`Overdue · ${atRiskProjects} approaching target · ${unassignedProjects.length} unassigned`} icon={AlertTriangle} attention={overdueProjects.length > 0} onClick={() => navigate("/admin/projects")} actionLabel="Review delivery" />
-        <ClickableMetricCard label="Today's appointments" value={todayAppointments.length} note={`${dueFollowUps.length} lead follow-up(s) due`} icon={CalendarDays} onClick={() => navigate("/admin/businesses")} actionLabel="Review appointments" />
+        <ClickableMetricCard label="Today's appointments" value={todayAppointments.length} note={`${dueFollowUps.length} lead follow-up(s) due`} icon={CalendarDays} onClick={() => setShowAppointments((open) => !open)} actionLabel={showAppointments ? "Hide appointments" : "Show appointments"} />
       </div>
+
+      {showAppointments && <Card className="rounded-2xl border-indigo-200" role="region" aria-label="Today's appointments">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-indigo-600" />Today's appointments</CardTitle>
+          <Button type="button" size="sm" variant="outline" onClick={() => setShowAppointments(false)}>Close details</Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {loading ? <p className="py-4 text-sm text-slate-500">Loading appointment records…</p> : todayAppointments.length === 0 ? <p className="py-6 text-sm text-slate-500">No appointments are booked for today.</p> : todayAppointments.map((appointment) => (
+            <div key={appointment.id} className="flex flex-col gap-2 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0"><p className="font-bold text-slate-900">{appointment.customer_name || "Customer appointment"}</p><p className="text-xs text-slate-500">{appointment.service || "General enquiry"} · {appointment.customer_email || "No email recorded"}</p></div>
+              <div className="shrink-0 text-sm font-semibold text-slate-700">{appointment.time || "Time not recorded"} · <span className="capitalize">{appointment.status || "pending"}</span></div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>}
 
       <Card className="rounded-2xl">
         <CardHeader className="flex flex-row items-center justify-between">
