@@ -41,7 +41,11 @@ export type PreviewLayoutFamily =
   | "editorial_b2b"
   | "finance_workflow"
   | "brand_statement"
-  | "media_story";
+  | "media_story"
+  | "property_editorial"
+  | "architecture_showcase"
+  | "physio_care"
+  | "creative_studio";
 
 type PreviewModel = {
   family: PreviewLayoutFamily;
@@ -69,6 +73,10 @@ const FAMILY_LABELS: Record<PreviewLayoutFamily, string> = {
   finance_workflow: "Finance",
   brand_statement: "Brand-focused",
   media_story: "Media-focused",
+  property_editorial: "Property editorial",
+  architecture_showcase: "Architecture",
+  physio_care: "Clinical care",
+  creative_studio: "Creative studio",
 };
 
 function isSerifFamily(fontFamily = "") {
@@ -113,6 +121,11 @@ function itemTitles(section: Record<string, any> | undefined) {
 
 export function resolveTemplatePreviewFamily(templateId: string, templateName = ""): PreviewLayoutFamily {
   const value = `${templateId} ${templateName}`.toLowerCase();
+
+  if (/kinfolk|real-estate|property/.test(value)) return "property_editorial";
+  if (/form-and-field|architecture|interior-designer/.test(value)) return "architecture_showcase";
+  if (/solace|physio|physiotherapy|rehabilitation/.test(value)) return "physio_care";
+  if (/arcana|creative-agency|brand-studio|design-studio/.test(value)) return "creative_studio";
 
   if (/dental|clinic|medical|physio|wellness|salon|spa|aesthetic/.test(value)) {
     return "clinic_trust";
@@ -685,12 +698,64 @@ function MediaStoryPreview({ model, name }: { model: PreviewModel; name: string 
   );
 }
 
+
+function SignaturePreview({model,name,family}:{model:PreviewModel;name:string;family:"property_editorial"|"architecture_showcase"|"physio_care"|"creative_studio"}) {
+  if(family==="property_editorial") return (
+    <div className="absolute inset-0 flex flex-col bg-[#f1f0e8] text-[#233128]" style={{fontFamily:model.bodyFont}}>
+      <header className="flex h-9 items-center justify-between border-b border-[#233128]/20 px-5"><MiniBrand model={{...model,primary:"#233128"}} label={name}/><div className="flex gap-3 text-[5px] font-semibold uppercase tracking-widest"><span>Homes</span><span>Areas</span><span>About</span></div></header>
+      <div className="relative grid min-h-0 flex-1 grid-cols-[.88fr_1.12fr]">
+        <div className="flex flex-col justify-center px-5 py-5"><p className="text-[5px] font-bold uppercase tracking-[.2em] text-[#69796a]">A considered property collection</p><h2 className="mt-3 text-[22px] leading-[.98] tracking-[-.05em]" style={{fontFamily:model.displayFont}}>{model.headline}</h2><p className="mt-3 line-clamp-3 text-[6px] leading-relaxed text-[#536054]">{model.subheadline}</p><span className="mt-4 w-fit border-b border-[#233128] pb-1 text-[6px] font-semibold">{model.cta} ↗</span></div>
+        <div className="relative m-3 overflow-hidden bg-[#d5d6c8]">{model.heroImage&&<img src={model.heroImage} alt="" className="h-full w-full object-cover" loading="lazy"/>}<div className="absolute bottom-2 left-2 bg-[#f1f0e8]/95 px-3 py-2"><p className="text-[5px] uppercase tracking-widest">Featured residence</p><p className="mt-1 text-[7px] font-semibold">Space · light · location</p></div></div>
+      </div>
+      <div className="grid grid-cols-3 border-t border-[#233128]/20 bg-white/60 px-4 py-3 text-[6px]"><span>Curated homes</span><span>Neighbourhood guides</span><span>Viewing enquiries</span></div>
+    </div>
+  );
+  if(family==="architecture_showcase") return (
+    <div className="absolute inset-0 grid grid-rows-[34px_minmax(0,1fr)_58px] bg-[#f3f0e8] text-[#302e29]" style={{fontFamily:model.bodyFont}}>
+      <header className="flex items-center justify-between border-b border-[#302e29]/20 px-5"><MiniBrand model={{...model,primary:"#302e29"}} label={name}/><div className="flex gap-3 text-[5px] uppercase tracking-widest"><span>Projects</span><span>Approach</span><span>Studio</span></div></header>
+      <div className="grid min-h-0 grid-cols-[1.3fr_.7fr]">
+        <div className="relative overflow-hidden bg-[#d6d0c4]">{model.heroImage&&<img src={model.heroImage} alt="" className="h-full w-full object-cover" loading="lazy"/>}<span className="absolute bottom-3 left-3 bg-[#f3f0e8] px-2 py-1 text-[5px] uppercase tracking-widest">Selected work / 01</span></div>
+        <div className="flex flex-col justify-between border-l border-[#302e29]/20 p-4"><div><p className="text-[5px] uppercase tracking-[.2em]">Form / Field</p><h2 className="mt-4 text-[19px] leading-[1.02] tracking-[-.04em]" style={{fontFamily:model.displayFont}}>{model.headline}</h2><p className="mt-3 text-[6px] leading-relaxed text-[#6c675e]">{model.subheadline}</p></div><div className="border-t border-[#302e29]/25 pt-3"><p className="text-[5px] uppercase tracking-widest">A considered practice</p><p className="mt-2 text-[6px] font-semibold">{model.cta} ↗</p></div></div>
+      </div>
+      <div className="grid grid-cols-3 border-t border-[#302e29]/20 bg-white/60 text-[6px]"><div className="border-r border-[#302e29]/20 px-3 py-3">Material</div><div className="border-r border-[#302e29]/20 px-3 py-3">Proportion</div><div className="px-3 py-3">Place</div></div>
+    </div>
+  );
+  if(family==="physio_care") return (
+    <div className="absolute inset-0 flex flex-col bg-[#eff6f1] text-[#214b45]" style={{fontFamily:model.bodyFont}}>
+      <header className="flex h-9 items-center justify-between bg-white px-5"><MiniBrand model={{...model,primary:"#285d55"}} label={name}/><div className="flex gap-3 text-[5px] font-semibold"><span>Care</span><span>Team</span><span>First visit</span></div></header>
+      <div className="grid min-h-0 flex-1 grid-cols-[1fr_.9fr]">
+        <div className="flex flex-col justify-center px-5 py-4"><p className="text-[5px] font-bold uppercase tracking-[.18em] text-[#568177]">Physiotherapy / recovery</p><h2 className="mt-2 text-[19px] font-semibold leading-[1.03] tracking-[-.04em]" style={{fontFamily:model.displayFont}}>{model.headline}</h2><p className="mt-3 text-[6px] leading-relaxed text-[#54736c]">{model.subheadline}</p><span className="mt-4 w-fit bg-[#285d55] px-3 py-2 text-[6px] font-bold text-white">{model.cta}</span></div>
+        <div className="relative m-3 overflow-hidden rounded-t-[90px] bg-[#cddfd4]">{model.heroImage&&<img src={model.heroImage} alt="" className="h-full w-full object-cover" loading="lazy"/>}</div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 bg-white px-4 py-3">{["Understand your options","Meet your practitioner","Plan the next step"].map((v,i)=><div key={v} className="border-t border-[#285d55]/25 pt-2"><p className="text-[5px] text-[#568177]">0{i+1}</p><p className="mt-1 text-[6px] font-semibold">{v}</p></div>)}</div>
+    </div>
+  );
+  return (
+    <div className="absolute inset-0 flex flex-col bg-[#20162d] text-[#f3edff]" style={{fontFamily:model.bodyFont}}>
+      <header className="flex h-9 items-center justify-between border-b border-white/15 px-5"><MiniBrand model={{...model,primary:"#b7ff5a"}} label={name} inverse/><div className="flex gap-3 text-[5px] font-semibold uppercase tracking-widest text-white/70"><span>Work</span><span>Capabilities</span><span>Studio</span></div></header>
+      <div className="relative grid min-h-0 flex-1 grid-cols-[1.1fr_.9fr]">
+        <div className="flex flex-col justify-center px-5 py-4"><p className="text-[5px] font-bold uppercase tracking-[.22em] text-[#b7ff5a]">Independent creative practice</p><h2 className="mt-3 text-[23px] font-black leading-[.9] tracking-[-.06em]" style={{fontFamily:model.displayFont}}>{model.headline}</h2><p className="mt-3 text-[6px] leading-relaxed text-white/70">{model.subheadline}</p><span className="mt-4 w-fit bg-[#b7ff5a] px-3 py-2 text-[6px] font-black text-[#20162d]">{model.cta} ↗</span></div>
+        <div className="m-3 grid grid-rows-[1fr_1fr] gap-2">
+          {model.heroImage&&<img src={model.heroImage} alt="" className="h-full w-full object-cover" loading="lazy"/>}
+          <div className="grid grid-cols-2 gap-2"><div className="bg-[#6c39be] p-3 text-[6px] font-bold">Brand<br/>systems</div><div className="bg-[#b7ff5a] p-3 text-[6px] font-bold text-[#20162d]">Digital<br/>identity</div></div>
+        </div>
+      </div>
+      <div className="flex items-center justify-between border-t border-white/15 px-5 py-3 text-[6px]"><span>Selected work / Strategy / Identity</span><span className="text-[#b7ff5a]">Make it matter ↗</span></div>
+    </div>
+  );
+}
+
 function FamilyPreview({ model, name }: { model: PreviewModel; name: string }) {
   switch (model.family) {
     case "brand_statement":
       return <BrandStatementPreview model={model} name={name} />;
     case "media_story":
       return <MediaStoryPreview model={model} name={name} />;
+    case "property_editorial":
+    case "architecture_showcase":
+    case "physio_care":
+    case "creative_studio":
+      return <SignaturePreview model={model} name={name} family={model.family} />;
     case "clinic_trust":
       return <ClinicTrustPreview model={model} name={name} />;
     case "local_quote":
