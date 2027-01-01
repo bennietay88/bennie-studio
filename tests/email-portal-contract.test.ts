@@ -130,7 +130,7 @@ test("Single, lab and bulk sends rely on server-verified permission with explici
     assert.doesNotMatch(bulk, /recipientPermissionConfirmed|permissionConfirmed|InlineRecipientPermission|Recipient Consent Import/);
     assert.match(bulk, /if\s*\(\s*sending\s*\|\|\s*finished\s*\|\|\s*loading\s*\|\|\s*!(?:ready|sendable)\.length\s*\|\|\s*loadError(?:\s*\|\|\s*dispatchLock\.current)?\s*\)\s*return;/);
     assert.match(bulk, /Authorization: "Bearer " \+ session.access_token/);
-    assert.match(bulk, /dispatchLock.current = true/);
+    assert.match(bulk, /dispatchLock\.current\s*=\s*true/);
     assert.match(bulk, /executeBulkOutreach\((?:ready|sendable),/);
     assert.match(bulk, /submitOutreachRequest\(/);
     const bulkResults = readFileSync("src/lib/bulkOutreachResults.ts", "utf8");
