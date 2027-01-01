@@ -208,8 +208,8 @@ test("bulk outreach composers open in-page without detached browser windows", ()
   assert.match(explorer, /const openBulkComposerWindow = \(kind: BulkComposerKind\) =>/);
   assert.match(explorer, /setManualBulkIntroOpen\(true\)/);
   assert.match(explorer, /setManualBulkOpen\(true\)/);
-  assert.match(explorer, /ManualBulkProspectFollowUps open=\{manualBulkOpen\}/);
-  assert.match(explorer, /ManualBulkProspectIntros open=\{manualBulkIntroOpen\}/);
+  assert.match(explorer, /ManualBulkProspectFollowUps\s+open=\{manualBulkOpen\}/);
+  assert.match(explorer, /ManualBulkProspectIntros\s+open=\{manualBulkIntroOpen\}/);
   assert.doesNotMatch(explorer, /window\.open|window\.close|localStorage|BULK_COMPOSER_STORAGE_PREFIX|detachedBulkLaunch|bennieBulkComposer/);
   for (const source of [intro, followUp]) {
     assert.match(source, /<Dialog open=\{open\} modal=\{true\}/);
