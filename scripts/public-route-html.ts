@@ -181,7 +181,7 @@ export function publicRouteHtml(fetcher: typeof fetch = fetch): Plugin {
           if (pathname === "/generate-preview") {
             // Regenerate this summary on every build so pre-hydration copy cannot
             // drift back to the old email-required journey.
-            const withoutOldSummary = html.replace(/<section id="server-page-summary"[\\s\\S]*?<\\/section>\\s*(?=<\\/body>)/i, "");
+            const withoutOldSummary = html.replace(/<section id="server-page-summary"[\s\S]*?<\/section>\s*(?=<\/body>)/i, "");
             asset.source = publicDocumentSummary(withoutOldSummary, pathname);
           } else {
             asset.source = html.includes('id="server-page-summary"') ? html : publicDocumentSummary(html, pathname);
