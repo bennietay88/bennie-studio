@@ -71,11 +71,7 @@ const generatorSchema = z.object({
 
 type GeneratorFormData = z.infer<typeof generatorSchema>;
 
-const requestedTemplateId = (() => {
-  if (typeof window === "undefined") return "";
-  const value = new URLSearchParams(window.location.search).get("templateId") || "";
-  return Object.values(NICHE_TEMPLATES).some((template) => template.id === value) ? value : "";
-})();
+
 
 interface WebsiteGeneratorProps {
   onSuccess?: (businessId?: string) => void;
@@ -84,6 +80,11 @@ interface WebsiteGeneratorProps {
 }
 
 export function WebsiteGenerator({ onSuccess, user: propUser, profile: propProfile }: WebsiteGeneratorProps) {
+  const requestedTemplateId = React.useMemo(() => {
+    if (typeof window === "undefined") return "";
+    const value = new URLSearchParams(window.location.search).get("templateId") || "";
+    return Object.values(NICHE_TEMPLATES).some((template) => template.id === value) ? value : "";
+  }, []);
   const { refreshProfile, user, profile } = useAuth();
   const [step, setStep] = React.useState(0);
   const [isGenerating, setIsGenerating] = React.useState(false);
