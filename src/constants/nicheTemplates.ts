@@ -30,6 +30,8 @@ export interface NicheTemplate extends Omit<BaseNicheTemplate, "pages"> {
   editableFields?: string[];
   seoPreset?: TemplateSeoPreset;
   pageStructures?: Partial<Record<RecommendedPlan, TemplatePageStructure>>;
+  /** Curated portfolio-inspired direction; do not multiply into generic colour variants. */
+  signatureStyle?: boolean;
 }
 
 export type TemplatePackId =
@@ -1534,9 +1536,109 @@ const EXTENDED_TEMPLATE_VARIANTS: Record<string, NicheTemplate> = Object.fromEnt
   } satisfies NicheTemplate] as const;
 }));
 
+
+const signaturePage = (title:string, slug:string, sections:Array<[string,Record<string,unknown>]>):NichePage => ({
+  title, slug, sections:sections.map(([type,content])=>createSection(type,content)),
+});
+
+const signatureTemplate = (input:{
+  id:string; sourceId:string; name:string; category:NicheTemplate["category"]; industry:string;
+  description:string; bestFor:string; goal:ConversionGoal; businessGoal:NicheTemplate["businessGoal"];
+  cta:NicheTemplate["ctaType"]; leadCapture:string; theme:NicheTemplate["theme"];
+  thumbnail:string; services:string[]; pages:NichePage[]; stylePreset:string;
+}):NicheTemplate => {
+  const source=Object.values(ALL_BASE_NICHE_TEMPLATES).find(item=>item.id===input.sourceId);
+  if(!source)throw new Error("Missing source template for "+input.id);
+  return {
+    ...source,id:input.id,name:input.name,premiumName:input.name+" Signature Website",
+    adminName:input.name+" — Signature layout",customerName:input.name+" Website",
+    category:input.category,industry:input.industry,businessCategory:input.industry,
+    bestFor:input.bestFor,bestFitCustomerProfile:input.bestFor,targetMarket:input.bestFor,
+    description:input.description,businessGoal:input.businessGoal,conversionGoal:input.goal,
+    ctaType:input.cta,recommendedCta:input.cta,leadCapture:input.leadCapture,leadCaptureType:input.leadCapture,
+    visualStyle:input.stylePreset==="Bold Creative"?"Bold Modern":input.stylePreset==="Clinical Editorial"?"Calm Wellness":"Property Premium",
+    stylePreset:input.stylePreset,templateStatus:"active",isPremium:true,signatureStyle:true,
+    templatePack:input.category==="Clinic / Healthcare"?"health_wellness":input.category==="Real Estate"?"professional_services":"hospitality_lifestyle",
+    recommendedPlan:"Business",supportedPageCounts:[1,3,5],secondaryConversionGoals:["WhatsApp Enquiry"],
+    ctaStrategy:[String(input.cta),"WhatsApp","Contact form"],localSeoReadiness:true,urgencyLevel:"Normal",
+    sectionPreset:["Signature hero","Editorial content rhythm","Distinct service / project sections","FAQ","Clear enquiry path"],
+    editableFields:TEMPLATE_EDITABLE_FIELDS,thumbnail:input.thumbnail,
+    conversionFeatures:["Distinct visual composition","Mobile-first hierarchy","Editable page sections","Goal-led enquiry path"],
+    seoFocus:input.industry+" services, location and enquiry intent",
+    trustElements:["Approved business information","Customer-supplied imagery","Verified credentials when provided"],
+    automation:"CRM enquiry capture; no demo submissions are sent",
+    theme:input.theme,pages:input.pages,seoPreset:makeSeoPreset(input.name,input.services,input.goal),
+    pageStructures:PLAN_PAGE_STRUCTURES,
+  };
+};
+
+const SIGNATURE_NICHE_TEMPLATES:Record<string,NicheTemplate>={
+  "kinfolk-property-v1":signatureTemplate({
+    id:"kinfolk-property-v1",sourceId:"real-estate-v1",name:"Kinfolk Property",category:"Real Estate",industry:"Real Estate",
+    description:"A boutique, editorial property website with considered listing discovery, neighbourhood context and viewing enquiries.",
+    bestFor:"Estate agencies and independent property advisors that need an editorial listing experience and qualified viewing enquiries.",
+    goal:"Property Lead Capture",businessGoal:"Generate Leads",cta:"View Properties",leadCapture:"Property enquiry and viewing request",
+    stylePreset:"Property Editorial",theme:{primaryColor:"#233128",secondaryColor:"#f1f0e8",fontFamily:"'Lora', serif",style:"immersive"},
+    thumbnail:"/portfolio-artwork/covers/kinfolk-property-group-cover.webp",services:["Featured properties","Neighbourhood guides","Buyer and seller advice"],
+    pages:[
+      signaturePage("Home","",[["hero",{headline:"Find where life feels right.",subheadline:"A more considered way to explore homes, neighbourhoods and the next chapter.",ctaText:"Explore properties",imageUrl:"/portfolio-artwork/covers/kinfolk-property-group-cover.webp"}],["products",{title:"A considered selection",description:"Explore illustrative property categories and add verified listings before launch.",items:[]}],["about",{title:"Local knowledge, considered guidance",text:"Introduce the agency, its people and the neighbourhoods it serves."}],["features",{title:"A clearer property journey",items:["Curated listing discovery","Neighbourhood context","Viewing enquiries"]}],["contact",{title:"Talk through your next move",description:"Invite buyers and sellers to share what they are looking for."}]]),
+      signaturePage("Listings","listings",[["hero",{headline:"Find a place to belong.",subheadline:"A clear listing experience, built around the details buyers need.",ctaText:"Explore listings"}],["products",{title:"Property collection",items:[]}],["faq",{title:"Before you enquire",items:[]}]]),
+      signaturePage("Neighbourhoods","neighbourhoods",[["hero",{headline:"More than an address.",subheadline:"Bring local areas, amenities and practical guidance into the property journey."}],["features",{title:"Explore the neighbourhood",items:["Area guide","Local amenities","Getting around"]}]]),
+      signaturePage("Buyer and seller guide","guide",[["hero",{headline:"Make your next move with clarity.",subheadline:"Explain the steps, information and support available to buyers and sellers."}],["services",{title:"How we can help",items:input.services.map(title=>({title,description:"Add accurate details about this service and the areas covered."}))}],["faq",{title:"Common property questions",items:[]}]]),
+      signaturePage("Contact","contact",[["hero",{headline:"Start a property conversation.",subheadline:"Share your requirements and the team can confirm a suitable next step.",ctaText:"Contact the team"}],["contact",{title:"Tell us what you are looking for",description:"Use the enquiry form to request a conversation."}]]),
+    ],
+  }),
+  "form-field-architecture-v1":signatureTemplate({
+    id:"form-field-architecture-v1",sourceId:"interior-designer-v1",name:"Form & Field",category:"Portfolio",industry:"Architecture & Interiors",
+    description:"A restrained architecture and interiors website with large-format project storytelling, material detail and consultation enquiries.",
+    bestFor:"Architecture, interior design and spatial practices that lead with projects, process and a strong visual point of view.",
+    goal:"Portfolio Enquiry",businessGoal:"Showcase Portfolio",cta:"Request Consultation",leadCapture:"Project consultation enquiry",
+    stylePreset:"Architectural Editorial",theme:{primaryColor:"#302e29",secondaryColor:"#f3f0e8",fontFamily:"'Lora', serif",style:"editorial"},
+    thumbnail:"/portfolio-artwork/covers/form-and-field-architecture-cover.webp",services:["Residential architecture","Spatial planning","Interior concepts"],
+    pages:[
+      signaturePage("Home","",[["hero",{headline:"Where form meets living.",subheadline:"Places shaped by light, material and the rituals of everyday life.",ctaText:"Explore selected work",imageUrl:"/portfolio-artwork/covers/form-and-field-architecture-cover.webp"}],["features",{title:"Design begins with context",items:["Place and proportion","Material and detail","Everyday function"]}],["services",{title:"A considered design practice",items:[{title:"Architecture",description:"Set out the actual architectural services and project scope."},{title:"Interiors",description:"Describe the interior design and spatial-planning offer."},{title:"Consultation",description:"Explain how an initial project conversation works."}]}],["portfolio",{title:"Selected projects",items:[]}],["contact",{title:"Discuss a space",description:"Invite a project brief or consultation request."}]]),
+      signaturePage("Projects","projects",[["hero",{headline:"Spaces, studied in detail.",subheadline:"Present real, permissioned projects with their brief, design decisions and photography."}],["portfolio",{title:"Selected projects",items:[]}],["features",{title:"A closer look",items:["Brief","Design response","Material choices"]}]]),
+      signaturePage("Approach","approach",[["hero",{headline:"A thoughtful process, from first sketch.",subheadline:"Explain each stage from discovery through design development."}],["features",{title:"The design process",items:["Discover","Develop","Resolve"]}],["faq",{title:"Working together",items:[]}]]),
+      signaturePage("Studio","studio",[["hero",{headline:"A studio with a point of view.",subheadline:"Introduce the people, values and professional details behind the practice."}],["about",{title:"About the studio",text:"Add verified studio history, people and professional credentials."}],["team",{title:"People",members:[]}]]),
+      signaturePage("Contact","contact",[["hero",{headline:"Let's discuss your project.",subheadline:"Start with the site, space or brief you have in mind.",ctaText:"Arrange a consultation"}],["contact",{title:"Project enquiry",description:"Collect project type, location and preferred contact details."}]]),
+    ],
+  }),
+  "solace-physiotherapy-v1":signatureTemplate({
+    id:"solace-physiotherapy-v1",sourceId:"physiotherapy-clinic-v1",name:"Solace Physio",category:"Clinic / Healthcare",industry:"Physiotherapy",
+    description:"A calm, patient-centred physiotherapy website with accessible treatment information, practitioner trust and a clear first-visit journey.",
+    bestFor:"Physiotherapy and rehabilitation clinics that need treatment information, practitioner introductions and appointment enquiries.",
+    goal:"Appointment Booking",businessGoal:"Book Appointments",cta:"Book Call",leadCapture:"Physiotherapy appointment enquiry",
+    stylePreset:"Clinical Editorial",theme:{primaryColor:"#285d55",secondaryColor:"#eff6f1",fontFamily:"'Plus Jakarta Sans', sans-serif",style:"authority"},
+    thumbnail:"/portfolio-artwork/covers/solace-physiotherapy-cover.webp",services:["Initial assessment","Sports recovery","Mobility and movement"],
+    pages:[
+      signaturePage("Home","",[["hero",{headline:"Move better. Feel more yourself.",subheadline:"Individual physiotherapy care with clear guidance from first visit to next steps.",ctaText:"Plan your first visit",imageUrl:"/portfolio-artwork/covers/solace-physiotherapy-cover.webp"}],["services",{title:"Care shaped around your needs",items:[{title:"Initial assessment",description:"Explain the assessment process and what patients can expect."},{title:"Sports recovery",description:"Describe the service using clinician-approved information."},{title:"Mobility care",description:"Explain available support without guaranteeing outcomes."}]}],["features",{title:"A clearer care journey",items:["Understand your options","Meet the practitioner","Plan the next step"]}],["faq",{title:"Before your first visit",items:[]}],["contact",{title:"Arrange an appointment",description:"Invite appointment enquiries for the team to confirm."}]]),
+      signaturePage("Treatments","treatments",[["hero",{headline:"Understand your care options.",subheadline:"Describe actual treatment areas, suitability and limitations in clear language."}],["services",{title:"Treatment areas",items:[]}],["faq",{title:"Treatment questions",items:[]}]]),
+      signaturePage("First visit","first-visit",[["hero",{headline:"Know what to expect.",subheadline:"Make the first appointment feel clear, welcoming and accessible."}],["features",{title:"Your first visit",items:["Share your goals","Discuss your assessment","Agree an appropriate plan"]}],["faq",{title:"Preparing for your visit",items:[]}]]),
+      signaturePage("Practitioners","practitioners",[["hero",{headline:"Meet your care team.",subheadline:"Introduce verified practitioner biographies and qualifications."}],["team",{title:"Practitioners",members:[]}],["about",{title:"Our approach",text:"Add the clinic's verified approach and professional information."}]]),
+      signaturePage("Appointment","appointment",[["hero",{headline:"Take the next step at your pace.",subheadline:"Ask a question or request an appointment; the clinic confirms availability.",ctaText:"Request an appointment"}],["contact",{title:"Appointment enquiry",description:"Collect appointment enquiries for follow-up by the clinic."}]]),
+    ],
+  }),
+  "arcana-creative-v1":signatureTemplate({
+    id:"arcana-creative-v1",sourceId:"portfolio-v1",name:"Arcana Creative",category:"Portfolio",industry:"Creative Agency",
+    description:"A bold creative-studio website with expressive brand typography, project-led storytelling and an invitation to start a brief.",
+    bestFor:"Brand, design and creative agencies that need to present selected work, capabilities and project enquiries.",
+    goal:"Portfolio Enquiry",businessGoal:"Showcase Portfolio",cta:"Book Call",leadCapture:"Creative project enquiry",
+    stylePreset:"Bold Creative",theme:{primaryColor:"#20162d",secondaryColor:"#f3edff",fontFamily:"'Space Grotesk', sans-serif",style:"brutalist"},
+    thumbnail:"/portfolio-artwork/covers/arcana-creative-agency-cover.webp",services:["Brand strategy","Digital identity","Campaign concepts"],
+    pages:[
+      signaturePage("Home","",[["hero",{headline:"Make a little noise. Mean every word.",subheadline:"Bold ideas, considered strategy and a distinct point of view for ambitious brands.",ctaText:"Start a project",imageUrl:"/portfolio-artwork/covers/arcana-creative-agency-cover.webp"}],["features",{title:"Strategy meets expression",items:["Find the point of view","Build a recognizable identity","Carry the idea across digital touchpoints"]}],["portfolio",{title:"Selected work",items:[]}],["services",{title:"Creative capabilities",items:[{title:"Brand strategy",description:"Positioning, identity direction and creative principles."},{title:"Digital identity",description:"Web and digital experiences with a coherent visual language."},{title:"Campaign concepts",description:"Campaign systems and creative direction."}]}],["contact",{title:"Start something",description:"Invite a project brief and define the next conversation."}]]),
+      signaturePage("Work","work",[["hero",{headline:"Ideas made visible.",subheadline:"Present selected projects and explain the thinking behind each."}],["portfolio",{title:"Selected work",items:[]}],["features",{title:"The work behind the work",items:["Brief","Creative idea","Execution"]}]]),
+      signaturePage("Capabilities","capabilities",[["hero",{headline:"A point of view, across every touchpoint.",subheadline:"Explain strategy, identity and digital capabilities."}],["services",{title:"Capabilities",items:[]}],["process",{title:"How we work",items:[]}]]),
+      signaturePage("Studio","studio",[["hero",{headline:"Independent by design.",subheadline:"Introduce the people, values and working principles behind the studio."}],["about",{title:"The studio",text:"Add the studio story and verified team information."}],["team",{title:"People",members:[]}]]),
+      signaturePage("Contact","contact",[["hero",{headline:"Bring us a brief.",subheadline:"Tell us what you are building, changing or launching.",ctaText:"Start a conversation"}],["contact",{title:"Project enquiry",description:"Invite a short project brief and consultation request."}]]),
+    ],
+  }),
+};
+
 const BASE_TEMPLATE_CATALOG: Record<string, NicheTemplate> = {
   ...ALL_BASE_NICHE_TEMPLATES,
   ...EXTENDED_TEMPLATE_VARIANTS,
+  ...SIGNATURE_NICHE_TEMPLATES,
 };
 
 type TemplateStyleVariant = {
@@ -1561,7 +1663,7 @@ const TEMPLATE_STYLE_VARIANTS: TemplateStyleVariant[] = [
 const TEMPLATE_CATALOG: Record<string, NicheTemplate> = {
   ...BASE_TEMPLATE_CATALOG,
   ...Object.fromEntries(
-    Object.values(BASE_TEMPLATE_CATALOG).flatMap((template) =>
+    Object.values(BASE_TEMPLATE_CATALOG).filter(template=>!template.signatureStyle).flatMap((template) =>
       TEMPLATE_STYLE_VARIANTS.map((variant) => {
         const variantId = `${template.id}-${variant.key}`;
         return [variantId, {
