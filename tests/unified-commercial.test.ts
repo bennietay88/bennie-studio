@@ -26,7 +26,7 @@ test("native portfolio and custom website routes have explicit public loading an
  assert.match(catalogue,/More ways to make an impression/);
  assert.match(catalogue,/Independent design studies, not commissioned client projects/);
  assert.doesNotMatch(catalogue,/Explore our website work/);
- assert.equal((catalogue.match(/href="\\/portfolio\\/studies\\//g)||[]).length,20);
+ assert.equal(catalogue.split('href="/portfolio/studies/').length-1,20);
  const featuredPositions=["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"].map(id=>catalogue.indexOf('/portfolio/studies/'+id));
  assert.ok(featuredPositions.every((position,index)=>position>=0&&(index===0||position>featuredPositions[index-1])));
 });
