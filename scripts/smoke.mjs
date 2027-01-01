@@ -36,9 +36,9 @@ if (baseUrl) {
     "/terms",
   ];
   const marketingMetadata = {
-    "/": "Business Websites That Build Trust &amp; Encourage Enquiries | Bennie Studio",
-    "/pricing": "Website Plans &amp; Pricing | Bennie Studio",
-    "/generate-preview": "Website Direction | Bennie Studio",
+    "/": "Business Websites Built for Enquiries | Bennie Studio",
+    "/pricing": "Website Pricing: Setup &amp; Monthly Plans | Bennie Studio",
+    "/generate-preview": "Free Business Website Preview | Bennie Studio",
   };
 
   const response = await fetch(new URL("/api/health-check", baseUrl));
