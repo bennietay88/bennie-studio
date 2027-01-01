@@ -216,3 +216,77 @@ export async function getHostingerMessage(
   }
   return { message, content };
 }
+
+export async function listHostingerWebhooks(token: string, mailboxResourceId: string): Promise<HostingerWebhook[]> {
+  const result = await requestEnvelope<HostingerWebhook[]>(token, `${mailboxPath(mailboxResourceId)}/webhooks`);
+  return Array.isArray(result?.data) ? result.data : [];
+}
+export async function createHostingerWebhook(token: string, mailboxResourceId: string, url: string): Promise<{ webhook: HostingerWebhook; secret: string }> {
+  const result = await request<{ webhook?: HostingerWebhook; secret?: string } | (HostingerWebhook & { secret?: string })>(
+    token, `${mailboxPath(mailboxResourceId)}/webhooks`, {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Bennie Studio Mail Sync",
+        description: "Sync incoming Hostinger mailbox messages to the Bennie Studio customer inbox.",
+        events: ["message.received"],
+        status: "paused",
+        url,
+      }),
+    },
+  );
+  const record: any = result;
+  const webhook = (record?.webhook || record) as HostingerWebhook;
+  const secret = String(record?.secret || "");
+  if (!webhook?.id || secret.length < 10) throw new Error("HOSTINGER_WEBHOOK_RESPONSE_INVALID");
+  return { webhook, secret };
+}
+export async function updateHostingerWebhookStatus(
+  token: string, mailboxResourceId: string, webhookId: string, status: "active" | "paused" | "disabled",
+): Promise<HostingerWebhook> {
+  if (!/^[0-9a-f-]{36}$/i.test(webhookId)) throw new Error("HOSTINGER_WEBHOOK_ID_INVALID");
+  const result = await request<HostingerWebhook>(
+    token, `${mailboxPath(mailboxResourceId)}/webhooks/${encodeURIComponent(webhookId)}`,
+    { method: "PATCH", body: JSON.stringify({ status }) },
+  );
+  if (!result?.id || result.id !== webhookId || result.status !== status) {
+    throw new Error("HOSTINGER_WEBHOOK_UPDATE_INVALID");
+  }
+  return result;
+}
+export async function regenerateHostingerWebhookSecret(token: string, mailboxResourceId: string, webhookId: string): Promise<string> {
+  if (!/^[0-9a-f-]{36}$/i.test(webhookId)) throw new Error("HOSTINGER_WEBHOOK_ID_INVALID");
+  const result = await request<any>(token, `${mailboxPath(mailboxResourceId)}/webhooks/${encodeURIComponent(webhookId)}/regenerate-secret`, {
+    method: "POST", body: JSON.stringify({}),
+  });
+  const secret = String(result?.secret || "");
+  if (secret.length < 10) throw new Error("HOSTINGER_WEBHOOK_RESPONSE_INVALID");
+  return secret;
+}
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[character] || character));
+}
+export async function replyToHostingerMessage(input: {
+  token: string; mailboxResourceId: string; folder: string; uid: number; bodyText: string;
+}) {
+  const { message } = await getHostingerMessage(input.token, input.mailboxResourceId, input.folder, input.uid);
+  const recipient = String(message.from?.address || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) throw new Error("HOSTINGER_REPLY_RECIPIENT_INVALID");
+  const originalSubject = String(message.subject || "Your email enquiry").trim();
+  const subject = /^\s*re:/i.test(originalSubject) ? originalSubject : `Re: ${originalSubject}`;
+  const safeBody = input.bodyText.trim();
+  if (!safeBody || safeBody.length > 50_000) throw new Error("HOSTINGER_REPLY_BODY_INVALID");
+  await requestEnvelope<never>(input.token, `${mailboxPath(input.mailboxResourceId)}/send`, {
+    method: "POST",
+    body: JSON.stringify({
+      to: [recipient],
+      subject,
+      text: safeBody,
+      html: `<div style="font-family:Arial,sans-serif;line-height:1.65;white-space:pre-wrap">${escapeHtml(safeBody)}</div>`,
+      inReplyTo: { uid: input.uid, folder: input.folder },
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  return { acceptedForDelivery: true, recipient, subject };
+}
