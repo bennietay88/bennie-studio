@@ -92,7 +92,7 @@ test("Arcana has filterable work, expanded capability detail and a project brief
 test("Kinfolk has searchable listings, saved homes, property details and a viewing-request preview", async ({ page }) => {
   await page.goto("/portfolio/demo/kinfolk-property-group", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Find where life feels right." })).toBeVisible();
-  await page.getByRole("navigation", { name: "Property navigation" }).getByRole("button", { name: "Find a home" }).click();
+  await page.getByRole("navigation", { name: "Website navigation" }).getByRole("button", { name: "Find a home" }).click();
   await expect(page.locator("article")).toHaveCount(6);
 
   await page.getByLabel("Property type").selectOption("Apartment");
@@ -262,4 +262,35 @@ test("the shared demo navigation has a simple mobile menu", async ({ page }) => 
   const mobileNav = page.getByRole("navigation", { name: "Mobile website navigation" });
   await mobileNav.getByRole("button", { name: "Rooms" }).click();
   await expect(page.getByRole("heading", { name: "Find the room that feels right." })).toBeVisible();
+});
+
+
+test("Citrine, Northstar and Bloom share the improved top bar while keeping their own journeys", async ({ page }) => {
+  await page.goto("/portfolio/demo/citrine-neighbourhood-cafe", { waitUntil: "domcontentloaded" });
+  let nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("heading", { name: "The menu." })).toBeVisible();
+  await page.getByRole("button", { name: /Visit & reserve/ }).click();
+  await expect(page.getByRole("heading", { name: "Make time for a table." })).toBeVisible();
+  await page.getByLabel("Party size").selectOption("4");
+  await page.getByRole("button", { name: /Preview reservation/ }).click();
+  await expect(page.getByRole("status")).toContainText("Table for 4");
+
+  await page.goto("/portfolio/demo/northstar-learning-academy", { waitUntil: "domcontentloaded" });
+  nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Programmes" }).click();
+  await expect(page.getByRole("heading", { name: "Explore programmes." })).toBeVisible();
+  await page.getByRole("button", { name: /Trial class/ }).click();
+  await expect(page.getByRole("heading", { name: "Try a class." })).toBeVisible();
+  await page.getByLabel("Programme").selectOption({ label: "Foundations" });
+  await page.getByRole("button", { name: /Preview trial request/ }).click();
+  await expect(page.getByRole("status")).toContainText("Foundations");
+
+  await page.goto("/portfolio/demo/bloom-and-root-florist", { waitUntil: "domcontentloaded" });
+  nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Shop flowers" }).click();
+  await expect(page.getByRole("heading", { name: "The collection." })).toBeVisible();
+  await page.getByRole("button", { name: "Add Morning Light to bag" }).click();
+  await page.getByRole("button", { name: /Bag \\(1\\)/ }).click();
+  await expect(page.getByRole("heading", { name: "Your bag." })).toBeVisible();
 });
