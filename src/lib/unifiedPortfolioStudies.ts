@@ -39,7 +39,10 @@ export const WORK_SAMPLES: WorkSample[] = [
     href:"/commercial-demos/renovation-consultation-funnel", image:"https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=82",
     challenge:"Make beautiful project photography explain the service, process and expected next step.",
     approach:"Editorial project stories, budget-fit guidance and consultation routing.",
-    proofPlan:"Use approved completed-project imagery and documented project scope."
+    proofPlan:"Use approved completed-project imagery and documented project scope.",
+    brand:"FORM / HOME",eyebrow:"RENOVATION & INTERIORS",headline:"Make room for the life you want.",
+    intro:"A project-led experience that pairs considered interiors with a clear, qualified route into a design conversation.",
+    palette:"sand",profile:"editorial",services:["Project galleries","Design process","Consultation qualification"],action:"Book a design consultation"
   },
   {
     id:"professional-service-consultation-funnel", title:"Professional advisory", industry:"Consulting & advice",
@@ -47,7 +50,10 @@ export const WORK_SAMPLES: WorkSample[] = [
     href:"/commercial-demos/professional-service-consultation-funnel", image:"https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1400&q=82",
     challenge:"Explain specialist expertise without overwhelming prospective clients.",
     approach:"Executive-level positioning, service navigation and contextual enquiry prompts.",
-    proofPlan:"Display verified adviser qualifications and consented advisory examples."
+    proofPlan:"Display verified adviser qualifications and consented advisory examples.",
+    brand:"CLEAR / COUNSEL",eyebrow:"SPECIALIST PROFESSIONAL ADVICE",headline:"Good advice starts with clarity.",
+    intro:"A direct, reassuring way to understand specialist expertise, choose the right service and begin a useful conversation.",
+    palette:"navy",profile:"authority",services:["Advisory areas","Expert profiles","Consultation request"],action:"Arrange an advisory call"
   },
   {
     id:"clinic-booking-funnel", title:"Clinic & dental", industry:"Health & patient care",
@@ -55,7 +61,10 @@ export const WORK_SAMPLES: WorkSample[] = [
     href:"/commercial-demos/clinic-booking-funnel", image:"https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=1400&q=82",
     challenge:"Reduce uncertainty about treatments, practitioners and arranging a visit.",
     approach:"Accessible treatment categories, clinic information and a clearly staged booking path.",
-    proofPlan:"Confirm actual practitioner credentials, treatments and clinic information before publication."
+    proofPlan:"Confirm actual practitioner credentials, treatments and clinic information before publication.",
+    brand:"CLINIC / CARE",eyebrow:"DENTAL CARE & PATIENT GUIDANCE",headline:"Care that feels clear from the first visit.",
+    intro:"A calm, accessible route through treatment information, practitioner trust and the practical details of arranging a visit.",
+    palette:"sage",profile:"organic",services:["Treatment pathways","Practitioner information","Appointment guidance"],action:"Plan a first visit"
   },
   study({
     id:"form-and-field-architecture", title:"Form & Field", industry:"Architecture studio",category:"Interiors",
