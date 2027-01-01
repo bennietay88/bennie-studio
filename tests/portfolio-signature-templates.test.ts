@@ -105,7 +105,7 @@ test("portfolio landing is a curated visual showcase, not a generic list or work
   assert.match(landing,/portfolio-hero__art/);
   assert.match(landing,/portfolio-featured__grid/);
   assert.match(landing,/portfolio-archive__filters/);
-  assert.match(landing,/Independent design studies, not commissioned client projects/);
+  assert.match(landing,/independent design studies, not commissioned client projects/);
   assert.doesNotMatch(landing,/WorkflowDemo/);
   assert.match(styles,/portfolio-hero/);
   assert.match(styles,/grid-auto-flow:dense/);
