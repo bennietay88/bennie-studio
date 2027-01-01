@@ -168,7 +168,7 @@ export function TemplateMarketplace() {
                     <Eye className="h-4 w-4" />
                     Preview
                   </Button>
-                  <Button className="flex-1 gap-2 rounded-xl bg-slate-950 text-white" onClick={() => navigate("/dashboard/website/regenerate")}>
+                  <Button className="flex-1 gap-2 rounded-xl bg-slate-950 text-white" onClick={() => navigate("/dashboard/website/regenerate?templateId=" + encodeURIComponent(template.id))}>
                     Use
                     <ArrowRight className="h-4 w-4" />
                   </Button>
