@@ -8,6 +8,9 @@ on:
       - 'scripts/*outreach*.mjs'
       - 'src/localOutreachMain.tsx'
       - 'src/components/SuperAdmin/Local*.tsx'
+      - 'src/components/SuperAdmin/ProspectExplorer.tsx'
+      - 'src/components/SuperAdmin/PortfolioCms.tsx'
+      - 'src/lib/portfolioSite.ts'
       - '.github/workflows/local-operations-package.yml'
   workflow_dispatch:
 permissions:
