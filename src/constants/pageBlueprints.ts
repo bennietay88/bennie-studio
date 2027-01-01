@@ -689,9 +689,34 @@ const cloneSection = (type: string) =>
 export const getNicheTemplateById = (nicheId?: string) =>
   Object.values(NICHE_TEMPLATES).find((template) => template.id === nicheId);
 
-export const getBlueprint = (nicheValue: string | undefined, plan: WebsitePlanId, maxPages?: number): PageBlueprint => {
+
+const SIGNATURE_BLUEPRINTS:Record<string,Record<BlueprintPlanId,{pages:BlueprintPageSeed[]}>>={
+ "kinfolk-property-v1":{
+  starter:{pages:[page("Home","","Introduce the property brand, featured homes and enquiry path.",["hero","highlights","portfolio","services","contact_form","final_cta"],"View Properties")]},
+  business:{pages:[page("Home","","Lead with an editorial property proposition and selected listings.",["hero","highlights","portfolio","services","final_cta"],"View Properties"),page("Listings","listings","Help buyers browse the available property collection.",["hero","portfolio","services","faq","final_cta"],"View Properties"),page("Contact","contact","Capture buyer, seller and viewing enquiries.",["hero","contact_form","location","faq","final_cta"],"Contact Agent")]},
+  growth:{pages:[page("Home","","Lead with an editorial property proposition and selected listings.",["hero","highlights","portfolio","services","final_cta"],"View Properties"),page("Listings","listings","Help buyers browse the available property collection.",["hero","portfolio","services","faq","final_cta"],"View Properties"),page("Neighbourhoods","neighbourhoods","Explain neighbourhoods, amenities and local context.",["hero","location","highlights","faq","final_cta"],"Explore Areas"),page("Buyer & Seller Guide","guide","Explain the buying and selling journey.",["hero","process","benefits","faq","final_cta"],"Get Guidance"),page("Contact","contact","Capture buyer, seller and viewing enquiries.",["hero","contact_form","location","faq","final_cta"],"Contact Agent")]}
+ },
+ "form-field-architecture-v1":{
+  starter:{pages:[page("Home","","Introduce the architecture practice through a visual point of view and selected projects.",["hero","brand_story","portfolio","services","contact_form","final_cta"],"Request Consultation")]},
+  business:{pages:[page("Home","","Introduce the practice and its selected work.",["hero","brand_story","portfolio","services","final_cta"],"Request Consultation"),page("Projects","projects","Present permissioned architecture and interiors projects.",["hero","portfolio","highlights","final_cta"],"View Projects"),page("Contact","contact","Capture project briefs and consultation enquiries.",["hero","contact_form","faq","final_cta"],"Discuss a Project")]},
+  growth:{pages:[page("Home","","Introduce the practice and its selected work.",["hero","brand_story","portfolio","services","final_cta"],"Request Consultation"),page("Projects","projects","Present permissioned architecture and interiors projects.",["hero","portfolio","highlights","final_cta"],"View Projects"),page("Approach","approach","Explain the practice's approach from discovery to delivery.",["hero","process","values","faq","final_cta"],"Our Approach"),page("Studio","studio","Introduce the people and professional background.",["hero","about","team","final_cta"],"Meet the Studio"),page("Contact","contact","Capture project briefs and consultation enquiries.",["hero","contact_form","faq","final_cta"],"Discuss a Project")]}
+ },
+ "solace-physiotherapy-v1":{
+  starter:{pages:[page("Home","","Explain the clinic's care approach, treatments and appointment enquiry path.",["hero","services","benefits","faq","contact_form","final_cta"],"Book Appointment")]},
+  business:{pages:[page("Home","","Introduce the clinic and its care approach.",["hero","trust","services","benefits","final_cta"],"Book Appointment"),page("Treatments","treatments","Explain treatments and patient fit using approved clinical copy.",["hero","services","faq","final_cta"],"Explore Care"),page("Appointment","appointment","Capture appointment enquiries for clinic confirmation.",["hero","contact_form","location","faq","final_cta"],"Request Appointment")]},
+  growth:{pages:[page("Home","","Introduce the clinic and its care approach.",["hero","trust","services","benefits","final_cta"],"Book Appointment"),page("Treatments","treatments","Explain treatments and patient fit using approved clinical copy.",["hero","services","faq","final_cta"],"Explore Care"),page("First Visit","first-visit","Explain what a patient can expect at the first visit.",["hero","process","faq","benefits","final_cta"],"First Visit"),page("Practitioners","practitioners","Introduce verified practitioners and qualifications.",["hero","team","about","trust","final_cta"],"Meet the Team"),page("Appointment","appointment","Capture appointment enquiries for clinic confirmation.",["hero","contact_form","location","faq","final_cta"],"Request Appointment")]}
+ },
+ "arcana-creative-v1":{
+  starter:{pages:[page("Home","","Position the studio, show selected work and invite project enquiries.",["hero","highlights","portfolio","services","contact_form","final_cta"],"Book Call")]},
+  business:{pages:[page("Home","","Position the studio, show selected work and invite project enquiries.",["hero","highlights","portfolio","services","final_cta"],"Book Call"),page("Work","work","Show permissioned projects with clear creative rationale.",["hero","portfolio","testimonials","final_cta"],"View Work"),page("Contact","contact","Capture project briefs and consultation enquiries.",["hero","contact_form","faq","final_cta"],"Start a Project")]},
+  growth:{pages:[page("Home","","Position the studio, show selected work and invite project enquiries.",["hero","highlights","portfolio","services","final_cta"],"Book Call"),page("Work","work","Show permissioned projects with clear creative rationale.",["hero","portfolio","testimonials","final_cta"],"View Work"),page("Capabilities","capabilities","Explain brand strategy, digital identity and campaign work.",["hero","services","process","values","final_cta"],"Capabilities"),page("Studio","studio","Introduce the studio, its approach and team.",["hero","brand_story","about","team","final_cta"],"About the Studio"),page("Contact","contact","Capture project briefs and consultation enquiries.",["hero","contact_form","faq","final_cta"],"Start a Project")]}
+ }
+};
+
+export const getBlueprint = (nicheValue: string | undefined, plan: WebsitePlanId, maxPages?: number, nicheId?:string): PageBlueprint => {
   const niche = inferBlueprintNiche(nicheValue);
   const blueprintPlan = resolveBlueprintPlan(plan, maxPages);
+  const signatureBlueprint= nicheId ? SIGNATURE_BLUEPRINTS[nicheId] : undefined;
   const blueprint = BLUEPRINTS[niche] || BLUEPRINTS.consultant;
   const pageLimit = getPlanPageLimit(plan, maxPages);
   // A five-page allowance should produce a real five-page website. Previously
@@ -699,8 +724,12 @@ export const getBlueprint = (nicheValue: string | undefined, plan: WebsitePlanId
   // five, which made generated previews look incomplete.
   const structurePlan: BlueprintPlanId =
     blueprintPlan === "business" && pageLimit >= 5 ? "growth" : blueprintPlan;
-  const structure = blueprint[structurePlan];
-  const expandedPages = expandBlueprintPages(niche, structure.pages, pageLimit);
+  const structure = signatureBlueprint
+    ? { pages: signatureBlueprint[structurePlan].pages }
+    : blueprint[structurePlan];
+  const expandedPages = signatureBlueprint
+    ? structure.pages.slice(0,pageLimit)
+    : expandBlueprintPages(niche, structure.pages, pageLimit);
 
   return {
     niche,
@@ -1617,8 +1646,8 @@ const enrichBrandLedSubpageBlockPlan = (
 
 export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsitePage[] => {
   const template = getNicheTemplateById(input.nicheId);
-  const nicheName = input.nicheName || template?.category || template?.name || input.nicheId;
-  const blueprint = getBlueprint(nicheName, input.plan, input.maxPages);
+  const nicheName = input.nicheName || template?.industry || template?.category || template?.name || input.nicheId;
+  const blueprint = getBlueprint(nicheName, input.plan, input.maxPages, input.nicheId);
   const limit = getPlanPageLimit(input.plan, input.maxPages);
   const generationMode = input.generationMode || "fast";
   const profile = resolveDesignProfileForMode(generationMode, template?.category || template?.name, undefined, {
@@ -1788,8 +1817,8 @@ export const buildPagesFromBlueprint = (input: BlueprintBusinessInput): WebsiteP
 
 export const buildNavigationPreview = (input: Pick<BlueprintBusinessInput, "nicheId" | "nicheName" | "plan" | "maxPages">) => {
   const template = getNicheTemplateById(input.nicheId);
-  const nicheName = input.nicheName || template?.category || template?.name || input.nicheId;
-  return getBlueprint(nicheName, input.plan, input.maxPages).pages.slice(0, getPlanPageLimit(input.plan, input.maxPages));
+  const nicheName = input.nicheName || template?.industry || template?.category || template?.name || input.nicheId;
+  return getBlueprint(nicheName, input.plan, input.maxPages, input.nicheId).pages.slice(0, getPlanPageLimit(input.plan, input.maxPages));
 };
 
 const APPROVED_WEBSITE_STYLES = new Set<NonNullable<Website["theme"]["style"]>>([
