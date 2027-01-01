@@ -43,8 +43,8 @@ test("direct outreach can reply to a stored inbound message", () => {
   assert.match(sales, /replyToMessageId\?: string \| null/);
   assert.match(sales, /reply_to_message_id: replyToMessageId/);
   assert.match(salesRoutes, /replyToMessageId: UUID_SCHEMA\.optional\(\)\.nullable\(\)/);
-  assert.match(prospects, /replyToMessageId: outreachReplyToMessageId/);
-  assert.match(prospects, /observation: outreachReplyToMessageId \? "" :/);
+  assert.match(prospects, /const replyToMessageId = prepared \? prepared\.replyToMessageId \?\? null : outreachReplyToMessageId/);
+  assert.match(prospects, /observation: replyToMessageId \? "" :/);
   assert.match(sales, /const observation = replyToMessageId \? "" : \(input\.observation\?\.trim\(\) \|\| ""\)/);
 });
 
@@ -73,15 +73,15 @@ test("preview-to-outreach workflow is visible in the prospect table", () => {
   const end = prospects.indexOf("const convertProspect =", start);
   const introAction = prospects.slice(start, end);
   assert.match(introAction, /await openOutreachComposer\(prospect\)/);
-  assert.doesNotMatch(introAction, /ensureProspectPreview|prepareDesignConcept/);
+  assert.match(prospects, /await ensureProspectPreview\(targetProspect\)/);
   assert.match(prospects, /ensureProspectPreview\(request\.prospect\)/);
   const composerStart=prospects.indexOf("const openOutreachComposer =");
   const composerEnd=prospects.indexOf("const preparePortfolioFallback",composerStart);
   assert.doesNotMatch(prospects.slice(composerStart,composerEnd),/ensureProspectPreview\(/);
-  assert.match(prospects, /Open website preview/);
-  assert.match(prospects, /I checked it — prepare follow-up/);
-  assert.match(prospects, /Generate and inspect preview/);
-  assert.match(prospects, /setPreviewGenerationRequest\(previewFallbackCandidate\)/);
+  assert.match(prospects, /safeProspectFollowUpAsset\(\{ \.\.\.targetProspect, design_preview_url: generatedUrl \}, "design"\)/);
+  assert.match(prospects, /if \(required === "design"\) \{\s*await sendOutreach\(\{/);
+  assert.match(prospects, /setPreviewFallback\(previewFallbackCandidate\)/);
+  assert.doesNotMatch(prospects, /Open website preview|I checked it — prepare follow-up|Generate and inspect preview/);
   assert.match(prospects, /\["closed","Closed"\]/);
 });
 
