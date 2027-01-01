@@ -52,6 +52,13 @@ export function publicDocumentSummary(html: string, pathname: string) {
     body = "<h1>Custom websites and business systems</h1><ul>" + mainProjectServices.map(item=>'<li><a href="'+escapeHtml(customServiceQuotePath(item.id,"INTL")!)+'">'+escapeHtml(item.name)+' · '+escapeHtml(formatCustomServicePrice(item,"INTL"))+' USD</a></li>').join("")+"</ul>"+paragraph("Hosting, domains and third-party licences are purchased separately.");
   }
   if (pathname === "/resources") body = "<h1>Make better decisions about your website.</h1>" + RESOURCE_ARTICLES.map(item => '<h2><a href="/resources/' + escapeHtml(item.slug) + '">' + escapeHtml(item.title) + "</a></h2>" + paragraph(item.excerpt)).join("");
+  if (pathname === "/generate-preview") body = "<h1>See your website before you commit.</h1>"
+    + paragraph("Start with your business type and business name to explore an illustrative five-page website concept. No email, account or payment is needed for this first look.")
+    + section("What you need for your first look", "Choose the closest business type and enter your business name. Your main service and service area are optional at this stage; the preview uses category-based starting content when you leave them blank.")
+    + section("What the preview includes", "A preliminary five-page website direction, suggested page structure, customer enquiry path, design, and illustrative copy and imagery. The concept is not saved, sent or published.")
+    + section("Save it and compare a plan", "Only if you choose to save the concept will we ask for your email to connect it to an enquiry. This does not subscribe you to marketing updates. Marketing consent is separate and optional.")
+    + section("What happens after checkout", "Review the setup fee, first-month fee and monthly recurring amount before paying through Stripe. After successful payment, activate your account using the same email address and provide any remaining business details, real images, copy and domain information. Bennie Studio prepares the first draft within the target shown for your selected plan. You review and approve the website before it is published; your initial concept does not go live automatically.")
+    + '<p><a href="/portfolio/sample/dental">See a website sample</a> · <a href="/pricing">Compare plans</a> · <a href="/privacy">Read the privacy policy</a></p>';
   if (pathname === "/design-lab") body = "<h1>One business brief. Three design directions.</h1>" + paragraph("Explore real renderer outputs across ten industries. These are illustrative concepts, not commissioned client projects or proof of commercial results.") + '<p><a href="/examples">Browse website examples</a> · <a href="/generate-preview">Request a free website preview</a></p>';
   const fallback = /<noscript\b[^>]*>([\s\S]*?)<\/noscript>/i;
   if (!body) body = html.match(fallback)?.[1]?.replace(/<\/?main\b[^>]*>/gi,"") || "<h1>" + title + "</h1>";
@@ -123,6 +130,7 @@ export function publicRouteHtml(fetcher: typeof fetch = fetch): Plugin {
         const template = bundle["resources/index.html"];
         if (!template || template.type !== "asset") throw Error("Missing built resources entry");
         const pages = [
+          { path: "/generate-preview", title: "Free Business Website Preview | Bennie Studio", description: "Explore an illustrative five-page website concept before choosing a managed website plan. No email is needed for the first look." },
           { path: "/portfolio", title: "Website Design Portfolio | Bennie Studio", description: "Explore independent website concepts and approved published work from Bennie Studio." },
           { path: "/custom-websites", title: "Custom websites and business systems | Bennie Studio", description: "Compare one-time USD prices for WordPress websites, online stores and custom sales systems with project handover." },
           { path: "/ecommerce", title: "WooCommerce Website Development | Bennie Studio", description: "Custom WooCommerce stores with agreed products, payment, shipping and ownership scope." },
@@ -170,7 +178,14 @@ export function publicRouteHtml(fetcher: typeof fetch = fetch): Plugin {
           if (asset.type !== "asset" || !filename.endsWith("/index.html")) continue;
           const pathname = "/" + filename.slice(0, -"/index.html".length);
           const html = applyAuditDescription(withPublicFirstPaint(String(asset.source), pathname), pathname);
-          asset.source = html.includes('id="server-page-summary"') ? html : publicDocumentSummary(html, pathname);
+          if (pathname === "/generate-preview") {
+            // Regenerate this summary on every build so pre-hydration copy cannot
+            // drift back to the old email-required journey.
+            const withoutOldSummary = html.replace(/<section id="server-page-summary"[\s\S]*?<\/section>\s*(?=<\/body>)/i, "");
+            asset.source = publicDocumentSummary(withoutOldSummary, pathname);
+          } else {
+            asset.source = html.includes('id="server-page-summary"') ? html : publicDocumentSummary(html, pathname);
+          }
         }
       },
     },

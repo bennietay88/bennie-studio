@@ -212,12 +212,13 @@ export function PreviewOrderPage() {
                 Turn the {businessName} direction into the real site.
               </h1>
               <p className="mt-5 max-w-2xl text-lg leading-8 text-[#526071]">
-                Your business information and preview are already connected to this order. Pay first, then activate your account and confirm the remaining launch details.
+                Your preview and enquiry are already linked. Review the setup fee, first-month charge and monthly renewal below before you pay. After Stripe confirms payment, activate your account using the same email address and share any remaining content or domain details. We’ll prepare the first draft within the target shown in your selected plan. Nothing is published until you review and approve it.
               </p>
             </div>
             <div className="lg:col-span-4 lg:text-right">
               <p className="text-sm font-semibold text-[#526071]">All prices in USD · {formatCommitmentLabel(commitmentMonths)}</p>
               <p className="mt-1 text-sm text-[#707b8a]">Month-to-month billing. Cancellation follows the Terms of Service.</p>
+              <p className="mt-2 text-xs leading-5 text-[#707b8a]">Checkout is charged in USD. Your card issuer may convert the amount into your billing currency and may apply its own exchange rate or foreign-transaction fee.</p>
             </div>
           </div>
         </div>
@@ -294,9 +295,9 @@ export function PreviewOrderPage() {
 
             <div className="mt-6 grid gap-4 sm:grid-cols-3">
               {[
-                [ShieldCheck, "No signup before payment", "Your lead and preview identify the order."],
-                [CreditCard, "Secure Stripe checkout", "Payment details stay with Stripe."],
-                [Check, "Preview carries forward", "We do not ask you to re-enter the same business brief."],
+                [ShieldCheck, "No signup before payment", "Your saved direction and enquiry details are already linked to this order."],
+                [CreditCard, "Secure Stripe checkout", "The setup fee and first month are itemised before you pay."],
+                [Check, "Review before launch", "Complete onboarding after payment, then review and approve the website before publication."],
               ].map(([Icon, title, body]: any) => (
                 <div key={title} className="border border-[#dfe2ea] bg-white p-5">
                   <Icon className="h-5 w-5 text-[#5746e8]" />

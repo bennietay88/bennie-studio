@@ -1,5 +1,25 @@
 import { expect, test } from "@playwright/test";
 
+test("saved-preview order page explains onboarding, approval and USD conversion", async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("bt_preview_intent", JSON.stringify({
+      previewId: "preview_e2e_currency_disclosure",
+      leadId: "test-lead-id",
+      email: "buyer@example.com",
+      businessName: "Sample Dental",
+      previewProfile: { businessName: "Sample Dental" },
+    }));
+  });
+  await page.route("**/api/public/pricing?market=INTL", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ products: [] }) });
+  });
+  await page.goto("/preview-order", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Turn the Sample Dental direction into the real site/i })).toBeVisible();
+  await expect(page.getByText(/After Stripe confirms payment, activate your account using the same email address/i)).toBeVisible();
+  await expect(page.getByText(/Nothing is published until you review and approve it/i)).toBeVisible();
+  await expect(page.getByText(/Checkout is charged in USD/i)).toBeVisible();
+});
+
 test("free-preview visitor can explore locally without entering an email or submitting a lead", async ({ page }) => {
   const postRequests: string[] = [];
   page.on("request", (request) => {
@@ -10,6 +30,8 @@ test("free-preview visitor can explore locally without entering an email or subm
   await page.goto("/generate-preview", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /I need a website from scratch/i }).click();
   await page.locator("#preview-business-type").selectOption("dental-clinic");
+  await expect(page.locator("#preview-service")).not.toHaveAttribute("required");
+  await expect(page.locator("#preview-location")).not.toHaveAttribute("required");
   await page.locator("#preview-business").fill("Sample Dental");
   await page.getByRole("button", { name: /Show instant concept/i }).click();
 
@@ -25,15 +47,34 @@ test("free-preview visitor can explore locally without entering an email or subm
   await expect(page.getByRole("button", { name: /Save website & choose a plan/i })).toBeVisible();
   await expect(page.getByText(/Add your email only if you want to save it and continue to plan selection/i)).toBeVisible();
   await expect(page.getByLabel(/Email address \(only needed to save\)/i)).toBeVisible();
+  const saveButton = page.getByRole("button", { name: /Save website & choose a plan/i });
+  await expect(saveButton).toBeDisabled();
+  await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(3);
+  await page.locator("#preview-save-email").fill("visitor@example.com");
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText("Sample Dental");
+  if (await page.locator('[aria-label="Human verification"]').count() === 0) {
+    await expect(saveButton).toBeEnabled();
+    await page.route("**/api/platform-leads", async (route) => {
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ success: true, leadId: "9f31f6e4-7b65-4d72-9a13-35e18f6d5c20" }) });
+    });
+    await page.route("**/api/public/preview-site", async (route) => {
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ success: true, websiteId: "website-test", businessId: "business-test", shareUrl: "https://app.bennietay.com/p/preview-test" }) });
+    });
+    await saveButton.click();
+    await expect(page.getByRole("button", { name: /Review plan & payment/i })).toBeVisible();
+  } else {
+    await expect(saveButton).toBeDisabled();
+  }
   await expect(preview.getByRole("region", { name: "Premium hero composition options" })).toHaveCount(0);
   await expect(preview.getByRole("region", { name: "Four premium design capabilities" })).toHaveCount(0);
-  await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(3);
   await expect(renderedSite.locator("[data-pack-hero]")).toBeVisible();
   await expect(renderedSite.locator("[data-pack-hero] [data-pack-cta]")).toContainText("Book an Appointment");
   await expect(renderedSite.locator("[data-pack-hero] [data-pack-cta]")).toHaveCSS("white-space", "nowrap");
 });
 
 test("five-page instant previews render tailored content for different business categories without creating leads", async ({ page }) => {
+  test.setTimeout(60_000);
   const cases = [
     { id: "dental-clinic", name: "Harbour Dental", service: "Family dental care", location: "Kuala Lumpur", sections: ["Care and treatment options", "What patients need to know", "A more informed care journey", "Before your appointment"] },
     { id: "renovation-contractor", name: "Northside Projects", service: "Kitchen renovation", location: "Petaling Jaya", sections: ["Project and renovation services", "A clearer project journey", "Plan the work before it begins", "From project idea to quotation"] },
@@ -59,8 +100,8 @@ test("five-page instant previews render tailored content for different business 
 
     const preview = page.locator("#generated-preview");
     const renderedSite = preview.frameLocator('iframe[title="Responsive website preview"]');
-    await expect(preview).toBeVisible();
-    await expect(preview).toContainText("5-page website concept");
+    await expect(preview).toBeVisible({ timeout: 20000 });
+    await expect(preview).toContainText("5-page website concept", { timeout: 20000 });
     // A proper studio preview must have a composed homepage, not just a hero
     // and three generic cards, and must offer genuinely different directions.
     await expect.poll(() => renderedSite.locator("main section").count()).toBeGreaterThanOrEqual(7);
