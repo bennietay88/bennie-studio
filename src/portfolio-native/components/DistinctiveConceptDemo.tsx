@@ -52,24 +52,6 @@ const SPECS:Record<string,ConceptSpec>={
   pages:["home","projects","services","contact"],nav:{projects:"Projects",services:"Services",contact:"Contact"},features:["Garden design","Landscape works","Maintenance"],options:["Garden design","Outdoor living","Landscape care"],action:"Explore an outdoor direction",note:"Independent landscape concept. Use genuine project photography and confirm service areas before launch."
  }
 };
-const PAGE_COPY:Record<string,{title:string;description:string}> = {
- projects:{title:"Selected projects.",description:"Explore illustrative project stories, spatial decisions and visual references."},
- approach:{title:"A considered process.",description:"Discover the decisions and stages that shape the work."},
- studio:{title:"The people behind the point of view.",description:"Introduce the team, working principles and verified studio information."},
- contact:{title:"Start a conversation.",description:"Choose a direction to preview the next step. Nothing is submitted from this demonstration."},
- care:{title:"Care that starts with listening.",description:"Explore treatment areas and clear information for the next step."},
- "first-visit":{title:"Know what to expect.",description:"A reassuring overview of the first appointment and the questions to ask."},
- practitioners:{title:"Meet your care team.",description:"A space for verified practitioner biographies and qualifications."},
- rooms:{title:"Find your kind of stay.",description:"Explore illustrative room types and the details that matter before a visit."},
- stay:{title:"The details make the stay.",description:"Show the experience, neighbourhood and practical guest information."},
- capabilities:{title:"What we bring to the brief.",description:"Explore capabilities, specialisms and project scope."},
- programmes:{title:"Find your starting point.",description:"Compare illustrative programme directions and choose a suitable first step."},
- platform:{title:"A calmer view of the work.",description:"Explore an illustrative product workspace and its core ideas."},
- "use-cases":{title:"Made for the way teams work.",description:"Choose a workflow to see how the product story could be organised."},
- services:{title:"Clear services. A considered next step.",description:"Explore service categories and understand what to ask before proceeding."},
- workshop:{title:"A closer look at the workshop.",description:"Show facilities, service standards and verified team information."},
- "parent-guide":{title:"A guide for parents.",description:"Make age fit, workshop formats and practical details easy to understand."},
-};
 export function DistinctiveConceptDemo({sample,interactive}:{sample:WorkSample;interactive:boolean}){
  const spec=SPECS[sample.id];
  const content=useDemoContent(sample.id);
@@ -118,6 +100,12 @@ export function DistinctiveConceptDemo({sample,interactive}:{sample:WorkSample;i
  }
  if(isFeaturedConcept(sample.id)){
   return <main data-testid="website-demo" data-mode={interactive?"interactive":"preview"} data-layout={spec.visual} className="min-h-screen bg-white text-slate-900">
+   <div className="relative">{header}</div>
+   <FeaturedConceptPages sample={sample} view={view} hero={hero} interactive={interactive} onNavigate={open}/>
+   <footer className="border-t border-current/15 px-5 py-7 text-xs leading-6 text-slate-500 sm:px-10"><span className="font-semibold text-slate-700">{brand}</span> · Independent design concept. {spec.note} All interactions are illustrative; nothing is sent, saved or booked.</footer>
+  </main>;
+ }
+ return <main data-testid="website-demo" data-mode={interactive?"interactive":"preview"} data-layout={spec.visual} className="min-h-screen bg-white text-slate-900">
   <div className="relative">{header}</div>
   {isHome ? <>{hero}<AdditionalIndustryJourney sample={sample} view="home" interactive={interactive} onNavigate={open}/></> : <AdditionalIndustryJourney sample={sample} view={view} interactive={interactive} onNavigate={open}/>}
   <footer className="border-t border-current/15 px-5 py-7 text-xs leading-6 text-slate-500 sm:px-10"><span className="font-semibold text-slate-700">{brand}</span> · Independent website concept. {spec.note} All interactions are illustrative; nothing is sent, saved or booked.</footer>
