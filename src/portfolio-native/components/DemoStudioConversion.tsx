@@ -26,7 +26,7 @@ export function DemoStudioConversion() {
             to="/contact"
             className="inline-flex min-h-12 items-center gap-3 bg-white px-6 py-3 text-sm font-bold text-[#172b32] transition hover:bg-[#d7e9e3]"
           >
-            Talk to Bennie Studio <ArrowUpRight size={16} />
+            Talk to us <ArrowUpRight size={16} />
           </Link>
           <Link
             to="/portfolio"
