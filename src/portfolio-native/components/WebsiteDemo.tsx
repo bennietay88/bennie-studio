@@ -1,12 +1,13 @@
 import { useDemoContent } from "../hooks/portfolioSiteContext";
-import { useState } from "react";
-import { ArrowUpRight, ArrowRight, Menu, X, ArrowDown } from "lucide-react";
+import { ArrowUpRight, ArrowRight, ArrowDown } from "lucide-react";
 import type { WorkSample } from "../../lib/unifiedPortfolioStudies";
 import { ConceptWebsiteDemo } from "./ConceptWebsiteDemo";
 import { DemoRequest } from "./DemoRequest";
 import { CafeDemo, AcademyDemo, FloristDemo } from "./DistinctFlagships";
 import { PropertyDemo } from "./PropertyDemo";
 import { DistinctiveConceptDemo } from "./DistinctiveConceptDemo";
+import { DemoSiteHeader } from "./DemoSiteHeader";
+import { ProfessionalConceptJourney } from "./ProfessionalConceptJourney";
 import { useDemoPage } from "../hooks/useDemoPage";
 import { demoPhoto } from "../data/demoPhotos";
 import { trackEvent } from "../utils/analytics";
@@ -31,25 +32,14 @@ function Flagship({sample,interactive}:{sample:WorkSample,interactive:boolean}){
  const config={...original,brand:content?.brand||original.brand,heading:content?.headline||original.heading,paragraph:content?.intro||original.paragraph,cta:content?.cta||original.cta};
  const extra:Page=sample.id==="renovation-consultation-funnel"?"gallery":sample.id==="professional-service-consultation-funnel"?"approach":"first-visit";
  const [page,setPage]=useDemoPage<Page>(["home","services",extra,"contact"],interactive,sample.id);
- const [mobileNav,setMobileNav]=useState(false);
- const navigate=(next:Page)=>{if(!interactive)return;setPage(next);setMobileNav(false);trackEvent("demo_engagement",{project:sample.id,action:next});};
+ const navigate=(next:Page)=>{if(!interactive)return;setPage(next);trackEvent("demo_engagement",{project:sample.id,action:next});};
  const isInterior=sample.id==="renovation-consultation-funnel";
  const isAdvisory=sample.id==="professional-service-consultation-funnel";
  const extraLabel=isInterior?"Project gallery":isAdvisory?"Our approach":"First visit";
  const photo=content?.heroImage||demoPhoto(isInterior?"interior":isAdvisory?"advisory":"dental");
  const serviceCopy=isInterior?["We plan room layouts, materials and furniture around daily routines. The concept stage considers light, flow and storage before finishes.","A staged renovation plan makes scope, priorities and budget trade-offs clear before work begins.","Explore three illustrative residential spaces and the material direction behind each."]:isAdvisory?["Review your market, positioning and operating model to identify the decisions with the biggest practical impact.","Plan ownership, succession or restructuring with a clear sequence of priorities and decision points.","Understand financial scenarios, cash-flow assumptions and resource trade-offs before committing to a plan."]:["A routine appointment begins with an oral health review and a discussion of the options appropriate to your needs.","Discuss what you would like to change, available options and the questions to ask before deciding on care.","Learn how check-ups, cleaning and personalised advice fit into an ongoing oral-health routine."];
  return <div className={"flagship flagship--"+(isInterior?"interior":isAdvisory?"advisory":"clinic")} data-testid="website-demo" data-mode={interactive?"interactive":"preview"}>
-  <header className="flagship__head">
-   <button className="flagship__brand" disabled={!interactive} onClick={()=>navigate("home")}>{config.brand}</button>
-   <nav className="flagship__nav" aria-label="Demo site navigation">
-    <button onClick={()=>navigate("home")} disabled={!interactive}>Home</button>
-    <button onClick={()=>navigate("services")} disabled={!interactive}>Services</button>
-    <button onClick={()=>navigate(extra)} disabled={!interactive}>{extraLabel}</button>
-    <button onClick={()=>navigate("contact")} disabled={!interactive}>{isAdvisory?"Let's talk":isInterior?"Start a project":"Book a visit"} <ArrowUpRight size={13}/></button>
-   </nav>
-   {interactive&&<button className="flagship__menu" onClick={()=>setMobileNav(v=>!v)} aria-label="Toggle demo navigation" aria-expanded={mobileNav}>{mobileNav?<X size={18}/>:<Menu size={18}/>}</button>}
-  </header>
-  {mobileNav&&interactive&&<nav className="flagship__mobile-menu" aria-label="Mobile demo navigation"><button onClick={()=>navigate("home")}>Home</button><button onClick={()=>navigate("services")}>Services</button><button onClick={()=>navigate(extra)}>{extraLabel}</button><button onClick={()=>navigate("contact")}>Contact</button></nav>}
+  <DemoSiteHeader brand={config.brand} links={[{page:"services",label:"Services"},{page:extra,label:extraLabel}]} active={page} ctaLabel={isAdvisory?"Let's talk":isInterior?"Start a project":"Book a visit"} onNavigate={(next)=>navigate(next as Page)} theme={isInterior?"editorial":isAdvisory?"authority":"clinical"} interactive={interactive}/>
   {page==="home"?<main className="flagship__main">
     {isInterior?<div className="flagship__interior-hero">
       <div className="flagship__image-col"><img src={photo} alt="Contemporary residential interior design example" loading={interactive?"eager":"lazy"} fetchPriority={interactive?"high":"auto"} decoding="async"/><span className="flagship__image-index">01 / RESIDENTIAL SPACES</span></div>
@@ -74,6 +64,7 @@ export function WebsiteDemo({sample,interactive=false}:{sample:WorkSample,intera
  if (sample.id === "bloom-and-root-florist") return <FloristDemo sample={sample} interactive={interactive}/>;
  if (sample.id === "kinfolk-property-group") return <PropertyDemo sample={sample} interactive={interactive}/>;
  if (["form-and-field-architecture","solace-physiotherapy","arcana-creative-agency","the-willow-house","forge-industrial-solutions","peak-performance-studio","vaultcloud-saas","copperline-automotive","little-makers-lab","terra-landscape-works"].includes(sample.id)) return <DistinctiveConceptDemo sample={sample} interactive={interactive}/>;
+ if (["ledgerline-advisory","aurelia-skin-studio","harbor-law-partners"].includes(sample.id)) return <ProfessionalConceptJourney sample={sample} interactive={interactive}/>;
  if (sample.profile) return <ConceptWebsiteDemo sample={sample} interactive={interactive}/>;
  return <Flagship sample={sample} interactive={interactive}/>;
 }
