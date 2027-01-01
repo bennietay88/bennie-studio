@@ -284,10 +284,10 @@ export function GrowthOperationsCenter() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={Clock3} label="Needs first response" value={today.responseDue.length} attention={today.responseDue.length > 0} />
-        <Metric icon={Send} label="Overdue follow-up records" value={overdueFollowUps ?? "—"} attention={(overdueFollowUps ?? 0) > 0} />
-        <Metric icon={Target} label="Viewed proposals" value={today.engagedProposals.length} />
-        <Metric icon={AlertCircle} label="Delivery blockers" value={today.blockers.length} attention={today.blockers.length > 0} />
+        <Metric icon={Clock3} label="Needs first response" value={today.responseDue.length} attention={today.responseDue.length > 0} onClick={() => window.location.assign("/admin/inbound_leads?filter=new")} />
+        <Metric icon={Send} label="Overdue follow-up records" value={overdueFollowUps ?? "—"} attention={(overdueFollowUps ?? 0) > 0} onClick={() => window.location.assign("/admin/overdue_followups?priority=all")} />
+        <Metric icon={Target} label="Viewed proposals" value={today.engagedProposals.length} onClick={() => window.location.assign("/admin/proposals_deals")} />
+        <Metric icon={AlertCircle} label="Delivery blockers" value={today.blockers.length} attention={today.blockers.length > 0} onClick={() => window.location.assign("/admin/projects")} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
@@ -377,8 +377,8 @@ export function GrowthOperationsCenter() {
   );
 }
 
-function Metric({ icon: Icon, label: metricLabel, value, attention = false }: { icon: React.ElementType; label: string; value: number | string; attention?: boolean }) {
-  return <Card className="rounded-3xl border-slate-200 shadow-sm"><CardContent className="p-5"><Icon className={`h-5 w-5 ${attention ? "text-rose-600" : "text-indigo-600"}`} /><p className="mt-4 text-xs font-bold text-slate-500">{metricLabel}</p><p className={`mt-1 text-4xl font-black ${attention ? "text-rose-600" : "text-slate-950"}`}>{value}</p></CardContent></Card>;
+function Metric({ icon: Icon, label: metricLabel, value, attention = false, onClick }: { icon: React.ElementType; label: string; value: number | string; attention?: boolean; onClick: () => void }) {
+  return <Card className="rounded-3xl border-slate-200 p-0 shadow-sm transition hover:border-indigo-300 hover:shadow-md"><CardContent className="p-0"><button type="button" onClick={onClick} aria-label={`${metricLabel}: ${value}. Show details`} className="flex h-full w-full flex-col rounded-3xl p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><Icon className={`h-5 w-5 ${attention ? "text-rose-600" : "text-indigo-600"}`} aria-hidden="true" /><span className="mt-4 text-xs font-bold text-slate-500">{metricLabel}</span><span className={`mt-1 text-4xl font-black ${attention ? "text-rose-600" : "text-slate-950"}`}>{value}</span><span className="mt-3 text-xs font-black text-indigo-600">Show details →</span></button></CardContent></Card>;
 }
 
 function ActionList({ title, icon: Icon, rows, empty }: { title: string; icon: React.ElementType; rows: Array<{ id: string; title: string; detail: string; action: string; href: string }>; empty: string }) {

@@ -256,11 +256,11 @@ export function SalesAutomation() {
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Metric icon={Play} label="Active sequences" value={activeSequences.length} note="Enabled by you" />
-        <Metric icon={ShieldCheck} label="Awaiting approval" value={drafts.length} note="Nothing sends before review" />
-        <Metric icon={MessageSquareReply} label="Replies" value={replies.length} note={replies.length ? "Recorded engagement" : "Not enough data yet"} />
-        <Metric icon={CalendarCheck} label="Upcoming calls" value={upcomingCalls.length} note="Confirmed bookings" />
-        <div className="space-y-2"><Metric icon={Clock3} label="Open actions" value={openTaskCount??openTasks.length} note={openTaskCount===null?"Preview count only":"All open CRM tasks"} /><Button type="button" variant="outline" className="w-full" onClick={()=>{setTaskFocus("");setActiveTab("tasks");}}>Manage all tasks</Button></div>
+        <Metric icon={Play} label="Active sequences" value={activeSequences.length} note="Enabled by you" onClick={() => setActiveTab("control")} />
+        <Metric icon={ShieldCheck} label="Awaiting approval" value={drafts.length} note="Nothing sends before review" onClick={() => setActiveTab("queue")} />
+        <Metric icon={MessageSquareReply} label="Replies" value={replies.length} note={replies.length ? "Recorded engagement" : "Not enough data yet"} onClick={() => setActiveTab("insights")} />
+        <Metric icon={CalendarCheck} label="Upcoming calls" value={upcomingCalls.length} note="Confirmed bookings" onClick={() => setActiveTab("calls")} />
+        <Metric icon={Clock3} label="Open actions" value={openTaskCount??openTasks.length} note={openTaskCount===null?"Preview count only":"All open CRM tasks"} onClick={() => { setTaskFocus(""); setActiveTab("tasks"); }} />
       </div>
 
       <Tabs value={activeTab} onValueChange={value=>setActiveTab(String(value))}>
@@ -324,6 +324,6 @@ export function SalesAutomation() {
   );
 }
 
-function Metric({ icon: Icon, label, value, note }: { icon: React.ComponentType<{ className?: string }>; label: string; value: number; note: string }) { return <Card className="rounded-3xl border-slate-200"><CardContent className="p-5"><div className="flex items-center justify-between"><p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">{label}</p><Icon className="h-4 w-4 text-indigo-600" /></div><p className="mt-3 text-3xl font-black text-slate-950">{value}</p><p className="mt-1 text-xs font-semibold text-slate-500">{note}</p></CardContent></Card>; }
+function Metric({ icon: Icon, label, value, note, onClick }: { icon: React.ComponentType<{ className?: string }>; label: string; value: number; note: string; onClick: () => void }) { return <Card className="rounded-3xl border-slate-200 p-0 shadow-sm transition hover:border-indigo-300 hover:shadow-md"><CardContent className="p-0"><button type="button" onClick={onClick} aria-label={label + ": " + value + ". Show details"} className="flex h-full w-full flex-col rounded-3xl p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><span className="flex w-full items-center justify-between"><span className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">{label}</span><Icon className="h-4 w-4 text-indigo-600" aria-hidden="true" /></span><span className="mt-3 text-3xl font-black text-slate-950">{value}</span><span className="mt-1 text-xs font-semibold text-slate-500">{note}</span><span className="mt-3 text-xs font-black text-indigo-600">Show details →</span></button></CardContent></Card>; }
 function Insight({ label, value }: { label: string; value: number | string }) { return <div className="flex items-center justify-between rounded-xl border border-slate-200 p-4"><span className="text-sm font-bold capitalize text-slate-700">{label}</span><span className="text-xl font-black text-slate-950">{value}</span></div>; }
 function Empty({ icon: Icon, title, description }: { icon: React.ComponentType<{ className?: string }>; title: string; description: string }) { return <div className="grid min-h-52 place-items-center text-center"><div><Icon className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-4 font-black text-slate-800">{title}</p><p className="mx-auto mt-2 max-w-md text-sm font-semibold leading-6 text-slate-500">{description}</p></div></div>; }

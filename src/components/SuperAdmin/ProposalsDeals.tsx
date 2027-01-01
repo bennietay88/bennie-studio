@@ -33,6 +33,7 @@ export function ProposalsDeals() {
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [open, setOpen] = React.useState(false);
+  const [proposalView, setProposalView] = React.useState<"all" | "active" | "accepted" | "paid">("all");
   const [form, setForm] = React.useState({ target: typeof window !== "undefined" && sessionStorage.getItem("bts_proposal_lead_id") ? `lead:${sessionStorage.getItem("bts_proposal_lead_id")}` : "", title: "Brand Website proposal", product: "custom-wordpress" as string, pilotPrice: "", scopeNotes: "", customPackage: "brand", bespokePrice: "3800", customPaymentPlan: "deposit", customCurrency: "USD" as "USD"|"MYR", market: "MY" as RevenueMarket, expiresAt: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), checkoutUrl: "" });
 
   const fetchData = React.useCallback(async () => {
@@ -73,6 +74,11 @@ export function ProposalsDeals() {
   const active=proposals.filter(p=>["Draft","Sent","Accepted"].includes(p.status)&&!proposalIsPaid(p.config));
   const accepted=proposals.filter(p=>p.status==="Accepted"&&!proposalIsPaid(p.config));
   const paid=proposals.filter(p=>proposalIsPaid(p.config));
+  const visibleProposals = proposals.filter((proposal) => proposalView === "all"
+    || (proposalView === "active" && ["Draft", "Sent", "Accepted"].includes(proposal.status) && !proposalIsPaid(proposal.config))
+    || (proposalView === "accepted" && proposal.status === "Accepted" && !proposalIsPaid(proposal.config))
+    || (proposalView === "paid" && proposalIsPaid(proposal.config)));
+
   const money=(p:any,amount:unknown)=>proposalMoney(amount,p.config?.currency||(p.config?.market==="MY"?"MYR":p.config?.market==="SG"?"SGD":p.config?.market==="GB"?"GBP":"USD"));
   const createProposal = async () => {
     if (!form.target.startsWith("lead:") || !form.title.trim()) return toast.error("Choose a lead with a verified recipient email and add a proposal title.");
@@ -210,15 +216,16 @@ export function ProposalsDeals() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Metric icon={CircleDollarSign} label="Open unpaid proposals" value={String(active.length)} note="Not recurring revenue" />
-        <Metric icon={CheckCircle2} label="Accepted, unpaid" value={String(accepted.length)} note="Acceptance is not payment" />
-        <Metric icon={Clock3} label="Payment recorded" value={String(paid.length)} note="Stripe webhook evidence; reconcile refunds separately" />
+        <Metric icon={CircleDollarSign} label="Open unpaid proposals" value={String(active.length)} note="Not recurring revenue" active={proposalView === "active"} onClick={() => setProposalView("active")} />
+        <Metric icon={CheckCircle2} label="Accepted, unpaid" value={String(accepted.length)} note="Acceptance is not payment" active={proposalView === "accepted"} onClick={() => setProposalView("accepted")} />
+        <Metric icon={Clock3} label="Payment recorded" value={String(paid.length)} note="Stripe webhook evidence; reconcile refunds separately" active={proposalView === "paid"} onClick={() => setProposalView("paid")} />
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-slate-500">{proposalView === "all" ? "All proposal records" : "Showing " + proposalView.replace("_", " ") + " proposal records"}</p><Button type="button" variant="ghost" size="sm" onClick={() => setProposalView("all")} disabled={proposalView === "all"}>Show all proposals</Button></div>
 
       <Card className="overflow-hidden rounded-3xl border-slate-200 shadow-sm">
         <CardHeader className="border-b border-slate-100 p-5"><CardTitle className="text-base">Proposal pipeline</CardTitle></CardHeader>
         <CardContent className="p-0">
-          {loading ? <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-indigo-600" /></div> : proposals.length === 0 ? <div className="py-20 text-center"><FileText className="mx-auto h-10 w-10 text-slate-300" /><p className="mt-4 font-black text-slate-700">No active proposals yet.</p><p className="mt-1 text-sm text-slate-500">Qualify a lead and create the first proposal from this page.</p></div> : <div className="divide-y divide-slate-100">{proposals.map((proposal) => {
+          {loading ? <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-indigo-600" /></div> : visibleProposals.length === 0 ? <div className="py-20 text-center"><FileText className="mx-auto h-10 w-10 text-slate-300" /><p className="mt-4 font-black text-slate-700">No active proposals yet.</p><p className="mt-1 text-sm text-slate-500">Qualify a lead and create the first proposal from this page.</p></div> : <div className="divide-y divide-slate-100">{visibleProposals.map((proposal) => {
             const contact = proposal.leads?.name || proposal.businesses?.name || "Unassigned prospect";
             const market = proposal.config?.market || "US";
             const value = Number(proposal.value || proposal.amount || 0);
@@ -255,6 +262,6 @@ export function ProposalsDeals() {
   );
 }
 
-function Metric({ icon: Icon, label, value, note }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; note: string }) {
-  return <Card className="rounded-3xl border-slate-200 shadow-sm"><CardContent className="p-6"><div className="flex items-center justify-between"><p className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">{label}</p><Icon className="h-5 w-5 text-indigo-600" /></div><p className="mt-4 text-4xl font-black tracking-tight text-slate-950 dark:text-white">{value}</p><p className="mt-2 text-xs font-semibold text-slate-500">{note}</p></CardContent></Card>;
+function Metric({ icon: Icon, label, value, note, onClick, active = false }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; note: string; onClick: () => void; active?: boolean }) {
+  return <Card className={`rounded-3xl border-slate-200 p-0 shadow-sm transition hover:border-indigo-300 hover:shadow-md ${active ? "ring-2 ring-indigo-200" : ""}`}><CardContent className="p-0"><button type="button" onClick={onClick} aria-pressed={active} aria-label={`${label}: ${value}. Show matching proposals`} className="flex h-full w-full flex-col rounded-3xl p-6 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><span className="flex w-full items-center justify-between gap-3"><span className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">{label}</span><Icon className="h-5 w-5 text-indigo-600" aria-hidden="true" /></span><span className="mt-4 text-4xl font-black tracking-tight text-slate-950 dark:text-white">{value}</span><span className="mt-2 text-xs font-semibold text-slate-500">{note}</span><span className="mt-3 text-xs font-black text-indigo-600">Show proposals →</span></button></CardContent></Card>;
 }

@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabase";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { ClickableMetricCard } from "./ClickableMetricCard";
 
 type DashboardLead = {
   id: string;
@@ -96,21 +97,11 @@ export function RevenueCommand() {
       {loadError && <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800">{loadError}</div>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {[
-          ["New enquiries", metrics.newLeads, Inbox, "text-indigo-600 bg-indigo-50"],
-          ["All enquiries", metrics.totalLeads, Users, "text-slate-700 bg-slate-100"],
-          ["Follow-ups due", metrics.followUpsDue, MessageSquare, "text-amber-700 bg-amber-50"],
-          ["Engaged prospect records", metrics.replies, CalendarCheck, "text-blue-700 bg-blue-50"],
-          ["Accepted proposals (not payment)", metrics.accepted, CheckCircle2, "text-emerald-700 bg-emerald-50"],
-        ].map(([label, value, Icon, tone]: any) => (
-          <Card key={label} className="rounded-3xl border-slate-200 shadow-sm">
-            <CardContent className="p-5">
-              <div className={`grid h-10 w-10 place-items-center rounded-2xl ${tone}`}><Icon className="h-5 w-5" /></div>
-              <p className="mt-5 text-xs font-bold text-slate-500">{label}</p>
-              <p className="mt-1 text-3xl font-black text-slate-950 dark:text-white">{value??"—"}</p>
-            </CardContent>
-          </Card>
-        ))}
+        <ClickableMetricCard label="New enquiries" value={metrics.newLeads ?? "—"} icon={Inbox} onClick={() => navigate("/admin/inbound_leads?filter=new")} note="Open the new enquiry list" actionLabel="Show enquiries" />
+        <ClickableMetricCard label="All enquiries" value={metrics.totalLeads ?? "—"} icon={Users} onClick={() => navigate("/admin/inbound_leads?filter=all")} note="Open every saved enquiry" actionLabel="Show all enquiries" />
+        <ClickableMetricCard label="Follow-ups due" value={metrics.followUpsDue ?? "—"} icon={MessageSquare} attention={Boolean(metrics.followUpsDue)} onClick={() => navigate("/admin/overdue_followups?priority=all")} note="Open the follow-up queue" actionLabel="Show follow-ups" />
+        <ClickableMetricCard label="Engaged prospect records" value={metrics.replies ?? "—"} icon={CalendarCheck} onClick={() => navigate("/admin/sales_automation?tab=insights")} note="Review recorded replies and engagement" actionLabel="Show engagement" />
+        <ClickableMetricCard label="Accepted proposals (not payment)" value={metrics.accepted ?? "—"} icon={CheckCircle2} onClick={() => navigate("/admin/proposals_deals")} note="Review accepted deals; not proof of payment" actionLabel="Show proposals" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">

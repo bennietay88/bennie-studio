@@ -64,7 +64,7 @@ export function AdminLeadInbox() {
   const [selectedLeadId, setSelectedLeadId] = useState<string|null>(()=>{const query=new URLSearchParams(window.location.search);return query.get("detail")==="1"?query.get("lead"):null;});
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState(() => ["overdue","reviews"].includes(new URLSearchParams(window.location.search).get("filter")||"") ? new URLSearchParams(window.location.search).get("filter")! : "all");
+  const [status, setStatus] = useState(() => { const requested = new URLSearchParams(window.location.search).get("filter") || "all"; return ["all","new","contacted","qualified","meeting","proposal","won","lost","closed","overdue","reviews"].includes(requested) ? requested : "all"; });
   const focusedLeadId = new URLSearchParams(window.location.search).get("lead");
   const [savingLeadId, setSavingLeadId] = useState("");
   const [archivingLeadId, setDeletingLeadId] = useState("");

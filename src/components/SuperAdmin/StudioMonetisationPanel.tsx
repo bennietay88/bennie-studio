@@ -22,7 +22,25 @@ export function StudioMonetisationPanel(){
  const load=React.useCallback(async()=>{setBusy(true);setError("");try{setWorkspace(await api("workspace"));}catch(e:any){setError(e.message||"Commercial workspace unavailable");}finally{setBusy(false);}},[]);
  const perform=async(path:string,body:unknown,success:(p:any)=>void)=>{setBusy(true);setError("");setResult("");try{success(await api(path,body));}catch(e:any){setError(e.message||"Commercial operation failed");}finally{setBusy(false);}};
  const toggle=()=>{setOpen(v=>!v);if(!open&&!workspace)void load();};
- const metric=(title:string,key:string)=><div key={key} className="rounded-md border p-3"><p className="text-xs text-slate-500">{title}</p><p className="text-xl font-semibold">{fmt(workspace?.snapshot?.counts[key])}</p></div>;
+ const metric=(title:string,key:string)=>{
+  const destinations:Record<string,string>={
+   unansweredLeads:"/admin/inbound_leads?filter=new",unansweredReplyReviews:"/admin/outreach_lab",
+   dueEnrollments:"/admin/overdue_followups",activeProspects:"/admin/prospect_explorer",
+   missingWebsiteEvidence:"/admin/prospect_explorer",missingContactReview:"/admin/prospect_explorer",
+   pageViews:"/admin/traffic",platformPublishedArticles:"/admin/blog",platformDraftArticles:"/admin/blog",
+   recordedMarketingOptIns:"/admin/inbound_leads",activeEnrollments:"/admin/sales_automation?tab=control",
+   bookings30d:"/admin/businesses",proposals:"/admin/proposals_deals",acceptedProposals:"/admin/proposals_deals",
+   platformAffiliatePrograms:"/admin/affiliates",platformApprovedAffiliates:"/admin/affiliates",
+   platformPartnerApplicants:"/admin/affiliates",verifiedPaymentEvents30d:"/admin/finance",
+   reconciledIncomeRecords30d:"/admin/finance",stripeLinkedActiveServices:"/admin/finance",
+   failedWebhooks:"/admin/finance",costRecords30d:"/admin/finance",experimentRecords:"/admin/growth_operations",
+  };
+  const destination=destinations[key]||"/admin/growth_operations";
+  const value=fmt(workspace?.snapshot?.counts[key]);
+  return <button key={key} type="button" onClick={()=>navigate(destination)} aria-label={title+": "+value+". Show details"} className="w-full rounded-md border p-3 text-left transition hover:border-indigo-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+   <span className="block text-xs text-slate-500">{title}</span><span className="mt-1 block text-xl font-semibold">{value}</span><span className="mt-2 block text-xs font-bold text-indigo-600">Show details →</span>
+  </button>;
+ };
  const link=(label:string,to:string)=><Button key={to} variant="outline" onClick={()=>navigate(to)}>{label}</Button>;
  let economics:ReturnType<typeof studioQuoteEconomics>|null=null;
  try{if(Object.values(quote).every(v=>v.trim()!==""))economics=studioQuoteEconomics({price:Number(quote.price),directCost:Number(quote.directCost),hours:Number(quote.hours),hourlyCost:Number(quote.hourlyCost),fees:Number(quote.fees),depositPercent:Number(quote.depositPercent)});}catch{/* Invalid or incomplete assumptions */}
