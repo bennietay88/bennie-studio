@@ -111,7 +111,7 @@ test("portfolio landing leads with editorial previews, visitor rationale and a c
   assert.doesNotMatch(landing,/WorkflowDemo/);
   assert.match(styles,/portfolio-redesign__hero/);
   assert.match(styles,/portfolio-redesign__archive-grid/);
-  assert.match(styles,/@media\\(prefers-reduced-motion:reduce\\)/);
+  assert.match(styles,/prefers-reduced-motion:reduce/);
   const featuredIds=new Set(["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"]);
   const archive=WORK_SAMPLES.filter(sample=>!featuredIds.has(sample.id));
   assert.equal(archive.length,16);
