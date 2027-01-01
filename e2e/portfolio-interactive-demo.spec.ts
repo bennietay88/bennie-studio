@@ -34,7 +34,7 @@ test("Form & Field has project browsing, detail panels, approach and a local enq
   await page.getByRole("button", { name: /Explore the possibilities/ }).click();
   await expect(page.getByRole("button", { name: /Explore the possibilities/ })).toHaveAttribute("aria-expanded", "true");
 
-  await nav.getByRole("button", { name: "Contact" }).click();
+  await page.getByRole("button", { name: /Start a project/ }).click();
   await page.getByLabel("What are you planning?").selectOption("A renovation");
   await page.getByLabel("Where are you in the process?").selectOption("Ready to discuss a brief");
   await page.getByRole("button", { name: /Preview project enquiry/ }).click();
@@ -59,7 +59,7 @@ test("Solace has selectable care pathways, first-visit FAQs and an appointment e
   await faq.click();
   await expect(faq).toHaveAttribute("aria-expanded", "true");
 
-  await nav.getByRole("button", { name: "Contact" }).click();
+  await page.getByRole("button", { name: /Plan a first visit/ }).click();
   await page.getByLabel("What would you like to discuss?").selectOption("Sports recovery");
   await page.getByRole("button", { name: /Preview appointment enquiry/ }).click();
   await expect(page.getByRole("status")).toContainText("Sports recovery");
@@ -82,7 +82,7 @@ test("Arcana has filterable work, expanded capability detail and a project brief
   await page.getByRole("button", { name: /Digital identity/ }).click();
   await expect(page.getByRole("button", { name: /Digital identity/ })).toHaveAttribute("aria-expanded", "true");
 
-  await nav.getByRole("button", { name: "Contact" }).click();
+  await page.getByRole("button", { name: /Start a project/ }).click();
   await page.getByLabel("What do you need help with?").selectOption("Digital experience");
   await page.getByRole("button", { name: /Preview project enquiry/ }).click();
   await expect(page.getByRole("status")).toContainText("Digital experience");
@@ -190,7 +190,7 @@ test("Little Makers gives parents age filters, a guide and a trial preview", asy
   const faq = page.getByRole("button", { name: /What happens in a session/ });
   await faq.click();
   await expect(faq).toHaveAttribute("aria-expanded", "true");
-  await page.getByRole("button", { name: /Explore classes/ }).click();
+  await page.getByRole("button", { name: /Try a workshop/ }).click();
   await page.getByLabel("Workshop").selectOption("Design thinking");
   await page.getByLabel("Age range").selectOption("Ages 9–12");
   await page.getByRole("button", { name: /Preview trial class/ }).click();
