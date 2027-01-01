@@ -9,6 +9,7 @@ type DemoSiteHeaderProps = {
   links: DemoHeaderLink[];
   active: string;
   ctaLabel: string;
+  ctaPage?: string;
   onNavigate: (page: string) => void;
   theme?: "editorial" | "organic" | "authority" | "bold" | "modern" | "hospitality" | "industrial" | "fitness" | "saas" | "automotive" | "playful" | "landscape" | "wellness" | "property" | "clinical" | "education" | "retail";
   interactive?: boolean;
@@ -19,6 +20,7 @@ export function DemoSiteHeader({
   links,
   active,
   ctaLabel,
+  ctaPage = "contact",
   onNavigate,
   theme = "editorial",
   interactive = true,
@@ -62,7 +64,7 @@ export function DemoSiteHeader({
           type="button"
           className="demo-site-header__cta"
           disabled={!interactive}
-          onClick={() => navigate("contact")}
+          onClick={() => navigate(ctaPage)}
         >
           <span>{ctaLabel}</span>
           <ArrowUpRight size={15} aria-hidden="true" />
