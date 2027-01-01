@@ -67,6 +67,38 @@ test("studio growth and monetisation metrics use actionable buttons", () => {
   assert.match(monetisation, /return <button[\s\S]*?navigate\(destination\)/);
 });
 
+test("proposal status KPI cards filter the proposal pipeline", () => {
+  const source = read("src/components/SuperAdmin/ProposalsDeals.tsx");
+  for (const view of ["active", "accepted", "paid"]) {
+    assert.ok(source.includes(`setProposalView("${view}")`), `Missing proposal filter ${view}`);
+  }
+  assert.match(source, /visibleProposals\.map/);
+  assert.match(source, /aria-pressed=\{active\}/);
+});
+
+test("campaign performance metrics open the matching operational records", () => {
+  const source = read("src/components/SuperAdmin/LocalCampaignPerformancePanel.tsx");
+  for (const route of ["/admin/prospect_explorer", "/admin/sales_automation?tab=calls", "/admin/proposals_deals", "/admin/finance"]) {
+    assert.ok(source.includes(route), `Missing campaign metric destination ${route}`);
+  }
+  assert.match(source, /onClick=\{\(\) => navigate\(String\(to\)\)\}/);
+});
+
+test("local worker status cards filter their recent queue records", () => {
+  const outreach = read("src/components/SuperAdmin/LocalOutreachWorkerPanel.tsx");
+  const preview = read("src/components/SuperAdmin/LocalOperationsCenter.tsx");
+  assert.match(outreach, /queueFilter===key/);
+  assert.match(outreach, /status\.queue\.recent\.filter/);
+  assert.match(preview, /queueFilter===k/);
+  assert.match(preview, /state\?\.recent\|\|\[\]\)\.filter/);
+});
+
+test("commercial readiness report counters open relevant workspaces", () => {
+  const source = read("src/components/SuperAdmin/CommercialExecutionPanel.tsx");
+  assert.match(source, /reportDestination\(key\)/);
+  assert.match(source, /onClick=\{\(\) => navigate\(reportDestination\(key\)\)\}/);
+});
+
 test("owner overview KPI tiles open Studio and Resources detail views", () => {
   const source = read("src/components/SuperAdmin/LocalBusinessOverview.tsx");
   for (const route of [
