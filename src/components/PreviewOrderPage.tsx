@@ -212,7 +212,7 @@ export function PreviewOrderPage() {
                 Turn the {businessName} direction into the real site.
               </h1>
               <p className="mt-5 max-w-2xl text-lg leading-8 text-[#526071]">
-                Your preview and enquiry are already linked. Review the setup fee, first-month charge and monthly renewal below before you pay. After secure payment, activate your account using the same email address, then share any remaining business details, real images, copy and domain information. We will prepare the first draft within the target shown in your selected plan. You review and approve the finished website before anything goes live.
+                Your preview and enquiry are already linked. Review the setup fee, first-month charge and monthly renewal below before you pay. After Stripe confirms payment, activate your account using the same email address and share any remaining content or domain details. We’ll prepare the first draft within the target shown in your selected plan. Nothing is published until you review and approve it.
               </p>
             </div>
             <div className="lg:col-span-4 lg:text-right">
