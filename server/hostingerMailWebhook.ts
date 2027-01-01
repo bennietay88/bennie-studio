@@ -128,7 +128,7 @@ export function registerHostingerMailWebhook({
           const before = new Date(eventTime.getTime() + 31 * 60_000).toISOString();
           try {
             const narrowed = await searchHostingerMessages(token, mailbox.resourceId, folder, {
-              from: normalizeEmail(senderAddress), subject, since: from, before,
+              from: normalizeEmail(senderAddress), subject, since: from.slice(0, 10), before: before.slice(0, 10),
               ...(preview ? { body: preview } : {}),
             }, 1, 100);
             const matching = narrowed.data.filter((message) =>
