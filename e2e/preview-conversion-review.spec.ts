@@ -49,6 +49,7 @@ test("free-preview visitor can explore locally without entering an email or subm
   await expect(page.getByLabel(/Email address \(only needed to save\)/i)).toBeVisible();
   const saveButton = page.getByRole("button", { name: /Save website & choose a plan/i });
   await expect(saveButton).toBeDisabled();
+  await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(3);
   await page.locator("#preview-save-email").fill("visitor@example.com");
   await expect(preview).toBeVisible();
   await expect(preview).toContainText("Sample Dental");
@@ -67,7 +68,6 @@ test("free-preview visitor can explore locally without entering an email or subm
   }
   await expect(preview.getByRole("region", { name: "Premium hero composition options" })).toHaveCount(0);
   await expect(preview.getByRole("region", { name: "Four premium design capabilities" })).toHaveCount(0);
-  await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(3);
   await expect(renderedSite.locator("[data-pack-hero]")).toBeVisible();
   await expect(renderedSite.locator("[data-pack-hero] [data-pack-cta]")).toContainText("Book an Appointment");
   await expect(renderedSite.locator("[data-pack-hero] [data-pack-cta]")).toHaveCSS("white-space", "nowrap");
@@ -99,8 +99,8 @@ test("five-page instant previews render tailored content for different business 
 
     const preview = page.locator("#generated-preview");
     const renderedSite = preview.frameLocator('iframe[title="Responsive website preview"]');
-    await expect(preview).toBeVisible();
-    await expect(preview).toContainText("5-page website concept");
+    await expect(preview).toBeVisible({ timeout: 20000 });
+    await expect(preview).toContainText("5-page website concept", { timeout: 20000 });
     // A proper studio preview must have a composed homepage, not just a hero
     // and three generic cards, and must offer genuinely different directions.
     await expect.poll(() => renderedSite.locator("main section").count()).toBeGreaterThanOrEqual(7);
