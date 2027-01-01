@@ -54,6 +54,14 @@ test("free-preview visitor can explore locally without entering an email or subm
   await expect(preview).toContainText("Sample Dental");
   if (await page.locator('[aria-label="Human verification"]').count() === 0) {
     await expect(saveButton).toBeEnabled();
+    await page.route("**/api/platform-leads", async (route) => {
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ success: true, leadId: "9f31f6e4-7b65-4d72-9a13-35e18f6d5c20" }) });
+    });
+    await page.route("**/api/public/preview-site", async (route) => {
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ success: true, websiteId: "website-test", businessId: "business-test", shareUrl: "https://app.bennietay.com/p/preview-test" }) });
+    });
+    await saveButton.click();
+    await expect(page.getByRole("button", { name: /Review plan & payment/i })).toBeVisible();
   } else {
     await expect(saveButton).toBeDisabled();
   }
