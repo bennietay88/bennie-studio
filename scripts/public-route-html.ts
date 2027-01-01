@@ -47,10 +47,10 @@ export function publicDocumentSummary(html: string, pathname: string) {
   if (importedStudy) body = "<h1>" + escapeHtml(importedStudy.title) + "</h1>" + paragraph("Independent concept study, not commissioned client work.") + paragraph(importedStudy.description) + section("The brief", importedStudy.challenge || "") + section("Design approach", importedStudy.approach || "") + '<p><a href="/portfolio">Browse portfolio</a> · <a href="/book-demo">Discuss a similar website</a></p>';
   if (pathname === "/portfolio") {
     const featuredIds = ["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"];
-    const featured = WORK_SAMPLES.filter(item => featuredIds.includes(item.id));
+    const featured = featuredIds.map(id => WORK_SAMPLES.find(item => item.id === id)).filter((item): item is typeof WORK_SAMPLES[number] => Boolean(item));
     const archive = WORK_SAMPLES.filter(item => !featuredIds.includes(item.id));
     body = "<h1>Every good website begins with a clear next step.</h1>"
-      + paragraph("Explore twenty independent website concepts built around how people choose, compare, book and buy. These are design studies, not commissioned client projects.")
+      + paragraph("Explore twenty independent website concepts built around how people choose, compare, book and buy. Independent design studies, not commissioned client projects.")
       + "<h2>Four directions. Four different journeys.</h2>"
       + featured.map(item => "<h3><a href=\"/portfolio/studies/" + escapeHtml(item.id) + "\">" + escapeHtml(item.title) + "</a></h3>"
         + paragraph(item.headline || item.description)
