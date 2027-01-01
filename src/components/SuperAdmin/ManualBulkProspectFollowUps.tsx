@@ -233,10 +233,11 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
 
   const portfolioAllAndSend=async()=>{
     if(sending||loading||finished||loadError||dispatchLock.current||generatingPreviewId)return;
-    const portfolioRows=rows.map(row=>{
+    const portfolioRows: PreviewRow[] = rows.map((row): PreviewRow => {
       if(row.stage!==1||!(row.delivery==="ready"||row.canPreparePreview))return row;
       const draft=withManualBulkFollowUpAsset(row,"portfolio",undefined,templateOverrides);
-      return {...row,...draft,kind:draft.kind,delivery:draft.kind==="ready"?"ready":"skipped",
+      const delivery: PreviewRow["delivery"] = draft.kind==="ready" ? "ready" : "skipped";
+      return {...row,...draft,kind:draft.kind,delivery,
         designUrl:undefined,canPreparePreview:false,reason:draft.reason,error:undefined};
     });
     setRows(portfolioRows);
