@@ -7,6 +7,7 @@ import {NICHE_TEMPLATES,getTemplateReadiness} from "../src/constants/nicheTempla
 import {getBlueprint} from "../src/constants/pageBlueprints.ts";
 import {DESIGN_PACK_LIST,recommendDesignPack} from "../src/lib/designPacks.ts";
 import {readFileSync} from "node:fs";
+import {contrastRatio} from "../src/lib/colorContrast.ts";
 
 const signature=[
   ["kinfolk-property-v1","Real Estate","Neighbourhoods","kinfolk_property"],
@@ -66,6 +67,8 @@ test("case-study explanations stay readable with explicit light surfaces and hig
   assert.match(styles,/background:#fff/);
   assert.match(styles,/color:#34433a!important/);
   assert.match(styles,/color-scheme:light/);
+  assert.ok(contrastRatio("#34433a","#f6f6f1")>=4.5,"Body copy must meet WCAG AA on the case-study canvas");
+  assert.ok(contrastRatio("#ffffff","#203b2d")>=4.5,"The primary action panel must meet WCAG AA");
 });
 
 test("named signature concepts and the final seven non-florist studies have interactive demos",()=>{
