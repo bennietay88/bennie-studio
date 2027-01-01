@@ -133,8 +133,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sections: {"hero":"media_split","services":"alternating","about":"split_media_left","testimonials":"review_grid","cta":"minimal","gallery":"masonry","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
     notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
-  },,
-
+  },
   kinfolk_property: {
     id:"kinfolk_property",version:"1.0.0",status:"approved",
     label:"Kinfolk Property",description:"Boutique property storytelling with editorial photography, neighbourhood context and a considered listing journey.",
