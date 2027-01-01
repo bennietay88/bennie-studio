@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { selectHostingerInboundCandidate } from "../server/hostingerMailWebhook.js";
+import { extractHostingerSourceText } from "../server/hostingerMailApi.js";
 
 const api = readFileSync("api/index.ts", "utf8");
 const provider = readFileSync("server/emailProviders.ts", "utf8");
@@ -83,4 +84,35 @@ test("Hostinger webhook fails closed when repeated messages have indistinguishab
 test("Hostinger webhook resolves a single candidate without relying on timestamps", () => {
   const candidates = [{ uid: 61, date: "2026-12-31T13:00:00.000Z" }];
   assert.equal(selectHostingerInboundCandidate(candidates, null)?.uid, 61);
+});
+
+test("Hostinger RFC822 fallback extracts plain text and decodes quoted-printable", () => {
+  const source = [
+    "From: customer@example.com",
+    "Content-Type: text/plain; charset=utf-8",
+    "Content-Transfer-Encoding: quoted-printable",
+    "",
+    "Hello=2C Bennie=21",
+  ].join("\r\n");
+  assert.equal(extractHostingerSourceText(source).text, "Hello, Bennie!");
+});
+
+test("Hostinger RFC822 fallback extracts a plain-text MIME alternative", () => {
+  const source = [
+    "MIME-Version: 1.0",
+    'Content-Type: multipart/alternative; boundary="bennie-boundary"',
+    "",
+    "--bennie-boundary",
+    "Content-Type: text/plain; charset=utf-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    "SGVsbG8gZnJvbSB0aGUgaW5ib3gu",
+    "--bennie-boundary",
+    "Content-Type: text/html; charset=utf-8",
+    "",
+    "<p>Hello from the inbox.</p>",
+    "--bennie-boundary--",
+    "",
+  ].join("\r\n");
+  assert.equal(extractHostingerSourceText(source).text, "Hello from the inbox.");
 });
