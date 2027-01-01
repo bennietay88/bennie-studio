@@ -303,7 +303,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
                           <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-6 text-slate-700">{row.bodyText}</pre>
                         </div>
                       </details>
-                    ) : <div className="mt-2 space-y-2 text-xs leading-5 text-slate-600"><p>Remarks: {row.reason}</p>{row.canPreparePreview&&<p>Choose Preview all & send to create this prospect’s preview, or Portfolio all & send to use the portfolio instead.</p>}</div>
+                    ) : <div className="mt-2 space-y-2 text-xs leading-5 text-slate-600"><p>Remarks: {row.reason}</p>{row.canPreparePreview&&<p>Choose Preview all & send to create this prospect’s preview, or Portfolio all & send to use the portfolio instead.</p>}</div>}
                     {row.error && <p className="mt-2 text-xs font-medium text-rose-800">Remarks: {row.error}{row.delivery==="failed"?" Do not resend until the provider delivery is checked.":""}</p>}
                   </div>
                 ))}
