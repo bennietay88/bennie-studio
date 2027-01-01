@@ -81,7 +81,7 @@ test("manual introductions and follow-ups retain the historical draft flow, with
     assert.match(modal, /draftOnly: true/);
     assert.match(modal, /const ready = rows.filter/);
     assert.match(modal, /marketing_consent === false/);
-    assert.match(modal, /recipientEvidence: externalRecords\[/);
+    assert.match(modal, /recipientEvidence:\s*externalRecords\[/);
     assert.match(modal, /executeBulkOutreach\(ready,/);
     assert.match(modal, /submitOutreachRequest\(/);
     const bulkResults = readFileSync("src/lib/bulkOutreachResults.ts", "utf8");
