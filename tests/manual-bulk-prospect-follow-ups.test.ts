@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_MANUAL_BULK_FOLLOW_UP, prepareManualBulkFollowUp, safeProspectFollowUpAsset } from "../src/lib/manualBulkProspectFollowUps.ts";
+import { MAX_MANUAL_BULK_FOLLOW_UP, prepareManualBulkFollowUp, safeProspectFollowUpAsset, withManualBulkFollowUpAsset } from "../src/lib/manualBulkProspectFollowUps.ts";
 
 const INTRO = { direction: "outbound", channel: "email", status: "sent", sent_at: "2026-11-01T09:00:00Z" };
 const OUTBOUND = { direction: "outbound", channel: "email", status: "sent" };
@@ -99,4 +99,22 @@ test("preview-led bulk follow-ups select Set B design and safe closing", () => {
   assert.equal(closing.templateId,"preview_no_site_close");
   assert.equal(closing.subject,"Closing the loop");
   assert.doesNotMatch(closing.bodyText || "",/sketch|\/review\//);
+});
+
+
+test("preview-all and portfolio-all render distinct stage-one messages without link inspection", () => {
+  const due = prepareManualBulkFollowUp(CONTACT, [INTRO], {}, new Date("2026-11-04T09:00:00Z"), { draftOnly: true });
+  const designUrl = "https://app.bennietay.com/preview/prospect/example_preview_123456";
+  const withDesign = withManualBulkFollowUpAsset(due, "design", designUrl);
+  assert.equal(withDesign.kind, "ready");
+  assert.equal(withDesign.designUrl, designUrl);
+  assert.ok(withDesign.templateId);
+  assert.ok(withDesign.bodyText?.includes(designUrl));
+
+  const withPortfolio = withManualBulkFollowUpAsset(withDesign, "portfolio", undefined);
+  assert.equal(withPortfolio.kind, "ready");
+  assert.equal(withPortfolio.designUrl, undefined);
+  assert.notEqual(withPortfolio.templateId, withDesign.templateId);
+  assert.doesNotMatch(withPortfolio.bodyText || "", /example_preview_123456/);
+  assert.ok(withPortfolio.bodyText && withPortfolio.bodyText.length > 20);
 });
