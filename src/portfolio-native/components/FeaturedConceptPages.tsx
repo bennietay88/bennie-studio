@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronUp, Plus } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronUp } from "lucide-react";
 import type { WorkSample } from "../../lib/unifiedPortfolioStudies";
 import { demoPhoto } from "../data/demoPhotos";
 import { trackEvent } from "../utils/analytics";
@@ -314,7 +314,6 @@ export function FeaturedConceptPages({ sample, view, hero, interactive, onNaviga
     const entries = isArchitecture
       ? [["Understand the place","Start with the people, context and practical needs that shape the brief."],["Explore the possibilities","Develop layout, material and spatial ideas that respond to the brief."],["Resolve the direction","Bring the selected approach into a clearer set of decisions and next steps."]]
       : [["Brand strategy","Positioning, audience, message and a clear creative brief."],["Digital identity","A visual system, page structure and useful digital touchpoints."],["Campaign direction","A central idea and adaptable creative across the campaign." ]];
-    const [unused] = [activeStep];
     pageContent = (
       <section className={"min-h-[70vh] px-5 py-12 sm:px-10 sm:py-16 " + theme.page}>
         <div className="mx-auto grid max-w-7xl gap-9 lg:grid-cols-[.8fr_1.2fr]">
@@ -355,5 +354,5 @@ export function FeaturedConceptPages({ sample, view, hero, interactive, onNaviga
     pageContent = <section className={"min-h-[70vh] px-5 py-12 sm:px-10 sm:py-16 " + theme.page}><div className="mx-auto max-w-7xl"><SectionTitle title="Explore the concept" copy="Select a page from the navigation to explore the rest of this website direction." dark={dark}/></div></section>;
   }
 
-  return <div className={theme.page}>{view === "home" ? pageContent : pageContent}</div>;
+  return <div className={theme.page}>{pageContent}</div>;
 }
