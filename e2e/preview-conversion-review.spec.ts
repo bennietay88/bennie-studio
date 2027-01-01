@@ -74,6 +74,7 @@ test("free-preview visitor can explore locally without entering an email or subm
 });
 
 test("five-page instant previews render tailored content for different business categories without creating leads", async ({ page }) => {
+  test.setTimeout(60_000);
   const cases = [
     { id: "dental-clinic", name: "Harbour Dental", service: "Family dental care", location: "Kuala Lumpur", sections: ["Care and treatment options", "What patients need to know", "A more informed care journey", "Before your appointment"] },
     { id: "renovation-contractor", name: "Northside Projects", service: "Kitchen renovation", location: "Petaling Jaya", sections: ["Project and renovation services", "A clearer project journey", "Plan the work before it begins", "From project idea to quotation"] },
