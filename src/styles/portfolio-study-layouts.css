@@ -51,3 +51,124 @@
 .portfolio-study-card--landscape .portfolio-study-card__action{color:#47684b}
 @media(max-width:640px){.portfolio-study-card--stay .portfolio-study-card__media,.portfolio-study-card--automotive .portfolio-study-card__media{height:240px}.portfolio-study-card--botanical .portfolio-study-card__media{height:220px}}
 @media(prefers-reduced-motion:reduce){.portfolio-study-card,.portfolio-study-card__media img{transition:none}.portfolio-study-card:hover{transform:none}.portfolio-study-card:hover .portfolio-study-card__media img{transform:none}}
+
+
+/* The original twelve studies now have their own visual compositions too. */
+.portfolio-study-card--atelier{background:#eee8dc;color:#2c3830;border:1px solid #ddd3c4}
+.portfolio-study-card--atelier .portfolio-study-card__media{height:270px;background:#d4c5b0}
+.portfolio-study-card--atelier .portfolio-study-card__media img{object-position:center 54%}
+.portfolio-study-card--atelier .portfolio-study-card__body{padding:1.5rem 1.6rem 1.6rem}
+.portfolio-study-card--atelier .portfolio-study-card__eyebrow{color:#6b6252}
+.portfolio-study-card--atelier .portfolio-study-card__body h3{font-family:Georgia,serif;font-size:2rem;font-weight:500;letter-spacing:-.035em}
+.portfolio-study-card--atelier .portfolio-study-card__action{color:#52694f;border-top:1px solid #2c383033}
+
+.portfolio-study-card--advisory{background:#14263a;color:#f4f7fb;border:1px solid #2b4966}
+.portfolio-study-card--advisory .portfolio-study-card__media{height:190px;background:#243e59}
+.portfolio-study-card--advisory .portfolio-study-card__media img{filter:saturate(.72);object-position:center 45%}
+.portfolio-study-card--advisory .portfolio-study-card__body{padding:1.5rem;border-top:3px solid #a8c6e7}
+.portfolio-study-card--advisory .portfolio-study-card__eyebrow{color:#bed4ed;opacity:1}
+.portfolio-study-card--advisory .portfolio-study-card__body h3{font-size:1.85rem;letter-spacing:-.04em}
+.portfolio-study-card--advisory .portfolio-study-card__body p{color:#e0e9f4;opacity:1}
+.portfolio-study-card--advisory .portfolio-study-card__action{color:#b9d8fb}
+
+.portfolio-study-card--clinic{background:#e8f1ef;color:#1c3b3b;border:1px solid #cbded9}
+.portfolio-study-card--clinic .portfolio-study-card__media{height:235px;border-radius:0 0 42px 0;background:#c5dcd7}
+.portfolio-study-card--clinic .portfolio-study-card__body{padding:1.4rem 1.5rem 1.5rem}
+.portfolio-study-card--clinic .portfolio-study-card__eyebrow{color:#426b66;opacity:1}
+.portfolio-study-card--clinic .portfolio-study-card__body h3{font-size:1.75rem;font-weight:650}
+.portfolio-study-card--clinic .portfolio-study-card__body p{color:#344e4a;opacity:1}
+.portfolio-study-card--clinic .portfolio-study-card__action{color:#17665b}
+
+.portfolio-study-card--architectural{display:grid;grid-template-columns:1.1fr .9fr;grid-column:span 2;background:#edece6;color:#29312b;border:0}
+.portfolio-study-card--architectural .portfolio-study-card__media{grid-column:1;grid-row:1;height:100%;min-height:330px;background:#d5d3c9}
+.portfolio-study-card--architectural .portfolio-study-card__body{grid-column:2;grid-row:1;justify-content:center;padding:2rem}
+.portfolio-study-card--architectural .portfolio-study-card__eyebrow{color:#627267;opacity:1}
+.portfolio-study-card--architectural .portfolio-study-card__body h3{font-family:Georgia,serif;font-size:clamp(2rem,3vw,3rem);font-weight:500;line-height:1.02}
+.portfolio-study-card--architectural .portfolio-study-card__body p{max-width:34ch;color:#46534a;opacity:1}
+.portfolio-study-card--architectural .portfolio-study-card__action{color:#4b6653;border-top:1px solid #29312b35}
+
+.portfolio-study-card--ledger{background:#f4f2ec;color:#1e3040;border:1px solid #d6d7d2;border-top:5px solid #1e3d55}
+.portfolio-study-card--ledger .portfolio-study-card__media{height:170px;background:#d6dce0}
+.portfolio-study-card--ledger .portfolio-study-card__media img{filter:grayscale(.7);object-position:center 42%}
+.portfolio-study-card--ledger .portfolio-study-card__body{padding:1.35rem 1.5rem 1.5rem}
+.portfolio-study-card--ledger .portfolio-study-card__eyebrow{font-family:ui-monospace,monospace;color:#506677;opacity:1}
+.portfolio-study-card--ledger .portfolio-study-card__body h3{font-size:1.75rem;letter-spacing:-.045em}
+.portfolio-study-card--ledger .portfolio-study-card__body p{color:#40505d;opacity:1}
+.portfolio-study-card--ledger .portfolio-study-card__action{color:#1c5c70}
+
+.portfolio-study-card--physio{background:#e2eee7;color:#234238;border:1px solid #c7d9ce}
+.portfolio-study-card--physio .portfolio-study-card__media{height:225px;margin:12px 12px 0;clip-path:polygon(0 0,100% 0,100% 82%,82% 100%,0 100%);background:#c7d9ce}
+.portfolio-study-card--physio .portfolio-study-card__body{padding:1.25rem 1.5rem 1.5rem}
+.portfolio-study-card--physio .portfolio-study-card__body h3{font-family:Georgia,serif;font-size:2rem;font-weight:500}
+.portfolio-study-card--physio .portfolio-study-card__body p{color:#3b574c;opacity:1}
+.portfolio-study-card--physio .portfolio-study-card__action{color:#28624d}
+
+.portfolio-study-card--cafe{background:#f2e5d2;color:#49372a;border:0}
+.portfolio-study-card--cafe .portfolio-study-card__media{height:235px;margin:12px 12px 0;border-radius:48% 48% 5px 5px;background:#d8bda0}
+.portfolio-study-card--cafe .portfolio-study-card__body{padding:1.25rem 1.5rem 1.5rem}
+.portfolio-study-card--cafe .portfolio-study-card__eyebrow{color:#89634b;opacity:1}
+.portfolio-study-card--cafe .portfolio-study-card__body h3{font-family:Georgia,serif;font-size:2rem;font-weight:500}
+.portfolio-study-card--cafe .portfolio-study-card__body p{color:#5b4638;opacity:1}
+.portfolio-study-card--cafe .portfolio-study-card__action{color:#945f35}
+
+.portfolio-study-card--academy{background:#e8e8fa;color:#242c59;border:1px solid #c9ccef}
+.portfolio-study-card--academy .portfolio-study-card__media{height:180px;margin:12px 12px 0;background:#d2d5f5}
+.portfolio-study-card--academy .portfolio-study-card__media img{object-position:center 35%}
+.portfolio-study-card--academy .portfolio-study-card__body{padding:1.1rem 1.5rem 1.5rem}
+.portfolio-study-card--academy .portfolio-study-card__eyebrow{color:#515ca1;opacity:1}
+.portfolio-study-card--academy .portfolio-study-card__body h3{font-size:2rem;font-weight:850;letter-spacing:-.055em}
+.portfolio-study-card--academy .portfolio-study-card__body p{color:#3f4672;opacity:1}
+.portfolio-study-card--academy .portfolio-study-card__action{color:#3447a6}
+
+.portfolio-study-card--property{display:grid;grid-template-columns:1fr 1fr;background:#e9e4d8;color:#30372f;border:0}
+.portfolio-study-card--property .portfolio-study-card__media{grid-column:2;grid-row:1;height:100%;min-height:340px;background:#c8c1b0}
+.portfolio-study-card--property .portfolio-study-card__media img{object-position:center 52%}
+.portfolio-study-card--property .portfolio-study-card__body{grid-column:1;grid-row:1;justify-content:center;padding:1.6rem}
+.portfolio-study-card--property .portfolio-study-card__eyebrow{color:#6b705d;opacity:1}
+.portfolio-study-card--property .portfolio-study-card__body h3{font-family:Georgia,serif;font-weight:500;font-size:2rem}
+.portfolio-study-card--property .portfolio-study-card__body p{color:#4b5548;opacity:1}
+.portfolio-study-card--property .portfolio-study-card__action{color:#52684d;border-top:1px solid #30372f35}
+
+.portfolio-study-card--creative{background:#241532;color:#fff7ff;border:1px solid #57366b}
+.portfolio-study-card--creative .portfolio-study-card__media{height:230px;margin:12px 12px 0;background:#40244f}
+.portfolio-study-card--creative .portfolio-study-card__media img{filter:saturate(1.15) contrast(1.04)}
+.portfolio-study-card--creative .portfolio-study-card__body{padding:1.2rem 1.5rem 1.5rem}
+.portfolio-study-card--creative .portfolio-study-card__eyebrow{color:#f0b9ed;opacity:1}
+.portfolio-study-card--creative .portfolio-study-card__body h3{font-size:2rem;font-weight:800;letter-spacing:-.055em}
+.portfolio-study-card--creative .portfolio-study-card__body p{color:#f1e5f5;opacity:1}
+.portfolio-study-card--creative .portfolio-study-card__action{color:#f2b7e8}
+
+.portfolio-study-card--skincare{background:#f2e4e3;color:#513b3f;border:1px solid #e4c9ca}
+.portfolio-study-card--skincare .portfolio-study-card__media{height:280px;margin:10px 10px 0;border-radius:150px 150px 5px 5px;background:#e5c7c9}
+.portfolio-study-card--skincare .portfolio-study-card__media img{object-position:center 42%}
+.portfolio-study-card--skincare .portfolio-study-card__body{padding:1.1rem 1.5rem 1.5rem}
+.portfolio-study-card--skincare .portfolio-study-card__eyebrow{color:#815c64;opacity:1}
+.portfolio-study-card--skincare .portfolio-study-card__body h3{font-family:Georgia,serif;font-size:2rem;font-weight:500}
+.portfolio-study-card--skincare .portfolio-study-card__body p{color:#614c52;opacity:1}
+.portfolio-study-card--skincare .portfolio-study-card__action{color:#935d68}
+
+.portfolio-study-card--legal{background:#e9edf0;color:#243544;border:0;border-left:6px solid #273f54}
+.portfolio-study-card--legal .portfolio-study-card__media{height:165px;background:#d2dbe1}
+.portfolio-study-card--legal .portfolio-study-card__media img{filter:saturate(.55);object-position:center 38%}
+.portfolio-study-card--legal .portfolio-study-card__body{padding:1.3rem 1.5rem 1.5rem}
+.portfolio-study-card--legal .portfolio-study-card__eyebrow{color:#557084;opacity:1}
+.portfolio-study-card--legal .portfolio-study-card__body h3{font-family:Georgia,serif;font-size:1.95rem;font-weight:500}
+.portfolio-study-card--legal .portfolio-study-card__body p{color:#40515e;opacity:1}
+.portfolio-study-card--legal .portfolio-study-card__action{color:#315a75}
+
+.portfolio-study-card--industrial .portfolio-study-card__body p,
+.portfolio-study-card--saas .portfolio-study-card__body p,
+.portfolio-study-card--automotive .portfolio-study-card__body p{opacity:1;color:#e8edf0}
+.portfolio-study-card--industrial .portfolio-study-card__eyebrow,
+.portfolio-study-card--saas .portfolio-study-card__eyebrow{opacity:1}
+@media(max-width:1023px){
+ .portfolio-study-card--architectural,.portfolio-study-card--property{grid-column:auto;grid-template-columns:1fr}
+ .portfolio-study-card--architectural .portfolio-study-card__media,.portfolio-study-card--property .portfolio-study-card__media{grid-column:1;grid-row:1;height:230px;min-height:0}
+ .portfolio-study-card--architectural .portfolio-study-card__body,.portfolio-study-card--property .portfolio-study-card__body{grid-column:1;grid-row:2}
+}
+@media(max-width:640px){
+ .portfolio-study-card--atelier .portfolio-study-card__media,.portfolio-study-card--skincare .portfolio-study-card__media{height:225px}
+ .portfolio-study-card--cafe .portfolio-study-card__media{height:205px}
+ .portfolio-study-card--architectural .portfolio-study-card__media{height:220px}
+ .portfolio-study-card--property .portfolio-study-card__media{height:220px}
+}
