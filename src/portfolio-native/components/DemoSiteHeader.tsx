@@ -33,7 +33,7 @@ export function DemoSiteHeader({
   };
 
   return (
-    <header className={"demo-site-header demo-site-header--" + theme}>
+    <header className={"demo-site-header demo-site-header--" + theme} data-theme={theme}>
       <button
         type="button"
         className="demo-site-header__brand"

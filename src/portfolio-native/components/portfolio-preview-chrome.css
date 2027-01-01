@@ -1,0 +1,23 @@
+.portfolio-preview-chrome{position:relative;z-index:50;width:100%;border-bottom:1px solid #dce1e7;background:rgba(250,251,252,.97);color:#192231;font-family:Arial,Helvetica,sans-serif;box-shadow:0 4px 18px rgba(14,24,38,.055);backdrop-filter:blur(16px)}
+.portfolio-preview-chrome *{box-sizing:border-box}
+.portfolio-preview-chrome__inner{display:grid;grid-template-columns:minmax(260px,1fr) auto minmax(380px,1fr);align-items:center;gap:24px;min-height:66px;max-width:1600px;margin:0 auto;padding:9px clamp(18px,3vw,42px)}
+.portfolio-preview-chrome__identity{display:flex;align-items:center;gap:15px;min-width:0}
+.portfolio-preview-chrome__brand{display:inline-flex;align-items:center;gap:8px;color:#172334;text-decoration:none;font-size:11px;font-weight:900;letter-spacing:.1em;white-space:nowrap}
+.portfolio-preview-chrome__mark{display:grid;width:27px;height:27px;place-items:center;border-radius:8px;background:#172f45;color:white;font-family:Georgia,serif;font-size:16px;font-weight:700;letter-spacing:-.05em}
+.portfolio-preview-chrome__divider{height:23px;border-left:1px solid #d7dce3}
+.portfolio-preview-chrome__back{display:inline-flex;align-items:center;gap:5px;min-width:0;color:#5c6878;text-decoration:none;font-size:12px;font-weight:600;white-space:nowrap}
+.portfolio-preview-chrome__back:hover{color:#142f45}
+.portfolio-preview-chrome__status{display:flex;align-items:center;gap:8px;padding:8px 13px;border:1px solid #e0e5eb;border-radius:999px;background:#fff;color:#364456;font-size:11px;font-weight:750;white-space:nowrap}
+.portfolio-preview-chrome__status-dot{width:7px;height:7px;border-radius:50%;background:#75a98b;box-shadow:0 0 0 3px #e9f3ed}
+.portfolio-preview-chrome__status-note{padding-left:8px;border-left:1px solid #e0e5eb;color:#7d8794;font-size:10px;font-weight:500}
+.portfolio-preview-chrome__nav{display:flex;align-items:center;justify-content:flex-end;gap:clamp(12px,1.6vw,24px)}
+.portfolio-preview-chrome__nav a{color:#566274;text-decoration:none;font-size:12px;font-weight:650;white-space:nowrap;transition:color .16s ease}
+.portfolio-preview-chrome__nav a:hover{color:#172f45}
+.portfolio-preview-chrome__nav a.portfolio-preview-chrome__cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:41px;padding:0 16px;border-radius:7px;background:#172f45;color:white;font-size:12px;font-weight:800}
+.portfolio-preview-chrome__nav a.portfolio-preview-chrome__cta:hover{background:#284d68}
+.portfolio-preview-chrome__menu,.portfolio-preview-chrome__mobile{display:none}
+.portfolio-preview-chrome__mobile{position:absolute;top:100%;right:16px;z-index:60;width:min(320px,calc(100vw - 32px));padding:8px;border:1px solid #dde3ea;border-radius:12px;background:#fff;box-shadow:0 18px 42px rgba(18,31,48,.16)}
+.portfolio-preview-chrome__mobile a{display:flex;align-items:center;justify-content:space-between;min-height:45px;padding:10px 12px;border-radius:7px;color:#233246;text-decoration:none;font-size:13px;font-weight:650}
+.portfolio-preview-chrome__mobile a:hover{background:#f0f4f7}
+@media(max-width:1180px){.portfolio-preview-chrome__inner{grid-template-columns:1fr auto;gap:12px}.portfolio-preview-chrome__status{justify-self:end}.portfolio-preview-chrome__nav{grid-column:1/-1;justify-content:flex-end;border-top:1px solid #e8ebef;padding-top:8px}}
+@media(max-width:720px){.portfolio-preview-chrome__inner{grid-template-columns:minmax(0,1fr) auto;min-height:60px;padding:9px 14px}.portfolio-preview-chrome__identity{gap:9px}.portfolio-preview-chrome__brand{font-size:10px}.portfolio-preview-chrome__mark{width:25px;height:25px}.portfolio-preview-chrome__divider,.portfolio-preview-chrome__back{display:none}.portfolio-preview-chrome__status{justify-self:start;grid-row:2;grid-column:1;padding:6px 9px;font-size:10px}.portfolio-preview-chrome__status-note{display:none}.portfolio-preview-chrome__menu{display:inline-flex;grid-column:2;grid-row:1;align-items:center;justify-content:center;width:39px;height:39px;border:1px solid #dce2e9;border-radius:8px;background:#fff;color:#172f45}.portfolio-preview-chrome__nav{display:none}.portfolio-preview-chrome__mobile{display:grid}}

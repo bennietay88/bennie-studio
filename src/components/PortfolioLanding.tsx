@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { WORK_SAMPLES, type WorkSample } from "../lib/unifiedPortfolioStudies";
 import { portfolioStudyLayout } from "../lib/portfolioStudyLayouts";
+import { PortfolioConceptThumbnail } from "./PortfolioConceptThumbnail";
 import { isActiveDemo } from "../portfolio-native/data/flagshipSelection";
 import "../styles/portfolio-redesign.css";
 
@@ -104,11 +105,7 @@ export function PortfolioLanding({ items, publishedState, onConsult }: Portfolio
           {featured.map((sample, index) => (
             <article key={sample.id} className="portfolio-selected-card" data-layout={portfolioStudyLayout(sample.id)}>
               <Link to={conceptPath(sample)} className="portfolio-selected-card__image" aria-label={"View " + sample.title + " design study"}>
-                <img
-                  src={"/portfolio-artwork/covers/" + sample.id + "-cover.webp"}
-                  alt={sample.title + " website design concept"}
-                  loading={index < 2 ? "eager" : "lazy"}
-                />
+                <PortfolioConceptThumbnail sample={sample} loading={index < 2 ? "eager" : "lazy"}/>
               </Link>
               <div className="portfolio-selected-card__body">
                 <p className="portfolio-card-category">{sample.industry}</p>
@@ -146,7 +143,7 @@ export function PortfolioLanding({ items, publishedState, onConsult }: Portfolio
           {visibleArchive.map((sample) => (
             <article key={sample.id} className="portfolio-more-card" data-layout={portfolioStudyLayout(sample.id)}>
               <Link to={conceptPath(sample)} className="portfolio-more-card__image" aria-label={"View " + sample.title + " design study"}>
-                <img src={"/portfolio-artwork/covers/" + sample.id + "-cover.webp"} alt={sample.title + " website design concept"} loading="lazy"/>
+                <PortfolioConceptThumbnail sample={sample}/>
               </Link>
               <div className="portfolio-more-card__body">
                 <p className="portfolio-card-category">{sample.industry}</p>

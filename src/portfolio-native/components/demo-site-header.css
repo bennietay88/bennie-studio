@@ -139,3 +139,26 @@
 @media (prefers-reduced-motion: reduce) {
   .demo-site-header *, .demo-site-header *::before, .demo-site-header *::after { transition: none !important; }
 }
+
+/* Distinct navigation treatments keep the brand experience from feeling templated. */
+.demo-site-header--editorial .demo-site-header__links,.demo-site-header--organic .demo-site-header__links,.demo-site-header--hospitality .demo-site-header__links,.demo-site-header--wellness .demo-site-header__links,.demo-site-header--property .demo-site-header__links,.demo-site-header--clinical .demo-site-header__links,.demo-site-header--cafe .demo-site-header__links,.demo-site-header--retail .demo-site-header__links{padding:0;border:0;border-radius:0;background:transparent}
+.demo-site-header--editorial .demo-site-header__links button,.demo-site-header--organic .demo-site-header__links button,.demo-site-header--hospitality .demo-site-header__links button,.demo-site-header--wellness .demo-site-header__links button,.demo-site-header--property .demo-site-header__links button,.demo-site-header--clinical .demo-site-header__links button,.demo-site-header--cafe .demo-site-header__links button,.demo-site-header--retail .demo-site-header__links button{position:relative;border-radius:0;padding-inline:clamp(8px,1vw,15px);background:transparent}
+.demo-site-header--editorial .demo-site-header__links button.is-active,.demo-site-header--organic .demo-site-header__links button.is-active,.demo-site-header--hospitality .demo-site-header__links button.is-active,.demo-site-header--wellness .demo-site-header__links button.is-active,.demo-site-header--property .demo-site-header__links button.is-active,.demo-site-header--clinical .demo-site-header__links button.is-active,.demo-site-header--cafe .demo-site-header__links button.is-active,.demo-site-header--retail .demo-site-header__links button.is-active{box-shadow:inset 0 -2px 0 var(--nav-accent)}
+.demo-site-header--bold .demo-site-header__links,.demo-site-header--fitness .demo-site-header__links,.demo-site-header--industrial .demo-site-header__links,.demo-site-header--automotive .demo-site-header__links{border:0;border-left:1px solid var(--nav-border);border-radius:0;background:transparent;padding:0 0 0 12px}
+.demo-site-header--bold .demo-site-header__links button,.demo-site-header--fitness .demo-site-header__links button,.demo-site-header--industrial .demo-site-header__links button,.demo-site-header--automotive .demo-site-header__links button{border-radius:2px;text-transform:uppercase;letter-spacing:.08em;font-size:clamp(9px,.8cqw,11px)}
+.demo-site-header--bold .demo-site-header__links button.is-active,.demo-site-header--fitness .demo-site-header__links button.is-active,.demo-site-header--industrial .demo-site-header__links button.is-active,.demo-site-header--automotive .demo-site-header__links button.is-active{color:var(--nav-bg);background:var(--nav-accent);box-shadow:none}
+.demo-site-header--bold .demo-site-header__cta,.demo-site-header--fitness .demo-site-header__cta,.demo-site-header--industrial .demo-site-header__cta,.demo-site-header--automotive .demo-site-header__cta{border-radius:3px;color:var(--nav-bg);background:var(--nav-accent)}
+.demo-site-header--modern .demo-site-header__links,.demo-site-header--saas .demo-site-header__links,.demo-site-header--education .demo-site-header__links{background:var(--nav-tray)}
+.demo-site-header--playful .demo-site-header__links{border:0;padding:3px;background:var(--nav-tray)}
+.demo-site-header--playful .demo-site-header__links button.is-active{background:var(--nav-accent);color:white;box-shadow:none}
+@container (max-width:760px){
+ .demo-site-header{grid-template-columns:minmax(0,1fr) auto;min-height:64px;padding:10px 5%;gap:8px}
+ .demo-site-header__brand{max-width:44cqw;overflow:hidden;text-overflow:ellipsis;font-size:clamp(13px,3.2cqw,17px)}
+ .demo-site-header__links{display:none}
+ .demo-site-header__actions{gap:7px}
+ .demo-site-header__cta{min-height:40px;padding:9px 13px;font-size:11px}
+ .demo-site-header__menu{display:inline-flex}
+ .demo-site-header__mobile{position:absolute;z-index:50;display:grid;gap:3px;top:100%;left:0;right:0;padding:10px 5% 16px;border-bottom:1px solid var(--nav-border);background:var(--nav-bg);box-shadow:0 14px 24px rgba(0,0,0,.12)}
+ .demo-site-header__mobile button{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:10px 12px;border:0;border-bottom:1px solid var(--nav-border);color:var(--nav-ink);background:transparent;text-align:left;font-size:13px;font-weight:650}
+}
+@container (max-width:420px){.demo-site-header__cta span{display:none}.demo-site-header__cta{width:40px;height:40px;padding:0}}
