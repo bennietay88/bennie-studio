@@ -304,3 +304,29 @@ test("every demo leads to a real Bennie Studio project enquiry route", async ({ 
   await conversion.getByRole("link", { name: /Talk to Bennie Studio/ }).click();
   await expect(page).toHaveURL(/\/contact$/);
 });
+
+
+test("the three consultation-funnel concepts retain their custom page journeys", async ({ page }) => {
+  await page.goto("/portfolio/demo/renovation-consultation-funnel", { waitUntil: "domcontentloaded" });
+  let nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Services" }).click();
+  await expect(page.getByRole("heading", { name: "Our studio services" })).toBeVisible();
+  await nav.getByRole("button", { name: "Project gallery" }).click();
+  await expect(page.getByRole("heading", { name: "Spaces, considered." })).toBeVisible();
+  await page.getByRole("button", { name: /Start a project/ }).click();
+  await expect(page.getByRole("heading", { name: "Your next space begins here." })).toBeVisible();
+
+  await page.goto("/portfolio/demo/professional-service-consultation-funnel", { waitUntil: "domcontentloaded" });
+  nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Services" }).click();
+  await expect(page.getByRole("heading", { name: "Expertise for what's next" })).toBeVisible();
+  await nav.getByRole("button", { name: "Our approach" }).click();
+  await expect(page.getByRole("heading", { name: "From question to direction." })).toBeVisible();
+
+  await page.goto("/portfolio/demo/clinic-booking-funnel", { waitUntil: "domcontentloaded" });
+  nav = page.getByRole("navigation", { name: "Website navigation" });
+  await nav.getByRole("button", { name: "Services" }).click();
+  await expect(page.getByRole("heading", { name: "Care tailored to you" })).toBeVisible();
+  await nav.getByRole("button", { name: "First visit" }).click();
+  await expect(page.getByRole("heading", { name: "Know what to expect." })).toBeVisible();
+});
