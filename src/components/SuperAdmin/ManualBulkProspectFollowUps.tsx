@@ -244,52 +244,7 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
     if(sendable.length)await sendRows(portfolioRows,sendable);
   };
 
-
-    if (generatingPreviewId) return;
-    if (sending || finished || loading || !ready.length || loadError) return;
-    if (dispatchLock.current) return;
-    dispatchLock.current = true;
-    setSending(true);
-    const sentIds: string[] = [];
-    const results = new Map<string, PreviewRow>(rows.map(row => [row.prospectId,row]));
-    const record = (row:PreviewRow,outcome:BulkOutcome) => {
-      const updated:PreviewRow={...row,delivery:outcome.delivery,remark:outcome.remark,code:outcome.code,
-        ...(outcome.delivery==="skipped"?{kind:"skip" as const,reason:outcome.remark,error:undefined}:outcome.delivery==="failed"?{error:outcome.remark}:{error:undefined})};
-      results.set(row.prospectId,updated);
-      setRows(current=>current.map(item=>item.prospectId===row.prospectId?updated:item));
-      if(outcome.delivery==="submitted")sentIds.push(row.prospectId);
-    };
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) {
-        for(const row of ready)record(row,{delivery:"skipped",code:"SESSION_EXPIRED",remark:"Not attempted — admin session expired. Sign in again."});
-        setLoadError("Session expired. Download the report; remarks could not be saved without authorization.");
-        return;
-      }
-      await executeBulkOutreach(ready,async row=>{
-        if (!row.templateId || !row.subject || !row.bodyText) throw new BulkSendError("Draft is incomplete.",400,"OUTREACH_PLACEHOLDER_UNRESOLVED");
-        return await submitOutreachRequest("/api/admin/prospects/" + encodeURIComponent(row.prospectId) + "/outreach",session.access_token,{
-          action: "send", channel: "email", subject: row.subject, bodyText: row.bodyText,
-          templateId:row.templateId,observation:"",
-          reviewUrl:null,replyToMessageId:null,requestId: row.requestId,
-          recipientEvidence: externalRecords[row.email.trim().toLowerCase()],
-        });
-      },row=>setRows(current=>current.map(item=>item.prospectId===row.prospectId?{...item,delivery:"sending"}:item)),record);
-      try{await persistBulkRemarks(session.access_token,[...results.values()]);}
-      catch(error){setLoadError(error instanceof Error?error.message:"Remarks could not be saved. Download the result report.");}
-      if (sentIds.length) toast.info(sentIds.length+" of "+rows.length+" recipients submitted. Review remarks for failed and skipped recipients.");
-      else if(Array.from(results.values()).some(row=>row.delivery==="queued-local"))toast.info("Queued for local worker. No provider acceptance yet.");
-      else toast.warning("No emails submitted. Review the individual remarks.");
-    } catch(error) {
-      for(const row of ready)if(results.get(row.prospectId)?.delivery==="ready")record(row,{delivery:"skipped",code:"BATCH_INTERRUPTED",remark:"Not attempted — batch could not complete. Verify authorization or connectivity."});
-      setLoadError("Batch processing was interrupted. Download the report and verify uncertain delivery before retrying.");
-    } finally {
-      setFinished(true);
-      onCompleted(sentIds);
-      dispatchLock.current=false;
-      setSending(false);
-    }
-  };
+  const sendSelected = () => void sendRows(rows, ready);
 
   return (
     <Dialog open={open} modal={true} disablePointerDismissal={true} onOpenChange={(next) => onOpenChange(next)}>
