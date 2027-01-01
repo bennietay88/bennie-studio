@@ -64,6 +64,7 @@ test("Solace has selectable care pathways, first-visit FAQs and an appointment e
   await nav.getByRole("button", { name: "First visit" }).click();
   await expect(page.getByRole("heading", { name: "Know what to expect." })).toBeVisible();
   const faq = page.getByRole("button", { name: /What happens at the first appointment/ });
+  await expect(faq).toHaveAttribute("aria-expanded", "false");
   await faq.click();
   await expect(faq).toHaveAttribute("aria-expanded", "true");
 
@@ -87,8 +88,10 @@ test("Arcana has filterable work, expanded capability detail and a project brief
 
   await nav.getByRole("button", { name: "Capabilities" }).click();
   await expect(page.getByRole("heading", { name: "From the first idea to the final experience." })).toBeVisible();
-  await page.getByRole("button", { name: /Digital identity/ }).click();
-  await expect(page.getByRole("button", { name: /Digital identity/ })).toHaveAttribute("aria-expanded", "true");
+  const digitalIdentity = page.getByRole("button", { name: /Digital identity/ });
+  await expect(digitalIdentity).toHaveAttribute("aria-expanded", "false");
+  await digitalIdentity.click();
+  await expect(digitalIdentity).toHaveAttribute("aria-expanded", "true");
 
   await page.getByRole("button", { name: /Start a project/ }).click();
   await page.getByLabel("What do you need help with?").selectOption("Digital experience");
