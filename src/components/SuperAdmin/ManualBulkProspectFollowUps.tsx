@@ -244,7 +244,6 @@ export function ManualBulkProspectFollowUps({ open, selectedIds, onOpenChange, o
     if(sendable.length)await sendRows(portfolioRows,sendable);
   };
 
-  const sendSelected = () => void sendRows(rows, ready);
 
   return (
     <Dialog open={open} modal={true} disablePointerDismissal={true} onOpenChange={(next) => onOpenChange(next)}>
