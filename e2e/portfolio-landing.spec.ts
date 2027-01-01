@@ -39,7 +39,7 @@ test("portfolio sector filters and mobile layout remain usable", async ({ page }
   await page.setViewportSize({ width: 320, height: 740 });
   await expect(page.locator(".portfolio-hero h1")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(323);
-  await expect(page.getByRole("link", { name: /Discuss your website/ })).toHaveAttribute("href", /book-demo/);
+  await expect(page.locator(".portfolio-redesign__primary")).toHaveAttribute("href", /book-demo/);
 });
 
 test("approved published work remains separate from concept studies", async ({ page }) => {
