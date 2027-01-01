@@ -16,13 +16,11 @@ test("portfolio presents four signature concepts and a distinct sixteen-study ar
   for (const title of ["Kinfolk Property", "Form & Field", "Solace Physio", "Arcana Creative"]) {
     await expect(page.getByRole("link", { name: new RegExp("Explore " + title) })).toBeVisible();
   }
-  const layoutSpans = await page.locator(".portfolio-archive-card").evaluateAll(nodes =>
-    [...new Set(nodes.map(node => {
-      const style = getComputedStyle(node);
-      return style.gridColumnEnd + "/" + style.gridRowEnd;
-    }))],
+  const layoutAssignments = await page.locator(".portfolio-archive-card").evaluateAll(nodes =>
+    nodes.map(node => node.getAttribute("data-layout")),
   );
-  expect(layoutSpans.length, "archive cards should use more than one grid composition").toBeGreaterThan(1);
+  expect(new Set(layoutAssignments).size, "each archive study should have its own layout treatment").toBe(16);
+  expect(layoutAssignments.every(Boolean)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1443);
 });
 
