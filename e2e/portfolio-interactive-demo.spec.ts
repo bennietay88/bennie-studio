@@ -291,6 +291,6 @@ test("Citrine, Northstar and Bloom share the improved top bar while keeping thei
   await nav.getByRole("button", { name: "Shop flowers" }).click();
   await expect(page.getByRole("heading", { name: "The collection." })).toBeVisible();
   await page.getByRole("button", { name: "Add Morning Light to bag" }).click();
-  await page.getByRole("button", { name: /Bag \\(1\\)/ }).click();
+  await page.getByRole("button", { name: /Bag \(1\)/ }).click();
   await expect(page.getByRole("heading", { name: "Your bag." })).toBeVisible();
 });
