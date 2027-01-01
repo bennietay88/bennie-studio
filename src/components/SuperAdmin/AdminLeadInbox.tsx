@@ -3,6 +3,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Archive, CalendarClock, ExternalLink, Inbox, Loader2, Mail, MessageSquare, Phone, RefreshCw, Save, Search } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { toLocalFollowUpInput } from "../../lib/salesAutomation";
+import { isLeadFollowUpOverdue } from "../../lib/adminLeadInbox";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
@@ -105,13 +106,13 @@ export function AdminLeadInbox() {
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return leads.filter((lead) => {
-      const matchesStatus = status === "reviews" ? lead.isReviewRequest : status === "all" || (status === "overdue" ? Boolean(lead.nextFollowUpAt && new Date(lead.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost", "closed"].includes(lead.status)) : lead.status === status);
+      const matchesStatus = status === "reviews" ? lead.isReviewRequest : status === "all" || (status === "overdue" ? isLeadFollowUpOverdue(lead) : lead.status === status);
       const matchesSearch = !query || [lead.name, lead.email, lead.phone, lead.businessName, lead.websiteUrl]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
-      return matchesStatus && matchesSearch && (!focusedLeadId || lead.id === focusedLeadId);
+      return matchesStatus && matchesSearch;
     }).sort((a, b) => {
-      const risk = (item: AdminLead) => item.isReviewRequest && item.reviewDelivery!=="sent" ? 4 : item.isReviewRequest && !item.firstResponseAt ? 3 : item.nextFollowUpAt && new Date(item.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost", "closed"].includes(item.status) ? 2 : item.status === "new" ? 1 : 0;
+      const risk = (item: AdminLead) => item.isReviewRequest && item.reviewDelivery!=="sent" ? 4 : item.isReviewRequest && !item.firstResponseAt ? 3 : isLeadFollowUpOverdue(item) ? 2 : item.status === "new" ? 1 : 0;
       return risk(b) - risk(a) || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     });
   }, [leads, search, status, focusedLeadId]);
@@ -220,7 +221,7 @@ export function AdminLeadInbox() {
 
   const selectedLead = leads.find(lead=>lead.id===selectedLeadId);
   const newCount = leads.filter((lead) => lead.status === "new").length;
-  const overdueCount = leads.filter((lead) => lead.nextFollowUpAt && new Date(lead.nextFollowUpAt) < new Date() && !["won", "lost"].includes(lead.status)).length;
+  const overdueCount = leads.filter((lead) => isLeadFollowUpOverdue(lead)).length;
 
   return (
     <div className="space-y-6 pt-4">
@@ -237,10 +238,28 @@ export function AdminLeadInbox() {
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="rounded-3xl border-slate-200 shadow-sm"><CardContent className="p-6"><p className="text-xs font-bold text-slate-500">New enquiries</p><p className="mt-2 text-4xl font-black text-indigo-600">{newCount}</p></CardContent></Card>
-        <Card className="rounded-3xl border-slate-200 shadow-sm"><CardContent className="p-6"><p className="text-xs font-bold text-slate-500">Overdue follow-ups</p><p className={`mt-2 text-4xl font-black ${overdueCount ? "text-rose-600" : "text-slate-950 dark:text-white"}`}>{overdueCount}</p></CardContent></Card>
-        <Card className="rounded-3xl border-slate-200 shadow-sm"><CardContent className="p-6"><p className="text-xs font-bold text-slate-500">All enquiries</p><p className="mt-2 text-4xl font-black text-slate-950 dark:text-white">{leads.length}</p></CardContent></Card>
+      <div className="grid gap-4 sm:grid-cols-3" aria-label="Lead inbox views">
+        <Card className={`rounded-3xl border-slate-200 shadow-sm transition hover:border-indigo-300 hover:shadow-md ${status === "new" ? "ring-2 ring-indigo-500" : ""}`}>
+          <CardContent className="p-0">
+            <button type="button" onClick={() => setStatus("new")} aria-pressed={status === "new"} className="w-full rounded-3xl p-6 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+              <p className="text-xs font-bold text-slate-500">New enquiries</p><p className="mt-2 text-4xl font-black text-indigo-600">{newCount}</p><p className="mt-2 text-xs font-semibold text-indigo-600">Show new enquiries</p>
+            </button>
+          </CardContent>
+        </Card>
+        <Card className={`rounded-3xl border-slate-200 shadow-sm transition hover:border-rose-300 hover:shadow-md ${status === "overdue" ? "ring-2 ring-rose-500" : ""}`}>
+          <CardContent className="p-0">
+            <button type="button" onClick={() => setStatus("overdue")} aria-pressed={status === "overdue"} className="w-full rounded-3xl p-6 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
+              <p className="text-xs font-bold text-slate-500">Overdue follow-ups</p><p className={`mt-2 text-4xl font-black ${overdueCount ? "text-rose-600" : "text-slate-950 dark:text-white"}`}>{overdueCount}</p><p className="mt-2 text-xs font-semibold text-rose-600">Show overdue follow-ups</p>
+            </button>
+          </CardContent>
+        </Card>
+        <Card className={`rounded-3xl border-slate-200 shadow-sm transition hover:border-slate-400 hover:shadow-md ${status === "all" ? "ring-2 ring-slate-500" : ""}`}>
+          <CardContent className="p-0">
+            <button type="button" onClick={() => setStatus("all")} aria-pressed={status === "all"} className="w-full rounded-3xl p-6 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500">
+              <p className="text-xs font-bold text-slate-500">All enquiries</p><p className="mt-2 text-4xl font-black text-slate-950 dark:text-white">{leads.length}</p><p className="mt-2 text-xs font-semibold text-slate-600">Show all enquiries</p>
+            </button>
+          </CardContent>
+        </Card>
       </div>
 
       <Card className="overflow-hidden rounded-3xl border-slate-200 shadow-sm">
@@ -274,7 +293,7 @@ export function AdminLeadInbox() {
                   <article key={lead.id} id={`lead-${lead.id}`} className={`grid min-w-0 gap-4 p-5 hover:bg-slate-50/70 lg:grid-cols-[1.05fr_1.35fr_1fr] lg:items-start dark:hover:bg-slate-800/50 ${focusedLeadId === lead.id ? "ring-2 ring-inset ring-indigo-500" : ""}`}>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2"><h2 className="truncate font-black text-slate-950 dark:text-white">{lead.businessName || lead.name}</h2>{lead.status === "new" && <Badge className="border-0 bg-indigo-50 text-indigo-700">New</Badge>}
-                        {lead.nextFollowUpAt && new Date(lead.nextFollowUpAt).getTime() <= Date.now() && !["won", "lost"].includes(lead.status) && <Badge className="border-0 bg-rose-100 text-rose-800">Overdue {Math.max(0, Math.floor((Date.now() - new Date(lead.nextFollowUpAt).getTime()) / 86_400_000))}d</Badge>}
+                        {isLeadFollowUpOverdue(lead) && <Badge className="border-0 bg-rose-100 text-rose-800">Overdue {Math.max(0, Math.floor((Date.now() - new Date(lead.nextFollowUpAt).getTime()) / 86_400_000))}d</Badge>}
                         {lead.status === "new" && Date.now() - new Date(lead.createdAt).getTime() >= 7 * 86_400_000 && <Badge className="border-0 bg-amber-100 text-amber-900">Unanswered {Math.floor((Date.now() - new Date(lead.createdAt).getTime()) / 86_400_000)}d</Badge>}</div>
                       {lead.isReviewRequest && <div className="mt-2 flex flex-wrap gap-2"><Badge variant="outline">Website review request</Badge><Badge className={lead.reviewDelivery==="sent"?"bg-emerald-100 text-emerald-800":"bg-amber-100 text-amber-900"}>{lead.reviewDelivery==="sent"?"Report submission recorded":"Report email not confirmed"}</Badge><Badge variant="outline">{lead.firstResponseAt?"Personal response logged":"Personal response needed"}</Badge></div>}
                       {lead.businessName && <p className="mt-1 text-xs font-semibold text-slate-500">Contact: {lead.name}</p>}
