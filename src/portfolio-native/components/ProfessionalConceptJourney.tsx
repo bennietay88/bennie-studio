@@ -56,7 +56,7 @@ function Ledgerline({ sample, view, interactive, onNavigate }: { sample: WorkSam
 function Aurelia({ sample, view, interactive, onNavigate }: { sample: WorkSample; view: string; interactive: boolean; onNavigate: (page:string)=>void }) {
   const [service,setService]=useState(skinServices[0].name);
   const [concern,setConcern]=useState("Understanding my current routine");
-  const [faq,setFaq]=useState("What happens during a consultation?");
+  const [faq,setFaq]=useState("");
   const [complete,setComplete]=useState(false);
   const active=skinServices.find(x=>x.name===service)||skinServices[0];
   const submit=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(interactive)setComplete(true);};
