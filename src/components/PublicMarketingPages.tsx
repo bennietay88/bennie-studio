@@ -948,6 +948,9 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     requestedPreviewMode === "website" || (!requestedPreviewMode && Boolean(initialParams.get("website"))) || (!requestedPreviewMode && savedPreviewIsCurrent && savedPreviewIntent.previewMode === "website") ? "website" : "business",
   );
   const [turnstileToken, setTurnstileToken] = React.useState("");
+  // With no public Turnstile key, the API uses its optional-verification path
+  // alongside the existing IP/identity rate limits and honeypot protection.
+  const previewTurnstileSiteKey = String(import.meta.env.VITE_TURNSTILE_SITE_KEY || "").trim();
   const [honeypot, setHoneypot] = React.useState("");
   const [marketingOptIn, setMarketingOptIn] = React.useState(false);
   const [generating, setGenerating] = React.useState(false);
@@ -1220,7 +1223,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     if (!form.businessName.trim()) { setDesignSaveError("Enter your business name before saving the website."); return; }
     const previewLocation = form.location.trim() || "your local area";
     const previewService = form.mainService.trim() || businessTypeLabel;
-    if (!turnstileToken) { setDesignSaveError("Complete the human-verification check before saving your website."); return; }
+    if (previewTurnstileSiteKey && !turnstileToken) { setDesignSaveError("Complete the human-verification check before saving your website."); return; }
     setSavingDesign(true); setDesignSaveError("");
     trackPublicEvent({
       eventType: "preview_save_started",
@@ -1311,8 +1314,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       setError("Paste your existing website URL first.");
       return;
     }
-    if (previewMode === "business" && (!form.businessName.trim() || !form.mainService.trim() || !form.location.trim())) {
-      setError("Add your business name, main service and location.");
+    if (previewMode === "business" && !form.businessName.trim()) {
+      setError("Add your business name to continue.");
       return;
     }
 
@@ -2059,7 +2062,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
           <div className="s33-preview-notice mb-8 flex flex-col gap-3 rounded-xl border border-[#d9e3f6] bg-[#edf4ff] p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#1946c3]">Start with the essentials</p>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-[#2a4569]">Choose your website starting point. For a new business, enter a business name and category to explore an illustrative concept without an email; add scope, style and contact details later for a personalized request.</p>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-[#2a4569]">Choose your website starting point. For a new business, enter a business name and category to explore an illustrative concept without an email. Main service and service area are optional for the first look; add them later to make the saved request more specific.</p>
             </div>
             {previewMode === "business" && !salesMode ? <a href="#instant-concept" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-[#1946c3] bg-white px-4 text-sm font-semibold text-[#1946c3]">Jump to instant concept</a> : null}
           </div>
@@ -2180,8 +2183,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="preview-service" className="mb-2 block text-sm font-semibold text-[#374151]">Main service</label>
-                    <Input id="preview-service" required value={form.mainService} onChange={(e) => setForm({...form, mainService:e.target.value})} placeholder="e.g. Invisalign, bookkeeping, renovation" className="h-12 rounded-xl border-[#dfe2ea] bg-white" />
+                    <label htmlFor="preview-service" className="mb-2 block text-sm font-semibold text-[#374151]">Main service <span className="font-normal text-[#707b8a]">(optional for first look)</span></label>
+                    <Input id="preview-service" value={form.mainService} onChange={(e) => setForm({...form, mainService:e.target.value})} placeholder="e.g. Invisalign, bookkeeping, renovation" className="h-12 rounded-xl border-[#dfe2ea] bg-white" />
                     {inferredIndustryId && selectedBusinessType && inferredIndustryId !== selectedBusinessType.industryId ? <p className="mt-2 text-xs font-semibold text-[#5746e8]">The service wording looks like {previewIndustries.find((item) => item.id === inferredIndustryId)?.label}, but your selected business type stays authoritative.</p> : null}
                   </div>
                   <div>
@@ -2189,8 +2192,8 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                     <Input id="preview-business" required value={form.businessName} onChange={(e) => setForm({...form, businessName:e.target.value})} placeholder="Business name" className="h-12 rounded-xl border-[#dfe2ea] bg-white" />
                   </div>
                   <div>
-                    <label htmlFor="preview-location" className="mb-2 block text-sm font-semibold text-[#374151]">Location / service area</label>
-                    <Input id="preview-location" required value={form.location} onChange={(e) => setForm({...form, location:e.target.value})} placeholder="City or area served" className="h-12 rounded-xl border-[#dfe2ea] bg-white" />
+                    <label htmlFor="preview-location" className="mb-2 block text-sm font-semibold text-[#374151]">Location / service area <span className="font-normal text-[#707b8a]">(optional for first look)</span></label>
+                    <Input id="preview-location" value={form.location} onChange={(e) => setForm({...form, location:e.target.value})} placeholder="City or area served" className="h-12 rounded-xl border-[#dfe2ea] bg-white" />
                   </div>
                 </div>
               </section>
@@ -2718,7 +2721,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                     <Button onClick={() => action("preview_consultation_clicked", "Preview website review", "/book-demo")} className="min-h-12 bg-white px-5 font-semibold text-slate-950 hover:bg-indigo-100">
                       Request a website review <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
-                    {quickConcept ? <div className="min-w-0 rounded-xl border border-white/15 bg-white/[0.06] p-3 sm:min-w-[20rem]"><label htmlFor="preview-save-email" className="mb-2 block text-xs font-semibold text-slate-200">Email address (only needed to save)</label><Input id="preview-save-email" type="email" autoComplete="email" value={form.email} onChange={(event)=>setForm({...form,email:event.target.value})} placeholder="you@business.com" className="h-11 border-white/20 bg-white text-[#141821]" /><div className="mt-2"><TurnstileWidget siteKey={String(import.meta.env.VITE_TURNSTILE_SITE_KEY || "")} onToken={setTurnstileToken} onExpire={()=>setTurnstileToken("")}/></div><Button type="button" disabled={savingDesign||!form.email.trim()||!turnstileToken} onClick={saveQuickConcept} className="mt-2 min-h-11 w-full bg-white px-4 font-semibold text-slate-950 hover:bg-violet-100">{savingDesign ? "Saving website…" : "Save website & choose a plan"} <ArrowRight className="ml-2 h-4 w-4" /></Button></div> : <Button variant="outline" disabled={savingDesign||Boolean(comparedDesign)||!shareablePreviewUrl} onClick={() => action("click_launch_after_preview","Continue with website","/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">{shareablePreviewUrl ? "Review plan & payment" : "Saving website…"}</Button>}
+                    {quickConcept ? <div className="min-w-0 rounded-xl border border-white/15 bg-white/[0.06] p-3 sm:min-w-[20rem]"><label htmlFor="preview-save-email" className="mb-2 block text-xs font-semibold text-slate-200">Email address (only needed to save)</label><Input id="preview-save-email" type="email" autoComplete="email" value={form.email} onChange={(event)=>setForm({...form,email:event.target.value})} placeholder="you@business.com" className="h-11 border-white/20 bg-white text-[#141821]" /><div className="mt-2"><TurnstileWidget siteKey={previewTurnstileSiteKey} onToken={setTurnstileToken} onExpire={()=>setTurnstileToken("")}/></div><Button type="button" disabled={savingDesign||!form.email.trim()||Boolean(previewTurnstileSiteKey && !turnstileToken)} onClick={saveQuickConcept} className="mt-2 min-h-11 w-full bg-white px-4 font-semibold text-slate-950 hover:bg-violet-100">{savingDesign ? "Saving website…" : "Save website & choose a plan"} <ArrowRight className="ml-2 h-4 w-4" /></Button></div> : <Button variant="outline" disabled={savingDesign||Boolean(comparedDesign)||!shareablePreviewUrl} onClick={() => action("click_launch_after_preview","Continue with website","/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">{shareablePreviewUrl ? "Review plan & payment" : "Saving website…"}</Button>}
                   </div>
                 </div>
                 <details className="s33-preview-optional-newsletter mt-6 max-w-3xl"><summary>Optional: receive website improvement tips and a checklist <span aria-hidden="true">+</span></summary><div><StudioEmailOptIn sourcePage="/generate-preview" title="Want more ideas for your website?" description="Get the 7-point website conversion checklist and optional follow-up tips. Your unsaved instant design is not emailed or stored by this signup." /></div></details>
