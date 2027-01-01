@@ -93,6 +93,12 @@ test("local worker status cards filter their recent queue records", () => {
   assert.match(preview, /state\?\.recent\|\|\[\]\)\.filter/);
 });
 
+test("custom production metric tiles open the project records", () => {
+  const source = read("src/components/SuperAdmin/CustomProductionMetrics.tsx");
+  assert.match(source, /<Link[^>]+to="\/admin\/projects"/);
+  assert.match(source, /Open project details/);
+});
+
 test("commercial readiness report counters open relevant workspaces", () => {
   const source = read("src/components/SuperAdmin/CommercialExecutionPanel.tsx");
   assert.match(source, /reportDestination\(key\)/);
