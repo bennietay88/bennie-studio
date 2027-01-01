@@ -74,7 +74,7 @@ function Aurelia({ sample, view, interactive, onNavigate }: { sample: WorkSample
 function Harbor({ sample, view, interactive, onNavigate }: { sample: WorkSample; view: string; interactive: boolean; onNavigate: (page:string)=>void }) {
   const [practice,setPractice]=useState(legalServices[0].name);
   const [stage,setStage]=useState("Early assessment");
-  const [faq,setFaq]=useState("What should I prepare?");
+  const [faq,setFaq]=useState("");
   const [complete,setComplete]=useState(false);
   const active=legalServices.find(x=>x.name===practice)||legalServices[0];
   const submit=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(interactive)setComplete(true);};
