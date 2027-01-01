@@ -236,6 +236,7 @@ export function PortfolioLanding({ items, publishedState, onConsult }: Portfolio
               key={sample.id}
               to={conceptPath(sample)}
               className={"portfolio-archive-card portfolio-archive-card--" + portfolioStudyLayout(sample.id)}
+              data-layout={portfolioStudyLayout(sample.id)}
               aria-label={"Explore " + sample.title + " design concept"}
             >
               <img
