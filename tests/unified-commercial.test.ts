@@ -21,7 +21,14 @@ test("native portfolio and custom website routes have explicit public loading an
  const template='<html><head><title>Studio</title></head><body><div id="root"></div></body></html>';
  const catalogue=publicDocumentSummary(template,"/portfolio");
  for(const s of WORK_SAMPLES)assert.ok(catalogue.includes('/portfolio/studies/'+s.id));
- assert.match(catalogue,/Independent design studies/);
+ assert.match(catalogue,/Good websites/);
+ assert.match(catalogue,/Four distinct points of view/);
+ assert.match(catalogue,/More ways to make an impression/);
+ assert.match(catalogue,/Independent design studies, not commissioned client projects/);
+ assert.doesNotMatch(catalogue,/Explore our website work/);
+ assert.equal((catalogue.match(/href="\\/portfolio\\/studies\\//g)||[]).length,20);
+ const featuredPositions=["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"].map(id=>catalogue.indexOf('/portfolio/studies/'+id));
+ assert.ok(featuredPositions.every((position,index)=>position>=0&&(index===0||position>featuredPositions[index-1])));
 });
 test("custom project enquiries enter the native quote path and published portfolio uses approved API",()=>{
  const code=read("src/components/UnifiedCommercialPages.tsx");
