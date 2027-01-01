@@ -295,7 +295,7 @@ export function PreviewOrderPage() {
 
             <div className="mt-6 grid gap-4 sm:grid-cols-3">
               {[
-                [ShieldCheck, "Your preview is attached", "Your saved direction and enquiry details are already linked to this order."],
+                [ShieldCheck, "No signup before payment", "Your saved direction and enquiry details are already linked to this order."],
                 [CreditCard, "Secure Stripe checkout", "The setup fee and first month are itemised before you pay."],
                 [Check, "Review before launch", "Complete onboarding after payment, then review and approve the website before publication."],
               ].map(([Icon, title, body]: any) => (
