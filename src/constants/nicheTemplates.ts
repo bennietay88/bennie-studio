@@ -1537,9 +1537,15 @@ const EXTENDED_TEMPLATE_VARIANTS: Record<string, NicheTemplate> = Object.fromEnt
 }));
 
 
-const signaturePage = (title:string, slug:string, sections:Array<[string,Record<string,unknown>]>):NichePage => ({
-  title, slug, sections:sections.map(([type,content])=>createSection(type,content)),
-});
+const signaturePage = (title:string, slug:string, sections:Array<[string,Record<string,unknown>]>):NichePage => {
+  const configured=sections.map(([type,content])=>createSection(type,content));
+  // Prevent generic template fallback from inserting fictional testimonials into a signature starter site.
+  if(!slug&&!sections.some(([type])=>type==="testimonials")){
+    const emptyTestimonials=createSection("testimonials",{title:"Approved client feedback",items:[]});
+    configured.push({...emptyTestimonials,isVisible:false});
+  }
+  return {title,slug,sections:configured};
+};
 
 const signatureTemplate = (input:{
   id:string; sourceId:string; name:string; category:NicheTemplate["category"]; industry:string;
