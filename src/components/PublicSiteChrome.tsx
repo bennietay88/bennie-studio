@@ -241,7 +241,7 @@ export function PublicSiteFooter({ tagline, email, onManageCookies, showMobileCt
           </Link>
           
           <div className="mt-5 space-y-1 text-sm font-semibold text-slate-300">
-            {companyName && companyName.trim().toLowerCase() !== "bennie studio" ? <p className="text-slate-300">{companyName}</p> : null}
+            {companyName && companyName.trim().toLowerCase() !== "bennie studio" ? <p>{companyName}</p> : null}
             {registrationNumber ? <p>Registration: {registrationNumber}</p> : null}
             {businessAddress ? <p className="max-w-sm">{businessAddress}</p> : null}
             {supportEmail ? <a href={`mailto:${supportEmail}`} className="inline-flex font-semibold text-blue-200 hover:text-white">Contact: {supportEmail}</a> : null}
