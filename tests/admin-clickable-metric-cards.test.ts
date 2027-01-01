@@ -49,6 +49,8 @@ test("finance metric cards reveal matching ledger rows", () => {
     assert.ok(source.includes(`setSelectedFinanceView("${view}")`), `Missing finance view ${view}`);
   }
   assert.match(source, /transactions\.filter/);
+  assert.match(source, /tx\.transaction_type === "refund"/);
+  assert.match(source, /fee\/i\.test\(tx\.transaction_type\)/);
   assert.match(source, /aria-label="Selected finance details"/);
 });
 
