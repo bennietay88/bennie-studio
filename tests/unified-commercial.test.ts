@@ -21,10 +21,10 @@ test("native portfolio and custom website routes have explicit public loading an
  const template='<html><head><title>Studio</title></head><body><div id="root"></div></body></html>';
  const catalogue=publicDocumentSummary(template,"/portfolio");
  for(const s of WORK_SAMPLES)assert.ok(catalogue.includes('/portfolio/studies/'+s.id));
- assert.match(catalogue,/Every good website begins with a/);
- assert.match(catalogue,/Four directions/);
+ assert.match(catalogue,/Website design portfolio/);
+ assert.match(catalogue,/Selected concepts/);
  assert.match(catalogue,/More concepts/);
- assert.match(catalogue,/Independent design studies/);
+ assert.match(catalogue,/independent design studies/);
  assert.doesNotMatch(catalogue,/Explore our website work/);
  assert.equal(catalogue.split('href="/portfolio/studies/').length-1,20);
  const featuredPositions=["kinfolk-property-group","form-and-field-architecture","solace-physiotherapy","arcana-creative-agency"].map(id=>catalogue.indexOf('/portfolio/studies/'+id));
