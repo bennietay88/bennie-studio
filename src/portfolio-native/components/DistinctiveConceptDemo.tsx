@@ -4,6 +4,7 @@ import type {WorkSample} from "../../lib/unifiedPortfolioStudies";
 import {useDemoContent} from "../hooks/portfolioSiteContext";
 import {useDemoPage} from "../hooks/useDemoPage";
 import {trackEvent} from "../utils/analytics";
+import {FeaturedConceptPages,isFeaturedConcept} from "./FeaturedConceptPages";
 
 type ConceptSpec={
  brand:string;eyebrow:string;headline:string;intro:string;cta:string;visual:"architecture"|"physio"|"creative"|"stay"|"industrial"|"movement"|"saas"|"automotive"|"playful"|"landscape";
@@ -125,6 +126,13 @@ export function DistinctiveConceptDemo({sample,interactive}:{sample:WorkSample;i
   default:
    hero=<section className="grid gap-0 bg-[#e8eee4] text-[#2c4132] lg:grid-cols-[1fr_1fr]"><div className="flex flex-col justify-center p-7 sm:p-12"><p className="text-xs font-bold uppercase tracking-[.2em] text-[#55735a]">{spec.eyebrow}</p><h1 className="mt-6 max-w-[10ch] font-serif text-6xl leading-[.98] sm:text-7xl">{headline}</h1><p className="mt-6 max-w-md text-base leading-7">{intro}</p><button onClick={()=>open("projects")} className="mt-8 w-fit border-b border-[#2c4132] pb-2 text-sm font-semibold">{cta} ↗</button></div><div className="min-h-[350px]">{media}</div></section>;
  }
+ if(isFeaturedConcept(sample.id)){
+  return <main data-testid="website-demo" data-mode={interactive?"interactive":"preview"} data-layout={spec.visual} className="min-h-screen bg-white text-slate-900">
+   <div className="relative">{header}</div>
+   <FeaturedConceptPages sample={sample} view={view} hero={hero} interactive={interactive} onNavigate={open}/>
+   <footer className="border-t border-current/15 px-5 py-7 text-xs leading-6 text-slate-500 sm:px-10"><span className="font-semibold text-slate-700">{brand}</span> · Independent design concept. {spec.note} All interactions are illustrative; nothing is sent, saved or booked.</footer>
+  </main>;
+ }
  return <main data-testid="website-demo" data-mode={interactive?"interactive":"preview"} data-layout={spec.visual} className="min-h-screen bg-white text-slate-900">
   <div className="relative">{header}</div>
   {isHome?hero:<section className={"px-6 py-16 sm:px-12 sm:py-24 "+(spec.visual==="creative"?"bg-[#20162d] text-white":spec.visual==="industrial"?"bg-[#171c21] text-white":spec.visual==="physio"?"bg-[#eff6f1] text-[#214b45]":spec.visual==="movement"?"bg-[#d8f16c] text-[#162317]":spec.visual==="saas"?"bg-[#111c39] text-white":spec.visual==="playful"?"bg-[#fff5d9] text-[#27334c]":"bg-[#f3f0e8] text-[#302e29]")}>
@@ -136,6 +144,6 @@ export function DistinctiveConceptDemo({sample,interactive}:{sample:WorkSample;i
    <div className="mt-7 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="grid gap-2 text-sm font-semibold">Choose an area of interest<select value={choice} onChange={e=>{setChoice(e.target.value);setComplete(false);trackEvent("demo_engagement",{project:sample.id,action:"select_direction",selection:e.target.value});}} className="min-h-12 border border-slate-300 bg-white px-4 py-3">{spec.options.map(option=><option key={option}>{option}</option>)}</select></label><button type="button" onClick={activate} className="inline-flex min-h-12 items-center justify-center gap-2 bg-[#15191f] px-5 py-3 text-sm font-bold text-white">Preview next step <ArrowRight className="h-4 w-4"/></button></div>
    {complete&&<p role="status" className="mt-4 border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"><Check className="mr-2 inline h-4 w-4"/>Preview state: {choice}. Nothing has been sent or booked.</p>}
   </section>
-  <footer className="border-t px-5 py-7 text-xs leading-6 text-slate-500 sm:px-10"><span className="font-semibold text-slate-700">{brand}</span> · Independent design concept. {spec.note} All interactions are illustrative; no contact details, appointments, purchases or transactions are collected.</footer>
+  <footer className="border-t px-5 py-7 text-xs leading-6 text-slate-500 sm:px-10"><span className="font-semibold text-slate-700">{brand}</span> · Independent website concept. {spec.note} All interactions are illustrative; no contact details, appointments, purchases or transactions are collected.</footer>
  </main>;
 }
