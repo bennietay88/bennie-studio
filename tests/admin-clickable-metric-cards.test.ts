@@ -81,7 +81,7 @@ test("campaign performance metrics open the matching operational records", () =>
   for (const route of ["/admin/prospect_explorer", "/admin/sales_automation?tab=calls", "/admin/proposals_deals", "/admin/finance"]) {
     assert.ok(source.includes(route), `Missing campaign metric destination ${route}`);
   }
-  assert.match(source, /onClick=\{\(\) => navigate\(String\(to\)\)\}/);
+  assert.match(source, /onClick=\{\(\)\s*=>\s*navigate\(String\(to\)\)\}/);
 });
 
 test("local worker status cards filter their recent queue records", () => {
@@ -102,7 +102,7 @@ test("custom production metric tiles open the project records", () => {
 test("commercial readiness report counters open relevant workspaces", () => {
   const source = read("src/components/SuperAdmin/CommercialExecutionPanel.tsx");
   assert.match(source, /reportDestination\(key\)/);
-  assert.match(source, /onClick=\{\(\) => navigate\(reportDestination\(key\)\)\}/);
+  assert.match(source, /onClick=\{\(\)\s*=>\s*navigate\(reportDestination\(key\)\)\}/);
 });
 
 test("owner overview KPI tiles open Studio and Resources detail views", () => {
