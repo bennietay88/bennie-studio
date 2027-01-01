@@ -22,6 +22,10 @@ test("four portfolio signature concepts are active, ready and represented in the
     assert.equal(template!.signatureStyle,true);
     assert.equal(getTemplateReadiness(template!).ready,true,getTemplateReadiness(template!).missing.join(", "));
     assert.ok(template!.pages[0].sections.length>=4);
+    const testimonial=template!.pages[0].sections.find(section=>section.type==="testimonials");
+    assert.ok(testimonial,id+" must keep a reserved testimonial slot");
+    assert.equal(testimonial!.isVisible,false,id+" must not publish an empty testimonial section");
+    assert.deepEqual(testimonial!.content.items,[],id+" must not invent client quotes");
     assert.equal(recommendDesignPack({industry}).pack.id,pack);
     assert.ok(DESIGN_PACK_LIST.some(item=>item.id===pack));
   }
