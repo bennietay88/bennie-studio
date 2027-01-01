@@ -603,3 +603,23 @@
   [data-studio-cover="illustration"] .studio-landscape {position:relative;display:block;width:100%;height:clamp(160px,43vw,300px);mask-image:none}
   [data-studio-cover="photo"] > div > div:last-child::after {background:#071c30c9}
 }
+
+/* Let each concept's own surfaces set the foreground. Utilities still win. */
+@layer base {
+  .standalone-demo :is(h1,h2,h3,h4,h5,h6,p) { color: inherit }
+}
+.standalone-demo {color-scheme: light;color:#162335;background:white}
+.standalone-demo #studio-conversion-title {color:white}
+.standalone-demo [data-testid=website-demo] {min-height:0}
+.standalone-demo [data-testid=website-demo] :is(.opacity-50,.opacity-60,.opacity-65,.opacity-70) {opacity:.86}
+.standalone-demo .flagship__inner{min-height:0}
+.demo-guide{display:grid;grid-template-columns:2fr 3fr;gap:32px;padding:clamp(32px,5vw,80px) 7%;background:#f2f4f1;color:#1c312a;text-align:left}
+[data-layout=creative] .demo-guide{background:#30243f;color:#f3edff}
+[data-layout=creative] .demo-guide strong{color:#c1ff53}
+:is([data-layout=industrial],[data-layout=automotive],[data-layout=saas]) .demo-guide{background:#172338;color:#f4f8ff}
+.demo-guide h2{font-size:clamp(28px,3vw,46px);line-height:1.12;max-width:16ch}
+.demo-guide p{margin-top:16px;max-width:36ch;font-size:17px;line-height:1.6}
+.demo-guide nav a{display:grid;grid-template-columns:1fr 2fr;gap:16px;padding:20px 0;border-top:1px solid currentColor;color:inherit;font-size:16px;line-height:1.5;text-decoration:none}
+.demo-guide strong{text-transform:capitalize}
+.demo-guide a:hover strong{text-decoration:underline}
+@media(max-width:760px){.demo-guide,.demo-guide nav a{grid-template-columns:1fr;gap:12px}}

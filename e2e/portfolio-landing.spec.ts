@@ -38,7 +38,7 @@ test("portfolio sector filters and mobile layout remain usable", async ({ page }
   await page.setViewportSize({ width: 320, height: 740 });
   await expect(page.locator(".portfolio-intro h1")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(323);
-  await expect(page.locator(".portfolio-button")).toHaveAttribute("href", /book-demo/);
+  await expect(page.locator(".portfolio-intro .portfolio-button")).toHaveAttribute("href", /book-demo/);
 });
 
 test("approved published work remains separate from concept studies", async ({ page }) => {
@@ -59,5 +59,23 @@ test("approved published work remains separate from concept studies", async ({ p
   await page.goto("/portfolio", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Client projects" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Approved client website/ })).toBeVisible();
-  await expect(page.getByText(/independent design studies, not commissioned client projects/i)).toBeVisible();
+  await expect(page.getByText(/independent design studies use sample content/i)).toBeVisible();
+});
+
+test("portfolio cards use fixed artwork and previews lead to related pages", async ({page}) => {
+  await emptyPortfolioApi(page);
+  await page.goto("/portfolio");
+  const covers = page.locator(".portfolio-redesign article a[class$='__image'] img");
+  await expect(covers).toHaveCount(20);
+  await covers.evaluateAll(images => Promise.all(images.map(image => {
+    const cover = image as HTMLImageElement;
+    cover.loading = "eager";
+    return cover.decode();
+  })));
+  await expect(page.getByText("Study only")).toHaveCount(3);
+  await page.goto("/portfolio/demo/arcana-creative-agency/capabilities");
+  await page.getByRole("button", {name: /Digital identity/}).click();
+  await expect(page.getByRole("heading", {name: "Vaultcloud / Product site"})).toBeVisible();
+  await expect(page.getByTestId("studio-conversion").locator('a[href="/pricing"]')).toBeVisible();
+  await expect(page.getByRole("navigation", {name: "Related pages"}).getByRole("link")).toHaveCount(4);
 });

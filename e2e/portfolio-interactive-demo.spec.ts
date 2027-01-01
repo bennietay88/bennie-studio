@@ -300,8 +300,8 @@ test("every demo leads to a real Bennie Studio project enquiry route", async ({ 
   await page.goto("/portfolio/demo/vaultcloud-saas", { waitUntil: "domcontentloaded" });
   const conversion = page.getByTestId("studio-conversion");
   await expect(conversion).toBeVisible();
-  await expect(conversion.getByRole("heading", { name: "Want a website experience like this for your business?" })).toBeVisible();
-  await conversion.getByRole("link", { name: /Talk to Bennie Studio/ }).click();
+  await expect(conversion.getByRole("heading", { name: "Want a site like this?" })).toBeVisible();
+  await conversion.getByRole("link", { name: /Talk to us/ }).click();
   await expect(page).toHaveURL(/\/contact$/);
 });
 

@@ -304,7 +304,7 @@ function PublicAnalytics({ settings }: { settings: any }) {
     >
       <div className="grid gap-5 md:grid-cols-[1fr_auto] md:items-center">
         <div>
-          <p className="text-sm font-semibold">Cookie preferences</p>
+          <p className="text-sm font-semibold text-white">Cookie preferences</p>
           <p className="mt-1 max-w-2xl text-xs font-medium leading-5 text-white/75">
             Necessary cookies keep the site working. Analytics and marketing cookies are optional and only load after consent.
           </p>

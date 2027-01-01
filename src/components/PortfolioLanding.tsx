@@ -34,7 +34,7 @@ const FEATURED_IDS = [
 const conceptPath = (sample: WorkSample) => "/portfolio/studies/" + sample.id;
 
 function InteractivePreviewLink({ sample }: { sample: WorkSample }) {
-  if (!isActiveDemo(sample.id)) return null;
+  if (!isActiveDemo(sample.id)) return <span>Study only</span>;
   return <Link to={"/portfolio/demo/" + sample.id}>Interactive preview <ArrowUpRight size={14} aria-hidden="true"/></Link>;
 }
 
@@ -55,7 +55,7 @@ export function PortfolioLanding({ items, publishedState, onConsult }: Portfolio
       <section className="portfolio-intro" aria-labelledby="portfolio-title">
         <div className="portfolio-intro__copy">
           <h1 id="portfolio-title">Website design portfolio</h1>
-          <p>Explore website concepts for service businesses, professional firms, shops and digital products.</p>
+          <p>Try a property search, explore a treatment plan or build a bouquet order. Open a preview to see how each website works.</p>
           <div className="portfolio-intro__actions">
             <Link
               className="portfolio-button"
@@ -67,7 +67,7 @@ export function PortfolioLanding({ items, publishedState, onConsult }: Portfolio
             <a className="portfolio-text-link" href="#selected-concepts">View selected concepts <ArrowRight size={15} aria-hidden="true"/></a>
           </div>
         </div>
-        <p className="portfolio-intro__note">The concepts below are independent design studies, not commissioned client projects. Published client work is shown separately.</p>
+        <p className="portfolio-intro__note">These independent design studies use sample content. Preview forms and orders are simulated.</p>
       </section>
 
       {items.length > 0 && (
@@ -99,7 +99,7 @@ export function PortfolioLanding({ items, publishedState, onConsult }: Portfolio
       <section className="portfolio-selected" id="selected-concepts" aria-labelledby="selected-concepts-title">
         <div className="portfolio-section-heading">
           <h2 id="selected-concepts-title">Selected concepts</h2>
-          <p>Four examples from different industries.</p>
+          <p>Choose a design study or try the interactive site.</p>
         </div>
         <div className="portfolio-selected__grid">
           {featured.map((sample, index) => (
