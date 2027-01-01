@@ -57,6 +57,7 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
         priority:z.enum(["high","medium","low"]).optional(),
         dueAt:z.string().datetime({offset:true}).nullable().optional(),
         expectedUpdatedAt:z.string().datetime({offset:true}).optional(),
+        claimToMe:z.literal(true).optional(),
       }).strict(),
       req,
       res,
@@ -72,6 +73,36 @@ export function registerSalesTaskRoutes({ app, authenticate, supabaseAdmin, getP
       const {data:taskBefore,error:taskBeforeError}=await supabaseAdmin.from("sales_tasks").select("id,task_type,status,updated_at,lead_id,prospect_id,metadata").eq("id",taskId).maybeSingle();
       if(taskBeforeError)throw taskBeforeError;
       if(!taskBefore)return res.status(404).json({error:"Sales task not found"});
+      if (body.claimToMe) {
+        if (body.status !== undefined || body.notes !== undefined || body.priority !== undefined || body.dueAt !== undefined) {
+          return res.status(400).json({ error: "Claim the task separately from editing its details." });
+        }
+        const metadata = taskBefore.metadata && typeof taskBefore.metadata === "object" && !Array.isArray(taskBefore.metadata)
+          ? taskBefore.metadata
+          : {};
+        const assignedToId = typeof metadata.assignedToId === "string" ? metadata.assignedToId : "";
+        if (assignedToId && assignedToId !== req.user.id) {
+          return res.status(409).json({ error: "This task is already claimed by another operator." });
+        }
+        if (assignedToId === req.user.id) return res.json({ task: taskBefore });
+        const claimedAt = new Date().toISOString();
+        let claimMutation = supabaseAdmin.from("sales_tasks").update({
+          metadata: {
+            ...metadata,
+            assignedToId: req.user.id,
+            assignedAt: claimedAt,
+            assignedById: req.user.id,
+            source: metadata.source || "sales_task_claim",
+            actorId: req.user.id,
+          },
+          updated_at: claimedAt,
+        }).eq("id", taskId);
+        if (taskBefore.updated_at) claimMutation = claimMutation.eq("updated_at", taskBefore.updated_at);
+        const { data: claimedTask, error: claimError } = await claimMutation.select("*").maybeSingle();
+        if (claimError) throw claimError;
+        if (!claimedTask) return res.status(409).json({ error: "Task changed. Refresh before claiming it." });
+        return res.json({ task: claimedTask });
+      }
       if(taskBefore.task_type==="review_request_delivery"&&(body.status!==undefined||body.dueAt!==undefined||body.priority!==undefined))return res.status(409).json({error:"Resolve the website review's email delivery from the request. Its status updates from the recorded delivery outcome."});
       if(body.expectedUpdatedAt&&Date.parse(body.expectedUpdatedAt)!==Date.parse(taskBefore.updated_at))return res.status(409).json({error:"Task changed. Refresh before editing."});
       const updates:Record<string,unknown>={};
