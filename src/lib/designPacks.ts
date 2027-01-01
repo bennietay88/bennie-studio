@@ -8,7 +8,7 @@ import { applyDesignDirection, type DesignDirection } from "./designDirector.js"
  * renderer. Content, verified claims, contact details and publishing remain
  * owned by the website; switching a pack never generates fabricated evidence.
  */
-export type DesignPackId = "conversion_local" | "editorial_authority" | "organic_human" | "luxury_editorial" | "swiss_minimal" | "enterprise_corporate" | "technology_product" | "bold_creative" | "clinical_authority" | "creative_portfolio" | "hospitality_editorial" | "product_showcase";
+export type DesignPackId = "conversion_local" | "editorial_authority" | "organic_human" | "luxury_editorial" | "swiss_minimal" | "enterprise_corporate" | "technology_product" | "bold_creative" | "clinical_authority" | "creative_portfolio" | "hospitality_editorial" | "product_showcase" | "kinfolk_property" | "form_field_architecture" | "solace_physiotherapy" | "arcana_creative";
 export type DesignPackStatus = "approved" | "candidate" | "retired";
 export type DesignPack = {
   id: DesignPackId;
@@ -133,6 +133,43 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
     sections: {"hero":"media_split","services":"alternating","about":"split_media_left","testimonials":"review_grid","cta":"minimal","gallery":"masonry","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
     notes: ["Use approved business facts and supplied imagery", "Review desktop and mobile before publishing"],
     sources: ["https://web.dev/vitals/", "https://www.w3.org/WAI/WCAG22/quickref/"],
+  },,
+
+  kinfolk_property: {
+    id:"kinfolk_property",version:"1.0.0",status:"approved",
+    label:"Kinfolk Property",description:"Boutique property storytelling with editorial photography, neighbourhood context and a considered listing journey.",
+    bestFor:["Real Estate","Property","Estate Agency","Property Advisory"],profile:"editorial_luxury",
+    primaryColor:"#233128",secondaryColor:"#F1F0E8",fontFamily:"'Lora', serif",imageTreatment:"editorial",motion:"refined",
+    sections:{"hero":"full_bleed_editorial","services":"alternating","about":"editorial_story","testimonials":"editorial_quote","cta":"full_bleed","gallery":"masonry","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
+    notes:["Use only authorised listing information, accurate availability and approved property photography.","Label sample listing content clearly until connected to verified live inventory.","Review enquiry routing and local property advertising requirements before publication."],
+    sources:["https://web.dev/vitals/","https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  form_field_architecture: {
+    id:"form_field_architecture",version:"1.0.0",status:"approved",
+    label:"Form & Field Architecture",description:"Quiet architectural editorial with deliberate whitespace, material-led imagery and project narratives.",
+    bestFor:["Architecture","Interior Design","Interiors","Spatial Design"],profile:"editorial_luxury",
+    primaryColor:"#302E29",secondaryColor:"#F3F0E8",fontFamily:"'Lora', serif",imageTreatment:"editorial",motion:"subtle",
+    sections:{"hero":"full_bleed_editorial","services":"alternating","about":"editorial_story","testimonials":"editorial_quote","cta":"full_bleed","gallery":"masonry","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
+    notes:["Prioritise genuine, permissioned project photography and accurate project attribution.","Preserve project authorship and distinguish concept work from commissioned work.","Review responsive image crops, contrast and enquiry clarity before publication."],
+    sources:["https://web.dev/vitals/","https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  solace_physiotherapy: {
+    id:"solace_physiotherapy",version:"1.0.0",status:"approved",
+    label:"Solace Physio",description:"Calm, accessible clinical presentation that makes care options, practitioner information and first-visit steps easy to understand.",
+    bestFor:["Physiotherapy","Rehabilitation","Sports Recovery","Health & Wellness"],profile:"trust_authority",
+    primaryColor:"#285D55",secondaryColor:"#EFF6F1",fontFamily:"'Source Sans 3', sans-serif",imageTreatment:"documentary",motion:"subtle",
+    sections:{"hero":"editorial_split","services":"image_grid","about":"founder_feature","testimonials":"featured","cta":"consultation","gallery":"case_study","features":"capability_matrix","faq":"accordion","proof":"certification_strip"},
+    notes:["Use only clinician-approved treatment descriptions and verified practitioner credentials.","Do not promise recovery outcomes or imply clinical efficacy without substantiation.","Ensure appointment and accessibility information is current before publication."],
+    sources:["https://web.dev/vitals/","https://www.w3.org/WAI/WCAG22/quickref/"],
+  },
+  arcana_creative: {
+    id:"arcana_creative",version:"1.0.0",status:"approved",
+    label:"Arcana Creative",description:"Expressive, high-contrast creative studio direction with bold typography, work-led composition and a clear brief path.",
+    bestFor:["Creative Agency","Brand Studio","Design Studio","Campaigns"],profile:"bold_contemporary",
+    primaryColor:"#20162D",secondaryColor:"#F3EDFF",fontFamily:"Outfit, sans-serif",imageTreatment:"graphic",motion:"refined",
+    sections:{"hero":"full_bleed","services":"alternating","about":"split_media_right","testimonials":"proof_wall","cta":"brand_band","gallery":"horizontal","features":"editorial_strip","faq":"two_column","proof":"logo_wall"},
+    notes:["Use permissioned work samples and accurately describe each project contribution.","Keep motion purposeful and ensure the enquiry path remains accessible.","Do not invent client names, awards, results or testimonials."],
+    sources:["https://web.dev/vitals/","https://www.w3.org/WAI/WCAG22/quickref/"],
   },
 };
 export const DESIGN_PACK_LIST = Object.values(DESIGN_PACKS);
@@ -152,6 +189,10 @@ export function recommendDesignPack(input: { industry?: string; goal?: string; p
   pack: DesignPack; rationale: string[];
 } {
   const signal = [input.industry, input.goal, input.personality].filter(Boolean).join(" ").toLowerCase();
+  if (/real estate|property|estate agent|realtor/.test(signal)) return {pack:DESIGN_PACKS.kinfolk_property,rationale:["Use a listing-first editorial journey with neighbourhood context.","Keep availability and property details tied to verified inventory."]};
+  if (/architecture|interior design|interiors|spatial design/.test(signal)) return {pack:DESIGN_PACKS.form_field_architecture,rationale:["Lead with project imagery and a restrained architectural rhythm.","Preserve real project authorship and approved photography."]};
+  if (/physio|physiotherapy|rehabilitation|sports recovery/.test(signal)) return {pack:DESIGN_PACKS.solace_physiotherapy,rationale:["Prioritise accessible treatment information and practitioner trust.","Keep clinical claims and credentials evidence-led."]};
+  if (/creative agency|brand studio|design studio|campaign design/.test(signal)) return {pack:DESIGN_PACKS.arcana_creative,rationale:["Use expressive typography and work-led project storytelling.","Keep motion purposeful and the brief path clear."]};
   if (/software|saas|it support|it services|technology/.test(signal)) return {pack: DESIGN_PACKS.technology_product,rationale:["Explain solutions and route customers to a demo."]};
   if (/restaurant|cafe|hospitality|catering|hotel/.test(signal)) return {pack: DESIGN_PACKS.hospitality_editorial,rationale:["Lead with the experience and a clear reservation or enquiry path."]};
   if (/photograph|portfolio|creative agency/.test(signal)) return {pack: DESIGN_PACKS.creative_portfolio,rationale:["Show actual work and invite a project enquiry."]};
