@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { WORK_SAMPLES, type WorkSample } from "../lib/unifiedPortfolioStudies";
 import { portfolioStudyLayout } from "../lib/portfolioStudyLayouts";
-import { PortfolioConceptThumbnail } from "./PortfolioConceptThumbnail";
+import { PortfolioConceptThumbnail } from "../portfolio-native/components/PortfolioConceptThumbnail";
 import { isActiveDemo } from "../portfolio-native/data/flagshipSelection";
 import "../styles/portfolio-redesign.css";
 
