@@ -10,7 +10,7 @@ type Props = { sample: WorkSample; interactive?: boolean };
 
 export function ConceptWebsiteDemo({ sample, interactive = false }: Props) {
   const [section, setSection] = useState<Section>("home");
-  const open = (page: Section) => { if (!interactive) return; setSection(page); setMenu(false); };
+  const open = (page: Section) => { if (!interactive) return; setSection(page); };
   const services = sample.services || ["Our approach", "Services", "Start a project"];
   const brand = sample.brand || sample.title;
   const profile = sample.profile || "editorial";
