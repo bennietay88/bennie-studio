@@ -1023,7 +1023,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     form.websiteUrl,
     form.websiteStatus,
     form.phone,
-    form.email,
+    // Saving an email does not change the concept; preserve it while the visitor saves.
     form.brandStyle,
     form.designPack,
     form.brandColorMode,
