@@ -1191,7 +1191,7 @@ export function ProspectExplorer() {
               const origin = LOCAL_OUTREACH_WORKSPACE ? "https://app.bennietay.com" : window.location.origin;
               const parsed = new URL(String(targetProspect.design_preview_url || ""), origin);
               if (parsed.origin !== origin || parsed.hash || parsed.search || parsed.username || parsed.password) return null;
-              if (!/^\\/preview\\/prospect\\/[A-Za-z0-9_-]{8,160}$/.test(parsed.pathname) && !/^\\/p\\/s_[A-Za-z0-9_-]{20}$/.test(parsed.pathname)) return null;
+              if (!/^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(parsed.pathname) && !/^\/p\/s_[A-Za-z0-9_-]{20}$/.test(parsed.pathname)) return null;
               return {kind: "design" as const, url: parsed.href};
             } catch { return null; }
           })() : null;
@@ -1422,7 +1422,7 @@ export function ProspectExplorer() {
   };
 
   return (
-    <div className={detachedBulkLaunch ? "hidden" : "space-y-8 pt-4"}>
+    <div className="space-y-8 pt-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
@@ -2253,7 +2253,7 @@ export function ProspectExplorer() {
           <DialogHeader className="shrink-0 border-b border-slate-200 px-5 py-5 pr-14 sm:px-7">
             <DialogTitle className="text-xl font-black tracking-tight">{outreachReplyToMessageId ? "Review email reply" : isStagedFollowUpTemplate(outreachTemplateId) ? ("Review Day " + outreachTemplateId.slice(3).split("_")[0] + " follow-up") : outreachTemplateId === "audit-follow-up" ? "Review follow-up" : "Review first email"}</DialogTitle>
             {!outreachReplyToMessageId && <button type="button" className="mt-2 w-fit text-xs font-semibold text-indigo-700 underline"
-              onClick={() => window.open("/admin/email_templates", "_blank", "noopener,noreferrer")}>View or edit saved email templates</button>}
+              onClick={() => window.location.assign("/admin/email_templates")}>View or edit saved email templates</button>}
             <DialogDescription>
               {outreachTemplateId === "general-introduction"
                 ? "Check the introduction before sending."
