@@ -1,5 +1,5 @@
 import { useDemoContent } from "../hooks/portfolioSiteContext";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Heart, Search, SlidersHorizontal } from "lucide-react";
 import type { WorkSample } from "../../lib/unifiedPortfolioStudies";
@@ -46,7 +46,7 @@ export function PropertyDemo({sample,interactive}:{sample:WorkSample;interactive
   const open=(next:typeof view,id?:string)=>{if(interactive){setView(next,id?"?listing="+encodeURIComponent(id):"");setComplete(false);trackEvent("demo_engagement",{project:sample.id,action:next});}};
   const toggleSaved=(id:string)=>{if(!interactive)return;setSaved(previous=>previous.includes(id)?previous.filter(value=>value!==id):[...previous,id]);trackEvent("demo_engagement",{project:sample.id,action:"save_listing"});};
   const resetFilters=()=>{setType("All");setArea("All");setBudget("Any");setBeds("Any");setQuery("");setSavedOnly(false);};
-  const requestViewing=(event:React.FormEvent<HTMLFormElement>)=>{event.preventDefault();if(!interactive)return;setComplete(true);trackEvent("demo_engagement",{project:sample.id,action:"viewing_preview"});};
+  const requestViewing=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(!interactive)return;setComplete(true);trackEvent("demo_engagement",{project:sample.id,action:"viewing_preview"});};
   const PropertyCard=({item}:{item:typeof listings[number]})=><article key={item.id} className="overflow-hidden border border-[#233128]/15 bg-white">
     <button type="button" disabled={!interactive} onClick={()=>{setChosen(item.id);open("property",item.id);}} className="block w-full text-left">
       <img src={demoPhoto(item.photo)} alt={item.name+" illustrative property"} className="aspect-[4/3] w-full object-cover" loading="lazy"/>
