@@ -114,3 +114,93 @@
 .portfolio-concept-thumb--legal .portfolio-concept-thumb__art{filter:saturate(.55)}
 @media(max-width:640px){.portfolio-concept-thumb__top{min-height:12%;padding-inline:4%}.portfolio-concept-thumb__top nav{gap:7px}.portfolio-concept-thumb__copy{padding:5%}.portfolio-concept-thumb__copy h2{font-size:clamp(15px,4.2vw,25px)}.portfolio-concept-thumb__copy p{font-size:clamp(6px,1.6vw,9px)}.portfolio-concept-thumb__bottom{min-height:12%}}
 @media(prefers-reduced-motion:reduce){.portfolio-concept-thumb__art img{transition:none}}
+
+
+/* Portfolio-card artwork must remain legible at card width, not browser width. */
+.portfolio-concept-thumb{
+  container-type:inline-size;
+  container-name:portfolio-thumb;
+  font-family:inherit;
+}
+.portfolio-concept-thumb__top{
+  min-height:42px;
+  padding-inline:5%;
+  gap:10px;
+  font-size:clamp(11px,2.8cqi,14px);
+}
+.portfolio-concept-thumb__top>strong{
+  max-width:54%;
+  font-size:1em;
+  letter-spacing:-.025em;
+}
+.portfolio-concept-thumb__top nav{display:none}
+.portfolio-concept-thumb__top-cta{
+  padding:7px 10px;
+  border-radius:3px;
+  font-size:clamp(10px,2.6cqi,13px);
+  line-height:1.2;
+}
+.portfolio-concept-thumb__copy{padding:7%}
+.portfolio-concept-thumb__eyebrow{
+  color:var(--thumb-ink);
+  font-size:clamp(10px,2.4cqi,13px);
+  font-weight:750;
+  letter-spacing:.1em;
+  line-height:1.35;
+}
+.portfolio-concept-thumb[class*="portfolio-concept-thumb--"] .portfolio-concept-thumb__copy h2{
+  max-width:12ch;
+  margin-top:6%;
+  font-size:clamp(22px,8cqi,52px);
+  font-weight:760;
+  line-height:1.02;
+  letter-spacing:-.045em;
+  overflow-wrap:normal;
+  text-wrap:balance;
+}
+.portfolio-concept-thumb__copy p{
+  max-width:34ch;
+  margin-top:4%;
+  color:color-mix(in srgb,var(--thumb-ink) 84%,transparent);
+  font-size:clamp(13px,2.8cqi,16px);
+  line-height:1.45;
+  -webkit-line-clamp:2;
+}
+.portfolio-concept-thumb__action{
+  margin-top:6%;
+  padding:8px 11px;
+  background:var(--thumb-ink);
+  color:var(--thumb-bg);
+  font-size:clamp(11px,2.7cqi,14px);
+  font-weight:750;
+  line-height:1.2;
+}
+.portfolio-concept-thumb__art-label{
+  font-size:clamp(9px,2.2cqi,12px);
+  letter-spacing:.04em;
+}
+.portfolio-concept-thumb__art-index{display:none}
+.portfolio-concept-thumb__bottom{display:none}
+
+@container portfolio-thumb (max-width:260px){
+  .portfolio-concept-thumb__top{min-height:38px;padding-inline:5%}
+  .portfolio-concept-thumb__top>strong{max-width:65%}
+  .portfolio-concept-thumb__top-cta{padding:6px 8px}
+  .portfolio-concept-thumb__hero{position:relative;display:block}
+  .portfolio-concept-thumb__art{position:absolute;inset:0;opacity:.25}
+  .portfolio-concept-thumb__art img{height:100%;object-fit:cover}
+  .portfolio-concept-thumb__copy{
+    position:relative;
+    z-index:2;
+    display:flex;
+    width:100%;
+    min-height:100%;
+    padding:7% 8%;
+    background:linear-gradient(90deg,color-mix(in srgb,var(--thumb-bg) 97%,transparent),color-mix(in srgb,var(--thumb-bg) 84%,transparent));
+  }
+  .portfolio-concept-thumb[class*="portfolio-concept-thumb--"] .portfolio-concept-thumb__copy h2{
+    max-width:14ch;
+    font-size:clamp(20px,9cqi,25px);
+  }
+  .portfolio-concept-thumb__copy p{font-size:13px}
+}
