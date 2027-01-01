@@ -218,6 +218,7 @@ export function PreviewOrderPage() {
             <div className="lg:col-span-4 lg:text-right">
               <p className="text-sm font-semibold text-[#526071]">All prices in USD · {formatCommitmentLabel(commitmentMonths)}</p>
               <p className="mt-1 text-sm text-[#707b8a]">Month-to-month billing. Cancellation follows the Terms of Service.</p>
+              <p className="mt-2 text-xs leading-5 text-[#707b8a]">Checkout is charged in USD. Your card issuer may convert the amount into your billing currency and may apply its own exchange rate or foreign-transaction fee.</p>
             </div>
           </div>
         </div>
