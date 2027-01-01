@@ -15,6 +15,7 @@ type Task = {
   notes: string | null;
   due_at: string;
   updated_at: string;
+  metadata?: Record<string, unknown> | null;
   lead: { id: string; name: string; email: string; status: string; automation_next_action: string | null } | null;
   prospect: { id: string; name: string; contact_email: string; outreach_status: string; recommended_next_action: string | null } | null;
 };
@@ -60,6 +61,7 @@ export function OverdueSalesTasks() {
     setParams(next, { replace: true });
   };
   const [updating, setUpdating] = React.useState("");
+  const [currentUserId, setCurrentUserId] = React.useState("");
   const [result, setResult] = React.useState<{ tasks: Task[]; total: number; pageSize: number } | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
@@ -77,6 +79,7 @@ export function OverdueSalesTasks() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) throw new Error("Your session expired. Sign in again.");
+        setCurrentUserId(session.user.id);
         const response = await fetch("/api/admin/revenue-health/overdue-tasks?page=" + page + (highOnly ? "&priority=high" : ""), {
           headers: { Authorization: "Bearer " + session.access_token },
           cache: "no-store",
@@ -107,6 +110,20 @@ export function OverdueSalesTasks() {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "Task could not be updated. Refresh and try again.");
+  };
+
+  const claimTask = async (task: Task) => {
+    if (updating) return;
+    setUpdating(task.id);
+    setError("");
+    try {
+      await patchTask(task, { claimToMe: true });
+      setRefresh((value) => value + 1);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Task could not be claimed.");
+    } finally {
+      setUpdating("");
+    }
   };
 
   const actionNote = (task: Task) => {
@@ -190,6 +207,8 @@ export function OverdueSalesTasks() {
                 ? "/admin/prospect_explorer?prospect=" + encodeURIComponent(task.prospect_id)
                 : null;
             const protectedDelivery = task.task_type === "review_request_delivery";
+            const assignedToId = typeof task.metadata?.assignedToId === "string" ? task.metadata.assignedToId : "";
+            const claimedByMe = Boolean(assignedToId && currentUserId && assignedToId === currentUserId);
             return <li key={task.id} className="min-w-0 py-5">
               <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 flex-1">
@@ -200,6 +219,11 @@ export function OverdueSalesTasks() {
                     <span className="text-xs text-slate-500">{new Date(task.due_at).toLocaleString()}</span>
                   </div>
                   <p className="mt-2 font-semibold text-slate-900">{task.title || "Follow up"} · {label}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    {assignedToId
+                      ? <span className={claimedByMe ? "rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800" : "rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700"}>{claimedByMe ? "Claimed by you" : "Claimed by another operator"}</span>
+                      : <Button type="button" size="sm" variant="outline" disabled={Boolean(updating)} onClick={() => void claimTask(task)}>{updating === task.id ? "Claiming…" : "Claim task"}</Button>}
+                  </div>
                   {task.notes && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-600">{task.notes}</p>}
                   <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-indigo-800">Suggested next action</p>
