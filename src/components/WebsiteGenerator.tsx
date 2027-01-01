@@ -63,13 +63,15 @@ const generatorSchema = z.object({
   tone: z.string().optional(),
   mainGoal: z.string().min(1, "Main goal is required"),
   generationMode: z.enum(["fast", "premium", "brand_led"]),
-  designPackId: z.enum(["auto", "conversion_local", "editorial_authority", "organic_human"]),
+  designPackId: z.enum(["auto", "conversion_local", "editorial_authority", "organic_human", "kinfolk_property", "form_field_architecture", "solace_physiotherapy", "arcana_creative"]),
   brandPersonality: z.enum(["professional", "premium", "bold", "friendly", "technical", "established", "elegant", "approachable"]),
   businessMaturity: z.enum(["new", "growing", "established", "multi_location"]),
   assetReadiness: z.enum(["professional", "some", "pending"]),
 });
 
 type GeneratorFormData = z.infer<typeof generatorSchema>;
+
+
 
 interface WebsiteGeneratorProps {
   onSuccess?: (businessId?: string) => void;
@@ -78,6 +80,11 @@ interface WebsiteGeneratorProps {
 }
 
 export function WebsiteGenerator({ onSuccess, user: propUser, profile: propProfile }: WebsiteGeneratorProps) {
+  const requestedTemplateId = React.useMemo(() => {
+    if (typeof window === "undefined") return "";
+    const value = new URLSearchParams(window.location.search).get("templateId") || "";
+    return Object.values(NICHE_TEMPLATES).some((template) => template.id === value) ? value : "";
+  }, []);
   const { refreshProfile, user, profile } = useAuth();
   const [step, setStep] = React.useState(0);
   const [isGenerating, setIsGenerating] = React.useState(false);
@@ -95,7 +102,7 @@ export function WebsiteGenerator({ onSuccess, user: propUser, profile: propProfi
     resolver: zodResolver(generatorSchema) as any,
     defaultValues: {
       businessName: "", 
-      templateId: "",
+      templateId: requestedTemplateId,
       planId: "business",
       industry: "General",
       googleBusinessUrl: "",
@@ -151,6 +158,21 @@ export function WebsiteGenerator({ onSuccess, user: propUser, profile: propProfi
   const googleBusinessUrl = watch("googleBusinessUrl");
   const pastedReviews = watch("pastedReviews");
   const selectedTemplate = Object.values(NICHE_TEMPLATES).find(t => t.id === selectedTemplateId);
+  React.useEffect(() => {
+    if (!requestedTemplateId || selectedTemplateId !== requestedTemplateId || !selectedTemplate) return;
+    setValue("industry", selectedTemplate.industry || selectedTemplate.category || selectedTemplate.name);
+    setValue("mainGoal", selectedTemplate.businessGoal || "Generate Leads");
+    setValue("ctaPreference", selectedTemplate.ctaType || "Request Consultation");
+    setValue("brandPersonality",
+      requestedTemplateId === "arcana-creative-v1" ? "bold" :
+      requestedTemplateId === "kinfolk-property-v1" || requestedTemplateId === "form-field-architecture-v1" ? "elegant" :
+      requestedTemplateId === "solace-physiotherapy-v1" ? "approachable" : "professional");
+    setValue("designPackId",
+      requestedTemplateId === "kinfolk-property-v1" ? "kinfolk_property" :
+      requestedTemplateId === "form-field-architecture-v1" ? "form_field_architecture" :
+      requestedTemplateId === "solace-physiotherapy-v1" ? "solace_physiotherapy" :
+      requestedTemplateId === "arcana-creative-v1" ? "arcana_creative" : "auto");
+  }, []);
   const selectedPlan = availablePlans.find((plan) => plan.id === selectedPlanId) || STATIC_PLANS.find((plan) => plan.id === selectedPlanId);
   const platformPageLimit = 5;
   const selectedPageLimit = Math.min(getPlanPageLimit(selectedPlanId, selectedPlan?.maxPages), platformPageLimit);
