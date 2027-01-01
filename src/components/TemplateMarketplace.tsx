@@ -159,6 +159,7 @@ export function TemplateMarketplace() {
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Badge className="border-none bg-indigo-50 text-indigo-700">{meta.industry || template.category}</Badge>
                   <Badge variant="outline" className="border-slate-200 text-slate-600">{meta.conversionGoal}</Badge>
+                  {template.signatureStyle && <Badge className="border-none bg-[#f3edff] text-[#5b2d85]">Signature design</Badge>}
                 </div>
                 <h3 className="text-xl font-black leading-tight text-slate-900">{meta.customerName || template.name}</h3>
                 <p className="mt-2 text-sm font-medium leading-relaxed text-slate-500">{template.description}</p>
