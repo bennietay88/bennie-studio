@@ -1,4 +1,5 @@
 import { useDemoContent } from "../hooks/portfolioSiteContext";
+import type { ReactNode } from "react";
 import { ArrowUpRight, ArrowRight, ArrowDown } from "lucide-react";
 import type { WorkSample } from "../../lib/unifiedPortfolioStudies";
 import { ConceptWebsiteDemo } from "./ConceptWebsiteDemo";
@@ -8,6 +9,7 @@ import { PropertyDemo } from "./PropertyDemo";
 import { DistinctiveConceptDemo } from "./DistinctiveConceptDemo";
 import { DemoSiteHeader } from "./DemoSiteHeader";
 import { ProfessionalConceptJourney } from "./ProfessionalConceptJourney";
+import { DemoStudioConversion } from "./DemoStudioConversion";
 import { useDemoPage } from "../hooks/useDemoPage";
 import { demoPhoto } from "../data/demoPhotos";
 import { trackEvent } from "../utils/analytics";
@@ -59,12 +61,14 @@ function Flagship({sample,interactive}:{sample:WorkSample,interactive:boolean}){
  </div>;
 }
 export function WebsiteDemo({sample,interactive=false}:{sample:WorkSample,interactive?:boolean}){
- if (sample.id === "citrine-neighbourhood-cafe") return <CafeDemo sample={sample} interactive={interactive}/>;
- if (sample.id === "northstar-learning-academy") return <AcademyDemo sample={sample} interactive={interactive}/>;
- if (sample.id === "bloom-and-root-florist") return <FloristDemo sample={sample} interactive={interactive}/>;
- if (sample.id === "kinfolk-property-group") return <PropertyDemo sample={sample} interactive={interactive}/>;
- if (["form-and-field-architecture","solace-physiotherapy","arcana-creative-agency","the-willow-house","forge-industrial-solutions","peak-performance-studio","vaultcloud-saas","copperline-automotive","little-makers-lab","terra-landscape-works"].includes(sample.id)) return <DistinctiveConceptDemo sample={sample} interactive={interactive}/>;
- if (["ledgerline-advisory","aurelia-skin-studio","harbor-law-partners"].includes(sample.id)) return <ProfessionalConceptJourney sample={sample} interactive={interactive}/>;
- if (sample.profile) return <ConceptWebsiteDemo sample={sample} interactive={interactive}/>;
- return <Flagship sample={sample} interactive={interactive}/>;
+ let demo: ReactNode;
+ if (sample.id === "citrine-neighbourhood-cafe") demo = <CafeDemo sample={sample} interactive={interactive}/>;
+ else if (sample.id === "northstar-learning-academy") demo = <AcademyDemo sample={sample} interactive={interactive}/>;
+ else if (sample.id === "bloom-and-root-florist") demo = <FloristDemo sample={sample} interactive={interactive}/>;
+ else if (sample.id === "kinfolk-property-group") demo = <PropertyDemo sample={sample} interactive={interactive}/>;
+ else if (["form-and-field-architecture","solace-physiotherapy","arcana-creative-agency","the-willow-house","forge-industrial-solutions","peak-performance-studio","vaultcloud-saas","copperline-automotive","little-makers-lab","terra-landscape-works"].includes(sample.id)) demo = <DistinctiveConceptDemo sample={sample} interactive={interactive}/>;
+ else if (["ledgerline-advisory","aurelia-skin-studio","harbor-law-partners"].includes(sample.id)) demo = <ProfessionalConceptJourney sample={sample} interactive={interactive}/>;
+ else if (sample.profile) demo = <ConceptWebsiteDemo sample={sample} interactive={interactive}/>;
+ else demo = <Flagship sample={sample} interactive={interactive}/>;
+ return <>{demo}<DemoStudioConversion/></>;
 }
