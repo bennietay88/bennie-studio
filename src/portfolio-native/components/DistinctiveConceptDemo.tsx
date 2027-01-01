@@ -1,10 +1,10 @@
-import {useState} from "react";
-import {ArrowRight,Check} from "lucide-react";
 import type {WorkSample} from "../../lib/unifiedPortfolioStudies";
 import {useDemoContent} from "../hooks/portfolioSiteContext";
 import {useDemoPage} from "../hooks/useDemoPage";
 import {trackEvent} from "../utils/analytics";
 import {FeaturedConceptPages,isFeaturedConcept} from "./FeaturedConceptPages";
+import {AdditionalIndustryJourney} from "./AdditionalIndustryJourney";
+import {DemoSiteHeader} from "./DemoSiteHeader";
 
 type ConceptSpec={
  brand:string;eyebrow:string;headline:string;intro:string;cta:string;visual:"architecture"|"physio"|"creative"|"stay"|"industrial"|"movement"|"saas"|"automotive"|"playful"|"landscape";
@@ -74,25 +74,15 @@ export function DistinctiveConceptDemo({sample,interactive}:{sample:WorkSample;i
  const spec=SPECS[sample.id];
  const content=useDemoContent(sample.id);
  const [view,setView]=useDemoPage<string>(spec.pages,interactive,sample.id);
- const [choice,setChoice]=useState(spec.options[0]);
- const [complete,setComplete]=useState(false);
- const [menu,setMenu]=useState(false);
  const brand=content?.brand||spec.brand;
  const headline=content?.headline||spec.headline;
  const intro=content?.intro||spec.intro;
  const image=content?.heroImage||sample.image;
  const cta=content?.cta||spec.cta;
- const open=(next:string)=>{if(!interactive)return;setView(next);setComplete(false);setMenu(false);trackEvent("demo_engagement",{project:sample.id,action:"view_"+next});};
- const activate=()=>{if(!interactive)return;setComplete(true);trackEvent("demo_engagement",{project:sample.id,action:"preview_"+view,selection:choice});};
- const activeCopy=PAGE_COPY[view]||{title:spec.nav[view]||"Explore the concept.",description:"Explore the design direction and how the page can support the customer journey."};
+ const open=(next:string)=>{if(!interactive)return;setView(next);trackEvent("demo_engagement",{project:sample.id,action:"view_"+next});};
  const isHome=view==="home";
- const header=<header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-10">
-  <button type="button" onClick={()=>open("home")} className="text-left font-bold tracking-tight">{brand}</button>
-  <nav aria-label="Concept website navigation" className="hidden items-center gap-6 text-sm md:flex">{spec.pages.filter(p=>p!=="home").map(page=><button key={page} type="button" onClick={()=>open(page)} className={view===page?"font-bold underline underline-offset-4":"opacity-70 hover:opacity-100"}>{spec.nav[page]||page}</button>)}</nav>
-  <button type="button" onClick={()=>setMenu(v=>!v)} className="border px-3 py-2 text-sm md:hidden" aria-expanded={menu}>{menu?"Close":"Menu"}</button>
-  <button type="button" onClick={()=>open("contact")} className="hidden border px-4 py-2 text-sm font-semibold md:block">{cta} ↗</button>
-  {menu&&<nav className="absolute left-0 right-0 top-16 z-30 grid gap-2 border-b bg-white p-5 text-sm text-slate-900 shadow-lg md:hidden">{spec.pages.map(page=><button key={page} type="button" onClick={()=>open(page)} className="py-2 text-left">{page==="home"?"Home":spec.nav[page]||page}</button>)}</nav>}
- </header>;
+ const headerTheme: "editorial"|"clinical"|"bold"|"hospitality"|"industrial"|"fitness"|"saas"|"automotive"|"playful"|"landscape" = spec.visual==="physio"?"clinical":spec.visual==="creative"?"bold":spec.visual==="stay"?"hospitality":spec.visual==="industrial"?"industrial":spec.visual==="movement"?"fitness":spec.visual==="saas"?"saas":spec.visual==="automotive"?"automotive":spec.visual==="playful"?"playful":spec.visual==="landscape"?"landscape":"editorial";
+ const header=<DemoSiteHeader brand={brand} links={spec.pages.filter(page=>page!=="home"&&page!=="contact").map(page=>({page,label:spec.nav[page]||page}))} active={view} ctaLabel={cta} onNavigate={open} theme={headerTheme} interactive={interactive}/>;
  const media=<div className="relative min-h-[280px] overflow-hidden bg-slate-200">{image&&<img src={image} alt={sample.title+" concept imagery"} className="absolute inset-0 h-full w-full object-cover" loading="eager" decoding="async"/>}</div>;
  let hero:any;
  switch(spec.visual){
@@ -128,22 +118,8 @@ export function DistinctiveConceptDemo({sample,interactive}:{sample:WorkSample;i
  }
  if(isFeaturedConcept(sample.id)){
   return <main data-testid="website-demo" data-mode={interactive?"interactive":"preview"} data-layout={spec.visual} className="min-h-screen bg-white text-slate-900">
-   <div className="relative">{header}</div>
-   <FeaturedConceptPages sample={sample} view={view} hero={hero} interactive={interactive} onNavigate={open}/>
-   <footer className="border-t border-current/15 px-5 py-7 text-xs leading-6 text-slate-500 sm:px-10"><span className="font-semibold text-slate-700">{brand}</span> · Independent design concept. {spec.note} All interactions are illustrative; nothing is sent, saved or booked.</footer>
-  </main>;
- }
- return <main data-testid="website-demo" data-mode={interactive?"interactive":"preview"} data-layout={spec.visual} className="min-h-screen bg-white text-slate-900">
   <div className="relative">{header}</div>
-  {isHome?hero:<section className={"px-6 py-16 sm:px-12 sm:py-24 "+(spec.visual==="creative"?"bg-[#20162d] text-white":spec.visual==="industrial"?"bg-[#171c21] text-white":spec.visual==="physio"?"bg-[#eff6f1] text-[#214b45]":spec.visual==="movement"?"bg-[#d8f16c] text-[#162317]":spec.visual==="saas"?"bg-[#111c39] text-white":spec.visual==="playful"?"bg-[#fff5d9] text-[#27334c]":"bg-[#f3f0e8] text-[#302e29]")}>
-    <p className="text-xs font-bold uppercase tracking-[.2em] opacity-65">{spec.nav[view]||view}</p><h1 className="mt-5 max-w-4xl text-5xl font-semibold leading-[.98] tracking-[-.05em] sm:text-7xl">{activeCopy.title}</h1><p className="mt-6 max-w-2xl text-base leading-7 opacity-75">{activeCopy.description}</p>
-    <div className="mt-10 grid gap-4 sm:grid-cols-3">{spec.features.map((feature,i)=><article key={feature} className="border-t border-current/25 pt-5"><span className="text-xs opacity-55">0{i+1}</span><h2 className="mt-3 text-xl font-semibold">{feature}</h2><p className="mt-3 text-sm leading-6 opacity-65">Add the verified information and imagery for this part of the experience.</p></article>)}</div>
-   </section>}
-  <section className="mx-auto max-w-7xl px-5 py-14 sm:px-10">
-   <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-slate-500">A simple next step</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">Explore a direction.</h2></div><span className="text-sm text-slate-500">Interactive concept only</span></div>
-   <div className="mt-7 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="grid gap-2 text-sm font-semibold">Choose an area of interest<select value={choice} onChange={e=>{setChoice(e.target.value);setComplete(false);trackEvent("demo_engagement",{project:sample.id,action:"select_direction",selection:e.target.value});}} className="min-h-12 border border-slate-300 bg-white px-4 py-3">{spec.options.map(option=><option key={option}>{option}</option>)}</select></label><button type="button" onClick={activate} className="inline-flex min-h-12 items-center justify-center gap-2 bg-[#15191f] px-5 py-3 text-sm font-bold text-white">Preview next step <ArrowRight className="h-4 w-4"/></button></div>
-   {complete&&<p role="status" className="mt-4 border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"><Check className="mr-2 inline h-4 w-4"/>Preview state: {choice}. Nothing has been sent or booked.</p>}
-  </section>
-  <footer className="border-t px-5 py-7 text-xs leading-6 text-slate-500 sm:px-10"><span className="font-semibold text-slate-700">{brand}</span> · Independent website concept. {spec.note} All interactions are illustrative; no contact details, appointments, purchases or transactions are collected.</footer>
+  {isHome ? <>{hero}<AdditionalIndustryJourney sample={sample} view="home" interactive={interactive} onNavigate={open}/></> : <AdditionalIndustryJourney sample={sample} view={view} interactive={interactive} onNavigate={open}/>}
+  <footer className="border-t border-current/15 px-5 py-7 text-xs leading-6 text-slate-500 sm:px-10"><span className="font-semibold text-slate-700">{brand}</span> · Independent website concept. {spec.note} All interactions are illustrative; nothing is sent, saved or booked.</footer>
  </main>;
 }
