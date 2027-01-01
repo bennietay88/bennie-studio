@@ -266,7 +266,7 @@ export function OperationsControlCenter() {
       <div className="grid gap-4 md:grid-cols-4">
         {[
           canView("customer_health") && ["Customers needing attention", healthRows.filter((row) => row.risks.length > 0).length, HeartPulse, "health"],
-          canView("delivery") && ["Active delivery", projects.filter((item) => !["live", "cancelled"].includes(item.status)).length, Activity, canView("approvals") ? "approvals" : "health"],
+          canView("delivery") && ["Active delivery", projects.filter((item) => !["live", "cancelled"].includes(item.status)).length, Activity, "delivery"],
           canView("approvals") && ["Pending approvals", approvals.filter((item) => item.status === "pending").length, ShieldCheck, "approvals"],
           canView("billing") && ["Billing attention", billingEvents.filter((item) => item.status === "open").length, CreditCard, "billing"],
         ].filter(Boolean).map(([label, value, Icon, tab]: any) => (
@@ -320,6 +320,7 @@ export function OperationsControlCenter() {
       <Tabs value={activeOpsTab} onValueChange={setActiveOpsTab}>
         <TabsList className="h-auto flex-wrap rounded-2xl bg-slate-100 p-1">
           {canView("customer_health") && <TabsTrigger value="health" className="rounded-xl">Customer Signals</TabsTrigger>}
+          {canView("delivery") && <TabsTrigger value="delivery" className="rounded-xl">Delivery</TabsTrigger>}
           {canView("approvals") && <TabsTrigger value="approvals" className="rounded-xl">Approvals</TabsTrigger>}
           {canView("billing") && <TabsTrigger value="billing" className="rounded-xl">Billing Lifecycle</TabsTrigger>}
           {canView("activity_logs") && <TabsTrigger value="activity" className="rounded-xl">Activity Log</TabsTrigger>}
@@ -339,6 +340,22 @@ export function OperationsControlCenter() {
               <div className="flex flex-wrap gap-2">{risks.length ? risks.map((risk) => <Badge key={risk} variant="outline" className="rounded-full">{risk}</Badge>) : <Badge className="bg-emerald-100 text-emerald-700">No attention signal</Badge>}</div>
             </CardContent></Card>
           ))}
+        </TabsContent>
+
+        <TabsContent value="delivery" className="space-y-3 pt-4">
+          {projects.filter((project) => !["live", "cancelled"].includes(String(project.status || "").toLowerCase())).map((project) => (
+            <Card key={project.id} className="rounded-2xl border-slate-200">
+              <CardContent className="flex flex-col gap-3 p-5 md:flex-row md:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="font-black text-slate-950">{project.title || project.businesses?.name || "Customer website"}</p>
+                  <p className="mt-1 text-xs font-semibold text-slate-500">{project.businesses?.name || "Customer"} · Updated {project.updated_at ? new Date(project.updated_at).toLocaleString() : "date unavailable"}</p>
+                </div>
+                <Badge variant="outline" className="w-fit capitalize">{eventLabel(project.status || "new")}</Badge>
+                <Button size="sm" variant="outline" className="rounded-xl" onClick={() => window.location.assign("/admin/projects")}>Open project workspace</Button>
+              </CardContent>
+            </Card>
+          ))}
+          {!projects.some((project) => !["live", "cancelled"].includes(String(project.status || "").toLowerCase())) && <EmptyState text="No active delivery projects found." />}
         </TabsContent>
 
         <TabsContent value="approvals" className="space-y-4 pt-4">
