@@ -69,6 +69,7 @@ export function OperationsControlCenter() {
       : canView("billing")
         ? "billing"
         : "activity";
+  const [activeOpsTab, setActiveOpsTab] = useState(defaultTab);
 
   const loadOperations = async () => {
     setLoading(true);
@@ -264,12 +265,21 @@ export function OperationsControlCenter() {
 
       <div className="grid gap-4 md:grid-cols-4">
         {[
-          canView("customer_health") && ["Customers needing attention", healthRows.filter((row) => row.risks.length > 0).length, HeartPulse],
-          canView("delivery") && ["Active delivery", projects.filter((item) => !["live", "cancelled"].includes(item.status)).length, Activity],
-          canView("approvals") && ["Pending approvals", approvals.filter((item) => item.status === "pending").length, ShieldCheck],
-          canView("billing") && ["Billing attention", billingEvents.filter((item) => item.status === "open").length, CreditCard],
-        ].filter(Boolean).map(([label, value, Icon]: any) => (
-          <Card key={label} className="rounded-2xl border-slate-200"><CardContent className="p-5"><Icon className="h-5 w-5 text-indigo-600" /><p className="mt-4 text-xs font-bold text-slate-500">{label}</p><p className="text-3xl font-black text-slate-950">{value}</p></CardContent></Card>
+          canView("customer_health") && ["Customers needing attention", healthRows.filter((row) => row.risks.length > 0).length, HeartPulse, "health"],
+          canView("delivery") && ["Active delivery", projects.filter((item) => !["live", "cancelled"].includes(item.status)).length, Activity, canView("approvals") ? "approvals" : "health"],
+          canView("approvals") && ["Pending approvals", approvals.filter((item) => item.status === "pending").length, ShieldCheck, "approvals"],
+          canView("billing") && ["Billing attention", billingEvents.filter((item) => item.status === "open").length, CreditCard, "billing"],
+        ].filter(Boolean).map(([label, value, Icon, tab]: any) => (
+          <Card key={label} className={`rounded-2xl border-slate-200 p-0 shadow-sm transition hover:border-indigo-300 hover:shadow-md ${activeOpsTab === tab ? "ring-2 ring-indigo-200" : ""}`}>
+            <CardContent className="p-0">
+              <button type="button" onClick={() => setActiveOpsTab(tab)} aria-pressed={activeOpsTab === tab} aria-label={`${label}: ${value}. Show details`} className="flex h-full w-full flex-col rounded-2xl p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                <Icon className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                <span className="mt-4 text-xs font-bold text-slate-500">{label}</span>
+                <span className="text-3xl font-black text-slate-950">{value}</span>
+                <span className="mt-3 text-xs font-black text-indigo-600">Show details →</span>
+              </button>
+            </CardContent>
+          </Card>
         ))}
       </div>
 
@@ -307,7 +317,7 @@ export function OperationsControlCenter() {
         </CardContent>
       </Card>
 
-      <Tabs defaultValue={defaultTab}>
+      <Tabs value={activeOpsTab} onValueChange={setActiveOpsTab}>
         <TabsList className="h-auto flex-wrap rounded-2xl bg-slate-100 p-1">
           {canView("customer_health") && <TabsTrigger value="health" className="rounded-xl">Customer Signals</TabsTrigger>}
           {canView("approvals") && <TabsTrigger value="approvals" className="rounded-xl">Approvals</TabsTrigger>}
