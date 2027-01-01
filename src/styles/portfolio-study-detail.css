@@ -1,0 +1,125 @@
+.portfolio-study-detail{
+  box-sizing:border-box;
+  width:100%;
+  max-width:78rem;
+  margin:0 auto;
+  padding:clamp(1.1rem,3vw,2.5rem);
+  border:1px solid #dedfd7;
+  border-radius:1.6rem;
+  background:#f6f6f1;
+  color:#202a24!important;
+  color-scheme:light;
+}
+.portfolio-study-detail :is(h1,h2,h3,strong){color:#202a24!important}
+.portfolio-study-detail :is(p,li,figcaption){color:#34433a!important;opacity:1!important}
+.portfolio-study-detail__back{
+  display:inline-flex;align-items:center;gap:.55rem;margin-bottom:1.5rem;
+  color:#315c47!important;font-size:.9rem;font-weight:700;text-decoration:none
+}
+.portfolio-study-detail__back:hover{text-decoration:underline;text-underline-offset:4px}
+.portfolio-study-detail__hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1.2rem,3vw,2.5rem);align-items:stretch}
+.portfolio-study-detail__intro-panel{
+  display:flex;flex-direction:column;justify-content:center;min-width:0;
+  padding:clamp(1.25rem,3vw,2.5rem);border-radius:1.15rem;background:#e9eee7
+}
+.portfolio-study-detail__eyebrow,.portfolio-study-detail__section-kicker{
+  margin:0;color:#476552!important;font-size:.72rem;font-weight:800;letter-spacing:.16em;line-height:1.5;text-transform:uppercase
+}
+.portfolio-study-detail__eyebrow span{padding:0 .25rem;color:#829184!important}
+.portfolio-study-detail__intro-panel h1{
+  max-width:13ch;margin:.95rem 0 0;color:#17271e!important;
+  font-family:Georgia,"Times New Roman",serif;font-size:clamp(2.4rem,5vw,4.8rem);
+  font-weight:500;letter-spacing:-.055em;line-height:.99;text-wrap:balance
+}
+.portfolio-study-detail__lead{
+  max-width:48ch;margin:1.2rem 0 0;color:#34443a!important;
+  font-size:1.06rem;line-height:1.8
+}
+.portfolio-study-detail__meta{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1.35rem}
+.portfolio-study-detail__meta span{
+  display:inline-flex;align-items:center;min-height:2rem;padding:.35rem .75rem;
+  border:1px solid #cbd7ca;border-radius:999px;background:#f8faf5;color:#334a39;
+  font-size:.72rem;font-weight:750;letter-spacing:.04em
+}
+.portfolio-study-detail__intent{
+  margin-top:1.5rem;padding:1rem 1.1rem;border-radius:.85rem;
+  background:#203b2d;color:#fff
+}
+.portfolio-study-detail__intent :is(p){color:#fff!important}
+.portfolio-study-detail__intent-label{
+  margin:0;font-size:.67rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#d1e7d5!important
+}
+.portfolio-study-detail__intent-value{margin:.35rem 0 0;font-size:1.1rem;font-weight:750;line-height:1.4}
+.portfolio-study-detail__intent-note{margin:.55rem 0 0;font-size:.76rem;line-height:1.5;color:#e0eee3!important}
+.portfolio-study-detail__visual{
+  display:flex;min-height:100%;flex-direction:column;overflow:hidden;margin:0;
+  border:1px solid #d5d9d0;border-radius:1.15rem;background:#e3e4dc
+}
+.portfolio-study-detail__visual img{display:block;width:100%;min-height:340px;flex:1;object-fit:cover}
+.portfolio-study-detail__visual figcaption{
+  padding:.7rem 1rem;background:#e3e4dc;color:#435247!important;font-size:.76rem;font-weight:650;letter-spacing:.02em
+}
+.portfolio-study-detail__focus{
+  display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:1.5rem;
+  align-items:center;margin-top:1.5rem;padding:1.6rem 1.7rem;
+  border:1px solid #dce0d6;border-radius:1.05rem;background:#fff
+}
+.portfolio-study-detail__focus h2{
+  margin:.45rem 0 0;color:#1d2e24!important;font-family:Georgia,"Times New Roman",serif;
+  font-size:clamp(1.6rem,2.7vw,2.4rem);font-weight:500;letter-spacing:-.04em;line-height:1.08
+}
+.portfolio-study-detail__focus ul{display:flex;flex-wrap:wrap;gap:.65rem;margin:0;padding:0;list-style:none}
+.portfolio-study-detail__focus li{
+  padding:.55rem .85rem;border:1px solid #d8e1d5;border-radius:.6rem;
+  background:#eef3eb;color:#2e4937!important;font-size:.86rem;font-weight:650;line-height:1.35
+}
+.portfolio-study-detail__story{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:1.5rem}
+.portfolio-study-detail__panel{
+  min-width:0;padding:1.45rem;border:1px solid #dce0d8;border-radius:1rem;background:#fff
+}
+.portfolio-study-detail__panel-number{
+  margin:0;color:#53715b!important;font-size:.69rem;font-weight:850;letter-spacing:.13em;text-transform:uppercase
+}
+.portfolio-study-detail__panel h2{
+  margin:.8rem 0 0;color:#202a24!important;font-size:1.23rem;font-weight:750;line-height:1.2;letter-spacing:-.025em
+}
+.portfolio-study-detail__panel>p:last-child{
+  margin: .85rem 0 0;color:#34433a!important;font-size:.97rem;line-height:1.75
+}
+.portfolio-study-detail__panel--validation{background:#edf2ec;border-color:#d0dbcf}
+.portfolio-study-detail__footer{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1.5rem;align-items:center;
+  margin-top:1.5rem;padding:1.5rem;border:1px solid #d7ded5;border-radius:1rem;background:#e9eee7
+}
+.portfolio-study-detail__footer-kicker{
+  margin:0;color:#45644d!important;font-size:.7rem;font-weight:850;letter-spacing:.13em;text-transform:uppercase
+}
+.portfolio-study-detail__footer>div:first-child p:last-child{
+  max-width:65ch;margin:.5rem 0 0;color:#3c4a40!important;font-size:.88rem;line-height:1.7
+}
+.portfolio-study-detail__actions{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center}
+.portfolio-study-detail__primary,.portfolio-study-detail__secondary{
+  display:inline-flex;min-height:2.8rem;align-items:center;justify-content:center;
+  padding:.75rem 1rem;border-radius:.65rem;font-size:.86rem;font-weight:750;text-decoration:none
+}
+.portfolio-study-detail__primary{background:#203b2d;color:#fff!important}
+.portfolio-study-detail__primary:hover{background:#152b20}
+.portfolio-study-detail__secondary{border:1px solid #9caf9b;background:#fff;color:#263e2e!important}
+.portfolio-study-detail__secondary:hover{background:#f2f6ef}
+@media(max-width:850px){
+ .portfolio-study-detail__hero{grid-template-columns:1fr}
+ .portfolio-study-detail__visual img{min-height:260px;max-height:480px}
+ .portfolio-study-detail__story{grid-template-columns:1fr 1fr}
+ .portfolio-study-detail__panel--validation{grid-column:1/-1}
+ .portfolio-study-detail__footer{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+ .portfolio-study-detail{padding:.75rem;border-radius:1rem}
+ .portfolio-study-detail__intro-panel{padding:1.25rem}
+ .portfolio-study-detail__focus{grid-template-columns:1fr;padding:1.2rem}
+ .portfolio-study-detail__story{grid-template-columns:1fr}
+ .portfolio-study-detail__panel--validation{grid-column:auto}
+ .portfolio-study-detail__footer{padding:1.2rem}
+ .portfolio-study-detail__actions{align-items:stretch;flex-direction:column}
+ .portfolio-study-detail__actions a{width:100%}
+}
