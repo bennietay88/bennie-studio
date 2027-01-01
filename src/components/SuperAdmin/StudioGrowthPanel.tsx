@@ -13,7 +13,22 @@ export function StudioGrowthPanel(){
  const refresh=async()=>{if(!window.confirm("Refresh up to 50 stale evidence-bearing prospect scores? No email will be sent and no consent or evidence will be added."))return;setBusy(true);setMessage("");setError("");try{const r=await fetch("/api/admin/growth/refresh-scores",{method:"POST",headers:await auth(),body:JSON.stringify({confirm:true})});const p=await r.json();if(!r.ok)throw Error(p.error||"Score refresh unavailable");setMessage("Reviewed "+p.reviewed+"; updated "+p.updated+"; skipped "+p.skipped+"; failed "+p.failed+".");await load();}catch(e:any){setError(e.message||"Score refresh unavailable");}finally{setBusy(false);}};
  const c=snapshot?.counts;
  const plan=studioEditorialPlan();
- const metric=(label:string,key:string)=><div key={key} className="rounded-lg border p-3"><p className="text-xs text-slate-500">{label}</p><p className="text-2xl font-semibold">{fmt(c?.[key])}</p></div>;
+ const metric=(label:string,key:string)=>{
+  const destinations:Record<string,string>={
+   pageViews:"/admin/traffic",trackingEvents:"/admin/traffic",platformLeads:"/admin/inbound_leads",
+   activeProspects:"/admin/prospect_explorer",qualifiedProspects:"/admin/prospect_explorer",
+   missingWebsiteEvidence:"/admin/prospect_explorer",missingContactReview:"/admin/prospect_explorer",
+   recordedMarketingOptIns:"/admin/inbound_leads",unansweredLeads:"/admin/inbound_leads?filter=new",
+   activeEnrollments:"/admin/sales_automation?tab=control",acceptedEmails:"/admin/outreach_lab",
+   deliveredEmails:"/admin/outreach_lab",dueEnrollments:"/admin/overdue_followups",
+   acceptedProposals:"/admin/proposals_deals",experimentRecords:"/admin/growth_operations",
+   proposals:"/admin/proposals_deals",orders:"/admin/finance",postedIncomeRecords:"/admin/finance",
+  };
+  const destination=destinations[key]||"/admin/growth_operations";
+  return <button key={key} type="button" onClick={()=>navigate(destination)} aria-label={label+": "+fmt(c?.[key])+". Show details"} className="w-full rounded-lg border p-3 text-left transition hover:border-indigo-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+   <span className="block text-xs text-slate-500">{label}</span><span className="mt-1 block text-2xl font-semibold">{fmt(c?.[key])}</span><span className="mt-2 block text-xs font-bold text-indigo-600">Show details →</span>
+  </button>;
+ };
  const exportPlan=()=>save(["# Seven-day editorial plan (unvalidated topic hypotheses)",...plan.map(p=>["## "+p.date+" — "+p.topic,"Audience: "+p.audience,"Intent hypothesis: "+p.intent,"Offer: "+p.offer,"CTA: "+p.cta,...p.outline.map(x=>"- "+x),...p.checks.map(x=>"- [ ] "+x)].join("\n"))].join("\n\n"),"studio-editorial-plan.md");
  return <section className="rounded-xl border p-4 space-y-5" aria-label="Growth command centre"><header className="flex flex-wrap justify-between gap-3"><div><h2 className="text-2xl font-semibold">Growth command centre</h2><p className="text-sm text-slate-500">Platform acquisition and global studio sales records. No fabricated results or automatic campaign activation.</p></div><Button variant="outline" disabled={busy} onClick={()=>void load()}>{snapshot?"Refresh growth data":"Load growth data"}</Button></header>
  {!snapshot&&!busy&&!error&&<p className="text-sm text-slate-500">Load live growth metrics when needed. Planning and research tools remain available without background analytics requests.</p>}
