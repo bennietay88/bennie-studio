@@ -1002,7 +1002,7 @@ export async function sendDirectProspectOutreach(
       return { prospect, recipient, message: prior, providerMessageId: prior.provider_message_id || null, alreadySent: true, followUp: null };
     }
     const { data: history } = checked(await db.from("sales_messages")
-      .select("id,direction,channel,status,sent_at,created_at,reply_to_message_id,provider_payload")
+      .select("id,direction,channel,status,delivery_state,sent_at,created_at,reply_to_message_id,provider_payload")
       .eq("prospect_id", prospect.id).order("created_at", { ascending: true }).limit(100));
     const { data: automaticPending }=checked(await db.from("sales_messages").select("id")
       .eq("prospect_id",prospect.id).contains("provider_payload",{localAutoFollowUp:true})
