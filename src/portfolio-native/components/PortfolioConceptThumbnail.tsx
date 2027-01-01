@@ -1,5 +1,5 @@
-import type { WorkSample } from "../lib/unifiedPortfolioStudies";
-import { portfolioStudyLayout } from "../lib/portfolioStudyLayouts";
+import type { WorkSample } from "../../lib/unifiedPortfolioStudies";
+import { portfolioStudyLayout } from "../../lib/portfolioStudyLayouts";
 import "./portfolio-concept-thumbnails.css";
 
 type Props = { sample: WorkSample; loading?: "eager" | "lazy" };
