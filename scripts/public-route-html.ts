@@ -17,7 +17,7 @@ function escapeHtml(value: string) {
 // Build-time first-paint HTML for known public documents. No CMS requests,
 // client storage or private data enter the static content.
 export function withPublicFirstPaint(html: string, pathname: string) {
-  if (pathname === "/" || html.includes('id="bt-public-start"')) return html;
+  if (pathname === "/" || pathname === "/portfolio" || html.includes('id="bt-public-start"')) return html;
   const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s*\|\s*Bennie Studio\s*$/i, "") || "Bennie Studio";
   const description = html.match(/<meta\s+name="description"\s+content="([^"]*)"/i)?.[1] || "Explore managed website design and ongoing care.";
   const path = escapeHtml(pathname);
