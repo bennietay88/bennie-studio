@@ -976,11 +976,20 @@ export async function sendDirectProspectOutreach(
     if (suppression) throw new Error("CONTACT_SUPPRESSED");
   }
 
+  const { data: prior } = checked(await db.from("sales_messages").select("*").eq("idempotency_key", key).maybeSingle());
+  if (prior && prior.prospect_id !== prospect.id) throw new Error("OUTREACH_REQUEST_CONFLICT");
+
   // Explicit manual outreach is distinct from consent-gated automated outreach.
   // A manual follow-up is allowed only after confirmed prior sends and its
   // recorded campaign interval; never accept a guessed CRM status as send authority.
   if (followUpStage) {
     if (input.channel !== "email" || input.replyToMessageId) throw new Error("OUTREACH_FOLLOW_UP_INVALID");
+    // A replay of an accepted stage is already complete even though the sent
+    // message now makes the next stage eligible. Resolve the original stage
+    // before the planner evaluates campaign advancement.
+    if (prior && SENT.includes(String(prior.status || ""))) {
+      return { prospect, recipient, message: prior, providerMessageId: prior.provider_message_id || null, alreadySent: true, followUp: null };
+    }
     const { data: history } = checked(await db.from("sales_messages")
       .select("id,direction,channel,status,sent_at,created_at,reply_to_message_id,provider_payload")
       .eq("prospect_id", prospect.id).order("created_at", { ascending: true }).limit(100));
@@ -1096,17 +1105,6 @@ export async function sendDirectProspectOutreach(
     return { scheduledAt: new Date(startMs + offsets[0] * 86_400_000).toISOString(),
       status: automatic?"queued":"draft", stages: gaps.length };
   };
-  const { data: prior } = checked(
-    await db
-      .from("sales_messages")
-      .select("*")
-      .eq("idempotency_key", key)
-      .maybeSingle(),
-  );
-
-  if (prior && prior.prospect_id !== prospect.id) {
-    throw new Error("OUTREACH_REQUEST_CONFLICT");
-  }
   // Manual bulk introductions are first-contact only. The preview is advisory;
   // history, replies and ongoing campaigns must be checked again at send time.
   // An already-sent request ID remains idempotent so uncertain client retries
