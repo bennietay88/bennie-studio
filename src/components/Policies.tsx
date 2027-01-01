@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/src/lib/supabase";
+import { getPublicSiteConfig } from "../lib/publicSiteConfigCache";
 import ReactMarkdown from "react-markdown";
 import { Helmet } from "react-helmet-async";
 import { DEFAULT_POLICIES } from "../constants/defaultPolicies";
@@ -58,22 +58,31 @@ export function PolicyPage({ type }: PolicyPageProps) {
 
   useEffect(() => {
     const fetchPolicy = async () => {
-      try {
-        const { data, error: fetchError } = await supabase
-          .from("settings")
-          .select("content")
-          .eq("id", "platform_policies")
-          .maybeSingle();
-
-        if (fetchError) throw fetchError;
-
-        let foundPolicy: PolicyData | undefined;
-
-        const defaultPolicy = DEFAULT_POLICIES.find((p) => p.slug === slug);
-
-        if (data?.content?.policies) {
-          foundPolicy = data.content.policies.find((p: any) => p.slug === slug);
+      const defaultPolicy = DEFAULT_POLICIES.find((p) => p.slug === slug);
+      const useDefaultPolicy = () => {
+        if (!defaultPolicy) {
+          setError(true);
+          return;
         }
+        setPolicy({
+          title: defaultPolicy.title,
+          content: defaultPolicy.content,
+          updatedAt: new Date().toLocaleDateString(),
+        });
+        setError(false);
+      };
+
+      try {
+        // Public policy content is served by the server-side allowlisted endpoint.
+        // Do not query public.settings directly: it is intentionally not readable
+        // by anon clients, and granting that access would expose unrelated settings.
+        const publicConfig = await getPublicSiteConfig();
+        const publishedPolicies = Array.isArray(publicConfig?.policies)
+          ? publicConfig.policies
+          : [];
+        const foundPolicy: PolicyData | undefined = publishedPolicies.find(
+          (candidate: any) => candidate?.slug === slug && candidate?.status === "published",
+        );
 
         const hasLegacyTerms =
           slug === "terms-of-service" &&
@@ -84,40 +93,23 @@ export function PolicyPage({ type }: PolicyPageProps) {
             foundPolicy.content.includes("minimum six-month initial service term") ||
             foundPolicy.content.includes("12-month initial commitment"));
 
-        if (!foundPolicy || hasLegacyTerms) {
-          if (defaultPolicy) {
-            foundPolicy = {
-              title: defaultPolicy.title,
-              content: defaultPolicy.content,
-              updatedAt: new Date().toLocaleDateString(),
-            };
-          }
-        }
-
-        if (foundPolicy) {
+        if (foundPolicy && !hasLegacyTerms) {
           setPolicy(foundPolicy);
-        } else {
-          setError(true);
-        }
-      } catch (err) {
-        console.error("Error fetching policy:", err);
-        const defaultPolicy = DEFAULT_POLICIES.find((p) => p.slug === slug);
-        if (defaultPolicy) {
-          setPolicy({
-            title: defaultPolicy.title,
-            content: defaultPolicy.content,
-            updatedAt: new Date().toLocaleDateString(),
-          });
           setError(false);
         } else {
-          setError(true);
+          useDefaultPolicy();
         }
+      } catch (err) {
+        // Keep legal pages available using the bundled policy if the public
+        // configuration endpoint is temporarily unavailable.
+        console.warn("Public policy endpoint unavailable; using bundled policy:", err);
+        useDefaultPolicy();
       } finally {
         setLoading(false);
       }
     };
 
-    fetchPolicy();
+    void fetchPolicy();
   }, [slug]);
 
   const Icon = type === "privacy" || type === "cookie" ? Shield : Scale;
