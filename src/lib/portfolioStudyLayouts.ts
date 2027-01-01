@@ -11,7 +11,7 @@ export const PORTFOLIO_STUDY_LAYOUTS = {
   "arcana-creative-agency": "creative",
   "aurelia-skin-studio": "skincare",
   "harbor-law-partners": "legal",
-  "the-willow-house": "stay-editorial",
+  "the-willow-house": "stay",
   "forge-industrial-solutions": "industrial",
   "bloom-and-root-florist": "botanical",
   "peak-performance-studio": "movement",
