@@ -1057,10 +1057,19 @@ export async function sendDirectProspectOutreach(
       delayHours: gaps[i]*24,
       ...renderProspectFollowUpStage(contact, (i + 1) as 1 | 2 | 3, policy===REVIEW_FIRST_POLICY?resolveProspectFollowUpAsset(contact,requiredFollowUpAssetKind(policy,(i+1) as 1|2|3)):asset, overrides, policy),
     }));
+    // A confirmed first message is the campaign identity. A browser retry may
+    // carry a fresh request UUID, so never use that transient ID to recreate its
+    // two follow-up drafts.
+    const { data: existingFollowUps } = checked(await db.from("sales_messages").select("provider_payload")
+      .eq("prospect_id", contact.id)
+      .contains("provider_payload", { directProspectFollowUp: true, followUpForMessageId: firstMessage.id })
+      .limit(10));
+    const existingStages = new Set((existingFollowUps || []).map((row: Row) => Number(row.provider_payload?.directStage)));
     for (let i = 0; i < stages.length; i++) {
       const stage = stages[i];
+      if (existingStages.has(i + 1)) continue;
       const auto=automatic?autoFollowUpCopy((i+1) as 1|2,String(firstMessage.subject||"Website enquiry"),{greeting:safeContactGreeting(contact.contact_first_name||contact.contact_name,contact.name),industryAngle:previewLedProfile(contact.industry).angle}):null;
-      const followUpKey = "direct-prospect-follow-up:" + input.requestId + ":" + (i + 1);
+      const followUpKey = "direct-prospect-follow-up:" + firstMessage.id + ":" + (i + 1);
       const { error } = await db.from("sales_messages").upsert({
         id: salesRecordId(followUpKey), idempotency_key: followUpKey,
         prospect_id: contact.id, direction: "outbound", channel: "email",
@@ -1072,7 +1081,7 @@ export async function sendDirectProspectOutreach(
         provider_payload: {
           directProspectFollowUp: true,
           directAuditFollowUp: i === 0 && Boolean(asset?.kind === "audit"),
-          followUpForMessageId: firstMessage.id, directCampaignId: input.requestId,
+          followUpForMessageId: firstMessage.id, directCampaignId: firstMessage.id,
           directStage: i + 1, followUpStage: "FOLLOW_UP_" + (i + 1) + "_OF_" + gaps.length,
           ...(policy ? {outreachPolicy:policy}:{}),
           ...(policy===REVIEW_FIRST_POLICY||Array.isArray(savedOffsets)?{outreachOffsets:[...offsets]}:{}),

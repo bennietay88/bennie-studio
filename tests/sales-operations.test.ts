@@ -859,7 +859,9 @@ test("manual bulk introduction uses the preview when no verified site finding is
   await sendDirectProspectOutreach(db as any, input, NOW);
   assert.equal(sends, 1);
   await sendDirectProspectOutreach(db as any, input, NOW);
+  await sendDirectProspectOutreach(db as any, { ...input, requestId: "neutral-bulk-intro-refreshed-request" }, NOW);
   assert.equal(sends, 1);
+  assert.equal(db.tables.sales_messages.filter(message => message.provider_payload?.directProspectFollowUp).length, 2);
 });
 
 test("operator reconciliation links an existing inbound record to a verified earlier message without sending",async()=>{
