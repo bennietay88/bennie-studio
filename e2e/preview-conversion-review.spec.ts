@@ -10,6 +10,8 @@ test("free-preview visitor can explore locally without entering an email or subm
   await page.goto("/generate-preview", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /I need a website from scratch/i }).click();
   await page.locator("#preview-business-type").selectOption("dental-clinic");
+  await expect(page.locator("#preview-service")).not.toHaveAttribute("required");
+  await expect(page.locator("#preview-location")).not.toHaveAttribute("required");
   await page.locator("#preview-business").fill("Sample Dental");
   await page.getByRole("button", { name: /Show instant concept/i }).click();
 
@@ -25,6 +27,14 @@ test("free-preview visitor can explore locally without entering an email or subm
   await expect(page.getByRole("button", { name: /Save website & choose a plan/i })).toBeVisible();
   await expect(page.getByText(/Add your email only if you want to save it and continue to plan selection/i)).toBeVisible();
   await expect(page.getByLabel(/Email address \(only needed to save\)/i)).toBeVisible();
+  const saveButton = page.getByRole("button", { name: /Save website & choose a plan/i });
+  await expect(saveButton).toBeDisabled();
+  await page.locator("#preview-save-email").fill("visitor@example.com");
+  if (await page.locator('[aria-label="Human verification"]').count() === 0) {
+    await expect(saveButton).toBeEnabled();
+  } else {
+    await expect(saveButton).toBeDisabled();
+  }
   await expect(preview.getByRole("region", { name: "Premium hero composition options" })).toHaveCount(0);
   await expect(preview.getByRole("region", { name: "Four premium design capabilities" })).toHaveCount(0);
   await expect(preview.locator('[aria-label="Compare website concepts"]').getByRole("button")).toHaveCount(3);
