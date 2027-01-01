@@ -7,6 +7,7 @@ import { PublicSiteHeader, PublicSiteFooter } from "./PublicSiteChrome";
 import { trackPublicEvent } from "../lib/publicTracking";
 import { WORK_SAMPLES } from "../lib/unifiedPortfolioStudies";
 import { portfolioStudyLayout } from "../lib/portfolioStudyLayouts";
+import { PortfolioStudyCase } from "./PortfolioStudyCase";
 import "../styles/portfolio-study-layouts.css";
 
 const ORIGIN = "https://app.bennietay.com";
@@ -53,7 +54,7 @@ export function UnifiedPortfolio(){
 export function UnifiedPortfolioStudy(){
  const {slug}=useParams();const s=WORK_SAMPLES.find(x=>x.id===slug);
  if(!s)return <Shell title="Study not found" path="/portfolio" description="Return to the portfolio."><Helmet><meta name="robots" content="noindex,follow"/></Helmet><h1>Study not found</h1><Link to="/portfolio">Browse all studies</Link></Shell>;
- return <Shell title={s.title+" design study"} description={s.description} path={"/portfolio/studies/"+s.id}><Link to="/portfolio" className="text-sm font-semibold text-[var(--brand-accent)]">← All portfolio studies</Link><p className="mt-8 brand-kicker text-xs font-semibold uppercase tracking-widest">{s.industry} / Independent concept study</p><h1 className="mt-3 text-5xl font-semibold">{s.title}</h1><p className="mt-4 max-w-3xl brand-copy">{s.description}</p><img src={"/portfolio-artwork/covers/"+s.id+"-cover.webp"} alt={s.title+" concept artwork"} className="mt-8 w-full rounded-2xl border"/><div className="mt-10 grid gap-6 md:grid-cols-3">{[["The brief",s.challenge],["Design approach",s.approach],["Evidence to establish before launch",s.proofPlan]].map(([title,body])=><section key={title} className="bt-premium-card p-6"><h2 className="text-xl font-semibold">{title}</h2><p className="mt-3 leading-7 text-slate-600">{body}</p></section>)}</div><p className="mt-8 text-sm text-slate-600">Independent design concept, not a commissioned client project.</p><div className="mt-5 flex flex-wrap gap-3"><Link className={cta} to="/book-demo?product=custom-wordpress&market=INTL&source=portfolio" onClick={()=>record("Portfolio study consultation","/book-demo")}>Discuss a similar website</Link>{isActiveDemo(s.id)&&<Link className={outline} to={"/portfolio/demo/"+s.id}>Open interactive website demonstration</Link>}</div></Shell>;
+ return <Shell title={s.title+" design study"} description={s.description} path={"/portfolio/studies/"+s.id}><PortfolioStudyCase sample={s} showDemo={isActiveDemo(s.id)} onConsult={()=>record("Portfolio study consultation","/book-demo")}/></Shell>;
 }
 export function UnifiedPortfolioProject(){
  const {id}=useParams();const {items,state}=usePublishedItems();const item=items.find(x=>x.id===id);
