@@ -6,6 +6,7 @@ import { ConceptWebsiteDemo } from "./ConceptWebsiteDemo";
 import { DemoRequest } from "./DemoRequest";
 import { CafeDemo, AcademyDemo, FloristDemo } from "./DistinctFlagships";
 import { PropertyDemo } from "./PropertyDemo";
+import { DistinctiveConceptDemo } from "./DistinctiveConceptDemo";
 import { useDemoPage } from "../hooks/useDemoPage";
 import { demoPhoto } from "../data/demoPhotos";
 import { trackEvent } from "../utils/analytics";
@@ -72,6 +73,7 @@ export function WebsiteDemo({sample,interactive=false}:{sample:WorkSample,intera
  if (sample.id === "northstar-learning-academy") return <AcademyDemo sample={sample} interactive={interactive}/>;
  if (sample.id === "bloom-and-root-florist") return <FloristDemo sample={sample} interactive={interactive}/>;
  if (sample.id === "kinfolk-property-group") return <PropertyDemo sample={sample} interactive={interactive}/>;
+ if (["form-and-field-architecture","solace-physiotherapy","arcana-creative-agency","the-willow-house","forge-industrial-solutions","peak-performance-studio","vaultcloud-saas","copperline-automotive","little-makers-lab","terra-landscape-works"].includes(sample.id)) return <DistinctiveConceptDemo sample={sample} interactive={interactive}/>;
  if (sample.profile) return <ConceptWebsiteDemo sample={sample} interactive={interactive}/>;
  return <Flagship sample={sample} interactive={interactive}/>;
 }
