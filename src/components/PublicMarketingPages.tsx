@@ -1384,10 +1384,10 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
           businessName: form.businessName,
           industry: selectedBusinessType.label,
           websiteUrl: form.websiteUrl,
-          service: form.mainService,
+          service: form.mainService.trim() || selectedBusinessType.label,
           message: previewMode === "website"
             ? `URL-first website preview requested for ${form.websiteUrl}.`
-            : `Business-info preview: ${form.mainService} in ${form.location}. Goal: ${goal}.`,
+            : `Business-info preview: ${form.mainService.trim() || selectedBusinessType.label} in ${form.location.trim() || "your local area"}. Goal: ${goal}.`,
           formName: "Personalized website preview",
           leadType: previewMode === "website" ? "free_website_rebuild_preview" : "free_website_preview",
           previewId,
