@@ -134,7 +134,7 @@ function MakersJourney({ sample, view, interactive, onNavigate }: JourneyProps) 
   const [age,setAge]=useState("All ages");
   const [kind,setKind]=useState("All formats");
   const [selected,setSelected]=useState(workshops[0].name);
-  const [faq,setFaq]=useState("What happens in a session?");
+  const [faq,setFaq]=useState("");
   const [chosenAge,setChosenAge]=useState("Ages 6–8");
   const [complete,setComplete]=useState(false);
   const active=workshops.find(x=>x.name===selected)||workshops[0];
