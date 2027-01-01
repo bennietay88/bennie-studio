@@ -7,6 +7,7 @@ import {NICHE_TEMPLATES,getTemplateReadiness} from "../src/constants/nicheTempla
 import {getBlueprint} from "../src/constants/pageBlueprints.ts";
 import {DESIGN_PACK_LIST,recommendDesignPack} from "../src/lib/designPacks.ts";
 import {readFileSync} from "node:fs";
+import {contrastRatio} from "../src/lib/colorContrast.ts";
 
 const signature=[
   ["kinfolk-property-v1","Real Estate","Neighbourhoods","kinfolk_property"],
@@ -45,12 +46,29 @@ test("signature templates generate distinct page structures for starter, busines
   assert.equal(new Set(pageShapes).size,4,"Signature blueprints should not collapse into one section sequence");
 });
 
-test("last eight independent studies each use a distinct visual card layout",()=>{
-  const finalEight=WORK_SAMPLES.slice(-8);
-  assert.equal(finalEight.length,8);
-  const layouts=finalEight.map(item=>portfolioStudyLayout(item.id));
-  assert.equal(new Set(layouts).size,8);
-  assert.ok(layouts.every(layout=>layout!=="editorial-default"));
+test("all twenty independent studies use their own visual card layout",()=>{
+  assert.equal(WORK_SAMPLES.length,20);
+  const layouts=WORK_SAMPLES.map(item=>portfolioStudyLayout(item.id));
+  assert.equal(layouts.length,20);
+  assert.equal(new Set(layouts).size,20,"Every visible and older concept must have a distinct layout");
+  assert.ok(layouts.every(layout=>layout!=="editorial-default"),"No curated study should fall back to the generic card");
+  const styles=readFileSync("src/styles/portfolio-study-layouts.css","utf8");
+  for(const layout of layouts){
+    assert.ok(styles.includes(".portfolio-study-card--"+layout),layout+" layout stylesheet missing");
+  }
+});
+
+test("case-study explanations stay readable with explicit light surfaces and high-contrast type",()=>{
+  const detail=readFileSync("src/components/PortfolioStudyCase.tsx","utf8");
+  const styles=readFileSync("src/styles/portfolio-study-detail.css","utf8");
+  assert.match(detail,/portfolio-study-detail__panel/);
+  assert.match(detail,/portfolio-study-detail__intent/);
+  assert.doesNotMatch(detail,/text-slate-600/);
+  assert.match(styles,/background:#fff/);
+  assert.match(styles,/color:#34433a!important/);
+  assert.match(styles,/color-scheme:light/);
+  assert.ok(contrastRatio("#34433a","#f6f6f1")>=4.5,"Body copy must meet WCAG AA on the case-study canvas");
+  assert.ok(contrastRatio("#ffffff","#203b2d")>=4.5,"The primary action panel must meet WCAG AA");
 });
 
 test("named signature concepts and the final seven non-florist studies have interactive demos",()=>{

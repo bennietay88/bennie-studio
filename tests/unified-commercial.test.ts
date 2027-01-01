@@ -25,10 +25,12 @@ test("native portfolio and custom website routes have explicit public loading an
 });
 test("custom project enquiries enter the native quote path and published portfolio uses approved API",()=>{
  const code=read("src/components/UnifiedCommercialPages.tsx");
+ const studyCase=read("src/components/PortfolioStudyCase.tsx");
+ assert.match(code,/PortfolioStudyCase/);
+ assert.match(studyCase,/Independent design concept, not a commissioned client project/);
  assert.match(code,/\/book-demo\?product=custom-wordpress/);
  assert.doesNotMatch(code,/https:\/\/web\.bennietay\.com/);
  assert.match(code,/\/api\/public\/portfolio-cms\/portfolio/);
- assert.match(code,/Independent design concept, not a commissioned client project/);
  assert.doesNotMatch(code,/service_role|STRIPE_SECRET_KEY|dangerouslySetInnerHTML/);
 });
 
