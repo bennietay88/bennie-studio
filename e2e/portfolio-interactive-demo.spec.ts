@@ -191,6 +191,7 @@ test("Little Makers gives parents age filters, a guide and a trial preview", asy
   await faq.click();
   await expect(faq).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: /Explore classes/ }).click();
+  await page.getByLabel("Workshop").selectOption("Design thinking");
   await page.getByLabel("Age range").selectOption("Ages 9–12");
   await page.getByRole("button", { name: /Preview trial class/ }).click();
   await expect(page.getByRole("status")).toContainText("Design thinking");
@@ -217,7 +218,7 @@ test("Ledgerline, Aurelia and Harbor have distinct professional-service journeys
   await nav.getByRole("button", { name: "Services" }).click();
   await expect(page.getByRole("heading", { name: "Support for the decisions behind the numbers." })).toBeVisible();
   await page.getByRole("button", { name: "Business advisory" }).click();
-  await expect(page.getByheading?.("Business advisory") ?? page.getByText("Turn financial information into a practical next step.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Business advisory" })).toBeVisible();
   await page.getByRole("button", { name: /Discuss your business/ }).click();
   await page.getByLabel("Business stage").selectOption("Growing business");
   await page.getByRole("button", { name: /Preview enquiry/ }).click();
