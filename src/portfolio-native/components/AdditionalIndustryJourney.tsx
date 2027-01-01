@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronUp, Compass, Leaf, Wrench } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronUp, Leaf, Wrench } from "lucide-react";
 import type { WorkSample } from "../../lib/unifiedPortfolioStudies";
 import { demoPhoto } from "../data/demoPhotos";
 
@@ -10,7 +10,7 @@ function SectionHead({ eyebrow, title, copy, dark = false }: { eyebrow: string; 
   return <div className="max-w-3xl"><p className={"text-xs font-bold uppercase tracking-[.18em] " + (dark ? "text-white/55" : "opacity-60")}>{eyebrow}</p><h1 className="mt-4 text-4xl font-semibold leading-[1.04] tracking-[-.055em] sm:text-6xl">{title}</h1><p className={"mt-5 max-w-2xl text-sm leading-7 sm:text-base " + (dark ? "text-white/65" : "opacity-70")}>{copy}</p></div>;
 }
 
-function PreviewResult({ title, children, onReset, dark = false }: { title: string; children: React.ReactNode; onReset: () => void; dark?: boolean }) {
+function PreviewResult({ title, children, onReset, dark = false }: { title: string; children: ReactNode; onReset: () => void; dark?: boolean }) {
   return <div role="status" className={"border p-6 sm:p-8 " + (dark ? "border-white/20 bg-white/5 text-white" : "border-current/20 bg-white/75")}>
     <div className="flex items-center gap-2 text-sm font-semibold"><Check size={17}/> Preview prepared</div>
     <h2 className="mt-4 text-2xl font-semibold">{title}</h2>
