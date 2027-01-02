@@ -1218,7 +1218,8 @@ export function WebsiteEditor({
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (!isTemplateMode && activeBusinessId && activeBusinessId !== "template" && !uuidRegex.test(activeBusinessId)) {
         console.warn("Invalid businessId format in WebsiteEditor:", activeBusinessId);
-        setWebsite(null);
+        savedContentSignatureRef.current = "";
+      setWebsite(null);
         setLoading(false);
         return;
       }
@@ -1332,6 +1333,7 @@ export function WebsiteEditor({
               updatedAt: Date.now(),
             };
             const safeWebsiteData = sanitizeWebsite(websiteData);
+            savedContentSignatureRef.current = getWebsiteStudioContentSignature(safeWebsiteData);
             setWebsite(safeWebsiteData);
             setActivePageId(safeWebsiteData.pages[0].id);
             setTemplate({ name: "New Template", category: "General" });
@@ -1362,6 +1364,7 @@ export function WebsiteEditor({
               updatedAt: new Date(data.created_at).getTime(),
             };
             const safeWebsiteData = sanitizeWebsite(websiteData);
+            savedContentSignatureRef.current = getWebsiteStudioContentSignature(safeWebsiteData);
             setWebsite(safeWebsiteData);
             setActivePageId(safeWebsiteData.pages[0].id);
             resetSeo({
@@ -1389,6 +1392,7 @@ export function WebsiteEditor({
         if (contentResult.data) {
           const websiteData = mapWebsite(contentResult.data);
           console.log("WebsiteEditor successfully fetched website:", websiteData.id);
+          savedContentSignatureRef.current = getWebsiteStudioContentSignature(websiteData);
           setWebsite(websiteData);
           setActivePageId(websiteData.pages[0].id);
           resetSeo({
@@ -1413,6 +1417,7 @@ export function WebsiteEditor({
           });
         } else {
           console.warn("WebsiteEditor: No website data found for business:", activeBusinessId);
+          savedContentSignatureRef.current = "";
           setWebsite(null);
         }
         }
@@ -1457,8 +1462,10 @@ export function WebsiteEditor({
             filter: websiteIdOverride ? `id=eq.${websiteIdOverride}` : `business_id=eq.${businessId}`,
           },
           () => {
-            if (!isDeleting) {
+            if (!isDeleting && !hasUnsavedChangesRef.current) {
               fetchData();
+            } else if (hasUnsavedChangesRef.current) {
+              console.info("Website Studio kept local draft edits while a remote update arrived.");
             }
           },
         )
