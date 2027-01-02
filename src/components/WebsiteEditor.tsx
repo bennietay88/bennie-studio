@@ -2010,8 +2010,13 @@ export function WebsiteEditor({
 
   const handleUpdateStatus = async (newStatus: "published" | "draft") => {
     if (!website) return;
-    if (newStatus === "published" && hasUnsavedChanges) {
-      toast.error("Save the current draft before changing its publication status.");
+    if (newStatus === "published") {
+      if (hasUnsavedChanges) {
+        toast.error("Save the current draft before requesting review or publication.");
+        return;
+      }
+      setLegalAcknowledged(false);
+      setShowPublishConfirm(true);
       return;
     }
     if (websiteIdOverride) { toast.info("Site publication changes are not yet enabled."); return; }
@@ -2019,19 +2024,8 @@ export function WebsiteEditor({
       toast.error("Live managed websites can only be unpublished by the Bennie Studio delivery team.");
       return;
     }
-    if (newStatus === "published") {
-      if (!isInternalOperator) {
-        await handleUpdateWorkflowStatus("in_review");
-        return;
-      }
-      if (!launchGate?.ready) {
-        toast.error(launchGate?.blockers?.[0] || "Complete launch readiness before publishing.");
-        return;
-      }
-    }
     setSaving(true);
     try {
-      if (newStatus === "published") await snapshotSavedWebsiteVersion(website.id);
       const nextWorkflowStatus: WebsiteWorkflowStatus = newStatus === "published" ? "live" : "draft";
       const releaseRecord = newStatus === "published"
         ? { id: `release_${Date.now()}`, publishedAt: new Date().toISOString(), standardVersion: DELIVERY_STANDARD_VERSION }
@@ -2091,13 +2085,18 @@ export function WebsiteEditor({
       toast.error("Only the Bennie Studio delivery team can approve a site for launch.");
       return;
     }
-    if (newStatus === "live" && !launchGate?.ready) {
-      toast.error(launchGate?.blockers?.[0] || "Complete launch readiness before moving this site live.");
+    if (newStatus === "live") {
+      if (!launchGate?.ready) {
+        toast.error(launchGate?.blockers?.[0] || "Complete launch readiness before moving this site live.");
+        return;
+      }
+      setLegalAcknowledged(false);
+      setShowPublishConfirm(true);
       return;
     }
     setSaving(true);
     try {
-      if (["in_review", "ready_to_launch", "live"].includes(newStatus)) {
+      if (["in_review", "ready_to_launch"].includes(newStatus)) {
         await snapshotSavedWebsiteVersion(website.id);
       }
       const publishStatus = newStatus === "live" ? "published" : "draft";
@@ -5139,7 +5138,12 @@ export function WebsiteEditor({
                   toast.error("Save the current draft before requesting approval.");
                   return;
                 }
-                navigate("/dashboard/approvals");
+                if (workflowStatus === "in_review") {
+                  navigate("/dashboard/approvals");
+                } else {
+                  setLegalAcknowledged(false);
+                  setShowPublishConfirm(true);
+                }
                 return;
               }
               if (step === "approval" && launchGate?.ready && isInternalOperator) {
