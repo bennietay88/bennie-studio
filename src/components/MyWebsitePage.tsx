@@ -3,16 +3,21 @@ import React from "react";
 import { Activity, AlertTriangle, CheckCircle2, ExternalLink, FileEdit, Globe, Loader2, MessageSquare, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import { useFeatures } from "../hooks/useFeatures";
 import { supabase } from "../lib/supabase";
 import { Badge } from "./ui/badge";
 
 export function MyWebsitePage() {
   const { profile, business } = useAuth();
+  const { isFeatureEnabled, isFeatureVisible } = useFeatures();
+  const canEditWebsite = ["business_admin", "staff"].includes(String(profile?.role || "")) && isFeatureEnabled("ai_synthesis") && isFeatureVisible("ai_synthesis");
   const [website, setWebsite] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
   const [liveHealth, setLiveHealth] = React.useState<any>(null);
   const [healthLoading, setHealthLoading] = React.useState(false);
+  const [liveHealthChecked, setLiveHealthChecked] = React.useState(false);
+  const [websiteLoadFailed, setWebsiteLoadFailed] = React.useState(false);
 
   React.useEffect(() => {
     if (!profile?.businessId) { setLoading(false); return; }
@@ -20,8 +25,21 @@ export function MyWebsitePage() {
     supabase.from("websites").select("id,status,updated_at,pages,seo,is_primary").eq("business_id", profile.businessId).order("is_primary",{ascending:false}).limit(2)
       .then(({ data, error: queryError }) => {
         if (!active) return;
-        if (queryError) setError("Your website status could not be loaded. Please retry shortly.");
-        try { setWebsite(choosePrimaryWebsite(data || [])); } catch { setWebsite(null); setError("Primary website is ambiguous. Contact support."); }
+        if (queryError) {
+          setWebsite(null);
+          setWebsiteLoadFailed(true);
+          setError("Your website status could not be loaded. Please retry shortly.");
+          setLoading(false);
+          return;
+        }
+        try {
+          setWebsite(choosePrimaryWebsite(data || []));
+          setWebsiteLoadFailed(false);
+        } catch {
+          setWebsite(null);
+          setWebsiteLoadFailed(true);
+          setError("Primary website is ambiguous. Contact support.");
+        }
         setLoading(false);
       });
     return () => { active = false; };
@@ -32,6 +50,8 @@ export function MyWebsitePage() {
     let active = true;
     const check = async () => {
       setHealthLoading(true);
+      setLiveHealthChecked(false);
+      setLiveHealth(null);
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) return;
@@ -39,9 +59,13 @@ export function MyWebsitePage() {
           headers: { Authorization: `Bearer ${session.access_token}` },
         });
         const payload = await response.json().catch(() => ({}));
-        if (active && response.ok) setLiveHealth(payload);
+        if (active) {
+          setLiveHealthChecked(true);
+          if (response.ok) setLiveHealth(payload);
+        }
       } catch {
-        // Health status is supplementary and should not block the customer dashboard.
+        // Failed attempts are distinct from checks that have not run.
+        if (active) setLiveHealthChecked(true);
       } finally {
         if (active) setHealthLoading(false);
       }
@@ -60,14 +84,16 @@ export function MyWebsitePage() {
     {
       label: "Live reachability",
       ok: liveHealth ? Boolean(liveHealth.reachable) : false,
+      pending: !liveHealthChecked,
       detail: healthLoading
         ? "Checking current site..."
         : liveHealth
           ? `${liveHealth.httpStatus || "No HTTP status"} · ${liveHealth.latencyMs || 0}ms · checked ${new Date(liveHealth.checkedAt).toLocaleTimeString()}`
-          : "Live check pending",
+          : liveHealthChecked ? "Live check did not return a result" : "Live check pending",
     },
     {
       label: "Critical CTA health",
+      pending: false,
       ok: Number(buttonHealth.criticalBroken ?? buttonHealth.critical ?? 0) === 0,
       detail: buttonHealth.checkedAt || buttonHealth.updatedAt
         ? `Last checked ${new Date(buttonHealth.checkedAt || buttonHealth.updatedAt).toLocaleDateString()}`
@@ -75,32 +101,60 @@ export function MyWebsitePage() {
     },
     {
       label: "Responsive QA",
+      pending: false,
       ok: Boolean(deliveryQuality.responsiveQaApproved),
       detail: deliveryQuality.responsiveQaApproved ? "Desktop and mobile review approved" : "Pending delivery-team review",
     },
     {
       label: "Creative review",
+      pending: false,
       ok: Boolean(deliveryQuality.internalCreativeReviewApproved),
       detail: deliveryQuality.internalCreativeReviewApproved ? "Internal art direction approved" : "Pending internal review",
     },
     {
       label: "Customer approval",
+      pending: false,
       ok: Boolean(deliveryQuality.customerApprovalRecorded),
       detail: deliveryQuality.customerApprovalRecorded ? "Final approval recorded" : "Approval required before launch",
     },
   ];
-  const healthyCount = healthChecks.filter((check) => check.ok).length;
+  const checkedHealthCount = healthChecks.filter((check) => !check.pending).length;
+  const healthyCount = healthChecks.filter((check) => !check.pending && check.ok).length;
   const isLive = ["live", "published"].includes(String(website?.status || ""));
   const internalReviewComplete = Boolean(deliveryQuality.internalCreativeReviewApproved && deliveryQuality.responsiveQaApproved);
   const needsApproval = Boolean(website) && internalReviewComplete && !Boolean(deliveryQuality.customerApprovalRecorded) && !isLive;
   const isPreparing = Boolean(website) && !internalReviewComplete && !isLive;
+  const noWebsite = !website && !websiteLoadFailed;
+  const canManageOnboarding = profile?.role === "business_admin";
+  const nextStepTitle = websiteLoadFailed
+    ? "Your website status is temporarily unavailable."
+    : needsApproval
+      ? "Your website draft is ready for review."
+      : isPreparing
+        ? "Your website is being prepared for review."
+        : noWebsite
+          ? "Let us get your website started."
+          : isLive
+            ? "Your website is live."
+            : "Your website workspace is ready.";
+  const nextStepDescription = websiteLoadFailed
+    ? "We could not confirm your website status. Contact support before taking action; your website has not been changed."
+    : needsApproval
+      ? "Review the current version and approve it or send one consolidated set of changes."
+      : isPreparing
+        ? "Bennie Studio is completing creative and responsive checks before sending your preview."
+        : noWebsite
+          ? "Complete your business setup or contact the team to start your first website draft."
+          : isLive
+            ? "Your website is published. Request an update whenever your services, offers, contact details or priorities change."
+            : "Open your preview and keep track of the work needed before launch.";
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-black text-slate-950">My Website</h1>
+        <h1 className="text-3xl font-black text-slate-950">Website Studio</h1>
         <p className="mt-1 max-w-2xl text-sm font-semibold leading-6 text-slate-500">
-          See what needs your attention, open your website, and request changes. Technical checks stay available when you need them.
+          Manage your website from preview and approval through launch and ongoing improvements. Your next step is shown first; technical checks stay available when you need them.
         </p>
       </div>
 
@@ -125,17 +179,17 @@ export function MyWebsitePage() {
         </div>
       </section>
 
-      <section className={`rounded-3xl border p-6 ${needsApproval ? "border-amber-200 bg-amber-50" : isPreparing ? "border-[#dfdcff] bg-[#f7f6ff]" : "border-emerald-100 bg-emerald-50/60"}`}>
-        <p className={`text-[10px] font-black uppercase tracking-[0.2em] ${needsApproval ? "text-amber-700" : isPreparing ? "text-[#6252f4]" : "text-emerald-700"}`}>{needsApproval ? "Needs your attention" : isPreparing ? "Bennie Studio is preparing your draft" : "Website status"}</p>
+      <section className={`rounded-3xl border p-6 ${needsApproval ? "border-amber-200 bg-amber-50" : isPreparing ? "border-[#dfdcff] bg-[#f7f6ff]" : noWebsite || websiteLoadFailed ? "border-slate-200 bg-slate-50" : "border-emerald-100 bg-emerald-50/60"}`}>
+        <p className={`text-[10px] font-black uppercase tracking-[0.2em] ${needsApproval ? "text-amber-700" : isPreparing ? "text-[#6252f4]" : "text-emerald-700"}`}>{needsApproval ? "Needs your attention" : isPreparing ? "Bennie Studio is preparing your draft" : noWebsite ? "Get started" : websiteLoadFailed ? "Status unavailable" : "Website status"}</p>
         <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h2 className="text-xl font-black text-slate-950">{needsApproval ? "Your latest website draft is ready for review." : isPreparing ? "Your website is being prepared for review." : "Nothing is waiting for your approval right now."}</h2>
+            <h2 className="text-xl font-black text-slate-950">{nextStepTitle}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              {needsApproval ? "Review the current version and send one clear round of feedback so the build can keep moving." : isPreparing ? "Bennie Studio is completing creative and responsive checks before sending you the preview." : "You can still request an update whenever your content, offer, contact details, or priorities change."}
+              {nextStepDescription}
             </p>
           </div>
-          {isPreparing ? <span className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-[#dfdcff] bg-white px-5 text-sm font-bold text-[#6252f4]">Preparing your review</span> : <Link to={needsApproval ? "/dashboard/approvals" : "/dashboard/update-requests"} className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-[#0d1426] px-5 text-sm font-bold text-white hover:bg-[#5746e8]">
-            {needsApproval ? "Review website" : "Request an update"}
+          {isPreparing ? <span className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-[#dfdcff] bg-white px-5 text-sm font-bold text-[#6252f4]">Preparing your review</span> : <Link to={websiteLoadFailed ? "/dashboard/support" : needsApproval ? "/dashboard/approvals" : noWebsite ? (canManageOnboarding ? "/dashboard/onboarding" : "/dashboard/support") : isLive ? "/dashboard/update-requests" : "/preview/my-website"} className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-[#0d1426] px-5 text-sm font-bold text-white hover:bg-[#5746e8]">
+            {websiteLoadFailed ? "Contact support" : needsApproval ? "Review website" : noWebsite ? (canManageOnboarding ? "Start setup" : "Contact support") : isLive ? "Request an update" : "Open preview"}
           </Link>}
         </div>
       </section>
@@ -160,10 +214,10 @@ export function MyWebsitePage() {
         </section>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className={canEditWebsite ? "grid gap-4 md:grid-cols-3" : "grid gap-4 md:grid-cols-2"}>
         <Link to="/dashboard/approvals" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><ShieldCheck className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Review & approve</h3><p className="mt-1 text-sm leading-6 text-slate-500">Approve the latest version or submit consolidated feedback.</p></Link>
         <Link to="/dashboard/update-requests" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><MessageSquare className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Request a change</h3><p className="mt-1 text-sm leading-6 text-slate-500">Send content, image, offer, or contact-detail changes to the team.</p></Link>
-        <Link to="/dashboard/website" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><FileEdit className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Website Studio</h3><p className="mt-1 text-sm leading-6 text-slate-500">Edit website pages and content, adjust your layout, and preview changes.</p></Link>
+        {canEditWebsite && <Link to="/dashboard/website" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><FileEdit className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Edit website</h3><p className="mt-1 text-sm leading-6 text-slate-500">Open the editor when you need hands-on control of your pages and content.</p></Link>}
       </div>
 
       <details className="group rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -172,7 +226,7 @@ export function MyWebsitePage() {
             <div className="flex items-center gap-2">
               <Activity className="h-5 w-5 text-[#6252f4]" />
               <h2 className="text-lg font-black text-slate-950">Technical site status</h2>
-              <Badge className={healthyCount === healthChecks.length ? "border-none bg-emerald-100 text-emerald-700" : "border-none bg-amber-100 text-amber-700"}>{healthyCount}/{healthChecks.length} ready</Badge>
+              <Badge className={checkedHealthCount > 0 && healthyCount === checkedHealthCount ? "border-none bg-emerald-100 text-emerald-700" : "border-none bg-amber-100 text-amber-700"}>{checkedHealthCount === 0 ? "Awaiting checks" : `${healthyCount}/${checkedHealthCount} checks ready`}</Badge>
             </div>
             <p className="mt-2 text-sm text-slate-500">Detailed reachability, QA, approval and release information.</p>
           </div>
@@ -191,10 +245,10 @@ export function MyWebsitePage() {
             {healthChecks.map((check) => (
               <div key={check.label} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center gap-2">
-                  {check.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
+                  {check.pending ? <Activity className="h-4 w-4 text-slate-400" /> : check.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
                   <p className="text-sm font-black text-slate-900">{check.label}</p>
                 </div>
-                <p className="mt-2 text-xs leading-5 text-slate-500">{check.detail}</p>
+                <p className="mt-2 text-xs leading-5 text-slate-500">{check.pending ? "Not checked yet" : check.detail}</p>
               </div>
             ))}
           </div>

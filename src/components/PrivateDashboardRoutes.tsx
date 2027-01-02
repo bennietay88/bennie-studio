@@ -10,6 +10,7 @@ const AccountSecurity = lazy(() =>
   import("./AccountSecurity").then((m) => ({ default: m.AccountSecurity })),
 );
 const DashboardOverview = lazy(() => import("./DashboardOverview"));
+const CustomerGrowthHome = lazy(() => import("./CustomerGrowthHome"));
 const SuperAdminDashboard = lazy(
   () => import("./SuperAdminDashboard"),
 );
@@ -134,13 +135,21 @@ export function CustomerDashboardRoute(){
                                 profile?.role === "affiliate" ? (
                                   <AffiliateDashboard />
                                 ) : (
-                                  <DashboardOverview key={`${profile?.uid ?? ""}:${profile?.businessId ?? ""}`} />
+                                  <CustomerGrowthHome key={`${profile?.uid ?? ""}:${profile?.businessId ?? ""}`} />
                                 )
                               }
                             />
                             <Route
                               path="my-website"
                               element={<MyWebsitePage />}
+                            />
+                            <Route
+                              path="insights"
+                              element={
+                                <ProtectedRoute allowedRoles={["business_admin", "staff", "client"]}>
+                                  <DashboardOverview key={`${profile?.uid ?? ""}:${profile?.businessId ?? ""}`} />
+                                </ProtectedRoute>
+                              }
                             />
                             <Route
                               path="leads"

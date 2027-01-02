@@ -4,14 +4,16 @@ import { readFileSync } from "node:fs";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
-test("customer home opens My Website as its primary website workspace", () => {
+test("the legacy overview still links to the Website Studio workspace", () => {
   const dashboard = read("src/components/DashboardOverview.tsx");
   const website = read("src/components/MyWebsitePage.tsx");
   assert.match(dashboard, /label: "My Website"/);
   assert.match(dashboard, /navigate\("\/dashboard\/my-website"\)/);
   assert.match(dashboard, /Open Website Studio, preview your site and review launch progress/);
   assert.match(website, /Website Studio/);
-  assert.match(website, /Edit website pages and content, adjust your layout, and preview changes/);
+  assert.match(website, /canEditWebsite/);
+  assert.match(website, /Edit website/);
+  assert.match(website, /Website Studio/);
 });
 
 test("recent enquiry and appointment panels display the saved API fields and link to full queues", () => {

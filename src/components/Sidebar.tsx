@@ -89,7 +89,7 @@ export function Sidebar({
     "Marketing & Content": false,
     "Settings": false,
     "Overview": true,
-    "My Website": true,
+    "Website Studio": true,
     "Growth & Marketing": false,
     "Service & Support": false,
     "Account & Settings": false,
@@ -279,7 +279,7 @@ export function Sidebar({
     if (role === "staff" || role === "client") {
       return [
         { label: "Daily", items: [
-          { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
+          { to: "/dashboard", icon: LayoutDashboard, label: "Growth Home" },
           { to: "/dashboard/leads", icon: Users, label: "Leads", featureId: "lead_crm" },
           { to: "/dashboard/appointments", icon: CalendarIcon, label: "Appointments", featureId: "booking" },
           { to: "/dashboard/funnels", icon: Waypoints, label: "Sales Funnels", featureId: "sales_funnels" },
@@ -288,6 +288,7 @@ export function Sidebar({
           { to: "/dashboard/update-requests", icon: FileText, label: "Update Requests" },
           { to: "/dashboard/support", icon: Headphones, label: "Support" },
           { to: "/dashboard/security", icon: ShieldCheck, label: "Security & MFA" },
+          { to: "/dashboard/insights", icon: BarChart3, label: "Performance Insights" },
         ]},
       ];
     }
@@ -295,10 +296,10 @@ export function Sidebar({
     if (role === "business_admin") {
       return [
         { label: "Overview", items: [
-          { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
+          { to: "/dashboard", icon: LayoutDashboard, label: "Growth Home" },
         ]},
-        { label: "My Website", items: [
-          { to: "/dashboard/my-website", icon: Globe, label: "My Website" },
+        { label: "Website Studio", items: [
+          { to: "/dashboard/my-website", icon: Globe, label: "Website Studio" },
           { to: "/dashboard/websites", icon: Globe, label: "Website Portfolio" },
           { to: "/dashboard/approvals", icon: ShieldCheck, label: "Review & Approvals" },
           { to: "/dashboard/website", icon: Layout, label: "Website Editor", featureId: "ai_synthesis" },
@@ -314,6 +315,7 @@ export function Sidebar({
             : []),
           { to: "/dashboard/blog", icon: FileText, label: "Blog CMS", featureId: "blog", marketingCapabilityId: "blog" },
           { to: "/dashboard/marketing-hub", icon: Megaphone, label: "Marketing Pro" },
+          { to: "/dashboard/insights", icon: BarChart3, label: "Performance Insights" },
         ]},
         { label: "Service & Support", items: [
           { to: "/dashboard/update-requests", icon: FileText, label: "Update Requests" },
