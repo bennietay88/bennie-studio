@@ -64,4 +64,5 @@ test("customer persona navigation labels match Growth Home and Website Studio", 
   assert.ok(persona.includes('name:"Pin Growth Home"'));
   assert.ok(persona.includes('name:"Pin Website Studio"'));
   assert.ok(persona.includes('name:"Website Studio",exact:true'));
+  assert.ok(persona.includes('name:"Overview",exact:true'));
 });
