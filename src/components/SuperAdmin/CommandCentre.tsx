@@ -114,7 +114,6 @@ export default function CommandCentre() {
   const [refreshing, setRefreshing] = React.useState(false);
   const [healthError, setHealthError] = React.useState("");
   const [tasksError, setTasksError] = React.useState("");
-  const [showLifecycleQueue, setShowLifecycleQueue] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setRefreshing(true);
@@ -214,27 +213,21 @@ export default function CommandCentre() {
             <QuickLink icon={Users} label="Prospect outreach" detail="Research and follow-ups" onClick={() => open("/admin/prospect_explorer")} />
             <QuickLink icon={BriefcaseBusiness} label="Projects & delivery" detail="Customer website work" onClick={() => open("/admin/projects")} />
             <QuickLink icon={Mail} label="Mail inbox" detail="Inbound customer and prospect replies" onClick={() => open("/admin/hostinger_mail")} />
-            <QuickLink icon={ClipboardList} label="Operations control" detail="Customer health and approvals" onClick={() => open("/admin/operations_control")} />
             <QuickLink icon={ShieldCheck} label="System health" detail="Application and integration status" onClick={() => open("/admin/status")} />
             <QuickLink icon={CalendarClock} label="Daily operations" detail="Appointments and daily workload" onClick={() => open("/admin/daily_operations")} />
           </CardContent>
         </Card>
       </section>
 
-      <details
-        className="rounded-xl border border-slate-200 bg-white p-4"
-        onToggle={(event) => setShowLifecycleQueue(event.currentTarget.open)}
-      >
-        <summary className="cursor-pointer text-sm font-bold text-slate-800">Customer and delivery priorities · open shared lifecycle queue</summary>
-        <p className="mt-2 text-xs leading-5 text-slate-500">Loads the existing Operations Control queue for customer approvals, delivery projects, billing, support, domains, renewals and update requests.</p>
-        {showLifecycleQueue && (
-          <div className="mt-4">
-            <React.Suspense fallback={<div className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading customer operations queue…</div>}>
-              <OperationalCommandQueue compact />
-            </React.Suspense>
-          </div>
-        )}
-      </details>
+      <section aria-label="Customer and delivery priorities" className="space-y-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-2xl text-xs leading-5 text-slate-500">Shared customer lifecycle work: approvals, delivery projects, billing, support, domains, renewals and update requests. The queue is visible here without opening another workspace.</p>
+          <Button variant="outline" size="sm" onClick={() => open("/admin/operations_control")} className="shrink-0 rounded-lg">Full operations workspace <ArrowRight className="ml-1 h-4 w-4" /></Button>
+        </div>
+        <React.Suspense fallback={<Card className="border-slate-200"><CardContent className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading customer operations queue…</CardContent></Card>}>
+          <OperationalCommandQueue compact />
+        </React.Suspense>
+      </section>
 
       {health?.notes?.length ? <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer text-sm font-bold text-slate-700">How to interpret these numbers</summary><ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-500">{health.notes.map((note, index) => <li key={index}>{note}</li>)}</ul></details> : null}
     </div>
