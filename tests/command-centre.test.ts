@@ -25,6 +25,10 @@ test("Command Centre reads authoritative operational health and open sales tasks
     "unreconciledFinanceRecords", "failedStripeWebhooks",
   ]) assert.ok(component.includes(field), `missing operational measure: ${field}`);
   assert.match(component, /posted records are not necessarily reconciled cash/i);
+  assert.match(component, /const OperationalCommandQueue = React\\.lazy/);
+  assert.match(component, /OperationalCommandQueue compact/);
+  assert.match(component, /Customer and delivery priorities/);
+  assert.match(component, /Sales and outreach follow-ups/);
   assert.match(component, /accepted proposals; acceptance is not proof of payment/i);
 });
 
