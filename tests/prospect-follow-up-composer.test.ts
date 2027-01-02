@@ -60,3 +60,15 @@ test("old and missing policy snapshots normalize to the supported preview flow",
     assert.equal(final.kind,"stop");
   }
 });
+
+
+import { readFileSync } from "node:fs";
+test("preparing a design follow-up opens an email draft without sending it", () => {
+  const source = readFileSync(new URL("../src/components/SuperAdmin/ProspectExplorer.tsx", import.meta.url), "utf8");
+  const start = source.indexOf("const openOutreachComposer = async");
+  const end = source.indexOf("const closeOutreachComposer", start);
+  assert.ok(start >= 0 && end > start, "outreach composer implementation should exist");
+  const implementation = source.slice(start, end);
+  assert.doesNotMatch(implementation, /await sendOutreach\\(/);
+  assert.match(implementation, /if \\(required === "design"\\) \\{[\\s\\S]*?setOutreachProspect\\(targetProspect\\);[\\s\\S]*?setOutreachSubject\\(draft\\.subject\\);[\\s\\S]*?setOutreachBody\\(draft\\.body_text\\);[\\s\\S]*?return;/);
+});
