@@ -184,7 +184,7 @@ export default function CommandCentre() {
       <section className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
         <Card className="border-slate-200 shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-slate-100 p-5">
-            <div><CardTitle className="text-base">Today's action queue</CardTitle><p className="mt-1 text-xs text-slate-500">Open operator tasks, sorted by due date.</p></div>
+            <div><CardTitle className="text-base">Priority action queue</CardTitle><p className="mt-1 text-xs text-slate-500">Open operator tasks, sorted by due date.</p></div>
             <Button variant="outline" size="sm" onClick={() => open("/admin/overdue_followups")} className="shrink-0 rounded-lg">All tasks <ArrowRight className="ml-1 h-4 w-4" /></Button>
           </CardHeader>
           <CardContent className="p-0">
