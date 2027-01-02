@@ -571,10 +571,10 @@ for (const role of ["business_admin", "staff", "client"] as const) {
     }));
     await signIn(page, role);
     await expect(page.getByText("Your business workspace", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Example Dental\\./ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Example Dental\./ })).toBeVisible();
     await expect(page.getByText("Enquiries this month", { exact: true })).toBeVisible();
     if (role === "business_admin") {
-      await expect(page.getByText("Your Website This Month", {exact: true})).toBeVisible();
+      await expect(page.getByText("Tracked page views", { exact: true })).toBeVisible();
       await page.goto("/dashboard/team");
       await expect(page).toHaveURL(/\/dashboard\/team$/);
     } else {
