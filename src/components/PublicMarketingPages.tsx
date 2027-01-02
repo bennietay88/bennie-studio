@@ -1231,7 +1231,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     const candidate = generatedWebsite;
     const email = form.email.trim().toLowerCase();
     if (!candidate || savingDesign || generating) return;
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { setDesignSaveError("Enter a valid email address to save the website."); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setDesignSaveError("Enter a valid email address to save the website."); return; }
     if (!form.businessName.trim()) { setDesignSaveError("Enter your business name before saving the website."); return; }
     const previewLocation = form.location.trim() || "your local area";
     const previewService = form.mainService.trim() || businessTypeLabel;
