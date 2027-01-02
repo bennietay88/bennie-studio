@@ -19,7 +19,9 @@ test("Growth Home reports measured results, real tasks and a clear Website Studi
   assert.match(home, /label="Enquiries this month"/);
   assert.match(home, /label="Tracked page views"/);
   assert.match(home, /label="Tracked actions"/);
-  assert.match(home, /label="Bookings this month"/);
+  assert.match(home, /label="Appointments"/);
+  assert.match(home, /Saved appointments in your business workspace/);
+  assert.doesNotMatch(home, /label="Bookings this month"/);
   assert.match(home, /Measured clicks and conversion actions, not estimated sales/);
   assert.match(home, /What needs your attention/);
   assert.match(home, /customer_approvals/);
