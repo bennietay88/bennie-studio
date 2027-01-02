@@ -24,7 +24,7 @@ test("growth funnel preserves real zero counts and distinguishes them from unava
   });
   assert.equal(formatGrowthFunnelCount(0, false), "0");
   assert.equal(formatGrowthFunnelCount(4, false), "4");
-  assert.equal(formatGrowthFunnelCount(null, false), "Data unavailable");
+  assert.equal(formatGrowthFunnelCount(null, false), "Unavailable");
   assert.equal(formatGrowthFunnelCount(null, true), "…");
 });
 
