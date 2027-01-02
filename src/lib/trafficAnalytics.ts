@@ -34,3 +34,12 @@ export function summarizePlatformTraffic(input: {
     conversionRate: visitorIds.size ? (attributedLeadVisitors.size / visitorIds.size) * 100 : 0,
   };
 }
+
+/** Returns a one-decimal percentage for a count of sessions out of a session denominator.
+ * Null means the denominator or data cannot support a valid rate; it is not zero.
+ */
+export function sessionRate(numerator: number, denominator: number): number | null {
+  if (!Number.isFinite(numerator) || !Number.isFinite(denominator)) return null;
+  if (numerator < 0 || denominator <= 0 || numerator > denominator) return null;
+  return Number(((numerator / denominator) * 100).toFixed(1));
+}
