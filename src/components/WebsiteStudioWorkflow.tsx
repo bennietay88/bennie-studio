@@ -1,5 +1,5 @@
 import { Check, AlertCircle, ArrowRight, Eye, FileCheck2, LayoutTemplate, ShieldCheck } from "lucide-react";
-import type { WebsiteStudioMilestone } from "../lib/websiteStudioWorkspace";
+import { getWebsiteStudioNextAction, type WebsiteStudioMilestone } from "../lib/websiteStudioWorkspace";
 
 type Props = {
   milestones: WebsiteStudioMilestone[];
@@ -9,6 +9,7 @@ type Props = {
   pageCount: number;
   sectionCount: number;
   onSelect: (id: WebsiteStudioMilestone["id"]) => void;
+  onSaveDraft: () => void;
 };
 
 const icons = {
@@ -26,7 +27,9 @@ export function WebsiteStudioWorkflow({
   pageCount,
   sectionCount,
   onSelect,
+  onSaveDraft,
 }: Props) {
+  const nextAction = getWebsiteStudioNextAction(milestones, hasUnsavedChanges, isLive);
   const completed = milestones.filter((step) => step.status === "complete").length;
   const progress = Math.round((completed / milestones.length) * 100);
 
@@ -73,6 +76,32 @@ export function WebsiteStudioWorkflow({
         >
           <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
         </div>
+      </div>
+
+      <div className="mx-3 mb-3 flex flex-col gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 sm:flex-row sm:items-center sm:justify-between md:mx-4">
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-indigo-600">
+            {nextAction.eyebrow}
+          </p>
+          <p className="mt-1 text-sm font-black text-slate-950">{nextAction.title}</p>
+          <p className="mt-1 text-xs leading-5 text-slate-600">{nextAction.description}</p>
+        </div>
+        <button
+          type="button"
+          disabled={saving || nextAction.target === "complete"}
+          onClick={() => {
+            if (nextAction.target === "save") {
+              onSaveDraft();
+              return;
+            }
+            if (nextAction.target !== "complete") onSelect(nextAction.target);
+          }}
+          aria-label={nextAction.title + ": " + nextAction.buttonLabel}
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-3 text-xs font-black text-white shadow-sm transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {saving && nextAction.target === "save" ? "Saving…" : nextAction.buttonLabel}
+          {nextAction.target === "complete" ? <Check className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+        </button>
       </div>
 
       <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-4 md:p-4">
