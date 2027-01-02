@@ -370,7 +370,7 @@ test("workspace navigation saves desktop size, collapse and authorized favourite
  await sidebar.getByRole("button",{name:"Website Studio",exact:true}).click();
  await expect(page.getByRole("menuitem",{name:"Website Studio",exact:true})).toBeVisible();
  await page.keyboard.press("Escape");
- await sidebar.getByRole("button",{name:"Growth Home",exact:true}).click();
+ await sidebar.getByRole("button",{name:"Overview",exact:true}).click();
  await expect(page.getByRole("menuitem",{name:"Growth Home",exact:true})).toBeVisible();
  await page.keyboard.press("Escape");
  await sidebar.getByRole("button",{name:"Expand sidebar"}).click();
