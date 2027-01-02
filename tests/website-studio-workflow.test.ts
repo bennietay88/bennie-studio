@@ -156,6 +156,29 @@ test("Website Studio supports keyboard save and preserves SEO form edits across 
   assert.match(editor, /if \(isSeoDirty\) resetSeo\(getValuesSeo\(\)\)/);
 });
 
+test("all publish controls funnel into the confirmation and server preflight path", () => {
+  const editor = read("src/components/WebsiteEditor.tsx");
+  const statusHandler = editor.slice(
+    editor.indexOf('const handleUpdateStatus = async'),
+    editor.indexOf('const handleUpdateWorkflowStatus'),
+  );
+  const workflowHandler = editor.slice(
+    editor.indexOf('const handleUpdateWorkflowStatus'),
+    editor.indexOf('const handleDeleteWebsite'),
+  );
+  const publishHandler = editor.slice(
+    editor.indexOf('const handlePublish = async'),
+    editor.indexOf('const handleUpdateStatus = async'),
+  );
+  assert.match(statusHandler, /setShowPublishConfirm\(true\)/);
+  assert.doesNotMatch(statusHandler, /status:\s*"published"/);
+  assert.match(workflowHandler, /newStatus === "live"[\s\S]*setShowPublishConfirm\(true\)/);
+  assert.doesNotMatch(workflowHandler, /status:\s*"published"/);
+  assert.match(publishHandler, /launch-readiness\?preflight=true/);
+  assert.match(publishHandler, /await snapshotSavedWebsiteVersion\(website\.id\)/);
+  assert.match(publishHandler, /status:\s*"published"/);
+});
+
 test("website saves and publication require a confirmed recovery snapshot", () => {
   const editor = read("src/components/WebsiteEditor.tsx");
   const snapshot = editor.slice(
