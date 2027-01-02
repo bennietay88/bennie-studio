@@ -100,6 +100,7 @@ export function MyWebsitePage() {
   const needsApproval = Boolean(website) && internalReviewComplete && !Boolean(deliveryQuality.customerApprovalRecorded) && !isLive;
   const isPreparing = Boolean(website) && !internalReviewComplete && !isLive;
   const noWebsite = !website;
+  const canManageOnboarding = profile?.role === "business_admin";
   const nextStepTitle = needsApproval ? "Your website draft is ready for review." : isPreparing ? "Your website is being prepared for review." : noWebsite ? "Let us get your website started." : isLive ? "Your website is live." : "Your website workspace is ready.";
   const nextStepDescription = needsApproval ? "Review the current version and approve it or send one consolidated set of changes." : isPreparing ? "Bennie Studio is completing creative and responsive checks before sending your preview." : noWebsite ? "Complete your business setup or contact the team to start your first website draft." : isLive ? "Your website is published. Request an update whenever your services, offers, contact details or priorities change." : "Open your preview and keep track of the work needed before launch.";
 
@@ -142,8 +143,8 @@ export function MyWebsitePage() {
               {nextStepDescription}
             </p>
           </div>
-          {isPreparing ? <span className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-[#dfdcff] bg-white px-5 text-sm font-bold text-[#6252f4]">Preparing your review</span> : <Link to={needsApproval ? "/dashboard/approvals" : noWebsite ? "/dashboard/onboarding" : isLive ? "/dashboard/update-requests" : "/preview/my-website"} className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-[#0d1426] px-5 text-sm font-bold text-white hover:bg-[#5746e8]">
-            {needsApproval ? "Review website" : noWebsite ? "Start setup" : isLive ? "Request an update" : "Open preview"}
+          {isPreparing ? <span className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-[#dfdcff] bg-white px-5 text-sm font-bold text-[#6252f4]">Preparing your review</span> : <Link to={needsApproval ? "/dashboard/approvals" : noWebsite ? (canManageOnboarding ? "/dashboard/onboarding" : "/dashboard/support") : isLive ? "/dashboard/update-requests" : "/preview/my-website"} className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-[#0d1426] px-5 text-sm font-bold text-white hover:bg-[#5746e8]">
+            {needsApproval ? "Review website" : noWebsite ? (canManageOnboarding ? "Start setup" : "Contact support") : isLive ? "Request an update" : "Open preview"}
           </Link>}
         </div>
       </section>
