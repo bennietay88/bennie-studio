@@ -130,7 +130,7 @@ test("Hostinger recovery leaves empty provider bodies pending for another bounde
   const result = await recoverHostingerInboundBodies({
     db, resolveApiToken: async () => token,
     loadMessage: async () => ({ ...recoveredMessage, content: {} } as any),
-    saveReply: async () => { saved = true; },
+    saveReply: async () => { saved = true; return { matched: false, classification: "manual_review" }; },
   });
   assert.equal(saved, false);
   assert.equal(result.pending, 1);
@@ -148,7 +148,7 @@ test("Hostinger recovery reports provider errors per row and continues to later 
       if (uid === 42) throw Object.assign(new Error("provider down"), { code: "HOSTINGER_PROVIDER_TEMPORARY" });
       return recoveredMessage as any;
     },
-    saveReply: async () => { saved += 1; },
+    saveReply: async () => { saved += 1; return { matched: false, classification: "manual_review" }; },
   });
   assert.equal(saved, 1);
   assert.equal(result.scanned, 2);
@@ -192,7 +192,7 @@ test("Hostinger recovery applies bounded retry metadata to transient provider fa
   const result = await recoverHostingerInboundBodies({
     db, resolveApiToken: async () => token,
     loadMessage: async () => { throw Object.assign(new Error("temporary"), { code: "HOSTINGER_TEMPORARY" }); },
-    saveReply: async () => {},
+    saveReply: async () => ({ matched: false, classification: "manual_review" }),
     now: () => "2027-01-02T00:00:00.000Z",
   });
   assert.equal(result.failed, 1);
