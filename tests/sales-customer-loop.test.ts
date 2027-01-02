@@ -78,7 +78,11 @@ test("preview-to-outreach workflow is visible in the prospect table", () => {
   const composerStart=prospects.indexOf("const openOutreachComposer =");
   const composerEnd=prospects.indexOf("const convertProspect =",composerStart);
   assert.match(prospects.slice(composerStart,composerEnd), /ensureProspectPreview\(targetProspect\)/);
-  assert.match(prospects.slice(composerStart,composerEnd), /await sendOutreach\(\{ prospect: targetProspect, subject: draft.subject, body: draft.body_text/);
+  const composer = prospects.slice(composerStart,composerEnd);
+  assert.match(composer, /if \(required === "design"\) \{/);
+  assert.match(composer, /setOutreachSubject\(draft\.subject\)/);
+  assert.match(composer, /setOutreachBody\(draft\.body_text\)/);
+  assert.doesNotMatch(composer, /await sendOutreach\(/);
   assert.match(prospects, /safeProspectFollowUpAsset\(\{ \.\.\.targetProspect, design_preview_url: generatedUrl \}, "design"\)/);
   assert.match(prospects, /if \(required === "design"\) \{\s*await sendOutreach\(\{/);
   assert.match(prospects, /setPreviewFallback\(previewFallbackCandidate\)/);
