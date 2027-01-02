@@ -124,7 +124,7 @@ test("Hostinger raw MIME source recovers a body when the rendered text endpoint 
         "Content-Transfer-Encoding: quoted-printable",
         "",
         "Recovered=20from=20the=20original=20source.",
-      ].join("\\r\\n"), { status: 200, headers: { "Content-Type": "message/rfc822" } });
+      ].join("\r\n"), { status: 200, headers: { "Content-Type": "message/rfc822" } });
     }
     throw new Error("Unexpected Hostinger API request");
   }) as typeof fetch;
