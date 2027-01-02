@@ -82,7 +82,7 @@ export async function recoverHostingerInboundBodies({
     .eq("channel", "email")
     .eq("provider_payload->>provider", "hostinger")
     .like("body_text", "[Hostinger email received; body retrieval failed%")
-    .order("sent_at", { ascending: true })
+    .order("sent_at", { ascending: false })
     .limit(batchLimit);
   if (error) throw error;
 
