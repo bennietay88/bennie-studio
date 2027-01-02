@@ -1198,8 +1198,6 @@ export function WebsiteEditor({
     pageCount: website?.pages.length || 0,
     sectionCount,
     hasUnsavedChanges,
-    launchReady: Boolean(launchGate?.ready),
-    blockerCount: launchGate?.blockers.length || 0,
     qualityBlockerCount: qualityBlockers.length,
     isLive: Boolean(isWebsiteLive),
     isInternalOperator,
@@ -1208,7 +1206,7 @@ export function WebsiteEditor({
     responsiveQaApproved: Boolean(deliveryQuality.responsiveQaApproved),
     customerApprovalRecorded: customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
   }), [
-    website?.pages.length, sectionCount, hasUnsavedChanges, launchGate?.ready,
+    website?.pages.length, sectionCount, hasUnsavedChanges,
     launchGate?.blockers.length, qualityBlockers.length, isWebsiteLive, isInternalOperator,
     deliveryQuality.internalCreativeReviewApproved, deliveryQuality.responsiveQaApproved,
     deliveryQuality.customerApprovalRecorded, customerApprovalRecorded,
