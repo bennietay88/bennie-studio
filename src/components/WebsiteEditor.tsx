@@ -1213,6 +1213,16 @@ export function WebsiteEditor({
     hasUnsavedChangesRef.current = hasUnsavedChanges;
   }, [hasUnsavedChanges]);
 
+  React.useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [hasUnsavedChanges]);
+
   const fetchData = useCallback(
     async (targetBusinessId?: string) => {
       const activeBusinessId = isTemplateMode ? undefined : targetBusinessId || businessId;
@@ -1492,6 +1502,7 @@ export function WebsiteEditor({
 
   const handleSmartBuild = async () => {
     if (!website || !business || isTemplateMode) return;
+    if (hasUnsavedChanges) { toast.error("Save or discard your current draft edits before generating a new direction."); return; }
     if (websiteIdOverride && (website.id !== websiteIdOverride || website.businessId !== businessId)) { toast.error("Website selection changed."); return; }
     if (website.status !== "draft") { toast.error("AI generation is available only for draft websites."); return; }
     if (!window.confirm("Regenerate the selected website draft? Save any changes you want to keep first.")) return;
@@ -1747,7 +1758,7 @@ export function WebsiteEditor({
       };
 
       // If it's SEO form data
-      if (data && activeTab === "seo" && !isWebsiteObject) {
+      if (data && isSeoDirty && !isWebsiteObject) {
         const seoData = {
           title: data.title,
           description: data.description,
@@ -5022,7 +5033,7 @@ export function WebsiteEditor({
                 >
                   Managed Update <ArrowRight className="h-4 w-4" />
                 </Button>
-              ) : activeTab === "seo" ? (
+              ) : isSeoDirty ? (
                 <Button
                   onClick={handleSubmitSeo(handleSave)}
                   isLoading={saving}
