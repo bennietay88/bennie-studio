@@ -42,3 +42,13 @@ test("priority actions deep-link to existing specialist workspaces without execu
   assert.match(component, /onClick=\{\(\) => open\(taskDestination\(task\)\)\}/);
   assert.match(component, /taskDestination\(task: QueueTask\)/);
 });
+
+
+test("customer lifecycle priorities are visible on first load instead of hidden behind a disclosure", () => {
+  const component = read("src/components/SuperAdmin/CommandCentre.tsx");
+  assert.doesNotMatch(component, /showLifecycleQueue/);
+  assert.match(component, /<section aria-label="Customer and delivery priorities"/);
+  assert.match(component, /<OperationalCommandQueue compact \/>/);
+  assert.match(component, /Full operations workspace/);
+  assert.doesNotMatch(component, /Customer and delivery priorities · open shared lifecycle queue/);
+});
