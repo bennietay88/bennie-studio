@@ -288,6 +288,7 @@ export function Sidebar({
           { to: "/dashboard/update-requests", icon: FileText, label: "Update Requests" },
           { to: "/dashboard/support", icon: Headphones, label: "Support" },
           { to: "/dashboard/security", icon: ShieldCheck, label: "Security & MFA" },
+          { to: "/dashboard/insights", icon: BarChart3, label: "Performance Insights" },
         ]},
       ];
     }
@@ -295,7 +296,7 @@ export function Sidebar({
     if (role === "business_admin") {
       return [
         { label: "Overview", items: [
-          { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
+          { to: "/dashboard", icon: LayoutDashboard, label: "Growth Home" },
         ]},
         { label: "Website Studio", items: [
           { to: "/dashboard/my-website", icon: Globe, label: "Website Studio" },
