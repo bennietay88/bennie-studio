@@ -87,11 +87,12 @@ test("the separate preview-order QA workflow is manual-only to avoid duplicate p
   assert.doesNotMatch(optionalQa, /^\s+push:/m);
 });
 
- test("credential scan exceptions are limited to 50 individually reviewed historical fingerprints", () => {
+ test("credential scan exceptions remain individually fingerprinted, with one reviewed synthetic fixture", () => {
   const exceptions = readFileSync(".gitleaksignore", "utf8").trim().split("\n");
-  assert.equal(exceptions.length, 50);
-  assert.equal(new Set(exceptions).size, 50);
+  assert.equal(exceptions.length, 51);
+  assert.equal(new Set(exceptions).size, 51);
   for(const entry of exceptions) assert.match(entry, /^[a-f0-9]{40}:[^:\r\n*?]+:generic-api-key:\d+$/);
   assert.equal(exceptions.filter(entry=>entry.startsWith("b1ea14a21dcbde4a1b87d9426743624644783ef3:prospects/tmp/")).length,49);
   assert.equal(exceptions.filter(entry=>entry==="a99d75b6e08ba8da49b2974f2f584885ea5bc24b:docs/optimisation/IMPLEMENTATION_STATUS.md:generic-api-key:26").length,1);
+  assert.equal(exceptions.filter(entry=>entry==="fba1025a6466d261f4ce0deab80b866b938dd0fd:e2e/preview-conversion-review.spec.ts:generic-api-key:344").length,1);
 });
