@@ -121,6 +121,7 @@ const StyleThemeManager = React.lazy(() => import("./SuperAdmin/StyleThemeManage
 import { EmailProviderSettings } from "./SuperAdmin/EmailProviderSettings";
 const TransactionalEmailTemplateEditor = React.lazy(() => import("./SuperAdmin/TransactionalEmailTemplateEditor"));
 const MonthlyCommercialTarget = React.lazy(() => import("./SuperAdmin/MonthlyCommercialTarget"));
+const CommandCentre = React.lazy(() => import("./SuperAdmin/CommandCentre"));
 const RevenueCommand = React.lazy(() => import("./SuperAdmin/RevenueCommand").then((module) => ({ default: module.RevenueCommand })));
 const FinanceDashboard = React.lazy(() => import("./SuperAdmin/FinanceDashboard").then((module) => ({ default: module.FinanceDashboard })));
 const ProspectEmailTemplateEditor = React.lazy(() => import("./SuperAdmin/ProspectEmailTemplateEditor").then((module) => ({ default: module.ProspectEmailTemplateEditor })));
@@ -1465,7 +1466,7 @@ export default function SuperAdminDashboard() {
       {activeTab === "overview" && (
         <div className="tour-dashboard animate-in fade-in duration-500">
           {isSuperAdmin && <MonthlyCommercialTarget />}
-          <SalesHome />
+          {isSuperAdmin ? <CommandCentre /> : <DailyOperations />}
         </div>
       )}
 
