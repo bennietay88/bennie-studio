@@ -33,10 +33,10 @@ export type WebsiteStudioMilestone = {
 export function getWebsiteStudioContentSignature(website: {
   pages?: unknown;
   theme?: unknown;
-  seo?: Record<string, unknown> | null;
+  seo?: unknown;
 } | null | undefined): string {
   if (!website) return "";
-  const seo = website.seo && typeof website.seo === "object" ? website.seo : {};
+  const seo = website.seo && typeof website.seo === "object" ? website.seo as Record<string, unknown> : {};
   const editableSeo = Object.fromEntries(
     EDITABLE_SEO_FIELDS
       .filter((field) => seo[field] !== undefined)
