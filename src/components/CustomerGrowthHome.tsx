@@ -175,7 +175,7 @@ export default function CustomerGrowthHome() {
       <section aria-label="Measured business results" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric icon={Inbox} label="Enquiries this month" value={count(measured?.enquiries)} detail="Saved customer enquiries recorded this month." href="/dashboard/leads" onOpen={open} />
         <Metric icon={Globe} label="Tracked page views" value={count(measured?.pageViews)} detail="Consent-aware website views recorded by the platform." href="/dashboard/insights" onOpen={open} />
-        <Metric icon={TrendingUp} label="Tracked actions" value={count(summary.conversionInsights?.totalActions)} detail="Measured clicks and conversion actions, not estimated sales." href="/dashboard/insights" onOpen={open} />
+        <Metric icon={TrendingUp} label="Recorded conversion actions" value={count(summary.conversionInsights?.totalActions)} detail="Recorded clicks, form submissions and booking activity; not estimated sales." href="/dashboard/insights" onOpen={open} />
         <Metric icon={CalendarDays} label="Appointments" value={count(summary.stats?.appointments)} detail="Saved appointments in your business workspace." href="/dashboard/appointments" onOpen={open} />
       </section>
 
