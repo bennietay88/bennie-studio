@@ -140,6 +140,7 @@ export default function CustomerGrowthHome() {
   const appointments = (summary?.recentAppointments || [])
     .filter((appointment) => appointment.date && new Date(appointment.date + "T23:59:59").getTime() >= Date.now())
     .filter((appointment) => !["cancelled", "declined"].includes(String(appointment.status || "").toLowerCase()))
+    .sort((a, b) => `${a.date} ${a.time || ""}`.localeCompare(`${b.date} ${b.time || ""}`))
     .slice(0, 3);
   const actions = [
     ...(approvals.length ? [{ title: "Review your website", detail: `${approvals.length} approval or change request(s) need your attention.`, href: "/dashboard/approvals", label: "Review now" }] : []),
