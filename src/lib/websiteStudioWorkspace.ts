@@ -53,7 +53,8 @@ export function hasUnsavedWebsiteStudioChanges(
   website: Parameters<typeof getWebsiteStudioContentSignature>[0],
   savedSignature: string,
 ): boolean {
-  if (!website || !savedSignature) return false;
+  if (!website) return false;
+  if (!savedSignature) return true;
   return getWebsiteStudioContentSignature(website) !== savedSignature;
 }
 
@@ -68,6 +69,7 @@ export function buildWebsiteStudioMilestones(input: {
   internalReviewApproved: boolean;
   responsiveQaApproved: boolean;
   customerApprovalRecorded: boolean;
+  workflowStatus?: string;
 }): WebsiteStudioMilestone[] {
   const contentReady = input.pageCount > 0 && input.sectionCount > 0;
   const approvalReady =
@@ -115,10 +117,24 @@ export function buildWebsiteStudioMilestones(input: {
         ? "Published and live"
         : approvalReady
           ? "Approvals recorded — ready to launch"
-          : input.isInternalOperator
-            ? "Complete creative, responsive and customer approvals"
-            : "Submit the saved draft for Bennie Studio review",
-      status: input.isLive ? "complete" : approvalReady ? "current" : "pending",
+          : input.workflowStatus === "in_review"
+          ? "Waiting for Bennie Studio to review this saved draft"
+          : input.workflowStatus === "changes_requested"
+            ? "Address the review notes, then save and resubmit"
+            : input.workflowStatus === "ready_to_launch"
+              ? "Approved — complete the final launch checks"
+              : approvalReady
+                ? "Approvals recorded — ready to launch"
+                : input.isInternalOperator
+                  ? "Complete creative, responsive and customer approvals"
+                  : "Submit the saved draft for Bennie Studio review",
+      status: input.isLive
+        ? "complete"
+        : input.workflowStatus === "changes_requested"
+          ? "attention"
+          : approvalReady || input.workflowStatus === "ready_to_launch" || input.workflowStatus === "in_review"
+            ? "current"
+            : "pending",
     },
   ];
 }
