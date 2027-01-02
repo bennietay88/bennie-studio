@@ -2020,51 +2020,27 @@ export function WebsiteEditor({
       return;
     }
     if (websiteIdOverride) { toast.info("Site publication changes are not yet enabled."); return; }
-    if (newStatus === "draft" && website.status === "published" && !isInternalOperator) {
+    if (website.status === "published" && !isInternalOperator) {
       toast.error("Live managed websites can only be unpublished by the Bennie Studio delivery team.");
       return;
     }
     setSaving(true);
     try {
-      const nextWorkflowStatus: WebsiteWorkflowStatus = newStatus === "published" ? "live" : "draft";
-      const releaseRecord = newStatus === "published"
-        ? { id: `release_${Date.now()}`, publishedAt: new Date().toISOString(), standardVersion: DELIVERY_STANDARD_VERSION }
-        : null;
-      const nextSeo: Website["seo"] = {
+      const nextSeo = {
         ...website.seo,
-        workflowStatus: nextWorkflowStatus,
+        workflowStatus: "draft" as WebsiteWorkflowStatus,
         deliveryStandardVersion: DELIVERY_STANDARD_VERSION,
-        deliveryQuality: {
-          ...(website.seo?.deliveryQuality || {}),
-          ...(newStatus === "published"
-            ? {
-                customerApprovalRecorded:
-                  customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
-                lastLaunchApprovedAt: new Date().toISOString(),
-              }
-            : {}),
-        },
-        ...(newStatus === "published"
-          ? {
-              launchGate,
-              publishedVersion: releaseRecord,
-              releaseHistory: [
-                ...((Array.isArray(website.seo?.releaseHistory) ? website.seo.releaseHistory : []).slice(-9)),
-                releaseRecord,
-              ],
-            }
-          : {}),
       };
       const { error } = await supabase
         .from("websites")
-        .update({ status: newStatus, seo: nextSeo, updated_at: new Date().toISOString() })
+        .update({ status: "draft", seo: nextSeo, updated_at: new Date().toISOString() })
         .eq("id", website.id);
       if (error) throw error;
-      setWebsite({ ...website, status: newStatus, seo: nextSeo });
-      toast.success(`Website status updated to ${newStatus}`);
+      setWebsite({ ...website, status: "draft", seo: nextSeo });
+      toast.success("Website moved back to draft.");
     } catch (error) {
       console.error("Status update failed:", error);
-      toast.error("Failed to update status");
+      toast.error(error instanceof Error ? error.message : "Failed to unpublish website");
     } finally {
       setSaving(false);
     }
@@ -2096,48 +2072,24 @@ export function WebsiteEditor({
     }
     setSaving(true);
     try {
-      if (["in_review", "ready_to_launch"].includes(newStatus)) {
+      if (newStatus === "in_review" || newStatus === "ready_to_launch") {
         await snapshotSavedWebsiteVersion(website.id);
       }
-      const publishStatus = newStatus === "live" ? "published" : "draft";
-      const releaseRecord = newStatus === "live"
-        ? { id: `release_${Date.now()}`, publishedAt: new Date().toISOString(), standardVersion: DELIVERY_STANDARD_VERSION }
-        : null;
       const nextSeo = {
         ...website.seo,
         workflowStatus: newStatus,
         deliveryStandardVersion: DELIVERY_STANDARD_VERSION,
-        deliveryQuality: {
-          ...(website.seo?.deliveryQuality || {}),
-          ...(newStatus === "live"
-            ? {
-                customerApprovalRecorded:
-                  customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
-                lastLaunchApprovedAt: new Date().toISOString(),
-              }
-            : {}),
-        },
-        ...(newStatus === "live"
-          ? {
-              launchGate,
-              publishedVersion: releaseRecord,
-              releaseHistory: [
-                ...((Array.isArray(website.seo?.releaseHistory) ? website.seo.releaseHistory : []).slice(-9)),
-                releaseRecord,
-              ],
-            }
-          : {}),
       };
       const { error } = await supabase
         .from("websites")
-        .update({ status: publishStatus, seo: nextSeo, updated_at: new Date().toISOString() })
+        .update({ status: "draft", seo: nextSeo, updated_at: new Date().toISOString() })
         .eq("id", website.id);
       if (error) throw error;
-      setWebsite({ ...website, status: publishStatus, seo: nextSeo });
+      setWebsite({ ...website, status: "draft", seo: nextSeo });
       toast.success(`Website moved to ${getWorkflowLabel(newStatus)}`);
     } catch (error) {
       console.error("Workflow status update failed:", error);
-      toast.error("Failed to update workflow status");
+      toast.error(error instanceof Error ? error.message : "Failed to update workflow status");
     } finally {
       setSaving(false);
     }
