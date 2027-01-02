@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizePlatformTraffic } from "../src/lib/trafficAnalytics.ts";
+import { sessionRate, summarizePlatformTraffic } from "../src/lib/trafficAnalytics.ts";
 
 test("traffic reporting deduplicates records and only attributes visitor-linked lead submissions", () => {
   const summary = summarizePlatformTraffic({
@@ -31,4 +31,14 @@ test("traffic reporting deduplicates records and only attributes visitor-linked 
   assert.equal(summary.qualifiedLeads, 1);
   assert.equal(summary.attributedLeadVisitors, 1);
   assert.equal(summary.conversionRate, 50);
+});
+
+
+test("session rates are bounded and unavailable denominators are not shown as zero", () => {
+  assert.equal(sessionRate(1, 4), 25);
+  assert.equal(sessionRate(2, 4), 50);
+  assert.equal(sessionRate(0, 4), 0);
+  assert.equal(sessionRate(0, 0), null);
+  assert.equal(sessionRate(1, 0), null);
+  assert.equal(sessionRate(5, 4), null);
 });

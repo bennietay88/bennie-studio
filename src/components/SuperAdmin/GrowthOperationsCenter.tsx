@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
+import { EMPTY_GROWTH_FUNNEL_COUNTS, formatGrowthFunnelCount, normalizeGrowthFunnelCounts } from "../../lib/growthFunnel";
 import { NICHE_TEMPLATES, getRecommendedNicheTemplate } from "../../constants/nicheTemplates";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -54,7 +55,8 @@ export function GrowthOperationsCenter() {
   const [previewPage, setPreviewPage] = useState(0);
   const [previewRows, setPreviewRows] = useState<any[]>([]);
   const [previewTotal, setPreviewTotal] = useState(0);
-  const [funnel, setFunnel] = useState({ prospects: 0, previews: 0, enquiries: 0, proposals: 0, customers: 0 });
+  const [funnel, setFunnel] = useState(EMPTY_GROWTH_FUNNEL_COUNTS);
+  const [funnelLoading, setFunnelLoading] = useState(true);
   const PREVIEW_PAGE_SIZE = 50;
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState("");
@@ -63,8 +65,28 @@ export function GrowthOperationsCenter() {
   const [reportActionLoading, setReportActionLoading] = useState(false);
   const [experiment, setExperiment] = useState({ name: "", templateId: "", hypothesis: "", event: "lead_submitted" });
 
+  const loadFunnel = useCallback(async () => {
+    setFunnelLoading(true);
+    const active = (query: any) => query.is("outreach_exhausted_at", null).or("status.is.null,status.neq.lost");
+    try {
+      const results = await Promise.all([
+        active(supabase.from("prospects").select("id", { count: "exact", head: true })),
+        active(supabase.from("prospects").select("id", { count: "exact", head: true }).not("preview_url", "is", null)),
+        supabase.from("leads").select("id", { count: "exact", head: true }).not("status", "in", '("spam","lost")'),
+        supabase.from("proposals").select("id", { count: "exact", head: true }).not("status", "in", '("lost","cancelled")'),
+        supabase.from("businesses").select("id", { count: "exact", head: true }).not("status", "in", '("cancelled","paused")'),
+      ]);
+      setFunnel(normalizeGrowthFunnelCounts(results));
+    } catch {
+      setFunnel(EMPTY_GROWTH_FUNNEL_COUNTS);
+    } finally {
+      setFunnelLoading(false);
+    }
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
+    void loadFunnel();
     const sources = [
       ["prospects", supabase.from("prospects").select("*").is("outreach_exhausted_at", null).order("created_at", { ascending: false }).limit(150)],
       ["leads", supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(150)],
@@ -98,7 +120,7 @@ export function GrowthOperationsCenter() {
     }
     if (missing.length) toast.warning("Some growth operations data is not available yet.", { description: "Apply the latest Supabase migration, then refresh." });
     setLoading(false);
-  }, []);
+  }, [loadFunnel]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -144,28 +166,6 @@ export function GrowthOperationsCenter() {
       });
     return () => { cancelled = true; };
   }, [previewPage]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const active = (query: any) => query.is("outreach_exhausted_at", null).or("status.is.null,status.neq.lost");
-    void Promise.all([
-      active(supabase.from("prospects").select("id", { count: "exact", head: true })),
-      active(supabase.from("prospects").select("id", { count: "exact", head: true }).not("preview_url", "is", null)),
-      supabase.from("leads").select("id", { count: "exact", head: true }).not("status", "in", '("spam","lost")'),
-      supabase.from("proposals").select("id", { count: "exact", head: true }).not("status", "in", '("lost","cancelled")'),
-      supabase.from("businesses").select("id", { count: "exact", head: true }).not("status", "in", '("cancelled","paused")'),
-    ]).then(([prospects, previews, enquiries, proposals, customers]) => {
-      if (cancelled || [prospects, previews, enquiries, proposals, customers].some((item) => item.error)) return;
-      setFunnel({
-        prospects: prospects.count || 0,
-        previews: previews.count || 0,
-        enquiries: enquiries.count || 0,
-        proposals: proposals.count || 0,
-        customers: customers.count || 0,
-      });
-    });
-    return () => { cancelled = true; };
-  }, []);
 
   const today = useMemo(() => {
     const now = Date.now();
@@ -302,7 +302,7 @@ export function GrowthOperationsCenter() {
             ].map(([week, copy, href]) => <button key={week} type="button" onClick={() => window.location.assign(href)} className="rounded-2xl border border-indigo-100 bg-white p-4 text-left transition hover:border-indigo-300 hover:shadow-sm"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-indigo-600">{week}</p><p className="mt-2 text-sm font-bold leading-5 text-slate-800">{copy}</p><span className="mt-3 inline-flex text-xs font-black text-indigo-600">Open workspace <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></span></button>)}
           </CardContent>
         </Card>
-        <Card className="rounded-3xl border-slate-200 shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-xl"><Target className="h-5 w-5 text-indigo-600" />Funnel snapshot</CardTitle><p className="text-sm font-semibold text-slate-500">Recorded volumes only; no invented conversion rates.</p></CardHeader><CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-5 xl:grid-cols-2"><Fact label="Prospects" value={String(funnel.prospects)} /><Fact label="Previews" value={String(funnel.previews)} /><Fact label="Enquiries" value={String(funnel.enquiries)} /><Fact label="Proposals" value={String(funnel.proposals)} /><Fact label="Customers" value={String(funnel.customers)} /></CardContent></Card>
+        <Card className="rounded-3xl border-slate-200 shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-xl"><Target className="h-5 w-5 text-indigo-600" />Funnel snapshot</CardTitle><p className="text-sm font-semibold text-slate-500">Live record counts, not same-cohort conversion rates.</p></CardHeader><CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-5 xl:grid-cols-2"><Fact label="Prospects" value={formatGrowthFunnelCount(funnel.prospects, funnelLoading)} /><Fact label="Preview-linked prospects" value={formatGrowthFunnelCount(funnel.previews, funnelLoading)} /><Fact label="Enquiries" value={formatGrowthFunnelCount(funnel.enquiries, funnelLoading)} /><Fact label="Proposals" value={formatGrowthFunnelCount(funnel.proposals, funnelLoading)} /><Fact label="Business records" value={formatGrowthFunnelCount(funnel.businessRecords, funnelLoading)} /></CardContent><p className="px-6 pb-5 text-xs font-semibold text-slate-500">Business records are non-cancelled, non-paused account records; they are not a verified count of paying customers. A failed or incomplete count is shown as unavailable, not zero.</p></Card>
       </div>
 
       <Tabs defaultValue="today">

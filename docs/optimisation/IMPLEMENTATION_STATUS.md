@@ -370,3 +370,21 @@ Local node --import tsx --test checks passed across the service rates, custom ca
 - Added bulk **Preview all & send** and **Portfolio all & send** actions. Preview mode creates missing prospect-specific previews then sends eligible prepared rows. Portfolio mode re-renders eligible first follow-ups using the studio portfolio then sends those rows.
 - Failed preview generation remains a failed row and does not silently switch to the portfolio; the separate portfolio-all option is explicit. Existing timing, suppression, duplicate protection, recipient eligibility and provider delivery checks remain server-enforced.
 - Added regression coverage in `tests/manual-bulk-prospect-follow-ups.test.ts` and `tests/prospect-follow-up-wiring.test.ts`. Live email delivery and production deployment are not performed by this change.
+
+## Commercial analytics and growth snapshot accuracy — 2027-01-02 (PR review)
+
+### Integration points
+- Business OS Traffic Intelligence continues to use the existing authenticated `/api/businessos/analytics` route and `studio_businessos_read` / `businessos.studio_traffic` reporting function. The public-session report currently records page-view sessions, lead-submission sessions and checkout-start sessions. It deliberately returns `paid_sessions: null`; checkout start is intent, not payment. The UI now labels the session-to-checkout-start rate and displays paid-session attribution as unavailable rather than deriving a payment rate from null data.
+- Session-rate formatting is shared through `src/lib/trafficAnalytics.ts`. A denominator of zero, invalid numbers, or a numerator greater than the session denominator returns an unavailable rate rather than an invented percentage.
+- Growth Operations uses its existing bounded Supabase count queries over prospects, preview-linked prospects, leads, proposals and business records. Those queries now run on initial load and on the existing refresh path. If any exact count is missing or a query fails, the snapshot displays unavailable values rather than stale or fabricated zeroes.
+- The final count is explicitly labelled **Business records**. It counts accounts that are not marked cancelled or paused; it is not a verified paid-customer count and must not be used as a proxy for MRR or collected revenue.
+
+### Regression coverage
+- `tests/traffic-analytics.test.ts`: bounded session-rate calculations, zero-denominator handling, and invalid over-100% input.
+- `tests/growth-funnel.test.ts`: true zero versus unavailable values, failed count queries, and incomplete query results.
+- Required release verification: `npm run lint`, `npm run build`, and `npm run test:release`, plus the PR CI desktop/mobile browser suite.
+- Verification status at documentation update: pending PR CI. Do not describe this change as released until those checks pass and the PR has been reviewed/merged.
+
+### Explicit data limitations
+- Paid-session attribution remains unavailable because the current Business OS traffic RPC does not join a unique, reconciled Stripe-paid event to the originating public session. Do not treat checkout-start events, business subscription flags, accepted proposals, or event counts as paid customers or revenue.
+- The displayed traffic and CRM/account counts are separate record volumes, not a same-cohort customer conversion funnel. A true end-to-end funnel needs verified identity linkage and reconciled proposal/payment evidence; this change does not add a new schema, migration, payment action, or customer communication.
