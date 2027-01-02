@@ -1932,7 +1932,7 @@ export function WebsiteEditor({
     };
     window.addEventListener("keydown", saveShortcut);
     return () => window.removeEventListener("keydown", saveShortcut);
-  }, [website, saving, isTemplateMode, hasUnsavedChanges, isSeoDirty, handleSubmitSeo]);
+  }, [website, saving, isTemplateMode, hasUnsavedChanges, isSeoDirty, handleSubmitSeo, handleSave]);
 
   const handlePublish = async () => {
     if (!website) return;
