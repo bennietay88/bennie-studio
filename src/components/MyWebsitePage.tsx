@@ -185,7 +185,7 @@ export function MyWebsitePage() {
             <div className="flex items-center gap-2">
               <Activity className="h-5 w-5 text-[#6252f4]" />
               <h2 className="text-lg font-black text-slate-950">Technical site status</h2>
-              <Badge className={healthyCount === healthChecks.length ? "border-none bg-emerald-100 text-emerald-700" : "border-none bg-amber-100 text-amber-700"}>{checkedHealthCount === 0 ? "Awaiting checks" : `${healthyCount}/${checkedHealthCount} checks ready`}</Badge>
+              <Badge className={checkedHealthCount > 0 && healthyCount === checkedHealthCount ? "border-none bg-emerald-100 text-emerald-700" : "border-none bg-amber-100 text-amber-700"}>{checkedHealthCount === 0 ? "Awaiting checks" : `${healthyCount}/${checkedHealthCount} checks ready`}</Badge>
             </div>
             <p className="mt-2 text-sm text-slate-500">Detailed reachability, QA, approval and release information.</p>
           </div>
