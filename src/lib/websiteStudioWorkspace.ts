@@ -69,6 +69,7 @@ export function buildWebsiteStudioMilestones(input: {
   internalReviewApproved: boolean;
   responsiveQaApproved: boolean;
   customerApprovalRecorded: boolean;
+  qualityBlockerCount: number;
   workflowStatus?: string;
 }): WebsiteStudioMilestone[] {
   const contentReady = input.pageCount > 0 && input.sectionCount > 0;
@@ -95,29 +96,27 @@ export function buildWebsiteStudioMilestones(input: {
     {
       id: "preview",
       title: "Preview",
-      detail: contentReady
-        ? "Check desktop, tablet and mobile"
-        : "Build your first page to preview",
-      status: contentReady ? "current" : "pending",
+      detail: input.responsiveQaApproved
+        ? "Desktop and mobile review approved"
+        : contentReady
+          ? "Check desktop, tablet and mobile"
+          : "Build your first page to preview",
+      status: input.responsiveQaApproved ? "complete" : contentReady ? "current" : "pending",
     },
     {
       id: "quality",
       title: "Quality",
-      detail: input.launchReady
-        ? "Launch checks passed"
-        : input.blockerCount > 0
-          ? `${input.blockerCount} launch blocker${input.blockerCount === 1 ? "" : "s"} to resolve`
-          : "Run the launch-readiness checks",
-      status: input.launchReady ? "complete" : "attention",
+      detail: input.qualityBlockerCount === 0
+        ? "Content, conversion and technical checks passed"
+        : `${input.qualityBlockerCount} quality issue${input.qualityBlockerCount === 1 ? "" : "s"} to resolve`,
+      status: input.qualityBlockerCount === 0 ? "complete" : "attention",
     },
     {
       id: "approval",
       title: "Review & launch",
       detail: input.isLive
         ? "Published and live"
-        : approvalReady
-          ? "Approvals recorded — ready to launch"
-          : input.workflowStatus === "in_review"
+        : input.workflowStatus === "in_review"
           ? "Waiting for Bennie Studio to review this saved draft"
           : input.workflowStatus === "changes_requested"
             ? "Address the review notes, then save and resubmit"
@@ -125,9 +124,11 @@ export function buildWebsiteStudioMilestones(input: {
               ? "Approved — complete the final launch checks"
               : approvalReady
                 ? "Approvals recorded — ready to launch"
-                : input.isInternalOperator
-                  ? "Complete creative, responsive and customer approvals"
-                  : "Submit the saved draft for Bennie Studio review",
+                : input.internalReviewApproved && input.responsiveQaApproved
+                  ? "Waiting for customer approval"
+                  : input.isInternalOperator
+                    ? "Complete creative, responsive and customer approvals"
+                    : "Submit the saved draft for Bennie Studio review",
       status: input.isLive
         ? "complete"
         : input.workflowStatus === "changes_requested"
