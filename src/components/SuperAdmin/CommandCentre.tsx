@@ -6,7 +6,6 @@ import {
   CalendarClock,
   CheckCircle2,
   CircleDollarSign,
-  ClipboardList,
   Inbox,
   Loader2,
   Mail,
