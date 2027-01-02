@@ -16,6 +16,7 @@ export function MyWebsitePage() {
   const [error, setError] = React.useState("");
   const [liveHealth, setLiveHealth] = React.useState<any>(null);
   const [healthLoading, setHealthLoading] = React.useState(false);
+  const [liveHealthChecked, setLiveHealthChecked] = React.useState(false);
   const [websiteLoadFailed, setWebsiteLoadFailed] = React.useState(false);
 
   React.useEffect(() => {
@@ -49,6 +50,8 @@ export function MyWebsitePage() {
     let active = true;
     const check = async () => {
       setHealthLoading(true);
+      setLiveHealthChecked(false);
+      setLiveHealth(null);
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) return;
@@ -56,9 +59,13 @@ export function MyWebsitePage() {
           headers: { Authorization: `Bearer ${session.access_token}` },
         });
         const payload = await response.json().catch(() => ({}));
-        if (active && response.ok) setLiveHealth(payload);
+        if (active) {
+          setLiveHealthChecked(true);
+          if (response.ok) setLiveHealth(payload);
+        }
       } catch {
-        // Health status is supplementary and should not block the customer dashboard.
+        // Failed attempts are distinct from checks that have not run.
+        if (active) setLiveHealthChecked(true);
       } finally {
         if (active) setHealthLoading(false);
       }
@@ -77,12 +84,12 @@ export function MyWebsitePage() {
     {
       label: "Live reachability",
       ok: liveHealth ? Boolean(liveHealth.reachable) : false,
-      pending: !liveHealth,
+      pending: !liveHealthChecked,
       detail: healthLoading
         ? "Checking current site..."
         : liveHealth
           ? `${liveHealth.httpStatus || "No HTTP status"} · ${liveHealth.latencyMs || 0}ms · checked ${new Date(liveHealth.checkedAt).toLocaleTimeString()}`
-          : "Live check pending",
+          : liveHealthChecked ? "Live check did not return a result" : "Live check pending",
     },
     {
       label: "Critical CTA health",
