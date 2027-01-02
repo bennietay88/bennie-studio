@@ -163,7 +163,7 @@ export function MyWebsitePage() {
       <div className="grid gap-4 md:grid-cols-3">
         <Link to="/dashboard/approvals" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><ShieldCheck className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Review & approve</h3><p className="mt-1 text-sm leading-6 text-slate-500">Approve the latest version or submit consolidated feedback.</p></Link>
         <Link to="/dashboard/update-requests" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><MessageSquare className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Request a change</h3><p className="mt-1 text-sm leading-6 text-slate-500">Send content, image, offer, or contact-detail changes to the team.</p></Link>
-        <Link to="/dashboard/website" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><FileEdit className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Advanced editor</h3><p className="mt-1 text-sm leading-6 text-slate-500">Open editing controls only when you need hands-on access.</p></Link>
+        <Link to="/dashboard/website" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><FileEdit className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Website Studio</h3><p className="mt-1 text-sm leading-6 text-slate-500">Edit website pages and content, adjust your layout, and preview changes.</p></Link>
       </div>
 
       <details className="group rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
