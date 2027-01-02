@@ -137,3 +137,87 @@ export function buildWebsiteStudioMilestones(input: {
     },
   ];
 }
+
+export type WebsiteStudioNextAction = {
+  target: "save" | "complete" | WebsiteStudioMilestone["id"];
+  eyebrow: string;
+  title: string;
+  description: string;
+  buttonLabel: string;
+};
+
+/**
+ * Selects the earliest unfinished step so the workspace always presents one
+ * clear next action. Saving takes priority over every review or release step.
+ */
+export function getWebsiteStudioNextAction(
+  milestones: WebsiteStudioMilestone[],
+  hasUnsavedChanges: boolean,
+  isLive: boolean,
+): WebsiteStudioNextAction {
+  if (hasUnsavedChanges) {
+    return {
+      target: "save",
+      eyebrow: "Recommended next step",
+      title: "Save your latest draft changes",
+      description: "Save this version before previewing, requesting review or publishing.",
+      buttonLabel: "Save draft",
+    };
+  }
+
+  if (isLive) {
+    return {
+      target: "complete",
+      eyebrow: "Release complete",
+      title: "Your website is live",
+      description: "The current release is published. Future changes can start from a new draft.",
+      buttonLabel: "Published",
+    };
+  }
+
+  const next = milestones.find((milestone) => milestone.status !== "complete");
+  if (!next) {
+    return {
+      target: "complete",
+      eyebrow: "All milestones complete",
+      title: "Your website is ready",
+      description: "There are no remaining workflow steps for this draft.",
+      buttonLabel: "Complete",
+    };
+  }
+
+  switch (next.id) {
+    case "build":
+      return {
+        target: "build",
+        eyebrow: "Recommended next step",
+        title: "Build your website",
+        description: next.detail,
+        buttonLabel: "Open editor",
+      };
+    case "preview":
+      return {
+        target: "preview",
+        eyebrow: "Recommended next step",
+        title: "Review every screen size",
+        description: "Check the draft on desktop, tablet and mobile before approving responsive QA.",
+        buttonLabel: "Open preview",
+      };
+    case "quality":
+      return {
+        target: "quality",
+        eyebrow: "Recommended next step",
+        title: "Resolve quality checks",
+        description: next.detail,
+        buttonLabel: "Review quality",
+      };
+    case "approval":
+      return {
+        target: "approval",
+        eyebrow: "Recommended next step",
+        title: "Continue to review and launch",
+        description: next.detail,
+        buttonLabel: "Continue",
+      };
+  }
+}
