@@ -1,7 +1,7 @@
 import { PropertyEditor } from "./property/PropertyEditor";
 import { SpecialistNicheEditor } from "./specialist/SpecialistNicheEditor";
 import { choosePrimaryWebsite } from "../lib/primaryWebsite";
-import { buildWebsiteStudioMilestones, getWebsiteStudioContentSignature, hasUnsavedWebsiteStudioChanges } from "../lib/websiteStudioWorkspace";
+import { buildWebsiteStudioMilestones, getWebsiteStudioContentSignature, hasUnsavedWebsiteStudioChanges, resolveWebsiteStudioDesignFindingTarget, resolveWebsiteStudioLaunchFindingTarget, type WebsiteStudioQualityTarget } from "../lib/websiteStudioWorkspace";
 import { WebsiteStudioWorkflow } from "./WebsiteStudioWorkflow";
 /**
  * @license
@@ -871,16 +871,17 @@ export function WebsiteEditor({
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationProgress, setGenerationProgress] = useState(0);
   const [customerApprovalRecorded, setCustomerApprovalRecorded] = useState(false);
+  const [qualityRefreshKey, setQualityRefreshKey] = useState(0);
   const isInternalOperator = ["super_admin", "platform_staff", "staff"].includes(String(profile?.role || ""));
   const workflowStatus: WebsiteWorkflowStatus =
     (website?.seo?.workflowStatus as WebsiteWorkflowStatus | undefined) ||
     (website?.status === "published" ? "live" : "draft");
   const sectionCount = website?.pages.reduce((total, page) => total + (page.sections?.length || 0), 0) || 0;
   const isWebsiteLive = website?.status === "published" || workflowStatus === "live";
-  const buttonAudit = useMemo(() => (website ? auditWebsiteButtons(website) : []), [website]);
+  const buttonAudit = useMemo(() => (website ? auditWebsiteButtons(website) : []), [website, qualityRefreshKey]);
   const brokenButtons = buttonAudit.filter((button) => button.status !== "working");
   const criticalBrokenButtons = brokenButtons.filter((button) => button.critical);
-  const designAudit = useMemo(() => (website ? assessWebsiteDesign(website) : null), [website]);
+  const designAudit = useMemo(() => (website ? assessWebsiteDesign(website) : null), [website, qualityRefreshKey]);
   const generationMode = website?.theme?.generationMode || "fast";
   const designPublishBlocked =
     generationMode !== "fast" &&
@@ -913,6 +914,7 @@ export function WebsiteEditor({
       deliveryQuality.responsiveQaApproved,
       deliveryQuality.customerApprovalRecorded,
       customerApprovalRecorded,
+      qualityRefreshKey,
     ],
   );
 
@@ -967,6 +969,40 @@ export function WebsiteEditor({
     } finally {
       setSaving(false);
     }
+  };
+
+  const openWebsiteStudioQualityTarget = (target: WebsiteStudioQualityTarget) => {
+    if (target.area === "section" && target.pageId && target.sectionId) {
+      setActiveTab("content");
+      setActivePageId(target.pageId);
+      setActiveElement({ type: "section", pageId: target.pageId, sectionId: target.sectionId });
+      return;
+    }
+    if (target.area === "page" && target.pageId) {
+      setActiveTab("content");
+      setActivePageId(target.pageId);
+      setActiveElement({ type: "page", pageId: target.pageId });
+      return;
+    }
+    if (target.area === "seo") {
+      setActiveElement(null);
+      setActiveTab("seo");
+      return;
+    }
+    if (target.area === "design") {
+      setActiveElement(null);
+      setActiveTab("design_studio");
+      return;
+    }
+    if (target.area === "preview") {
+      setVisualBuilderMode(false);
+      setShowTemplatePreview(true);
+      return;
+    }
+    document.getElementById("website-studio-launch-gate")?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
   };
 
   const previewUrl = useMemo(() => {
@@ -5445,17 +5481,50 @@ export function WebsiteEditor({
                       {launchGate.ready ? "Launch ready" : `${launchGate.blockers.length} blocker(s)`}
                     </Badge>
                     <Badge variant="outline">Standard {DELIVERY_STANDARD_VERSION}</Badge>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="ml-auto gap-2 rounded-xl"
+                      onClick={() => {
+                        setQualityRefreshKey((value) => value + 1);
+                        toast.success("Website quality checks refreshed.");
+                      }}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" /> Recheck
+                    </Button>
                   </div>
                   <p className="mt-2 text-sm leading-6 text-slate-500">
                     Paid customer sites cannot go live from generation alone. They must pass human creative review, responsive QA, conversion/technical checks and recorded customer approval.
                   </p>
                   {!launchGate.ready && (
                     <div className="mt-4 grid gap-2">
-                      {launchGate.blockers.slice(0, 6).map((blocker) => (
-                        <div key={blocker} className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-                          {blocker}
-                        </div>
-                      ))}
+                      {launchGate.blockers.map((blocker) => {
+                        const target = resolveWebsiteStudioLaunchFindingTarget(blocker, website?.pages || []);
+                        const isButtonBlocker = /critical CTA\/button issue/i.test(blocker);
+                        const firstCriticalButton = criticalBrokenButtons[0];
+                        return (
+                          <div key={blocker} className="flex flex-col gap-3 rounded-xl border border-amber-100 bg-amber-50 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="min-w-0 text-xs font-semibold leading-5 text-amber-900">{blocker}</p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="shrink-0 gap-2 rounded-lg border-amber-200 bg-white"
+                              onClick={() => {
+                                if (isButtonBlocker && firstCriticalButton?.pageId && firstCriticalButton.sectionId) {
+                                  openWebsiteStudioQualityTarget({ area: "section", pageId: firstCriticalButton.pageId, sectionId: firstCriticalButton.sectionId });
+                                  return;
+                                }
+                                openWebsiteStudioQualityTarget(target);
+                              }}
+                            >
+                              {target.area === "launch" ? "Review gate" : "Fix issue"}
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                   {launchGate.warnings.length > 0 && (
@@ -5522,11 +5591,24 @@ export function WebsiteEditor({
                     </p>
                     {designBlockingChecks.length > 0 && (
                       <div className="mt-4 grid gap-2">
-                        {designBlockingChecks.slice(0, 4).map((check) => (
-                          <div key={check.key} className="rounded-xl border border-amber-100 bg-amber-50/70 px-3 py-2 text-xs font-semibold text-amber-800">
-                            {check.note}
-                          </div>
-                        ))}
+                        {designBlockingChecks.slice(0, 6).map((check) => {
+                          const target = resolveWebsiteStudioDesignFindingTarget(check.key, website?.pages || []);
+                          return (
+                            <div key={check.key} className="flex flex-col gap-3 rounded-xl border border-amber-100 bg-amber-50/70 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                              <p className="min-w-0 text-xs font-semibold leading-5 text-amber-900">{check.note}</p>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="shrink-0 gap-2 rounded-lg border-amber-200 bg-white"
+                                onClick={() => openWebsiteStudioQualityTarget(target)}
+                              >
+                                {target.area === "design" ? "Open design settings" : "Fix in editor"}
+                                <ArrowRight className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
