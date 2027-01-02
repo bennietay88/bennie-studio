@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   buildWebsiteStudioMilestones,
+  getWebsiteStudioNextAction,
   getWebsiteStudioContentSignature,
   hasUnsavedWebsiteStudioChanges,
 } from "../src/lib/websiteStudioWorkspace.js";
@@ -193,4 +194,73 @@ test("website saves and publication require a confirmed recovery snapshot", () =
   assert.match(editor, /Save the current draft before requesting review or approving a launch/);
   assert.match(editor, /beforeunload/);
   assert.match(editor, /!hasUnsavedChangesRef\.current/);
+});
+
+test("Website Studio presents saving as the first next action when edits are unsaved", () => {
+  const milestones = buildWebsiteStudioMilestones({
+    pageCount: 4,
+    sectionCount: 12,
+    hasUnsavedChanges: true,
+    qualityBlockerCount: 0,
+    isLive: false,
+    isInternalOperator: true,
+    internalReviewApproved: true,
+    responsiveQaApproved: true,
+    customerApprovalRecorded: true,
+  });
+  const action = getWebsiteStudioNextAction(milestones, true, false);
+  assert.equal(action.target, "save");
+  assert.equal(action.buttonLabel, "Save draft");
+});
+
+test("Website Studio next action follows build, preview, quality and approval order", () => {
+  const base = {
+    pageCount: 4,
+    sectionCount: 12,
+    hasUnsavedChanges: false,
+    qualityBlockerCount: 2,
+    isLive: false,
+    isInternalOperator: true,
+    internalReviewApproved: false,
+    responsiveQaApproved: false,
+    customerApprovalRecorded: false,
+  };
+  const preview = buildWebsiteStudioMilestones(base);
+  assert.equal(getWebsiteStudioNextAction(preview, false, false).target, "preview");
+
+  const quality = buildWebsiteStudioMilestones({ ...base, responsiveQaApproved: true });
+  assert.equal(getWebsiteStudioNextAction(quality, false, false).target, "quality");
+
+  const approval = buildWebsiteStudioMilestones({
+    ...base,
+    qualityBlockerCount: 0,
+    responsiveQaApproved: true,
+  });
+  assert.equal(getWebsiteStudioNextAction(approval, false, false).target, "approval");
+});
+
+test("a live website has no further release action", () => {
+  const milestones = buildWebsiteStudioMilestones({
+    pageCount: 4,
+    sectionCount: 12,
+    hasUnsavedChanges: false,
+    qualityBlockerCount: 0,
+    isLive: true,
+    isInternalOperator: true,
+    internalReviewApproved: true,
+    responsiveQaApproved: true,
+    customerApprovalRecorded: true,
+  });
+  const action = getWebsiteStudioNextAction(milestones, false, true);
+  assert.equal(action.target, "complete");
+  assert.equal(action.buttonLabel, "Published");
+});
+
+test("the workflow primary action saves drafts through the editor's validated save handler", () => {
+  const editor = read("src/components/WebsiteEditor.tsx");
+  const workflow = read("src/components/WebsiteStudioWorkflow.tsx");
+  assert.match(editor, /onSaveDraft=\{\(\) => \{/);
+  assert.match(editor, /void handleSubmitSeo\(handleSave\)\(\)/);
+  assert.match(workflow, /onSaveDraft\(\)/);
+  assert.match(workflow, /aria-label=\{nextAction\.title \+ ": " \+ nextAction\.buttonLabel\}/);
 });
