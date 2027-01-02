@@ -6,6 +6,39 @@ const PLACEHOLDER_PROOF = /verified client|happy customer|repeat customer|local 
 const GENERIC_PRICING = /essential[\s\S]*recommended[\s\S]*complete/i;
 const CARD_GRID_FINGERPRINT = /cards|card grid|three cards|3 cards/i;
 
+type ImageEvidence = { url: string; alt: string };
+
+const IMAGE_FIELD = /^(image|imageurl|heroimage|heroimageurl|coverimage|coverimageurl|thumbnail|thumbnailurl|backgroundimage|backgroundimageurl|src)$/i;
+const NON_ASSET = /placeholder|sample|brand-template-preview|example\\.com|lorem|dummy/i;
+
+function collectImageEvidence(sections: Website["pages"][number]["sections"]): ImageEvidence[] {
+  const found: ImageEvidence[] = [];
+  const visit = (value: unknown, alt = "", field = ""): void => {
+    if (Array.isArray(value)) {
+      value.forEach((item) => visit(item, alt, field));
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    const record = value as Record<string, unknown>;
+    const ownAlt = String(record.alt || record.altText || record.imageAlt || alt || "").trim();
+    for (const [key, child] of Object.entries(record)) {
+      if (typeof child === "string" && IMAGE_FIELD.test(key)) {
+        const url = child.trim();
+        if (url && !NON_ASSET.test(url)) found.push({ url, alt: ownAlt });
+        continue;
+      }
+      if (key.toLowerCase() === "url" && typeof child === "string" && /image|media|gallery|photo/i.test(field)) {
+        const url = child.trim();
+        if (url && !NON_ASSET.test(url)) found.push({ url, alt: ownAlt });
+        continue;
+      }
+      if (child && typeof child === "object") visit(child, ownAlt, key);
+    }
+  };
+  sections.forEach((section) => visit(section.content));
+  return [...new Map(found.map((item) => [item.url, item])).values()];
+}
+
 export interface DesignQualityMetrics {
   visualVariety: number;
   hierarchy: number;
@@ -23,8 +56,9 @@ export function assessWebsiteDesign(website: Website): { score: number; producti
   const hasHero = sections.some((section) => section.type === "hero");
   const hasCta = sections.some((section) => section.type === "cta" || section.type === "contact" || section.type === "appointment");
   const hasProof = sections.some((section) => ["proof", "testimonials"].includes(section.type));
-  const hasImagery = /image|imageurl|gallery|media/.test(text);
-  const hasAltText = !sections.some((section) => Array.isArray(section.content?.images) && section.content.images.some((image: any) => image?.url && !image?.alt));
+  const imageEvidence = collectImageEvidence(sections);
+  const hasImagery = imageEvidence.length > 0;
+  const hasAltText = imageEvidence.every((image) => Boolean(image.alt));
   const duplicateTypes = sections.length > 5 && new Set(sections.map((section) => section.type)).size < Math.ceil(sections.length / 2);
   const aiFingerprint = /transform your|elevate your|unlock the power|trusted partner|tailored solutions|bringing your vision|take your business to the next level|next-level/i.test(text);
   const heroHeadlines = sections
@@ -119,8 +153,19 @@ export function assessWebsiteDesign(website: Website): { score: number; producti
     : 100;
   const sourceRedesignAdvantageReady = !sourceDriven || redesignAdvantage >= 87;
 
+  const homepage = pages[0]?.sections?.filter((section) => section.isVisible !== false) || [];
+  const leadingHero = homepage[0]?.type === "hero";
+  const ctaLabels = sections.flatMap((section) => {
+    const content = section.content || {};
+    return ["ctaText", "buttonText", "primaryCta", "buttonLabel", "ctaLabel"]
+      .map((key) => String(content[key] || "").trim())
+      .filter(Boolean);
+  });
+  const clearCtaLabel = ctaLabels.some((label) => label.length >= 3 && label.length <= 48 && !/^(click here|learn more|submit|read more)$/i.test(label));
+
   const checks: DesignQaCheck[] = [
     { key: "hero", label: "Clear hero", pass: hasHero, severity: "high", note: hasHero ? "Hero section is present." : "Add a clear primary hero." },
+    { key: "hero_position", label: "Leading hero hierarchy", pass: !pages.length || leadingHero, severity: "high", note: !pages.length || leadingHero ? "The homepage opens with its primary message." : "Place the hero first so the page has an immediate, coherent entry point." },
     { key: "headline", label: "Readable headline", pass: hasHeadline, severity: "high", note: hasHeadline ? "A meaningful headline is present." : "Add a specific, customer-facing headline." },
     { key: "headline_length", label: "Concise hero headline", pass: conciseHeroHeadlines, severity: "high", note: conciseHeroHeadlines ? "Hero headlines stay within readable responsive limits." : "Shorten hero headlines before publishing; generated hero copy should fit the layout without excessive wrapping." },
     { key: "source_preview_language", label: "Prospect-facing language", pass: !sourceDriven || !sourceForbiddenLanguage, severity: "high", note: sourceForbiddenLanguage ? "Internal design-system or agency language leaked into the prospect preview." : "No internal design-system language is exposed." },
@@ -137,11 +182,12 @@ export function assessWebsiteDesign(website: Website): { score: number; producti
     { key: "source_identity_typography", label: "Typography matches identity", pass: sourceTypographyPreserved, severity: "medium", note: sourceTypographyPreserved ? "Typography direction respects the source business character." : "An established heritage-led business should not be flattened into a generic sans-serif identity." },
     { key: "source_redesign_advantage", label: "Better-than-existing redesign gate", pass: sourceRedesignAdvantageReady, severity: "high", note: sourceRedesignAdvantageReady ? "The redesign clears the combined identity, hierarchy, conversion and anti-template floor." : "Do not show this concept yet; it has not earned a clear redesign advantage over the source site." },
     { key: "cta", label: "Conversion path", pass: hasCta, severity: "high", note: hasCta ? "A conversion section is present." : "Add contact, booking, or CTA path." },
+    { key: "cta_label", label: "Specific conversion language", pass: !hasCta || clearCtaLabel, severity: "medium", note: !hasCta || clearCtaLabel ? "Primary actions use clear, specific language." : "Replace generic buttons with an action that tells visitors what happens next." },
     { key: "proof", label: "Proof", pass: hasProof, severity: "medium", note: hasProof ? "Trust/proof section is present." : "Add verified proof or a factual trust section." },
     { key: "proof_integrity", label: "Proof integrity", pass: !hasPlaceholderProof, severity: "high", note: hasPlaceholderProof ? "Placeholder client/testimonial labels detected. Replace with verified proof or remove the testimonial block." : "No placeholder client proof detected." },
     { key: "pricing_integrity", label: "Pricing integrity", pass: !hasGenericPricing, severity: "high", note: hasGenericPricing ? "Generic Essential/Recommended/Complete pricing detected. Use verified pricing or remove the pricing block." : "No unsupported generic pricing detected." },
-    { key: "imagery", label: "Intentional imagery", pass: hasImagery, severity: "medium", note: hasImagery ? "Media is used in the page content." : "Use real business imagery where available, or intentionally design without photography." },
-    { key: "alt", label: "Image accessibility", pass: hasAltText, severity: "high", note: hasAltText ? "Known image records include alt text." : "Add alt text to every published image." },
+    { key: "imagery", label: "Intentional imagery", pass: hasImagery, severity: "medium", note: hasImagery ? `${imageEvidence.length} usable image asset(s) are referenced.` : "No usable image asset was found; add customer-owned media or choose a deliberate typographic composition." },
+    { key: "alt", label: "Image accessibility", pass: hasAltText, severity: "high", note: hasAltText ? "Every discovered image asset includes descriptive alt text." : `${imageEvidence.filter((image) => !image.alt).length} image asset(s) need descriptive alt text.` },
     { key: "profile", label: "Design profile", pass: hasProfile, severity: "medium", note: hasProfile ? "An approved design profile is configured." : "Assign an approved design profile before publishing." },
     { key: "typography_direction", label: "Typography direction", pass: hasTypographyDirection, severity: "medium", note: hasTypographyDirection ? "Typography profile is configured." : "Assign a deliberate typography profile." },
     { key: "motion_direction", label: "Motion direction", pass: hasMotionDirection, severity: "low", note: hasMotionDirection ? "Motion profile is configured." : "Choose an explicit motion profile, including none when appropriate." },
@@ -158,12 +204,38 @@ export function assessWebsiteDesign(website: Website): { score: number; producti
     { key: "alignment_variety", label: "Alignment variety", pass: centeredRatio <= 0.6, severity: "low", note: centeredRatio <= 0.6 ? "Alignment is sufficiently varied." : "Too much of the site is centered; introduce left-led editorial composition." },
   ];
 
-  const score = Math.round((checks.filter((check) => check.pass).length / checks.length) * 100);
+  // A severity-weighted score is harder to game than counting every check equally.
+  // Critical trust, safety and conversion failures matter more than minor polish notes.
+  const qaWeight = (check: DesignQaCheck) => check.severity === "high" ? 3 : check.severity === "medium" ? 2 : 1;
+  const totalQaWeight = checks.reduce((sum, check) => sum + qaWeight(check), 0);
+  const earnedQaWeight = checks.reduce((sum, check) => sum + (check.pass ? qaWeight(check) : 0), 0);
+  const score = totalQaWeight ? Math.round((earnedQaWeight / totalQaWeight) * 100) : 0;
   const highFailures = checks.filter((check) => check.severity === "high" && !check.pass).length;
-  const visualVariety = Math.max(0, Math.min(100, 100 - (repeatedVariant ? 35 : 0) - (duplicateTypes ? 25 : 0) - Math.round(cardHeavyRatio * 35)));
-  const hierarchy = Math.max(0, Math.min(100, (hasHero ? 30 : 0) + (hasHeadline ? 25 : 0) + (compositionDepth ? 25 : 0) + (centeredRatio <= 0.6 ? 20 : 5)));
-  const proofQuality = Math.max(0, Math.min(100, (hasProof ? 45 : 20) + (!hasPlaceholderProof ? 35 : 0) + (!hasGenericPricing ? 20 : 0)));
-  const conversionClarity = Math.max(0, Math.min(100, (hasCta ? 55 : 0) + (hasHero ? 20 : 0) + (hasNavigation ? 15 : 0) + (hasSeo ? 10 : 0)));
+  const variantDiversity = variants.length ? new Set(variants).size / variants.length : 0;
+  const sectionDiversity = sections.length ? new Set(sections.map((section) => section.type)).size / Math.min(6, sections.length) : 0;
+  const visualVariety = Math.max(0, Math.min(100, Math.round(
+    variantDiversity * 55 + Math.min(1, sectionDiversity) * 45
+    - (repeatedVariant ? 20 : 0) - (duplicateTypes ? 12 : 0) - cardHeavyRatio * 18
+  )));
+  const hierarchy = Math.max(0, Math.min(100,
+    (leadingHero ? 25 : 0) + (hasHeadline ? 20 : 0) + (compositionDepth ? 20 : 0)
+    + (centeredRatio <= 0.6 ? 15 : 5) + (!repeatedVariant ? 10 : 0) + (hasNavigation ? 10 : 0)
+  ));
+  const proofSpecificity = sections.some((section) => {
+    const content = section.content || {};
+    const evidence = [content.title, content.description, content.eyebrow, content.text,
+      ...(Array.isArray(content.items) ? content.items.flatMap((item: any) => [item?.title, item?.description, item?.text]) : [])]
+      .filter(Boolean).join(" ");
+    return /registration|licensed|accredited|certified|established|years|member|award|review|rating|portfolio|project/i.test(evidence);
+  });
+  const proofQuality = Math.max(0, Math.min(100,
+    (hasProof ? 35 : 15) + (proofSpecificity ? 20 : 0)
+    + (!hasPlaceholderProof ? 25 : 0) + (!hasGenericPricing ? 20 : 0)
+  ));
+  const conversionClarity = Math.max(0, Math.min(100,
+    (hasCta ? 35 : 0) + (leadingHero ? 15 : 0) + (hasNavigation ? 10 : 0)
+    + (hasSeo ? 10 : 0) + (clearCtaLabel ? 20 : 0) + (contactSectionCount > 0 ? 10 : 0)
+  ));
   const identityChecks = [
     sourcePeoplePreserved,
     sourceTestimonialsPreserved,

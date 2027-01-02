@@ -87,7 +87,8 @@ test("prospect composer keeps the introduction simple and schedules policy-speci
   assert.doesNotMatch(ui, /website-review|reviewCache|import-audits/);
   assert.match(ui, /ensureProspectPreview/);
   assert.match(ui, /reviewUrl: null/);
-  assert.match(ui, /website preview/);
+  assert.match(ui, /const generatedUrl = await ensureProspectPreview\(targetProspect\)/);
+  assert.match(ui, /if \(required === "design"\) \{\s*await sendOutreach\(\{/);
   assert.doesNotMatch(ui, /Recommended fix \(included in the email\)/);
   assert.doesNotMatch(ui, /outreachRecommendation/);
   const operations = readFileSync("server/salesOperations.ts", "utf8");

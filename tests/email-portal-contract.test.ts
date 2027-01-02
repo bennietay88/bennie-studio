@@ -128,16 +128,16 @@ test("Single, lab and bulk sends rely on server-verified permission with explici
   assert.doesNotMatch(labUi, /recipientPermissionConfirmed/);
   for (const bulk of [bulkIntro, bulkFollowUp]) {
     assert.doesNotMatch(bulk, /recipientPermissionConfirmed|permissionConfirmed|InlineRecipientPermission|Recipient Consent Import/);
-    assert.match(bulk, /if \(sending \|\| finished \|\| loading \|\| !ready.length \|\| loadError\) return;/);
+    assert.match(bulk, /if\s*\(\s*sending\s*\|\|\s*finished\s*\|\|\s*loading\s*\|\|\s*!(?:ready|sendable)\.length\s*\|\|\s*loadError(?:\s*\|\|\s*dispatchLock\.current)?\s*\)\s*return;/);
     assert.match(bulk, /Authorization: "Bearer " \+ session.access_token/);
-    assert.match(bulk, /dispatchLock.current = true/);
-    assert.match(bulk, /executeBulkOutreach\(ready,/);
+    assert.match(bulk, /dispatchLock\.current\s*=\s*true/);
+    assert.match(bulk, /executeBulkOutreach\((?:ready|sendable),/);
     assert.match(bulk, /submitOutreachRequest\(/);
     const bulkResults = readFileSync("src/lib/bulkOutreachResults.ts", "utf8");
     assert.match(bulkResults, /CONTACT_PERMISSION_NOT_VERIFIED/);
     assert.match(bulkResults, /Authorization:\s*"Bearer "\s*\+\s*token/);
     assert.match(bulkResults, /eligibilityCodes\.has\(code\)/);
-    assert.match(bulk, /onClick=\{\(\) => void sendSelected\(\)\}/);
+    assert.match(bulk, /onClick=\{\s*\(\)\s*=>\s*void\s*(?:sendSelected|previewAllAndSend|portfolioAllAndSend)\(\)\s*\}/);
   }
   assert.match(operations, /OUTREACH_TOO_SOON/);
   assert.match(operations, /CONTACT_SUPPRESSED/);

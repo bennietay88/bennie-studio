@@ -2,6 +2,12 @@
 
 The design lab uses the actual shared renderer. Thirty illustrative drafts are generated from ten synthetic industry briefs; each brief has three layout recipes. No real customers, paid work, ratings, or results are implied.
 
+## Generator composition search (four-direction release)
+- Fast mode keeps a single low-latency composition. Premium and brand-led modes explore four deterministic structures: industry default, reordered alternate, proof-led and story-led. This is actual section-order variation, not colour swapping.
+- Every selected design pack is validated against the full approved catalogue at form submission; the picker, schema and generator share one allowlist. A pack can expose several approved section-specific variations while its default recipe remains stable.
+- Candidate ranking combines design QA, hierarchy, visual variety, conversion clarity, proof integrity, identity preservation and AI-template risk. Structural novelty contributes only a small tie-break weight; a novel but unsafe or weak candidate cannot beat a materially stronger safe candidate.
+- Image QA inspects real, non-placeholder media references and alt text instead of treating the words `image` or `gallery` in JSON keys as proof that a site has imagery.
+
 ## Verification
 - npm run test:design
 - node --import tsx --test tests/design-concepts.test.ts

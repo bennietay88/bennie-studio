@@ -68,17 +68,17 @@ test("bulk send uses an explicit send action without separate permission managem
   const bulkIntro = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
   const bulkFollowUp = readFileSync("src/components/SuperAdmin/ManualBulkProspectFollowUps.tsx", "utf8");
   for (const bulk of [bulkIntro, bulkFollowUp]) {
-    assert.match(bulk, /if \(sending \|\| finished \|\| loading \|\| !ready.length \|\| loadError\) return;/);
+    assert.match(bulk, /if\s*\(\s*sending\s*\|\|\s*finished\s*\|\|\s*loading\s*\|\|\s*!(?:ready|sendable)\.length\s*\|\|\s*loadError(?:\s*\|\|\s*dispatchLock\.current)?\s*\)\s*return;/);
     assert.match(bulk, /Authorization: "Bearer " \+ session.access_token/);
     assert.doesNotMatch(bulk, /InlineRecipientPermission|Recipient Consent Import|recipientPermissionConfirmed|permissionConfirmed/);
-    assert.match(bulk, /dispatchLock.current = true/);
-    assert.match(bulk, /executeBulkOutreach\(ready,/);
+    assert.match(bulk, /dispatchLock\.current\s*=\s*true/);
+    assert.match(bulk, /executeBulkOutreach\((?:ready|sendable),/);
     assert.match(bulk, /submitOutreachRequest\(/);
     const bulkResults = readFileSync("src/lib/bulkOutreachResults.ts", "utf8");
     assert.match(bulkResults, /CONTACT_PERMISSION_NOT_VERIFIED/);
     assert.match(bulkResults, /Authorization:\s*"Bearer "\s*\+\s*token/);
     assert.match(bulkResults, /eligibilityCodes\.has\(code\)/);
-    assert.match(bulk, /onClick=\{\(\) => void sendSelected\(\)\}/);
+    assert.match(bulk, /onClick=\{\s*\(\)\s*=>\s*void\s*(?:sendSelected|previewAllAndSend|portfolioAllAndSend)\(\)\s*\}/);
   }
 });
 
@@ -186,36 +186,33 @@ test("bulk drafts pass first-contact validation without a preview and retain ver
 });
 
 
-test("bulk email composers ignore automatic close requests and close only from explicit controls", () => {
+test("bulk email composers use in-page modal dialogs with explicit close controls", () => {
   const intro = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
   const followUp = readFileSync("src/components/SuperAdmin/ManualBulkProspectFollowUps.tsx", "utf8");
   for (const source of [intro, followUp]) {
-    // Non-modal dialogs avoid browser-tab focus transitions being treated as dismissals.
-    // Controlled dialogs must not translate focus/visibility-driven close requests
-    // into parent state changes. Explicit Cancel/Close and the dedicated X remain.
-    assert.match(source, /onOpenChange=\{\(next\) => \{ if \(next\) onOpenChange\(true\); \}\}/);
-    assert.match(source, /modal=\{false\}/);
+    assert.match(source, /onOpenChange=\{\(next\) => onOpenChange\(next\)\}/);
+    assert.match(source, /modal=\{true\}/);
     assert.match(source, /disablePointerDismissal=\{true\}/);
     assert.match(source, /showCloseButton=\{false\}/);
     assert.match(source, /aria-label="Close email composer"/);
     assert.match(source, /onClick=\{\(\) => onOpenChange\(false\)\}/);
     assert.match(source, /disabled=\{sending\}/);
-    assert.doesNotMatch(source, /onOpenChange=\{\(next\) => \{ if \(!sending\) onOpenChange\(next\); \}\}/);
   }
 });
 
- 
-test("bulk outreach opens a separate persistent composer window and closes only on explicit exit", () => {
+
+test("bulk outreach composers open in-page without detached browser windows", () => {
   const explorer = readFileSync("src/components/SuperAdmin/ProspectExplorer.tsx", "utf8");
   const intro = readFileSync("src/components/SuperAdmin/ManualBulkProspectIntros.tsx", "utf8");
   const followUp = readFileSync("src/components/SuperAdmin/ManualBulkProspectFollowUps.tsx", "utf8");
-  assert.match(explorer, /window\.open\([\s\S]*?popup=yes,width=1120,height=900,resizable=yes,scrollbars=yes/);
-  assert.match(explorer, /bennieBulkComposer/);
-  assert.match(explorer, /BULK_COMPOSER_STORAGE_PREFIX/);
-  assert.match(explorer, /detachedBulkLaunch \? "hidden"/);
-  assert.match(explorer, /window\.close\(\)/);
+  assert.match(explorer, /const openBulkComposerWindow = \(kind: BulkComposerKind\) =>/);
+  assert.match(explorer, /setManualBulkIntroOpen\(true\)/);
+  assert.match(explorer, /setManualBulkOpen\(true\)/);
+  assert.match(explorer, /ManualBulkProspectFollowUps\s+open=\{manualBulkOpen\}/);
+  assert.match(explorer, /ManualBulkProspectIntros\s+open=\{manualBulkIntroOpen\}/);
+  assert.doesNotMatch(explorer, /window\.open|window\.close|localStorage|BULK_COMPOSER_STORAGE_PREFIX|detachedBulkLaunch|bennieBulkComposer/);
   for (const source of [intro, followUp]) {
-    assert.match(source, /modal=\{false\} disablePointerDismissal=\{true\}/);
-    assert.match(source, /onOpenChange=\{\(next\) => \{ if \(next\) onOpenChange\(true\); \}\}/);
+    assert.match(source, /<Dialog open=\{open\} modal=\{true\}/);
+    assert.match(source, /onOpenChange=\{\(next\) => onOpenChange\(next\)\}/);
   }
 });

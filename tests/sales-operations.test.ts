@@ -786,6 +786,70 @@ test("manual introductions and due staged follow-ups retain historical eligibili
 });
 
 
+test("a prospect-stage claim is stable across refreshed request IDs and can retry only known failed deliveries", async () => {
+  const prospect = {
+    ...websiteProof, id: "p1", name: "Example Clinic", status: "qualified",
+    outreach_status: "contacted", contact_email: "clinic@example.com",
+    marketing_consent: false, notes: "",
+  };
+  const history = {
+    id: "intro", prospect_id: "p1", recipient: "clinic@example.com",
+    direction: "outbound", channel: "email", status: "sent", sent_at: NOW,
+    delivery_state: "provider_accepted", provider_payload: { outreachPolicy: "preview_led_v1" },
+  };
+  const followUp = {
+    prospectId: "p1", channel: "email" as const, templateId: "day3_portfolio_existing",
+    subject: "A thoughtful follow-up", bodyText: "A useful next step based on my earlier note.",
+    actorId: "admin",
+  };
+  const dueAt = "2026-09-02T10:00:00.000Z";
+  const db = new MemoryDb({ prospects: [prospect], sales_messages: [history] });
+  let sends = 0;
+  const send = (requestId: string) => sendDirectProspectOutreach(db as any, {
+    ...followUp, requestId, deliver: async () => ({ id: "stage-provider-" + ++sends }),
+  }, dueAt);
+  const first = await send("client-request-one");
+  const second = await send("client-request-two");
+  assert.equal(first.message.status, "sent");
+  assert.equal(second.alreadySent, true);
+  assert.equal(second.message.id, first.message.id);
+  assert.equal(sends, 1);
+  assert.equal(db.tables.sales_messages.filter(row => row.idempotency_key === "direct-prospect-stage:p1:1").length, 1);
+
+  const uncertain = new MemoryDb({
+    prospects: [prospect],
+    sales_messages: [history, {
+      id: "uncertain-stage", idempotency_key: "direct-prospect-stage:p1:1",
+      prospect_id: "p1", recipient: prospect.contact_email, direction: "outbound",
+      channel: "email", status: "failed", delivery_state: "uncertain",
+      provider_payload: { directStage: 1, templateId: "day3_portfolio_existing" },
+    }],
+  });
+  let uncertainSends = 0;
+  await assert.rejects(sendDirectProspectOutreach(uncertain as any, {
+    ...followUp, requestId: "new-request-after-timeout",
+    deliver: async () => { uncertainSends++; return { id: "must-not-send" }; },
+  }, dueAt), /OUTREACH_FOLLOW_UP_STAGE_NOT_DUE/);
+  assert.equal(uncertainSends, 0);
+
+  const rejected = new MemoryDb({
+    prospects: [prospect],
+    sales_messages: [history, {
+      id: "rejected-stage", idempotency_key: "direct-prospect-stage:p1:1",
+      prospect_id: "p1", recipient: prospect.contact_email, direction: "outbound",
+      channel: "email", status: "failed", delivery_state: "failed",
+      provider_payload: { directStage: 1, templateId: "day3_portfolio_existing" },
+    }],
+  });
+  let retrySends = 0;
+  const retry = await sendDirectProspectOutreach(rejected as any, {
+    ...followUp, requestId: "retry-after-confirmed-rejection",
+    deliver: async () => { retrySends++; return { id: "known-retry-receipt" }; },
+  }, dueAt);
+  assert.equal(retry.message.status, "sent");
+  assert.equal(retrySends, 1);
+});
+
 test("manual bulk introduction uses the preview when no verified site finding is available", async () => {
   const db = new MemoryDb({ prospects: [{ id: "p1", name: "Example Clinic", status: "qualified", outreach_status: "not_started", contact_email: "clinic@example.com", marketing_consent: false, website_status: "unknown", design_preview_url: "https://previews.example.com/clinic", notes: "" }] });
   let sends = 0;
@@ -795,7 +859,9 @@ test("manual bulk introduction uses the preview when no verified site finding is
   await sendDirectProspectOutreach(db as any, input, NOW);
   assert.equal(sends, 1);
   await sendDirectProspectOutreach(db as any, input, NOW);
+  await sendDirectProspectOutreach(db as any, { ...input, requestId: "neutral-bulk-intro-refreshed-request" }, NOW);
   assert.equal(sends, 1);
+  assert.equal(db.tables.sales_messages.filter(message => message.provider_payload?.directProspectFollowUp).length, 2);
 });
 
 test("operator reconciliation links an existing inbound record to a verified earlier message without sending",async()=>{

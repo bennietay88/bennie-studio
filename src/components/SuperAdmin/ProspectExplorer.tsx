@@ -64,7 +64,7 @@ import type { ProspectEmailOverrides, ProspectEmailTemplateKey } from "../../lib
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, isStagedFollowUpTemplate, requiredFollowUpAssetKind } from "../../lib/prospectFollowUpComposer";
 import { applyProspectStageEvidence, filterProspectStage, prospectStageLabel, PROSPECT_STAGE_SELECT } from "../../lib/prospectOutreachLifecycle";
 import { PROSPECT_EMAIL_FILTERS, applyProspectEmailEvidence, matchesProspectEmailIssue, normalizeProspectEmail, readMatchingProspectPage, readProspectSuppressions, type ProspectEmailFilter } from "../../lib/prospectEmailHealth";
-import { MAX_MANUAL_BULK_FOLLOW_UP } from "../../lib/manualBulkProspectFollowUps";
+import { MAX_MANUAL_BULK_FOLLOW_UP, safeProspectFollowUpAsset } from "../../lib/manualBulkProspectFollowUps";
 import { ManualBulkProspectFollowUps } from "./ManualBulkProspectFollowUps";
 import { MAX_MANUAL_BULK_INTRO } from "../../lib/manualBulkProspectIntros";
 import { ManualBulkProspectIntros } from "./ManualBulkProspectIntros";
@@ -127,35 +127,11 @@ const toTitle = (value: string) =>
 
 const LOCAL_OUTREACH_WORKSPACE = String(import.meta.env.VITE_LOCAL_OUTREACH_WORKSPACE) === "true";
 type BulkComposerKind = "intro" | "followup";
-type BulkComposerLaunch = { kind: BulkComposerKind; token: string; ids: string[] };
-const BULK_COMPOSER_STORAGE_PREFIX = "bennie.studio.prospect-bulk-popup.";
-function readBulkComposerLaunch(): BulkComposerLaunch | null {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const kind = params.get("bennieBulkComposer");
-    const token = params.get("bennieBulkLaunch") || "";
-    if ((kind !== "intro" && kind !== "followup") || !/^[0-9a-f-]{36}$/i.test(token)) return null;
-    const raw = window.localStorage.getItem(BULK_COMPOSER_STORAGE_PREFIX + token);
-    if (!raw) return null;
-    const value = JSON.parse(raw) as { ids?: unknown; createdAt?: unknown };
-    if (!Array.isArray(value.ids) || value.ids.length < 1 || value.ids.length > 25
-      || value.ids.some(id => typeof id !== "string" || !id.trim() || id.length > 128)
-      || typeof value.createdAt !== "number" || Date.now() - value.createdAt > 30 * 60 * 1000
-      || value.createdAt > Date.now() + 60_000) return null;
-    return { kind, token, ids: Array.from(new Set(value.ids as string[])) };
-  } catch {
-    return null;
-  }
-}
 export function ProspectExplorer() {
-  const [detachedBulkLaunch] = useState<BulkComposerLaunch | null>(() => readBulkComposerLaunch());
   const [prospects, setProspects] = useState<any[]>([]);
   const [preparingPreviewId,setPreparingPreviewId]=useState<string|null>(null);
   const [previewVisitorsOpen,setPreviewVisitorsOpen]=useState(false);
-  const [previewForReview,setPreviewForReview]=useState<{prospect:any;url:string;opened:boolean}|null>(null);
   const [previewFallback,setPreviewFallback]=useState<{prospect:any;stage:1|2|3;websiteStatus:boolean|"unknown";overrides:ProspectEmailOverrides}|null>(null);
-  const [previewGenerationRequest,setPreviewGenerationRequest]=useState<{prospect:any;stage:1|2|3;websiteStatus:boolean|"unknown";overrides:ProspectEmailOverrides}|null>(null);
-  const reviewedPreviewUrlRef=useRef("");
   const [loading, setLoading] = useState(true);
   const prospectFetchRequest = useRef(0);
   const [prospectTotal, setProspectTotal] = useState(0);
@@ -206,7 +182,7 @@ export function ProspectExplorer() {
   const [importingCsv, setImportingCsv] = useState(false);
   const csvFileInputRef = useRef<HTMLInputElement | null>(null);
   const [saving, setSaving] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>(() => detachedBulkLaunch?.ids || []);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [scheduleProspect, setScheduleProspect] = useState<any | null>(null);
   const [followUpDays, setFollowUpDays] = useState("2,5,7");
   const [followUpStartDate, setFollowUpStartDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
@@ -214,8 +190,8 @@ export function ProspectExplorer() {
   const [bulkAction, setBulkAction] = useState<"stop_follow_up" | "delete" | null>(null);
   const [bulkSaving, setBulkSaving] = useState(false);
   const [reactivatingId, setReactivatingId] = useState<string | null>(null);
-  const [manualBulkOpen, setManualBulkOpen] = useState(detachedBulkLaunch?.kind === "followup");
-  const [manualBulkIntroOpen, setManualBulkIntroOpen] = useState(detachedBulkLaunch?.kind === "intro");
+  const [manualBulkOpen, setManualBulkOpen] = useState(false);
+  const [manualBulkIntroOpen, setManualBulkIntroOpen] = useState(false);
 
 
   const openBulkComposerWindow = (kind: BulkComposerKind) => {
@@ -224,50 +200,14 @@ export function ProspectExplorer() {
       toast.error("Select between 1 and " + limit + " prospects before opening this composer.");
       return;
     }
-    const token = crypto.randomUUID();
-    const key = BULK_COMPOSER_STORAGE_PREFIX + token;
-    try {
-      window.localStorage.setItem(key, JSON.stringify({ kind, ids: selectedIds, createdAt: Date.now() }));
-      const url = new URL(window.location.href);
-      url.searchParams.set("bennieBulkComposer", kind);
-      url.searchParams.set("bennieBulkLaunch", token);
-      const popup = window.open(
-        url.toString(),
-        "bennie-bulk-" + kind,
-        "popup=yes,width=1120,height=900,resizable=yes,scrollbars=yes",
-      );
-      if (!popup) {
-        window.localStorage.removeItem(key);
-        if (kind === "intro") setManualBulkIntroOpen(true);
-        else setManualBulkOpen(true);
-        toast.warning("Your browser blocked the separate composer window. The composer has opened in this tab instead; allow pop-ups for this local app to use a separate window.");
-        return;
-      }
-      popup.focus();
-      toast.info("The composer is open in its own window. It stays open while you switch browser tabs and closes when you choose Close.");
-    } catch {
-      try { window.localStorage.removeItem(key); } catch { /* Ignore unavailable storage. */ }
-      if (kind === "intro") setManualBulkIntroOpen(true);
-      else setManualBulkOpen(true);
-      toast.warning("The separate composer window could not be opened. The composer has opened in this tab instead.");
-    }
+    if (kind === "intro") setManualBulkIntroOpen(true);
+    else setManualBulkOpen(true);
   };
 
   const closeBulkComposer = (kind: BulkComposerKind, open: boolean) => {
-    if (open) {
-      if (kind === "intro") setManualBulkIntroOpen(true);
-      else setManualBulkOpen(true);
-      return;
-    }
-    if (detachedBulkLaunch?.kind === kind) {
-      try { window.localStorage.removeItem(BULK_COMPOSER_STORAGE_PREFIX + detachedBulkLaunch.token); } catch { /* Ignore unavailable storage. */ }
-      window.close();
-      return;
-    }
-    if (kind === "intro") setManualBulkIntroOpen(false);
-    else setManualBulkOpen(false);
+    if (kind === "intro") setManualBulkIntroOpen(open);
+    else setManualBulkOpen(open);
   };
-
 
   const personalizedIntro = (prospect: any, overrides: ProspectEmailOverrides = outreachEmailOverrides) =>
     renderProspectIntroduction(prospect, overrides);
@@ -1245,35 +1185,44 @@ export function ProspectExplorer() {
               : ["weak", "average", "strong"].includes(String(prospect.website_status || "").toLowerCase()) ? true : "unknown";
           const required=requiredFollowUpAssetKind(next.policy,next.stage);
           if(required==="design"&&next.stage===1)previewFallbackCandidate={prospect,stage:next.stage,websiteStatus,overrides};
-          const asset = required === "design" ? (() => {
+          let targetProspect = prospect;
+          let asset = required === "design" ? (() => {
             try {
               const origin = LOCAL_OUTREACH_WORKSPACE ? "https://app.bennietay.com" : window.location.origin;
-              const parsed = new URL(String(prospect.design_preview_url || ""), origin);
+              const parsed = new URL(String(targetProspect.design_preview_url || ""), origin);
               if (parsed.origin !== origin || parsed.hash || parsed.search || parsed.username || parsed.password) return null;
               if (!/^\/preview\/prospect\/[A-Za-z0-9_-]{8,160}$/.test(parsed.pathname) && !/^\/p\/s_[A-Za-z0-9_-]{20}$/.test(parsed.pathname)) return null;
               return {kind: "design" as const, url: parsed.href};
             } catch { return null; }
           })() : null;
-          if (required === "design") {
-            // Existing links can be inspected and reused. Generating a missing
-            // preview requires a separate, explicit operator action.
-            if (!asset) {
-              if(previewFallbackCandidate)setPreviewGenerationRequest(previewFallbackCandidate);
+          if (required === "design" && !asset) {
+            try {
+              const generatedUrl = await ensureProspectPreview(targetProspect);
+              asset = safeProspectFollowUpAsset({ ...targetProspect, design_preview_url: generatedUrl }, "design") as { kind: "design"; url: string } | null;
+              if (!asset) throw new Error("Generated preview link could not be verified.");
+              targetProspect = { ...targetProspect, design_preview_url: asset.url };
+            } catch (error: any) {
+              if (previewFallbackCandidate) setPreviewFallback(previewFallbackCandidate);
+              toast.error(error?.message || "Preview could not be prepared.");
               return;
             }
-            if(reviewedPreviewUrlRef.current!==asset.url){setPreviewForReview({prospect:{...prospect,design_preview_url:asset.url},url:asset.url,opened:false});return;}
           }
-          const observation = hasWebsiteProof(prospect) ? String(prospect.website_finding||"").trim() : "";
+          const observation = hasWebsiteProof(targetProspect) ? String(targetProspect.website_finding || "").trim() : "";
           const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind, next.policy) as ProspectEmailTemplateKey;
-          const name = String(prospect.name || "your business");
-          const firstName = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
+          const name = String(targetProspect.name || "your business");
+          const firstName = safeContactGreeting(targetProspect.contact_first_name || targetProspect.contact_name, name);
           const draft = renderProspectEmailTemplate(templateId, {
-            first_name: firstName, business_name: name, industry: prospect.industry,
+            first_name: firstName, business_name: name, industry: targetProspect.industry,
             asset_url: asset?.url || "",
             portfolio_url: PORTFOLIO_URL,
             specific_observation: observation,
           }, overrides);
-          setOutreachProspect(prospect);
+          if (required === "design") {
+            await sendOutreach({ prospect: targetProspect, subject: draft.subject, body: draft.body_text,
+              observation: "", templateId, replyToMessageId: null, requestId: crypto.randomUUID() });
+            return;
+          }
+          setOutreachProspect(targetProspect);
           setOutreachReplyToMessageId(null);
           setOutreachTemplateId(templateId);
           setOutreachObservation("");
@@ -1343,19 +1292,6 @@ export function ProspectExplorer() {
     toast.info("Portfolio-only follow-up prepared. No prospect preview link is included.");
   };
 
-  const generatePreviewForReview=async()=>{
-    const request=previewGenerationRequest;
-    if(!request||preparingPreviewId)return;
-    setPreviewGenerationRequest(null);
-    try{
-      const url=await ensureProspectPreview(request.prospect);
-      setPreviewForReview({prospect:{...request.prospect,design_preview_url:url},url,opened:false});
-    }catch(error:any){
-      setPreviewFallback(request);
-      toast.error(error?.message||"Preview could not be prepared.");
-    }
-  };
-
   const closeOutreachComposer = () => {
     if (outreachSending) return;
     setOutreachProspect(null);
@@ -1377,97 +1313,65 @@ export function ProspectExplorer() {
     }
   };
 
-  const sendOutreach = async () => {
-    if (!outreachProspect || !outreachBody.trim()) return;
-    if (!outreachSubject.trim()) {
-      toast.error("Add an email subject");
-      return;
-    }
-    if (!outreachReplyToMessageId && !["introduction", "general-introduction"].includes(outreachTemplateId) && !isStagedFollowUpTemplate(outreachTemplateId) && outreachObservation.trim().length < 10) {
+  const sendOutreach = async (prepared?: {
+    prospect: any;
+    subject: string;
+    body: string;
+    observation?: string;
+    templateId: string;
+    replyToMessageId?: string | null;
+    requestId?: string;
+  }) => {
+    const targetProspect = prepared?.prospect || outreachProspect;
+    const subject = prepared?.subject ?? outreachSubject;
+    const body = prepared?.body ?? outreachBody;
+    const templateId = prepared?.templateId ?? outreachTemplateId;
+    const replyToMessageId = prepared ? prepared.replyToMessageId ?? null : outreachReplyToMessageId;
+    const observation = prepared?.observation ?? outreachObservation;
+    const requestId = prepared?.requestId || outreachRequestId || crypto.randomUUID();
+    if (!targetProspect || !body.trim()) return;
+    if (!subject.trim()) { toast.error("Add an email subject"); return; }
+    if (!replyToMessageId && !["introduction", "general-introduction"].includes(templateId) && !isStagedFollowUpTemplate(templateId) && observation.trim().length < 10) {
       toast.error("Add a specific verified observation before sending this follow-up.");
       return;
     }
-    if (hasUnresolvedEmailPlaceholders(`${outreachSubject}\n${outreachBody}`)) {
+    if (hasUnresolvedEmailPlaceholders(subject + "\\n" + body)) {
       toast.error("Complete every bracketed detail before sending.");
       return;
     }
-
     try {
       setOutreachSending(true);
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session?.access_token) {
-        throw new Error("Your admin session has expired. Sign in again and retry.");
-      }
-
-      const response = await fetch(
-        `/api/admin/prospects/${encodeURIComponent(outreachProspect.id)}/outreach`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${session.access_token}`,
-          },
-          body: JSON.stringify({
-            action: "send",
-            channel: "email",
-            subject: outreachSubject.trim(),
-            bodyText: outreachBody.trim(),
-            observation: outreachReplyToMessageId ? "" : ["introduction","general-introduction"].includes(outreachTemplateId) ? (hasWebsiteProof(outreachProspect) && outreachBody.includes(String(outreachProspect.website_finding||"").trim()) ? String(outreachProspect.website_finding).trim() : "") : outreachObservation.trim(),
-            templateId: outreachTemplateId,
-            reviewUrl: null,
-            replyToMessageId: outreachReplyToMessageId,
-            requestId: outreachRequestId || crypto.randomUUID(),
-          }),
-        },
-      );
-
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Your admin session has expired. Sign in again and retry.");
+      const response = await fetch("/api/admin/prospects/" + encodeURIComponent(targetProspect.id) + "/outreach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({
+          action: "send", channel: "email", subject: subject.trim(), bodyText: body.trim(),
+          observation: replyToMessageId ? "" : ["introduction", "general-introduction"].includes(templateId)
+            ? (hasWebsiteProof(targetProspect) && body.includes(String(targetProspect.website_finding || "").trim()) ? String(targetProspect.website_finding).trim() : "")
+            : observation.trim(),
+          templateId, reviewUrl: null, replyToMessageId, requestId,
+        }),
+      });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(payload?.error || "Email could not be sent");
-      }
-
-      if (payload?.prospect) {
-        setProspects((current) =>
-          current.map((prospect) =>
-            prospect.id === payload.prospect.id
-              ? {
-                  ...prospect,
-                  ...payload.prospect,
-                  _score: scoreProspect({ ...prospect, ...payload.prospect }),
-                }
-              : prospect,
-          ),
-        );
-      }
-
+      if (!response.ok) throw new Error(payload?.error || "Email could not be sent");
+      if (payload?.prospect) setProspects(current => current.map(item => item.id === payload.prospect.id
+        ? { ...item, ...payload.prospect, _score: scoreProspect({ ...item, ...payload.prospect }) } : item));
       const followUpNotice = payload?.followUp?.status === "queued"
-        ? ` Follow-up scheduled for ${new Date(payload.followUp.scheduledAt).toLocaleString()}.`
-        : payload?.followUp?.status === "draft"
-          ? ` Manual follow-up drafts prepared for review. No follow-up emails are sent automatically.`
-          : "";
-      toast.success(payload?.queuedLocal ? "Queued for local outreach worker. No email submitted yet." : payload?.alreadySent
-        ? `This email was already sent; no duplicate was created.${followUpNotice}`
-        : `Email accepted by provider. Delivery confirmation is pending.${followUpNotice}`);
-      setOutreachProspect(null);
-      setOutreachSubject("");
-      setOutreachBody("");
-      setOutreachObservation("");
-      setOutreachDraftTouched(false);
-      setOutreachReplyToMessageId(null);
-      setOutreachRequestId("");
-      // Re-read the provider state immediately so the list reflects this send.
+        ? " Follow-up scheduled for " + new Date(payload.followUp.scheduledAt).toLocaleString() + "."
+        : payload?.followUp?.status === "draft" ? " Manual follow-up drafts prepared for review. No follow-up emails are sent automatically." : "";
+      toast.success(payload?.queuedLocal ? "Queued for local outreach worker. No email submitted yet."
+        : payload?.alreadySent ? "This email was already sent; no duplicate was created." + followUpNotice
+          : "Email accepted by provider. Delivery confirmation is pending." + followUpNotice);
+      setOutreachProspect(null); setOutreachSubject(""); setOutreachBody(""); setOutreachObservation("");
+      setOutreachDraftTouched(false); setOutreachReplyToMessageId(null); setOutreachRequestId("");
       void fetchProspects();
-      if (selectedProspect?.id === outreachProspect.id) {
-        void loadEngagement(outreachProspect.id);
-      }
+      if (selectedProspect?.id === targetProspect.id) void loadEngagement(targetProspect.id);
     } catch (error: any) {
       console.error("Direct email outreach failed:", error);
       toast.error(error?.message || "Email could not be sent");
-    } finally {
-      setOutreachSending(false);
-    }
+    } finally { setOutreachSending(false); }
   };
 
   const renderContactActions = (prospect: any) => {
@@ -1518,7 +1422,7 @@ export function ProspectExplorer() {
   };
 
   return (
-    <div className={detachedBulkLaunch ? "hidden" : "space-y-8 pt-4"}>
+    <div className="space-y-8 pt-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
@@ -2326,36 +2230,6 @@ export function ProspectExplorer() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={Boolean(previewForReview)} onOpenChange={(open)=>{if(!open)setPreviewForReview(null);}}>
-        <DialogContent className="max-w-lg rounded-3xl">
-          <DialogHeader>
-            <DialogTitle>Check the website preview</DialogTitle>
-            <DialogDescription>Open the preview and confirm it loads and looks suitable before the link is added to the follow-up draft. The email will not send until you review and send it separately.</DialogDescription>
-          </DialogHeader>
-          {previewForReview&&<div className="space-y-4">
-            <p className="text-sm font-semibold">{previewForReview.prospect.name}</p>
-            <a href={previewForReview.url} target="_blank" rel="noreferrer" onClick={()=>setPreviewForReview(current=>current?({...current,opened:true}):current)} className="inline-flex rounded-lg border px-4 py-2 text-sm font-semibold text-indigo-700">Open website preview</a>
-          </div>}
-          <DialogFooter>
-            <Button variant="outline" onClick={()=>setPreviewForReview(null)}>Cancel</Button>
-            <Button disabled={!previewForReview?.opened||Boolean(preparingPreviewId)} onClick={()=>{const reviewed=previewForReview;if(reviewed)reviewedPreviewUrlRef.current=reviewed.url;setPreviewForReview(null);if(reviewed)void openOutreachComposer(reviewed.prospect);}} className="bg-indigo-600 text-white hover:bg-indigo-700">I checked it — prepare follow-up</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={Boolean(previewGenerationRequest)} onOpenChange={(open)=>{if(!open)setPreviewGenerationRequest(null);}}>
-        <DialogContent className="max-w-lg rounded-3xl">
-          <DialogHeader>
-            <DialogTitle>Generate a website preview?</DialogTitle>
-            <DialogDescription>No prospect-specific preview exists yet. Preview generation uses the prospect’s website and creates a share link. You can instead prepare a follow-up using the portfolio link.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex-wrap">
-            <Button variant="outline" onClick={()=>{const item=previewGenerationRequest;setPreviewGenerationRequest(null);if(item)setPreviewFallback(item);}}>Use portfolio instead</Button>
-            <Button disabled={Boolean(preparingPreviewId)} onClick={()=>void generatePreviewForReview()} className="bg-indigo-600 text-white hover:bg-indigo-700">Generate and inspect preview</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={Boolean(previewFallback)} onOpenChange={(open)=>{if(!open)setPreviewFallback(null);}}>
         <DialogContent className="max-w-lg rounded-3xl">
           <DialogHeader>
@@ -2379,7 +2253,7 @@ export function ProspectExplorer() {
           <DialogHeader className="shrink-0 border-b border-slate-200 px-5 py-5 pr-14 sm:px-7">
             <DialogTitle className="text-xl font-black tracking-tight">{outreachReplyToMessageId ? "Review email reply" : isStagedFollowUpTemplate(outreachTemplateId) ? ("Review Day " + outreachTemplateId.slice(3).split("_")[0] + " follow-up") : outreachTemplateId === "audit-follow-up" ? "Review follow-up" : "Review first email"}</DialogTitle>
             {!outreachReplyToMessageId && <button type="button" className="mt-2 w-fit text-xs font-semibold text-indigo-700 underline"
-              onClick={() => window.open("/admin/email_templates", "_blank", "noopener,noreferrer")}>View or edit saved email templates</button>}
+              onClick={() => window.location.assign("/admin/email_templates")}>View or edit saved email templates</button>}
             <DialogDescription>
               {outreachTemplateId === "general-introduction"
                 ? "Check the introduction before sending."
@@ -2451,7 +2325,7 @@ export function ProspectExplorer() {
               className="rounded-xl">
               <Copy className="mr-2 h-4 w-4" />Copy email draft
             </Button>
-            <Button type="button" onClick={sendOutreach}
+            <Button type="button" onClick={() => void sendOutreach()}
               disabled={outreachSending || !outreachBody.trim() || !outreachSubject.trim() ||
                 (!outreachReplyToMessageId && !["introduction", "general-introduction"].includes(outreachTemplateId) && !isStagedFollowUpTemplate(outreachTemplateId) && outreachObservation.trim().length < 10) ||
                 hasUnresolvedEmailPlaceholders(outreachSubject + "\n" + outreachBody)}

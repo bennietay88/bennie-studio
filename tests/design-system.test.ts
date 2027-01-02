@@ -150,6 +150,32 @@ test("design QA flags sites with no conversion path", () => {
   assert.equal(result.checks.find((check) => check.key === "cta")?.pass, false);
 });
 
+test("design QA inspects actual image assets and alt text instead of JSON keys", () => {
+  const base:any = {
+    id:"media-qa",businessId:"media-qa",
+    theme:{primaryColor:"#112233",secondaryColor:"#ffffff",designProfile:"editorial_luxury",typographyProfile:"luxury_editorial",motionProfile:"subtle",generationMode:"premium"},
+    pages:[{id:"home",title:"Home",slug:"",sections:[
+      {id:"hero",type:"hero",isVisible:true,settings:{variant:"editorial_split"},content:{headline:"A considered first impression",imageUrl:"https://cdn.example.test/hero.webp",alt:"A real studio interior",ctaText:"Click here"}},
+      {id:"services",type:"services",isVisible:true,settings:{variant:"editorial_list"},content:{title:"Services",items:[{title:"Brand strategy"}]}},
+      {id:"contact",type:"contact",isVisible:true,settings:{variant:"consultation"},content:{title:"Start a project",ctaText:"Click here"}},
+    ]}],
+    seo:{title:"Example",description:"A considered website",keywords:[]},status:"draft",updatedAt:Date.now(),
+  };
+  const withAsset=assessWebsiteDesign(base);
+  assert.equal(withAsset.checks.find((check)=>check.key==="imagery")?.pass,true);
+  assert.equal(withAsset.checks.find((check)=>check.key==="alt")?.pass,true);
+  assert.equal(withAsset.checks.find((check)=>check.key==="cta_label")?.pass,false);
+  const missingAlt=structuredClone(base);
+  missingAlt.pages[0].sections[0].content.alt="";
+  const missing=assessWebsiteDesign(missingAlt);
+  assert.equal(missing.checks.find((check)=>check.key==="alt")?.pass,false);
+  const noMedia=structuredClone(base);
+  noMedia.pages[0].sections[0].content.imageUrl="";
+  noMedia.pages[0].sections[0].content.alt="";
+  const empty=assessWebsiteDesign(noMedia);
+  assert.equal(empty.checks.find((check)=>check.key==="imagery")?.pass,false);
+});
+
 test("design QA blocks placeholder client proof", () => {
   const result = assessWebsiteDesign({
     id: "preview",
@@ -301,7 +327,7 @@ test("brand corporate is an approved production design profile", () => {
 });
 
 
-test("premium composition seeds create distinct art directions", () => {
+test("four composition seeds create four meaningful art directions", () => {
   const base = {
     businessName: "Northstar Advisory",
     nicheName: "Corporate",
@@ -313,12 +339,11 @@ test("premium composition seeds create distinct art directions", () => {
     ctaPreference: "Book Call",
     generationMode: "brand_led" as const,
   };
-  const a = buildPagesFromBlueprint({ ...base, compositionSeed: 0 });
-  const b = buildPagesFromBlueprint({ ...base, compositionSeed: 1 });
-  assert.notDeepEqual(
-    a[0].sections.map((section) => `${section.type}:${section.settings?.variant || ""}`),
-    b[0].sections.map((section) => `${section.type}:${section.settings?.variant || ""}`),
+  const candidates = [0, 1, 2, 3].map((compositionSeed) =>
+    buildPagesFromBlueprint({ ...base, compositionSeed })[0].sections
+      .map((section) => `${section.type}:${section.settings?.variant || ""}`)
   );
+  assert.equal(new Set(candidates.map((candidate) => candidate.join("|"))).size, 4);
 });
 
 test("reusable section defaults do not fabricate people, prices or performance metrics", () => {

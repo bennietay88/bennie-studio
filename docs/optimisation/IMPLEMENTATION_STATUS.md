@@ -361,3 +361,12 @@ Local node --import tsx --test checks passed across the service rates, custom ca
 - Successful checkout finance transactions persist business line and product slug in their metadata. Recurring invoice receipts inherit the subscription metadata and fall back to the Studio business's current commercial product slug. Refund receipts are labelled as Studio-originated.
 - This is accounting attribution metadata only. It does not change Stripe account selection, customer tenant ownership, checkout amounts, subscription terms, payment links, product catalogue entries or live records.
 - Added source-contract regression coverage for all checkout entry points and finance receipt paths. Run focused tests, TypeScript lint, production build and full CI before merge/deploy. No live payment, customer communication, production database mutation or deployment performed.
+
+
+## Bennie Studio outreach popup and preview-led follow-up changes — 2027-01-01
+
+- Changed selected introduction and follow-up composers from detached browser windows to in-page modal dialogs on Prospect Explorer.
+- Removed the prospect-preview inspection step from individual follow-ups. When a first follow-up is due, the existing preview link is validated or a new preview is generated, then the message is sent through the authenticated outreach endpoint.
+- Added bulk **Preview all & send** and **Portfolio all & send** actions. Preview mode creates missing prospect-specific previews then sends eligible prepared rows. Portfolio mode re-renders eligible first follow-ups using the studio portfolio then sends those rows.
+- Failed preview generation remains a failed row and does not silently switch to the portfolio; the separate portfolio-all option is explicit. Existing timing, suppression, duplicate protection, recipient eligibility and provider delivery checks remain server-enforced.
+- Added regression coverage in `tests/manual-bulk-prospect-follow-ups.test.ts` and `tests/prospect-follow-up-wiring.test.ts`. Live email delivery and production deployment are not performed by this change.

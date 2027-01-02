@@ -2,17 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {BulkSendError,executeBulkOutreach,bulkResultsCsv} from "../src/lib/bulkOutreachResults.js";
 const rows=["a","b","c","d"].map(prospectId=>({prospectId}));
-test("recipient failures and transient 503 do not stop later recipients",async()=>{
+test("recipient rejection is isolated but an upstream 503 blocks the rest of the batch",async()=>{
   const attempted:string[]=[];
   const result=await executeBulkOutreach(rows,async row=>{
     attempted.push(row.prospectId);
     if(row.prospectId==="a")throw new BulkSendError("Recipient rejected",502,"EMAIL_RECIPIENT_REJECTED");
     if(row.prospectId==="b")throw new BulkSendError("Temporary outage",503);
-    if(row.prospectId==="c")throw new BulkSendError("Permission required",409,"CONTACT_PERMISSION_NOT_VERIFIED");
   },()=>{},()=>{});
-  assert.deepEqual(attempted,["a","b","c","d"]);
-  assert.deepEqual(result.map(x=>x.outcome.delivery),["failed","failed","skipped","submitted"]);
+  assert.deepEqual(attempted,["a","b"]);
+  assert.deepEqual(result.map(x=>x.outcome.delivery),["failed","failed","skipped","skipped"]);
   assert.match(result[0].outcome.remark,/recipient address/);
+  assert.match(result[3].outcome.remark,/Not attempted/);
 });
 test("provider quota and auth blocks finalize remaining rows without sending",async()=>{
   for(const error of [new BulkSendError("Limit",429,"EMAIL_RATE_LIMITED"),new BulkSendError("Unauthorized",401),new BulkSendError("Key rejected",503,"RESEND_AUTH_REJECTED")]){
@@ -23,10 +23,11 @@ test("provider quota and auth blocks finalize remaining rows without sending",as
     assert.match(result[3].outcome.remark,/Not attempted/);
   }
 });
-test("network uncertainty does not retry the same row",async()=>{
+test("network uncertainty blocks subsequent sends until the batch is reconciled",async()=>{
   const attempted:string[]=[];
-  const result=await executeBulkOutreach(rows,async row=>{attempted.push(row.prospectId);if(row.prospectId==="a")throw TypeError("network");},()=>{},()=>{});
-  assert.deepEqual(attempted,["a","b","c","d"]);
+  const result=await executeBulkOutreach(rows,async row=>{attempted.push(row.prospectId);throw TypeError("network");},()=>{},()=>{});
+  assert.deepEqual(attempted,["a"]);
+  assert.deepEqual(result.map(x=>x.outcome.delivery),["failed","skipped","skipped","skipped"]);
   assert.match(result[0].outcome.remark,/uncertain/);
 });
 test("CSV includes remarks and protects formula cells",()=>{

@@ -976,13 +976,33 @@ export async function sendDirectProspectOutreach(
     if (suppression) throw new Error("CONTACT_SUPPRESSED");
   }
 
+  const recipient = input.channel === "email" ? email : phone;
+  const isColdIntroduction = input.channel === "email" && !input.replyToMessageId && !input.experimentId
+    && !followUpStage && ["intro", "introduction", "general-introduction", "bulk-introduction",
+      "preview_existing_intro", "preview_no_site_intro", "verified_no_site_intro", "verified_existing_site_intro",
+      "social_first_intro", "recent_launch_intro", "booking_friction_intro"].includes(String(input.templateId || ""));
+  // One immutable idempotency key per prospect-stage prevents a refreshed client,
+  // regenerated request UUID, or concurrent batch from sending the same stage twice.
+  const key = followUpStage
+    ? `direct-prospect-stage:${prospect.id}:${followUpStage}`
+    : isColdIntroduction ? `direct-prospect-intro:${prospect.id}`
+      : `direct-outreach:${input.channel}:${input.requestId}`;
+  const { data: prior } = checked(await db.from("sales_messages").select("*").eq("idempotency_key", key).maybeSingle());
+  if (prior && prior.prospect_id !== prospect.id) throw new Error("OUTREACH_REQUEST_CONFLICT");
+
   // Explicit manual outreach is distinct from consent-gated automated outreach.
   // A manual follow-up is allowed only after confirmed prior sends and its
   // recorded campaign interval; never accept a guessed CRM status as send authority.
   if (followUpStage) {
     if (input.channel !== "email" || input.replyToMessageId) throw new Error("OUTREACH_FOLLOW_UP_INVALID");
+    // A replay of an accepted stage is already complete even though the sent
+    // message now makes the next stage eligible. Resolve the original stage
+    // before the planner evaluates campaign advancement.
+    if (prior && SENT.includes(String(prior.status || ""))) {
+      return { prospect, recipient, message: prior, providerMessageId: prior.provider_message_id || null, alreadySent: true, followUp: null };
+    }
     const { data: history } = checked(await db.from("sales_messages")
-      .select("id,direction,channel,status,sent_at,created_at,reply_to_message_id,provider_payload")
+      .select("id,direction,channel,status,delivery_state,sent_at,created_at,reply_to_message_id,provider_payload")
       .eq("prospect_id", prospect.id).order("created_at", { ascending: true }).limit(100));
     const { data: automaticPending }=checked(await db.from("sales_messages").select("id")
       .eq("prospect_id",prospect.id).contains("provider_payload",{localAutoFollowUp:true})
@@ -1025,8 +1045,6 @@ export async function sendDirectProspectOutreach(
     experimentIdentity = { id: experiment.id, variant,revision:createHash("sha256").update(rawVariant.subject+"\n"+rawVariant.body).digest("hex").slice(0,16) };
   }
 
-  const recipient = input.channel === "email" ? email : phone;
-  const key = `direct-outreach:${input.channel}:${input.requestId}`;
   // Direct prospect emails use the same three-stage policy as automated enrolments.
   // Follow-up 2/3 stay dormant until the preceding stage is confirmed sent.
   const scheduleAuditFollowUp = async (firstMessage: Row, contact: Row) => {
@@ -1048,10 +1066,19 @@ export async function sendDirectProspectOutreach(
       delayHours: gaps[i]*24,
       ...renderProspectFollowUpStage(contact, (i + 1) as 1 | 2 | 3, policy===REVIEW_FIRST_POLICY?resolveProspectFollowUpAsset(contact,requiredFollowUpAssetKind(policy,(i+1) as 1|2|3)):asset, overrides, policy),
     }));
+    // A confirmed first message is the campaign identity. A browser retry may
+    // carry a fresh request UUID, so never use that transient ID to recreate its
+    // two follow-up drafts.
+    const { data: existingFollowUps } = checked(await db.from("sales_messages").select("provider_payload")
+      .eq("prospect_id", contact.id)
+      .contains("provider_payload", { directProspectFollowUp: true, followUpForMessageId: firstMessage.id })
+      .limit(10));
+    const existingStages = new Set((existingFollowUps || []).map((row: Row) => Number(row.provider_payload?.directStage)));
     for (let i = 0; i < stages.length; i++) {
       const stage = stages[i];
+      if (existingStages.has(i + 1)) continue;
       const auto=automatic?autoFollowUpCopy((i+1) as 1|2,String(firstMessage.subject||"Website enquiry"),{greeting:safeContactGreeting(contact.contact_first_name||contact.contact_name,contact.name),industryAngle:previewLedProfile(contact.industry).angle}):null;
-      const followUpKey = "direct-prospect-follow-up:" + input.requestId + ":" + (i + 1);
+      const followUpKey = "direct-prospect-follow-up:" + firstMessage.id + ":" + (i + 1);
       const { error } = await db.from("sales_messages").upsert({
         id: salesRecordId(followUpKey), idempotency_key: followUpKey,
         prospect_id: contact.id, direction: "outbound", channel: "email",
@@ -1063,7 +1090,7 @@ export async function sendDirectProspectOutreach(
         provider_payload: {
           directProspectFollowUp: true,
           directAuditFollowUp: i === 0 && Boolean(asset?.kind === "audit"),
-          followUpForMessageId: firstMessage.id, directCampaignId: input.requestId,
+          followUpForMessageId: firstMessage.id, directCampaignId: firstMessage.id,
           directStage: i + 1, followUpStage: "FOLLOW_UP_" + (i + 1) + "_OF_" + gaps.length,
           ...(policy ? {outreachPolicy:policy}:{}),
           ...(policy===REVIEW_FIRST_POLICY||Array.isArray(savedOffsets)?{outreachOffsets:[...offsets]}:{}),
@@ -1078,22 +1105,11 @@ export async function sendDirectProspectOutreach(
     return { scheduledAt: new Date(startMs + offsets[0] * 86_400_000).toISOString(),
       status: automatic?"queued":"draft", stages: gaps.length };
   };
-  const { data: prior } = checked(
-    await db
-      .from("sales_messages")
-      .select("*")
-      .eq("idempotency_key", key)
-      .maybeSingle(),
-  );
-
-  if (prior && prior.prospect_id !== prospect.id) {
-    throw new Error("OUTREACH_REQUEST_CONFLICT");
-  }
   // Manual bulk introductions are first-contact only. The preview is advisory;
   // history, replies and ongoing campaigns must be checked again at send time.
   // An already-sent request ID remains idempotent so uncertain client retries
   // cannot result in a second provider delivery.
-  if (bulkIntro && !prior) {
+  if (isColdIntroduction && !prior) {
     if (input.channel !== "email" || input.replyToMessageId) throw new Error("OUTREACH_INTRO_INVALID");
     if (String(prospect.outreach_status || "") !== "not_started") throw new Error("OUTREACH_INTRO_NOT_NEW");
     const { data: previous } = checked(await db.from("sales_messages").select("id")
@@ -1142,7 +1158,7 @@ export async function sendDirectProspectOutreach(
     if (recent) throw new Error("OUTREACH_TOO_SOON");
   }
   if (prior?.status === "sending") throw new Error("OUTREACH_SEND_IN_PROGRESS");
-  if (prior?.status === "failed") throw new Error("OUTREACH_SEND_UNCERTAIN");
+  if (prior?.status === "failed" && prior.delivery_state !== "failed") throw new Error("OUTREACH_SEND_UNCERTAIN");
 
   // Verify the prospect-specific preview after recipient, suppression, duplicate,
   // and sequence checks so those safeguards keep their established precedence.
@@ -1236,27 +1252,42 @@ export async function sendDirectProspectOutreach(
 
   let message: Row;
   if (prior) {
-    const { data } = checked(
-      await db
-        .from("sales_messages")
-        .update(messagePayload)
-        .eq("id", prior.id)
-        .select("*")
-        .single(),
-    );
+    // Compare-and-swap the claim so two operators cannot both take a saved draft
+    // or a definitively rejected attempt and call the provider concurrently.
+    const { data, error } = await db
+      .from("sales_messages")
+      .update(messagePayload)
+      .eq("id", prior.id)
+      .eq("status", prior.status)
+      .select("*")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error("OUTREACH_SEND_IN_PROGRESS");
     message = data;
   } else {
-    const { data } = checked(
-      await db
-        .from("sales_messages")
-        .insert({
-          id: messageId,
-          idempotency_key: key,
-          ...messagePayload,
-        })
-        .select("*")
-        .single(),
-    );
+    const { data, error } = await db
+      .from("sales_messages")
+      .insert({
+        id: messageId,
+        idempotency_key: key,
+        ...messagePayload,
+      })
+      .select("*")
+      .maybeSingle();
+    if (error) {
+      // The unique idempotency constraint is the final arbiter for simultaneous
+      // claims. Re-read the winner and report its state instead of retrying send.
+      const { data: claimed } = checked(await db.from("sales_messages").select("*").eq("idempotency_key", key).maybeSingle());
+      if (claimed && claimed.prospect_id === prospect.id) {
+        if (SENT.includes(String(claimed.status || ""))) {
+          const followUp = await scheduleAuditFollowUp(claimed, prospect);
+          return { prospect, recipient, message: claimed, providerMessageId: claimed.provider_message_id || null, alreadySent: true, followUp };
+        }
+        throw new Error(claimed.status === "failed" ? "OUTREACH_SEND_UNCERTAIN" : "OUTREACH_SEND_IN_PROGRESS");
+      }
+      throw error;
+    }
+    if (!data) throw new Error("OUTREACH_SEND_IN_PROGRESS");
     message = data;
   }
 

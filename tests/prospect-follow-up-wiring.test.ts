@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 const front = readFileSync(new URL("../src/components/SuperAdmin/ProspectExplorer.tsx", import.meta.url), "utf8");
+const bulkFollowUps = readFileSync(new URL("../src/components/SuperAdmin/ManualBulkProspectFollowUps.tsx", import.meta.url), "utf8");
 const salesRoutes = readFileSync(new URL("../server/salesAutomationRoutes.ts", import.meta.url), "utf8");
 const salesInbox = readFileSync(new URL("../server/salesInboxRoutes.ts", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/salesOperations.ts", import.meta.url), "utf8");
@@ -15,8 +16,9 @@ test("first contact opens curiosity draft without generating a website preview",
   assert.doesNotMatch(route, /prepareDesignConcept|ensureProspectPreview|design_preview_url/);
   assert.match(front, /chooseProspectFollowUp\(prospect, history.messages \|\| \[\]\)/);
   assert.match(front, /requiredFollowUpAssetKind\(next\.policy,next\.stage\)/);
-  assert.match(front, /ensureProspectPreview\(request\.prospect\)/);
-  assert.match(front, /reviewedPreviewUrlRef\.current!==asset\.url/);
+  assert.match(front, /await ensureProspectPreview\(targetProspect\)/);
+  assert.match(front, /sendOutreach\(\{ prospect: targetProspect/);
+  assert.doesNotMatch(front, /previewForReview|previewGenerationRequest|reviewedPreviewUrlRef/);
   assert.match(front, /specific_observation: observation/);
   assert.match(front, /Review Day /);
 });
@@ -39,4 +41,19 @@ test("backend verifies stage history and preserves each campaign cadence", () =>
 test("short secured report URLs work as follow-up assets", () => {
   assert.match(server, /const shortReview = \/\^\\\/review/);
   assert.match(front, /A-Za-z0-9_-/);
+});
+
+
+test("bulk outreach uses in-page popup dialogs and sends after either batch preparation choice", () => {
+  const launcherStart = front.indexOf("const openBulkComposerWindow =");
+  const launcherEnd = front.indexOf("const personalizedIntro", launcherStart);
+  const launcher = front.slice(launcherStart, launcherEnd);
+  assert.doesNotMatch(launcher, /window\.open|localStorage|window\.close/);
+  assert.match(launcher, /setManualBulkIntroOpen\(true\)/);
+  assert.match(launcher, /setManualBulkOpen\(true\)/);
+  assert.match(bulkFollowUps, /Preview all & send/);
+  assert.match(bulkFollowUps, /Portfolio all & send/);
+  assert.match(bulkFollowUps, /await sendRows\(workingRows,sendable\)/);
+  assert.match(bulkFollowUps, /await sendRows\(portfolioRows,sendable\)/);
+  assert.doesNotMatch(bulkFollowUps, /previewReviewUrl|previewOpened|Open each generated preview|I checked the previews/);
 });

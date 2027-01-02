@@ -29,12 +29,24 @@ test("preview cadence has two follow-ups and sequence cap uses only confirmed se
 test("replies, closed records and queued stage sends cannot cause duplicate outreach", () => {
   assert.equal(chooseProspectFollowUp(prospect, [first, { direction: "inbound" }], new Date("2026-11-10")).kind, "stop");
   assert.equal(chooseProspectFollowUp({outreach_status:"lost"}, [first], new Date("2026-11-10")).kind, "stop");
-  assert.equal(chooseProspectFollowUp(prospect, [first, {direction:"outbound",status:"queued", provider_payload:{directStage:1}}],new Date("2026-11-10")).kind,"stop");
+  assert.equal(chooseProspectFollowUp(prospect, [first, {direction:"outbound",channel:"email",status:"queued", provider_payload:{directStage:1}}],new Date("2026-11-10")).kind,"stop");
   assert.equal(chooseProspectFollowUp(prospect, [first, {direction:"outbound",status:"draft",provider_payload:{directStage:1}}],new Date("2026-11-10")).kind,"follow_up");
   assert.equal(isStagedFollowUpTemplate("day3_portfolio_no_site"), true);
   assert.equal(isStagedFollowUpTemplate("general-introduction"), false);
 });
 
+
+test("uncertain failed stage attempts block re-sends while confirmed provider rejections remain retryable", () => {
+  const now = new Date("2026-11-10T00:00:00Z");
+  const failedUncertain = {
+    direction: "outbound", channel: "email", status: "failed", delivery_state: "uncertain",
+    provider_payload: { directStage: 1 },
+  };
+  const failedRejected = { ...failedUncertain, delivery_state: "failed" };
+  assert.equal(chooseProspectFollowUp(prospect, [first, failedUncertain], now).kind, "stop");
+  assert.match(String(chooseProspectFollowUp(prospect, [first, failedUncertain], now).reason), /uncertain delivery outcome/i);
+  assert.equal(chooseProspectFollowUp(prospect, [first, failedRejected], now).kind, "follow_up");
+});
 
 test("old and missing policy snapshots normalize to the supported preview flow", () => {
   for (const policy of [undefined, "preview_led_v1", "review_first_v2"]) {

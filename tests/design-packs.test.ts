@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseDesignDirection } from "../src/lib/designDirector.ts";
-import { DESIGN_PACK_LIST, DESIGN_PACKS, applyDesignPack, applyApprovedDesignDirection, assessDesignPackRelease, recommendDesignPack } from "../src/lib/designPacks.ts";
+import { DESIGN_PACK_LIST, DESIGN_PACKS, DESIGN_PACK_SELECTION_IDS, designPackVariantChoices, applyDesignPack, applyApprovedDesignDirection, assessDesignPackRelease, recommendDesignPack } from "../src/lib/designPacks.ts";
 
 test("sixteen stable approved design packs have valid renderer variants", () => {
   assert.equal(DESIGN_PACK_LIST.length, 16);
@@ -11,7 +11,7 @@ test("sixteen stable approved design packs have valid renderer variants", () => 
   }
 });
 test("recommendation is deterministic and industry grounded", () => {
-  assert.equal(recommendDesignPack({industry:"Dental Clinic"}).pack.id, "editorial_authority");
+  assert.equal(recommendDesignPack({industry:"Dental Clinic"}).pack.id, "clinical_authority");
   assert.equal(recommendDesignPack({industry:"Wellness Spa"}).pack.id, "organic_human");
   assert.equal(recommendDesignPack({industry:"Plumbing"}).pack.id, "conversion_local");
   assert.equal(recommendDesignPack({industry:"Real Estate"}).pack.id, "kinfolk_property");
@@ -19,6 +19,36 @@ test("recommendation is deterministic and industry grounded", () => {
   assert.equal(recommendDesignPack({industry:"Physiotherapy"}).pack.id, "solace_physiotherapy");
   assert.equal(recommendDesignPack({industry:"Creative Agency"}).pack.id, "arcana_creative");
 });
+test("generator selection exposes every approved design pack",()=>{
+  assert.equal(DESIGN_PACK_SELECTION_IDS[0],"auto");
+  assert.deepEqual(DESIGN_PACK_SELECTION_IDS.slice(1).sort(),DESIGN_PACK_LIST.map(pack=>pack.id).sort());
+});
+test("four approved pack variations create different art without rewriting copy",()=>{
+  const source:any={
+    id:"variation-test",businessId:"variation-test",status:"draft",
+    seo:{title:"Source title",description:"Source description",keywords:[]},
+    theme:{primaryColor:"#102030",secondaryColor:"#f3f4f6",fontFamily:"Inter"},
+    pages:[{id:"home",title:"Home",slug:"",sections:[
+      {id:"hero",type:"hero",content:{headline:"A real business"},settings:{}},
+      {id:"services",type:"services",content:{title:"Services",items:[{title:"Verified service"}]},settings:{}},
+      {id:"about",type:"about",content:{title:"Our story",text:"Verified background"},settings:{}},
+      {id:"features",type:"features",content:{title:"What we do"},settings:{}},
+      {id:"proof",type:"proof",content:{title:"Credentials"},settings:{}},
+      {id:"testimonials",type:"testimonials",content:{title:"Reviews",items:[]},settings:{}},
+      {id:"cta",type:"cta",content:{title:"Talk to our team",buttonText:"Request a consultation"},settings:{}},
+      {id:"faq",type:"faq",content:{title:"Questions"},settings:{}},
+    ]}],
+  };
+  const variants=[0,1,2,3].map(seed=>applyDesignPack(source,"editorial_authority",seed));
+  const signatures=variants.map(site=>site.pages[0].sections.map(section=>section.settings.variant).join("|"));
+  assert.equal(new Set(signatures).size,4);
+  assert.equal(variants[0].pages[0].sections[0].settings.variant,"editorial_split");
+  assert.equal(variants[1].pages[0].sections[0].content.headline,"A real business");
+  assert.equal(variants[0].theme.primaryColor,DESIGN_PACKS.editorial_authority.primaryColor);
+  const serviceChoices=designPackVariantChoices(source.pages[0].sections[1],DESIGN_PACKS.editorial_authority);
+  assert.ok(serviceChoices.length>=4);
+});
+
 test("applying a pack does not invent content or publish the website", () => {
   const original = {
     id:"one",businessId:"business",status:"draft",seo:{title:"Actual title"},

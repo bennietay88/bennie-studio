@@ -1,5 +1,5 @@
 import { hasWebsiteProof } from "./outreachSegmentation.js";
-import { safeContactGreeting } from "./previewLedOutreach.js";
+import { PREVIEW_LED_POLICY, safeContactGreeting } from "./previewLedOutreach.js";
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, requiredFollowUpAssetKind } from "./prospectFollowUpComposer";
 import { describeSalesEmailPermissionBlockReason, getOutreachObservation, salesEmailPermissionBlockReason } from "./salesAutomation";
 import type { ProspectSentMessage } from "./prospectFollowUpComposer";
@@ -20,6 +20,8 @@ export type ManualBulkFollowUpPreview = {
   bodyText?: string;
   designUrl?: string;
   reason?: string;
+  firstName?: string;
+  industry?: string | null;
 };
 
 type Prospect = NonNullable<Parameters<typeof salesEmailPermissionBlockReason>[0]> & {
@@ -81,7 +83,8 @@ export function prepareManualBulkFollowUp(
 ): ManualBulkFollowUpPreview {
   const name = String(prospect.name || "Unknown prospect");
   const email = String(prospect.contact_email || "").trim();
-  const base = { prospectId: prospect.id, name, email };
+  const firstName = safeContactGreeting(prospect.contact_first_name || prospect.contact_name, name);
+  const base = { prospectId: prospect.id, name, email, firstName, industry: prospect.industry || null };
   const skip = (reason: string): ManualBulkFollowUpPreview => ({ ...base, kind: "skip", reason });
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return skip("No valid email address.");
   if (prospect.converted_business_id) return skip("Converted customer; handle communication personally.");
@@ -102,7 +105,7 @@ export function prepareManualBulkFollowUp(
   // The dialog holds designs for inspection and offers a portfolio draft without a link to a prospect site.
   const observation = hasWebsiteProof(prospect,now) ? String(prospect.website_finding||"").trim() : "";
   const templateId = chooseProspectFollowUpTemplate(next.stage, websiteStatus, asset?.kind === "audit" && !observation ? null : asset?.kind, next.policy) as ProspectEmailTemplateKey;
-  const contact = safeContactGreeting(prospect.contact_first_name || prospect.contact_name,name);
+  const contact = firstName;
   const rendered = renderProspectEmailTemplate(templateId, {
     first_name: contact,
     business_name: name,
@@ -116,4 +119,43 @@ export function prepareManualBulkFollowUp(
     return skip("Email template contains missing information. Fix the saved template before sending.");
   }
   return { ...base, kind: "ready", stage: next.stage, websiteStatus, designUrl: asset?.kind === "design" ? asset.url : undefined, templateId, subject: rendered.subject, bodyText: rendered.body_text };
+}
+
+
+/** Re-render a stage-one follow-up with the chosen preview or portfolio asset. */
+export function withManualBulkFollowUpAsset(
+  preview: ManualBulkFollowUpPreview,
+  mode: "design" | "portfolio",
+  assetUrl: string | undefined,
+  overrides: ProspectEmailOverrides = {},
+): ManualBulkFollowUpPreview {
+  if (!preview.stage || preview.stage !== 1 || !preview.email) return preview;
+  if (mode === "design" && !assetUrl) return { ...preview, kind: "skip", reason: "The generated preview link is unavailable." };
+  const templateId = chooseProspectFollowUpTemplate(
+    preview.stage,
+    preview.websiteStatus || "unknown",
+    mode === "design" ? "design" : null,
+    PREVIEW_LED_POLICY,
+  ) as ProspectEmailTemplateKey;
+  const rendered = renderProspectEmailTemplate(templateId, {
+    first_name: preview.firstName || safeContactGreeting("", preview.name),
+    business_name: preview.name,
+    industry: preview.industry || "",
+    asset_url: mode === "design" ? assetUrl || "" : "",
+    portfolio_url: PORTFOLIO_URL,
+    specific_observation: "",
+  }, overrides);
+  if (!rendered.subject.trim() || !rendered.body_text.trim()
+    || /\{\{[^}]+\}\}|\[[^\]\n]{3,}\]/.test(rendered.subject + "\n" + rendered.body_text)) {
+    return { ...preview, kind: "skip", reason: "Email template contains missing information. Fix the saved template before sending." };
+  }
+  return {
+    ...preview,
+    kind: "ready",
+    templateId,
+    subject: rendered.subject,
+    bodyText: rendered.body_text,
+    designUrl: mode === "design" ? assetUrl : undefined,
+    reason: undefined,
+  };
 }

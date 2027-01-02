@@ -14,6 +14,7 @@ export function isStagedFollowUpTemplate(id: string): boolean {
 export type ProspectSentMessage = {
   direction?: string | null; channel?: string | null; status?: string | null;
   sent_at?: string | null; created_at?: string | null; reply_to_message_id?: string | null;
+  delivery_state?: string | null;
   provider_payload?: { directStage?: number; templateId?: string; outreachPolicy?: string; outreachOffsets?: number[] } | null;
 };
 export type NextOutreachAction = {
@@ -52,11 +53,19 @@ export function chooseProspectFollowUp(
   const nextTime = lastSentTime + gaps[stage - 1] * 86_400_000;
   const dueAt = new Date(nextTime).toISOString();
   if (nextTime > now.getTime()) return { kind: "wait", stage, dueAt, policy, offsets, reason: "The next follow-up is not due yet." };
-  const pending = messages.some((message) => message.direction === "outbound"
-    && ["sending", "queued", "approved"].includes(String(message.status || ""))
-    && (Number(message.provider_payload?.directStage) === stage
-      || FOLLOW_UP_TEMPLATE_STAGES[String(message.provider_payload?.templateId || "")] === stage));
-  if (pending) return { kind: "stop", reason: "This follow-up is already scheduled or sending. Check Sales Inbox." };
+  const pending = messages.some((message) => {
+    if (message.direction !== "outbound" || message.channel !== "email" || message.reply_to_message_id) return false;
+    const rowStage = Number(message.provider_payload?.directStage)
+      || FOLLOW_UP_TEMPLATE_STAGES[String(message.provider_payload?.templateId || "")];
+    if (rowStage !== stage) return false;
+    const status = String(message.status || "").toLowerCase();
+    const delivery = String(message.delivery_state || "").toLowerCase();
+    // Drafts are deliberately manual-reviewable. A provider-accepted/sending row
+    // or any failed row with an unknown outcome must block the next attempt.
+    return ["sending", "queued", "approved"].includes(status)
+      || (status === "failed" && delivery !== "failed");
+  });
+  if (pending) return { kind: "stop", reason: "A previous attempt for this follow-up is pending or has an uncertain delivery outcome. Reconcile it in Sales Inbox before retrying." };
   return { kind: "follow_up", stage, dueAt, policy, offsets };
 }
 export function chooseProspectFollowUpTemplate(
