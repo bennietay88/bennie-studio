@@ -29,7 +29,7 @@ test("both showcase preview renderers accept the seven public demo pages", () =>
   assert.ok(expanded.includes('const pages: DemoPage[] = [' + routeList + ']'));
   assert.ok(legacy.includes('const pages = [' + routeList + '] as const'));
   for (const page of ["work", "process", "faq"]) {
-    assert.ok(expanded.includes('currentPage === "' + page + '"'), "expanded preview missing " + page);
-    assert.ok(legacy.includes('currentPage === "' + page + '"'), "legacy preview missing " + page);
+    assert.match(expanded, new RegExp('currentPage\\s*===\\s*"'+page+'"'), "expanded preview missing " + page);
+    assert.match(legacy, new RegExp('currentPage\\s*===\\s*"'+page+'"'), "legacy preview missing " + page);
   }
 });
