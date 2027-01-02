@@ -89,7 +89,7 @@ export function Sidebar({
     "Marketing & Content": false,
     "Settings": false,
     "Overview": true,
-    "My Website": true,
+    "Website Studio": true,
     "Growth & Marketing": false,
     "Service & Support": false,
     "Account & Settings": false,
