@@ -923,10 +923,10 @@ export default function DashboardOverview() {
     const statusLabel = unavailableSources.includes("Website") ? "Website status unavailable" : launchStatus;
     const simpleActions = [
       {
-        label: "Preview Website",
-        description: "Open the current website in a new tab.",
+        label: "My Website",
+        description: "Open Website Studio, preview your site and review launch progress.",
         icon: Globe,
-        action: handleViewLive,
+        action: () => navigate("/dashboard/my-website"),
         primary: true,
       },
       {
@@ -1187,47 +1187,60 @@ export default function DashboardOverview() {
           </>}
         </section>
 
-        {(recentLeads.length > 0 || recentAppointments.length > 0) && (
-          <section className="grid gap-6 lg:grid-cols-2">
-            <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-xl font-black text-slate-950">
-                  Recent Enquiries
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {recentLeads.slice(0, 4).map((lead) => (
-                  <div key={lead.id || lead.email || lead.created_at} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                    <p className="font-black text-slate-950">{lead.name || "New enquiry"}</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-500">
-                      {lead.email || lead.phone || lead.message || "Contact details captured"}
-                    </p>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+        {(isFeatureEnabled("lead_crm" as any) && isFeatureVisible("lead_crm" as any)) || (isFeatureEnabled("booking" as any) && isFeatureVisible("booking" as any)) ? (
+          <section aria-label="Recent customer activity" className="grid gap-6 lg:grid-cols-2">
+            {isFeatureEnabled("lead_crm" as any) && isFeatureVisible("lead_crm" as any) && (
+              <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
+                <CardHeader className="flex flex-row items-center justify-between gap-3">
+                  <CardTitle className="text-xl font-black text-slate-950">Recent Enquiries</CardTitle>
+                  <Button variant="outline" size="sm" onClick={() => navigate("/dashboard/leads")}>All enquiries</Button>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {recentLeads.length ? recentLeads.slice(0, 4).map((lead) => (
+                    <div key={lead.id || lead.email || lead.created_at} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="font-black text-slate-950">{lead.name || "New enquiry"}</p>
+                        <span className="text-[11px] font-bold capitalize text-slate-500">{String(lead.status || "new").replace(/_/g, " ")}</span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 break-words text-sm font-semibold text-slate-500">
+                        {lead.message || lead.email || lead.phone || "Contact details captured"}
+                      </p>
+                      <p className="mt-2 text-xs text-slate-400">
+                        {lead.created_at ? new Date(lead.created_at).toLocaleDateString() : "Recently received"}
+                      </p>
+                    </div>
+                  )) : (
+                    <p className="rounded-2xl bg-slate-50 p-4 text-sm font-semibold text-slate-500">No enquiries have been received yet.</p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
-            <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-xl font-black text-slate-950">
-                  Recent Appointments
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {recentAppointments.slice(0, 4).map((appointment) => (
-                  <div key={appointment.id || appointment.created_at} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                    <p className="font-black text-slate-950">{appointment.name || appointment.title || "Appointment"}</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-500">
-                      {appointment.scheduled_at
-                        ? new Date(appointment.scheduled_at).toLocaleString()
-                        : appointment.status || "Booking request captured"}
-                    </p>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+            {isFeatureEnabled("booking" as any) && isFeatureVisible("booking" as any) && (
+              <Card className="rounded-[2rem] border-slate-200 bg-white shadow-sm">
+                <CardHeader className="flex flex-row items-center justify-between gap-3">
+                  <CardTitle className="text-xl font-black text-slate-950">Recent Appointments</CardTitle>
+                  <Button variant="outline" size="sm" onClick={() => navigate("/dashboard/appointments")}>All appointments</Button>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {recentAppointments.length ? recentAppointments.slice(0, 4).map((appointment) => (
+                    <div key={appointment.id || appointment.created_at} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="font-black text-slate-950">{appointment.customer_name || "Booking request"}</p>
+                        <span className="text-[11px] font-bold capitalize text-slate-500">{String(appointment.status || "requested").replace(/_/g, " ")}</span>
+                      </div>
+                      <p className="mt-1 text-sm font-semibold text-slate-500">
+                        {appointment.service || "Appointment"} · {appointment.date ? new Date(`${appointment.date}T00:00:00`).toLocaleDateString() : "Date to be confirmed"}{appointment.time ? " · " + appointment.time : ""}
+                      </p>
+                    </div>
+                  )) : (
+                    <p className="rounded-2xl bg-slate-50 p-4 text-sm font-semibold text-slate-500">No appointments have been booked yet.</p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
           </section>
-        )}
+        ) : null}
       </div>
     );
   }
