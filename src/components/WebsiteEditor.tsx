@@ -5074,6 +5074,13 @@ export function WebsiteEditor({
             isLive={Boolean(isWebsiteLive)}
             pageCount={website.pages.length}
             sectionCount={sectionCount}
+            onSaveDraft={() => {
+              if (isSeoDirty) {
+                void handleSubmitSeo(handleSave)();
+                return;
+              }
+              void handleSave();
+            }}
             onSelect={(step) => {
               if (step === "build") {
                 setActiveTab("content");
