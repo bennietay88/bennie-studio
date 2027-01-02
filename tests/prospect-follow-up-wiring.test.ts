@@ -17,7 +17,13 @@ test("first contact opens curiosity draft without generating a website preview",
   assert.match(front, /chooseProspectFollowUp\(prospect, history.messages \|\| \[\]\)/);
   assert.match(front, /requiredFollowUpAssetKind\(next\.policy,next\.stage\)/);
   assert.match(front, /await ensureProspectPreview\(targetProspect\)/);
-  assert.match(front, /sendOutreach\(\{ prospect: targetProspect/);
+  const composerStart = front.indexOf("const openOutreachComposer =");
+  const composerEnd = front.indexOf("const closeOutreachComposer", composerStart);
+  const composer = front.slice(composerStart, composerEnd);
+  assert.ok(composerStart >= 0 && composerEnd > composerStart);
+  assert.match(composer, /setOutreachSubject\(draft\.subject\)/);
+  assert.match(composer, /setOutreachBody\(draft\.body_text\)/);
+  assert.doesNotMatch(composer, /await sendOutreach\(/);
   assert.doesNotMatch(front, /previewForReview|previewGenerationRequest|reviewedPreviewUrlRef/);
   assert.match(front, /specific_observation: observation/);
   assert.match(front, /Review Day /);

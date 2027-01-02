@@ -1218,8 +1218,17 @@ export function ProspectExplorer() {
             specific_observation: observation,
           }, overrides);
           if (required === "design") {
-            await sendOutreach({ prospect: targetProspect, subject: draft.subject, body: draft.body_text,
-              observation: "", templateId, replyToMessageId: null, requestId: crypto.randomUUID() });
+            // Preparing a follow-up must never send it. Persisted previews are
+            // verified by the server; the operator still reviews the email draft.
+            setOutreachProspect(targetProspect);
+            setOutreachReplyToMessageId(null);
+            setOutreachTemplateId(templateId);
+            setOutreachObservation("");
+            setOutreachSubject(draft.subject);
+            setOutreachBody(draft.body_text);
+            setOutreachDraftTouched(true);
+            setOutreachRequestId(crypto.randomUUID());
+            toast.success("Website preview is ready. Review the email before sending.");
             return;
           }
           setOutreachProspect(targetProspect);
