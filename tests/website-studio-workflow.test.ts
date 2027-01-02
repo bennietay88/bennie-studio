@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import {
+  buildWebsiteStudioMilestones,
+  getWebsiteStudioContentSignature,
+  hasUnsavedWebsiteStudioChanges,
+} from "../src/lib/websiteStudioWorkspace.js";
+
+const read = (path: string) => readFileSync(path, "utf8");
+
+const baseWebsite = () => ({
+  pages: [{ id: "home", title: "Home", slug: "", sections: [{ id: "hero", type: "hero" }] }],
+  theme: { primaryColor: "#123456", fontFamily: "Inter" },
+  seo: {
+    title: "Studio website",
+    description: "A clear website description",
+    keywords: ["studio"],
+    workflowStatus: "draft",
+    deliveryQuality: { responsiveQaApproved: false },
+    launchGate: { ready: false },
+    buttonHealth: { total: 1, working: 1 },
+  },
+});
+
+test("Website Studio content signature tracks editable pages, design and SEO fields", () => {
+  const original = baseWebsite();
+  const signature = getWebsiteStudioContentSignature(original);
+  assert.equal(hasUnsavedWebsiteStudioChanges(original, signature), false);
+
+  const contentChange = baseWebsite();
+  contentChange.pages[0].sections[0].type = "services";
+  assert.equal(hasUnsavedWebsiteStudioChanges(contentChange, signature), true);
+
+  const designChange = baseWebsite();
+  designChange.theme.primaryColor = "#654321";
+  assert.equal(hasUnsavedWebsiteStudioChanges(designChange, signature), true);
+
+  const seoChange = baseWebsite();
+  seoChange.seo.title = "A better title";
+  assert.equal(hasUnsavedWebsiteStudioChanges(seoChange, signature), true);
+});
+
+test("operational workflow updates do not masquerade as unsaved website content", () => {
+  const original = baseWebsite();
+  const signature = getWebsiteStudioContentSignature(original);
+  const workflowUpdate = baseWebsite();
+  workflowUpdate.seo.workflowStatus = "in_review";
+  workflowUpdate.seo.deliveryQuality.responsiveQaApproved = true;
+  workflowUpdate.seo.launchGate = { ready: true };
+  workflowUpdate.seo.buttonHealth = { total: 2, working: 2 };
+  assert.equal(hasUnsavedWebsiteStudioChanges(workflowUpdate, signature), false);
+});
+
+test("Website Studio milestones surface unsaved work and launch blockers", () => {
+  const steps = buildWebsiteStudioMilestones({
+    pageCount: 4,
+    sectionCount: 12,
+    hasUnsavedChanges: true,
+    launchReady: false,
+    blockerCount: 3,
+    isLive: false,
+    isInternalOperator: false,
+    internalReviewApproved: false,
+    responsiveQaApproved: false,
+    customerApprovalRecorded: false,
+  });
+  assert.deepEqual(steps.map(step => step.id), ["build", "preview", "quality", "approval"]);
+  assert.equal(steps[0].status, "attention");
+  assert.match(steps[0].detail, /Unsaved changes/);
+  assert.equal(steps[2].status, "attention");
+  assert.match(steps[2].detail, /3 launch blockers/);
+  assert.match(steps[3].detail, /Submit the saved draft/);
+});
+
+test("live websites show completed approval and launch milestones", () => {
+  const steps = buildWebsiteStudioMilestones({
+    pageCount: 5,
+    sectionCount: 18,
+    hasUnsavedChanges: false,
+    launchReady: true,
+    blockerCount: 0,
+    isLive: true,
+    isInternalOperator: true,
+    internalReviewApproved: true,
+    responsiveQaApproved: true,
+    customerApprovalRecorded: true,
+  });
+  assert.equal(steps[0].status, "complete");
+  assert.equal(steps[2].status, "complete");
+  assert.equal(steps[3].status, "complete");
+  assert.equal(steps[3].detail, "Published and live");
+});
+
+test("Website Studio exposes a single guided workflow and blocks unsaved publication", () => {
+  const editor = read("src/components/WebsiteEditor.tsx");
+  const workflow = read("src/components/WebsiteStudioWorkflow.tsx");
+  assert.match(editor, /<WebsiteStudioWorkflow/);
+  assert.match(editor, /id="website-studio-launch-gate"/);
+  assert.match(editor, /if \(hasUnsavedChanges\) \{/);
+  assert.match(editor, /Save your latest draft changes before submitting or publishing/);
+  assert.match(editor, /\["in_review", "ready_to_launch", "live"\]\.includes\(newStatus\)/);
+  assert.match(workflow, /aria-label="Website Studio workflow"/);
+  assert.match(workflow, /role="progressbar"/);
+});
+
+test("website saves and publication require a confirmed recovery snapshot", () => {
+  const editor = read("src/components/WebsiteEditor.tsx");
+  const snapshot = editor.slice(
+    editor.indexOf("const snapshotSavedWebsiteVersion"),
+    editor.indexOf("const restoreWebsiteRevision"),
+  );
+  assert.match(snapshot, /if \(!session\?\.access_token\) throw new Error/);
+  assert.match(snapshot, /if \(!response\.ok\) throw new Error/);
+  assert.match(snapshot, /throw error;/);
+  assert.match(editor, /await snapshotSavedWebsiteVersion\(website\.id\);/);
+});
