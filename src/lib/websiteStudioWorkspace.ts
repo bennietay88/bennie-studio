@@ -62,8 +62,6 @@ export function buildWebsiteStudioMilestones(input: {
   pageCount: number;
   sectionCount: number;
   hasUnsavedChanges: boolean;
-  launchReady: boolean;
-  blockerCount: number;
   isLive: boolean;
   isInternalOperator: boolean;
   internalReviewApproved: boolean;
