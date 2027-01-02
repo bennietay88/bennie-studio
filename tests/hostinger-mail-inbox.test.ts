@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { selectHostingerInboundCandidate } from "../server/hostingerMailWebhook.js";
-import { extractHostingerMessageText, extractHostingerSourceText } from "../server/hostingerMailApi.js";
+import { extractHostingerMessageText, extractHostingerSourceText, getHostingerMessage } from "../server/hostingerMailApi.js";
 
 const api = readFileSync("api/index.ts", "utf8");
 const provider = readFileSync("server/emailProviders.ts", "utf8");
@@ -100,6 +100,42 @@ test("Hostinger webhook fails closed when repeated messages have indistinguishab
 test("Hostinger webhook resolves a single candidate without relying on timestamps", () => {
   const candidates = [{ uid: 61, date: "2026-12-31T13:00:00.000Z" }];
   assert.equal(selectHostingerInboundCandidate(candidates, null)?.uid, 61);
+});
+
+test("Hostinger raw MIME source recovers a body when the rendered text endpoint returns no content", async () => {
+  const originalFetch = globalThis.fetch;
+  const requested: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    requested.push(url);
+    if (url.endsWith("/messages/7")) {
+      return new Response(JSON.stringify({ data: {
+        uid: 7, path: "INBOX", date: "2026-12-31T13:00:00.000Z",
+        flags: [], unseen: true, size: 120, subject: "A reply",
+        from: { name: "Customer", address: "customer@example.com" },
+        to: [], cc: [], bcc: [], messageId: "<message-7>", inReplyTo: null, attachments: [],
+      } }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url.endsWith("/messages/7/text")) return new Response(null, { status: 204 });
+    if (url.endsWith("/messages/7/source")) {
+      return new Response([
+        "From: customer@example.com",
+        "Content-Type: text/plain; charset=utf-8",
+        "Content-Transfer-Encoding: quoted-printable",
+        "",
+        "Recovered=20from=20the=20original=20source.",
+      ].join("\\r\\n"), { status: 200, headers: { "Content-Type": "message/rfc822" } });
+    }
+    throw new Error("Unexpected Hostinger API request");
+  }) as typeof fetch;
+  try {
+    const result = await getHostingerMessage("1234567890", "AC123", "INBOX", 7);
+    assert.equal(result.message.uid, 7);
+    assert.equal(result.content.text, "Recovered from the original source.");
+    assert.ok(requested.some((url) => url.endsWith("/messages/7/source")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("Hostinger RFC822 fallback extracts plain text and decodes quoted-printable", () => {
