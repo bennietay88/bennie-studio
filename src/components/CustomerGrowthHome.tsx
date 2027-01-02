@@ -71,6 +71,7 @@ export default function CustomerGrowthHome() {
   const [refreshing, setRefreshing] = React.useState(false);
   const [error, setError] = React.useState("");
   const [partialError, setPartialError] = React.useState("");
+  const [websiteLoadFailed, setWebsiteLoadFailed] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setRefreshing(true);
@@ -113,9 +114,10 @@ export default function CustomerGrowthHome() {
       if (websiteResult.error) {
         partials.push("Website status");
         setWebsite(null);
+        setWebsiteLoadFailed(true);
       } else {
-        try { setWebsite(choosePrimaryWebsite(websiteResult.data || []) as Website | null); }
-        catch { setWebsite(null); partials.push("Website selection"); }
+        try { setWebsite(choosePrimaryWebsite(websiteResult.data || []) as Website | null); setWebsiteLoadFailed(false); }
+        catch { setWebsite(null); setWebsiteLoadFailed(true); partials.push("Website selection"); }
       }
       if (approvalResult.error) { setApprovals([]); partials.push("Website approvals"); }
       else setApprovals((approvalResult.data || []) as Approval[]);
@@ -142,13 +144,14 @@ export default function CustomerGrowthHome() {
     .filter((appointment) => !["cancelled", "declined"].includes(String(appointment.status || "").toLowerCase()))
     .sort((a, b) => `${a.date} ${a.time || ""}`.localeCompare(`${b.date} ${b.time || ""}`))
     .slice(0, 3);
+  const noWebsite = !website && !websiteLoadFailed;
   const actions = [
     ...(approvals.length ? [{ title: "Review your website", detail: `${approvals.length} approval or change request(s) need your attention.`, href: "/dashboard/approvals", label: "Review now" }] : []),
     ...(updates.length ? [{ title: "Check your update requests", detail: `${updates.length} website update request(s) are still active.`, href: "/dashboard/update-requests", label: "View requests" }] : []),
     ...((summary?.recentLeads || []).some((lead) => String(lead.status || "").toLowerCase() === "new")
       ? [{ title: "Respond to a new enquiry", detail: "A recent enquiry is marked as new. Open your inbox to review it.", href: "/dashboard/leads", label: "Open enquiries" }]
       : []),
-    ...(!website ? [{ title: "Set up your website", detail: "Open Website Studio to view your setup and launch progress.", href: "/dashboard/my-website", label: "Open Website Studio" }] : []),
+    ...(noWebsite ? [{ title: "Set up your website", detail: "Open Website Studio to view your setup and launch progress.", href: "/dashboard/my-website", label: "Open Website Studio" }] : []),
   ];
 
   if (loading) return <div className="flex min-h-[55vh] items-center justify-center gap-3 text-sm font-semibold text-slate-500"><Loader2 className="h-5 w-5 animate-spin text-indigo-600" /> Preparing your Growth Home…</div>;
@@ -173,7 +176,7 @@ export default function CustomerGrowthHome() {
         <Metric icon={Inbox} label="Enquiries this month" value={count(measured?.enquiries)} detail="Saved customer enquiries recorded this month." href="/dashboard/leads" onOpen={open} />
         <Metric icon={Globe} label="Tracked page views" value={count(measured?.pageViews)} detail="Consent-aware website views recorded by the platform." href="/dashboard/insights" onOpen={open} />
         <Metric icon={TrendingUp} label="Tracked actions" value={count(summary.conversionInsights?.totalActions)} detail="Measured clicks and conversion actions, not estimated sales." href="/dashboard/insights" onOpen={open} />
-        <Metric icon={CalendarDays} label="Bookings this month" value={count(measured?.bookings)} detail="Appointments and booking events recorded for this month." href="/dashboard/appointments" onOpen={open} />
+        <Metric icon={CalendarDays} label="Appointments" value={count(summary.stats?.appointments)} detail="Saved appointments in your business workspace." href="/dashboard/appointments" onOpen={open} />
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
@@ -186,8 +189,8 @@ export default function CustomerGrowthHome() {
             <div className="flex items-start gap-3">
               <span className="rounded-xl bg-indigo-50 p-3 text-indigo-700"><Globe className="h-6 w-6" /></span>
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-slate-900">{website ? `${website.pages?.length || 0} pages in your website` : "Your website workspace is ready"}</p>
-                <p className="mt-1 text-sm leading-5 text-slate-500">{website ? `Last updated ${prettyDate(website.updated_at)}. Open Website Studio to review your current version and launch progress.` : "Complete the business setup or speak with Bennie Studio to start your website."}</p>
+                <p className="font-bold text-slate-900">{website ? `${website.pages?.length || 0} pages in your website` : websiteLoadFailed ? "Website status is temporarily unavailable" : "Your website workspace is ready"}</p>
+                <p className="mt-1 text-sm leading-5 text-slate-500">{website ? `Last updated ${prettyDate(website.updated_at)}. Open Website Studio to review your current version and launch progress.` : websiteLoadFailed ? "The website record could not be checked. Refresh to try again; your existing site has not been changed." : "Complete the business setup or speak with Bennie Studio to start your website."}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
