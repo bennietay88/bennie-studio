@@ -627,6 +627,44 @@ const createAlternateComposition = (base: SectionBlockType[]): SectionBlockType[
   return [first, ...middle, last];
 };
 
+const reorderComposition = (
+  base: SectionBlockType[],
+  priority: readonly SectionBlockType[],
+): SectionBlockType[] => {
+  if (base.length < 5) return base;
+  const first = base[0];
+  const last = base[base.length - 1];
+  const middle = base.slice(1, -1);
+  const rank = new Map(priority.map((block, index) => [block, index]));
+  return [
+    first,
+    ...middle.sort((a, b) =>
+      (rank.get(a) ?? priority.length) - (rank.get(b) ?? priority.length)
+    ),
+    last,
+  ];
+};
+
+const createSeededComposition = (base: SectionBlockType[], seed = 0): SectionBlockType[] => {
+  const direction = ((Math.floor(seed) % 4) + 4) % 4;
+  if (direction === 0) return base;
+  if (direction === 1) return createAlternateComposition(base);
+  if (direction === 2) {
+    // Proof-led: move the strongest available trust/work evidence near the hero.
+    return reorderComposition(base, [
+      "trust", "testimonials", "team", "portfolio", "highlights",
+      "services", "brand_story", "about", "values", "benefits",
+      "process", "insights", "faq", "final_cta",
+    ]);
+  }
+  // Story-led: establish people, origin or point of view before the service detail.
+  return reorderComposition(base, [
+    "brand_story", "about", "team", "portfolio", "services", "highlights",
+    "values", "trust", "testimonials", "process", "benefits",
+    "insights", "faq", "final_cta",
+  ]);
+};
+
 const resolveHomeComposition = (
   niche: string,
   mode: WebsiteGenerationMode,
@@ -635,12 +673,12 @@ const resolveHomeComposition = (
   maturity?: BusinessMaturity,
 ): SectionBlockType[] => {
   if (mode === "fast") return fallback;
-  const base = mode === "brand_led"
+  let base = mode === "brand_led"
     ? [...(BRAND_LED_HOME_COMPOSITIONS[niche] || BRAND_LED_HOME_COMPOSITIONS.consultant)]
     : [...(PREMIUM_HOME_COMPOSITIONS[niche] || PREMIUM_HOME_COMPOSITIONS.consultant)];
 
   if (maturity === "new") {
-    return base.filter((block) => !["team", "insights"].includes(block));
+    base = base.filter((block) => !["team", "insights"].includes(block));
   }
 
   if (maturity === "multi_location" && !base.includes("location")) {
@@ -648,7 +686,7 @@ const resolveHomeComposition = (
     base.splice(finalIndex, 0, "location");
   }
 
-  return seed % 2 === 0 ? base : createAlternateComposition(base);
+  return createSeededComposition(base, seed);
 };
 
 const sectionTypeMap: Record<SectionBlockType, string> = {

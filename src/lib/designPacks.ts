@@ -172,6 +172,7 @@ export const DESIGN_PACKS: Record<DesignPackId, DesignPack> = {
   },
 };
 export const DESIGN_PACK_LIST = Object.values(DESIGN_PACKS);
+export const DESIGN_PACK_SELECTION_IDS = ["auto", ...DESIGN_PACK_LIST.map((pack) => pack.id)] as ["auto", ...DesignPackId[]];
 
 const SECTION_ALIASES: Record<string, keyof typeof APPROVED_VARIANTS> = {
   service: "services", services: "services", testimonial: "testimonials", testimonials: "testimonials",
@@ -197,7 +198,10 @@ export function recommendDesignPack(input: { industry?: string; goal?: string; p
   if (/photograph|portfolio|creative agency/.test(signal)) return {pack: DESIGN_PACKS.creative_portfolio,rationale:["Show actual work and invite a project enquiry."]};
   if (/boutique|retail|florist/.test(signal)) return {pack: DESIGN_PACKS.product_showcase,rationale:["Showcase products without inventing commerce availability."]};
   if (/interior design|luxury|architect/.test(signal)) return {pack: DESIGN_PACKS.luxury_editorial,rationale:["Use deliberate editorial photography and hierarchy."]};
-  if (/clinic|medical|healthcare|law|legal|consult|account|corporate|professional|authority|trust/.test(signal)) {
+  if (/dental|dentist|clinic|medical|healthcare/.test(signal)) {
+    return { pack: DESIGN_PACKS.clinical_authority, rationale: ["Clinical trust, practitioner clarity and accessible treatment information take priority.", "Keep credentials, outcomes and patient proof strictly evidence-led."] };
+  }
+  if (/law|legal|consult|account|corporate|professional|authority|trust/.test(signal)) {
     return { pack: DESIGN_PACKS.editorial_authority, rationale: ["Professional credibility and clarity are primary.", "Editorial proof works better than decorative effects."] };
   }
   if (/wellness|beauty|spa|education|tuition|school|restaurant|cafe|hospitality|friendly|organic/.test(signal)) {
@@ -205,10 +209,36 @@ export function recommendDesignPack(input: { industry?: string; goal?: string; p
   }
   return { pack: DESIGN_PACKS.conversion_local, rationale: ["Fast enquiry access matters most for a service business.", "A clean, mobile-first structure reduces friction."] };
 }
-export function applyDesignPack(website: Website, packId: DesignPackId): Website {
+const PACK_VARIANT_STUDIES: Partial<Record<keyof typeof APPROVED_VARIANTS, readonly string[]>> = {
+  hero: ["editorial_split", "statement_media", "full_bleed_editorial", "brand_media", "media_split", "hero_arch_frame", "hero_asymmetric_float", "full_bleed", "minimal_statement", "service_conversion"],
+  services: ["editorial_list", "alternating", "image_grid", "brand_families", "minimal", "cards"],
+  about: ["editorial_story", "split_media_left", "split_media_right", "founder_feature"],
+  features: ["editorial_strip", "media_cards", "bento", "capability_matrix"],
+  benefits: ["editorial_values", "numbered_principles", "icon_grid"],
+  proof: ["trust_strip", "certification_strip", "logo_wall", "metrics", "logo_marquee"],
+  team: ["editorial_people", "founder_story", "leadership_grid"],
+  testimonials: ["editorial_quote", "featured", "slider", "review_grid", "proof_wall"],
+  cta: ["editorial", "brand_band", "consultation", "minimal", "full_bleed"],
+  faq: ["two_column", "editorial", "media_accordion", "accordion"],
+  gallery: ["masonry", "horizontal", "case_study", "before_after"],
+};
+
+export function designPackVariantChoices(section: WebsiteSection, pack: DesignPack): string[] {
+  const preferred = sectionVariantForPack(section, pack);
+  if (!preferred) return [];
+  const type = String(section.type || "").toLowerCase();
+  const key = (SECTION_ALIASES[type] || type) as keyof typeof APPROVED_VARIANTS;
+  const allowed = APPROVED_VARIANTS[key] as readonly string[] | undefined;
+  if (!allowed) return [preferred];
+  const study = PACK_VARIANT_STUDIES[key] || allowed;
+  return [preferred, ...study.filter((variant) => variant !== preferred && allowed.includes(variant))];
+}
+
+export function applyDesignPack(website: Website, packId: DesignPackId, variation = 0): Website {
   const pack = DESIGN_PACKS[packId];
   if (!pack || pack.status !== "approved") throw new Error("Design pack is not approved.");
   const profile = DESIGN_PROFILES[pack.profile];
+  const variantIndex = Number.isFinite(variation) ? Math.abs(Math.floor(variation)) : 0;
   const pages = website.pages.map(page => ({
     ...page,
     sections: page.sections.map(section => {
@@ -216,7 +246,8 @@ export function applyDesignPack(website: Website, packId: DesignPackId): Website
       // their protected hero or specialist source variants with pack presets.
       if (website.theme?.sourceDriven && (section.type === "hero" || String(section.settings?.variant || "").startsWith("source_"))) return section;
       if (section.type === "hero" && page.slug && page.slug !== "home") return { ...section, settings: { ...section.settings, variant:"page_masthead" } };
-      const variant = sectionVariantForPack(section, pack);
+      const choices = designPackVariantChoices(section, pack);
+      const variant = choices.length ? choices[variantIndex % Math.min(4, choices.length)] : undefined;
       return variant ? { ...section, settings: { ...section.settings, variant } } : section;
     }),
   }));

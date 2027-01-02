@@ -34,7 +34,8 @@ import {
 } from "../constants/pageBlueprints";
 import { getUpgradeRecommendation } from "../constants/localSeoEngine";
 import { GENERATION_MODE_OPTIONS } from "../constants/designProfiles";
-import { DESIGN_PACK_LIST, applyDesignPack, recommendDesignPack } from "../lib/designPacks";
+import { DESIGN_PACK_LIST, DESIGN_PACK_SELECTION_IDS, applyDesignPack, recommendDesignPack, type DesignPackId } from "../lib/designPacks";
+import { rankDesignCandidates, resolveDesignCandidateSeeds } from "../lib/designCandidateEngine";
 import { CUSTOMER_SITE_CAPABILITIES } from "../constants/customerSiteCapabilities";
 import { assessManualReviewInput, buildReviewWebsiteStrategy } from "../constants/reviewPoweredWaas";
 import { evaluateGeneratedDesign } from "../lib/designQa";
@@ -63,7 +64,7 @@ const generatorSchema = z.object({
   tone: z.string().optional(),
   mainGoal: z.string().min(1, "Main goal is required"),
   generationMode: z.enum(["fast", "premium", "brand_led"]),
-  designPackId: z.enum(["auto", "conversion_local", "editorial_authority", "organic_human", "kinfolk_property", "form_field_architecture", "solace_physiotherapy", "arcana_creative"]),
+  designPackId: z.enum(DESIGN_PACK_SELECTION_IDS),
   brandPersonality: z.enum(["professional", "premium", "bold", "friendly", "technical", "established", "elegant", "approachable"]),
   businessMaturity: z.enum(["new", "growing", "established", "multi_location"]),
   assetReadiness: z.enum(["professional", "some", "pending"]),
@@ -409,10 +410,11 @@ export function WebsiteGenerator({ onSuccess, user: propUser, profile: propProfi
         assetReadiness: data.assetReadiness,
       });
       const generatedSeo = getBlueprintSeo(blueprintInput);
-      const approvedPackId = data.designPackId === "auto"
+      const recommendedPack = data.designPackId === "auto"
         ? recommendDesignPack({ industry: data.industry || selectedNiche.category, goal: data.mainGoal, personality: data.brandPersonality }).pack.id
         : data.designPackId;
-      const candidateSeeds = data.generationMode === "fast" ? [0] : [0, 1];
+      const approvedPackId = recommendedPack as DesignPackId;
+      const candidateSeeds = resolveDesignCandidateSeeds(data.generationMode);
 
       const designCandidates = candidateSeeds.map((compositionSeed) => {
         const pages = buildPagesFromBlueprint({ ...blueprintInput, compositionSeed });
@@ -425,25 +427,24 @@ export function WebsiteGenerator({ onSuccess, user: propUser, profile: propProfi
           status: "draft",
           updatedAt: Date.now(),
         };
-        const designedWebsite = applyDesignPack(previewWebsite, approvedPackId);
+        const designedWebsite = applyDesignPack(previewWebsite, approvedPackId, compositionSeed);
         const quality = evaluateGeneratedDesign(designedWebsite);
-        const rank =
-          quality.score +
-          quality.metrics.visualVariety * 0.25 +
-          quality.metrics.hierarchy * 0.15 +
-          quality.metrics.conversionClarity * 0.15 -
-          quality.metrics.aiTemplateRisk * 0.4;
-        return { compositionSeed, pages: designedWebsite.pages, theme: designedWebsite.theme, quality, rank };
+        return { compositionSeed, website: designedWebsite, quality, pages: designedWebsite.pages, theme: designedWebsite.theme };
       });
 
-      const selectedDesign = designCandidates.sort((a, b) => b.rank - a.rank)[0];
+      const rankedCandidates = rankDesignCandidates(designCandidates);
+      const selectedDesign = rankedCandidates[0];
       const pagesWithIds = selectedDesign.pages;
       generationSummary.designSelection = {
         compositionSeed: selectedDesign.compositionSeed,
         score: selectedDesign.quality.score,
         productionReady: selectedDesign.quality.productionReady,
         metrics: selectedDesign.quality.metrics,
-        candidatesEvaluated: designCandidates.length,
+        candidatesEvaluated: rankedCandidates.length,
+        distinctCompositions: new Set(rankedCandidates.map((candidate) => candidate.fingerprint)).size,
+        noveltyScore: selectedDesign.novelty,
+        candidateRank: Math.round(selectedDesign.rank * 100) / 100,
+        designPackId: approvedPackId,
       };
 
       const websiteData = {
