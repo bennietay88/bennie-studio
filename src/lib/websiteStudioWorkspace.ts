@@ -221,3 +221,151 @@ export function getWebsiteStudioNextAction(
       };
   }
 }
+
+export type WebsiteStudioQualityTarget = {
+  area: "section" | "page" | "seo" | "design" | "preview" | "launch";
+  pageId?: string;
+  sectionId?: string;
+};
+
+type WebsiteStudioQualityPage = {
+  id: string;
+  title?: string;
+  slug?: string;
+  sections?: Array<{
+    id?: string;
+    type?: string;
+    content?: unknown;
+    settings?: Record<string, unknown>;
+    isVisible?: boolean;
+  }>;
+};
+
+const getHomeQualityPage = (pages: WebsiteStudioQualityPage[]) =>
+  pages.find((page) => page.slug === "" || page.slug === "home") || pages[0];
+
+const sectionQualityTarget = (
+  pages: WebsiteStudioQualityPage[],
+  sectionTypes: string[],
+): WebsiteStudioQualityTarget => {
+  const home = getHomeQualityPage(pages);
+  const orderedPages = home ? [home, ...pages.filter((page) => page.id !== home.id)] : pages;
+  for (const page of orderedPages) {
+    const section = (page.sections || []).find((candidate) =>
+      sectionTypes.includes(String(candidate.type || "").toLowerCase()),
+    );
+    if (section?.id) return { area: "section", pageId: page.id, sectionId: section.id };
+  }
+  return home ? { area: "page", pageId: home.id } : { area: "launch" };
+};
+
+const textSectionQualityTarget = (
+  pages: WebsiteStudioQualityPage[],
+  pattern: RegExp,
+): WebsiteStudioQualityTarget | null => {
+  for (const page of pages) {
+    for (const section of page.sections || []) {
+      const searchable = JSON.stringify(section.content || {});
+      if (pattern.test(searchable) && section.id) {
+        return { area: "section", pageId: page.id, sectionId: section.id };
+      }
+    }
+  }
+  return null;
+};
+
+/** Maps a stable design-QA key to the closest editable control in Website Studio. */
+export function resolveWebsiteStudioDesignFindingTarget(
+  key: string,
+  pages: WebsiteStudioQualityPage[],
+): WebsiteStudioQualityTarget {
+  const sectionTargets: Record<string, string[]> = {
+    hero: ["hero"],
+    hero_position: ["hero"],
+    headline: ["hero"],
+    headline_length: ["hero"],
+    source_preview_language: ["hero", "text_content"],
+    source_preview_availability: ["appointment", "booking", "contact", "hero"],
+    source_preview_contact: ["contact"],
+    source_preview_hero: ["hero"],
+    source_identity_people: ["team"],
+    source_identity_testimonials: ["testimonials"],
+    source_identity_heritage: ["proof", "about"],
+    source_identity_services: ["services"],
+    source_identity_faq: ["faq"],
+    cta: ["hero", "cta", "contact"],
+    cta_label: ["hero", "cta", "contact"],
+    proof: ["proof", "testimonials", "team"],
+    proof_integrity: ["testimonials", "proof"],
+    pricing_integrity: ["pricing"],
+    imagery: ["hero", "gallery", "portfolio", "services"],
+    alt: ["hero", "gallery", "portfolio", "services"],
+    media_integrity: ["hero", "gallery", "portfolio"],
+    customer_asset_plan: ["hero", "gallery", "portfolio"],
+    placeholders: ["hero", "text_content", "about", "services", "testimonials"],
+    anti_ai_copy: ["hero", "text_content", "about", "services"],
+  };
+
+  if (key === "seo") return { area: "seo" };
+  if (key === "source_identity_logo" || key === "source_identity_typography"
+    || key === "typography_direction" || key === "motion_direction"
+    || key === "profile" || key === "variant_direction" || key === "rhythm"
+    || key === "composition_depth" || key === "anti_card_wall"
+    || key === "alignment_variety" || key === "source_redesign_advantage") {
+    return { area: "design" };
+  }
+  if (key === "navigation") {
+    const page = pages.find((candidate) =>
+      !candidate.title?.trim() || !candidate.slug?.trim(),
+    ) || getHomeQualityPage(pages);
+    return page ? { area: "page", pageId: page.id } : { area: "launch" };
+  }
+
+  if (key === "placeholders" || key === "anti_ai_copy"
+    || key === "source_preview_language" || key === "source_preview_availability") {
+    const pattern = key === "anti_ai_copy"
+      ? /(?:seamless|unlock your potential|elevate your|tailored solutions|in today's fast-paced)/i
+      : key === "source_preview_availability"
+        ? /available times|local business hours/i
+        : /lorem ipsum|sample text|placeholder|your business|business name|coming soon|synthesis successful|capability system/i;
+    const matched = textSectionQualityTarget(pages, pattern);
+    if (matched) return matched;
+  }
+
+  const types = sectionTargets[key];
+  if (types) return sectionQualityTarget(pages, types);
+  return { area: "design" };
+}
+
+/** Routes launch blockers to the closest safe editor surface. */
+export function resolveWebsiteStudioLaunchFindingTarget(
+  message: string,
+  pages: WebsiteStudioQualityPage[],
+): WebsiteStudioQualityTarget {
+  const normalized = message.toLowerCase();
+  if (normalized.includes("seo title") || normalized.includes("meta description")) {
+    return { area: "seo" };
+  }
+  if (normalized.includes("responsive qa")) return { area: "preview" };
+  if (normalized.includes("design qa")) return { area: "design" };
+  if (normalized.includes("customer contact") || normalized.includes("lead-capture")) {
+    return sectionQualityTarget(pages, ["contact", "appointment", "booking"]);
+  }
+  if (normalized.includes("primary conversion action")) {
+    return sectionQualityTarget(pages, ["hero", "cta", "contact"]);
+  }
+  if (normalized.includes("customer journey")) {
+    return sectionQualityTarget(pages, ["hero"]);
+  }
+  if (normalized.includes("placeholder") || normalized.includes("sample content")) {
+    return textSectionQualityTarget(
+      pages,
+      /lorem ipsum|sample text|placeholder|your business|business name|verified client|coming soon/i,
+    ) || sectionQualityTarget(pages, ["hero", "text_content"]);
+  }
+  if (normalized.includes("internal creative review")
+    || normalized.includes("customer approval")) {
+    return { area: "launch" };
+  }
+  return { area: "launch" };
+}
