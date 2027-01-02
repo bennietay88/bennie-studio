@@ -1,4 +1,4 @@
-import { Check, Circle, AlertCircle, ArrowRight, Eye, FileCheck2, LayoutTemplate, ShieldCheck } from "lucide-react";
+import { Check, AlertCircle, ArrowRight, Eye, FileCheck2, LayoutTemplate, ShieldCheck } from "lucide-react";
 import type { WebsiteStudioMilestone } from "../lib/websiteStudioWorkspace";
 
 type Props = {
