@@ -27,6 +27,8 @@ test("Website Studio content signature tracks editable pages, design and SEO fie
   const original = baseWebsite();
   const signature = getWebsiteStudioContentSignature(original);
   assert.equal(hasUnsavedWebsiteStudioChanges(original, signature), false);
+  assert.equal(hasUnsavedWebsiteStudioChanges(original, ""), true);
+  assert.equal(hasUnsavedWebsiteStudioChanges(null, ""), false);
 
   const contentChange = baseWebsite();
   contentChange.pages[0].sections[0].type = "services";
@@ -73,6 +75,32 @@ test("Website Studio milestones surface unsaved work and launch blockers", () =>
   assert.match(steps[3].detail, /Submit the saved draft/);
 });
 
+test("review workflow states distinguish queued review from requested changes", () => {
+  const base = {
+    pageCount: 4,
+    sectionCount: 12,
+    hasUnsavedChanges: false,
+    launchReady: false,
+    blockerCount: 2,
+    isLive: false,
+    isInternalOperator: false,
+    internalReviewApproved: false,
+    responsiveQaApproved: false,
+    customerApprovalRecorded: false,
+  };
+  const inReview = buildWebsiteStudioMilestones({ ...base, workflowStatus: "in_review" });
+  assert.equal(inReview[3].status, "current");
+  assert.match(inReview[3].detail, /Waiting for Bennie Studio/);
+
+  const changesRequested = buildWebsiteStudioMilestones({ ...base, workflowStatus: "changes_requested" });
+  assert.equal(changesRequested[3].status, "attention");
+  assert.match(changesRequested[3].detail, /Address the review notes/);
+
+  const readyToLaunch = buildWebsiteStudioMilestones({ ...base, workflowStatus: "ready_to_launch" });
+  assert.equal(readyToLaunch[3].status, "current");
+  assert.match(readyToLaunch[3].detail, /final launch checks/);
+});
+
 test("live websites show completed approval and launch milestones", () => {
   const steps = buildWebsiteStudioMilestones({
     pageCount: 5,
@@ -114,4 +142,8 @@ test("website saves and publication require a confirmed recovery snapshot", () =
   assert.match(snapshot, /if \(!response\.ok\) throw new Error/);
   assert.match(snapshot, /throw error;/);
   assert.match(editor, /await snapshotSavedWebsiteVersion\(website\.id\);/);
+  assert.match(editor, /Version history could not be opened/);
+  assert.match(editor, /Save the current draft before requesting review or approving a launch/);
+  assert.match(editor, /beforeunload/);
+  assert.match(editor, /!hasUnsavedChangesRef\.current/);
 });
