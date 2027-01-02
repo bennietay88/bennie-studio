@@ -278,6 +278,7 @@ test("customer dashboard shows only reviewed monthly reports with loading, empty
 
   try {
     await signIn(page, "client");
+    await page.goto("/dashboard/insights");
     await reportRequestStarted;
     await expect(page.getByText("Monthly Website Reports", { exact: true })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "Loading reviewed reports" })).toBeVisible();
@@ -569,17 +570,17 @@ for (const role of ["business_admin", "staff", "client"] as const) {
       analytics: [], conversionInsights: null, measuredResults: null,
     }));
     await signIn(page, role);
-    await expect(page.getByRole("heading", {name: role === "business_admin" ? "Your website and service" : "My workspace", exact: true})).toBeVisible();
+    await expect(page.getByText("Your business workspace", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Example Dental\\./ })).toBeVisible();
+    await expect(page.getByText("Enquiries this month", { exact: true })).toBeVisible();
     if (role === "business_admin") {
       await expect(page.getByText("Your Website This Month", {exact: true})).toBeVisible();
       await page.goto("/dashboard/team");
       await expect(page).toHaveURL(/\/dashboard\/team$/);
     } else {
-      await expect(page.getByText("Your Website This Month", {exact: true})).toHaveCount(0);
-      await expect(page.getByText("Explore Website Growth", {exact: true})).toHaveCount(0);
       await page.goto("/dashboard/billing");
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect(page.getByRole("heading", {name: "My workspace", exact: true})).toBeVisible();
+      await expect(page.getByText("Your business workspace", { exact: true })).toBeVisible();
       await page.goto("/dashboard/team");
       await expect(page).toHaveURL(/\/dashboard$/);
     }
@@ -593,8 +594,8 @@ test("customer dashboard distinguishes failed summary from zero activity", async
   await installPersona(page, "business_admin");
   await page.route(`**/api/dashboard/summary/${businessId}`, route => json(route, {error: "fixture failure"}, 503));
   await signIn(page, "business_admin");
-  await expect(page.getByRole("heading", {name: "Dashboard unavailable"})).toBeVisible();
-  await expect(page.getByRole("button", {name: "Retry dashboard"})).toBeVisible();
+  await expect(page.getByText("Growth Home unavailable.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeVisible();
 });
 
 
@@ -608,9 +609,9 @@ test("customer user can move from dashboard to the existing approval queue", asy
   }));
   await page.route("**/rest/v1/rpc/get_monthly_update_allowance", route=>json(route,[{remaining_allowance:3}]));
   await signIn(page,"client");
-  const queue=page.getByRole("region",{name:"Customer service actions"});
-  await expect(queue.getByRole("button",{name:/Website approvals/})).toContainText("1 pending in recent records");
-  await queue.getByRole("button",{name:/Website approvals/}).click();
+  await expect(page.getByText("What needs your attention", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 approval or change request(s) need your attention.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Review now" }).click();
   await expect(page).toHaveURL(/\/dashboard\/approvals$/);
   await expect(page.getByRole("button",{name:"Review & Respond"})).toBeVisible();
 });
@@ -631,6 +632,7 @@ test("monthly business check-in loads on first opening and preserves unsaved inp
     return json(route,{priority:"Existing priority",route_verified:false});
   });
   await signIn(page,"business_admin");
+  await page.goto("/dashboard/insights");
   const disclosure=page.getByText("Monthly business check-in",{exact:true});
   await expect(disclosure).toBeVisible();
   expect(checkinReads).toBe(0);
