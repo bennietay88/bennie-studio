@@ -114,9 +114,7 @@ export default function CommandCentre() {
   const [tasksError, setTasksError] = React.useState("");
 
   const load = React.useCallback(async () => {
-    const refresh = !loading;
-    if (refresh) setRefreshing(true);
-    else setLoading(true);
+    setRefreshing(true);
     setHealthError("");
     setTasksError("");
     try {
@@ -147,7 +145,7 @@ export default function CommandCentre() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [loading]);
+  }, []);
 
   React.useEffect(() => { void load(); }, [load]);
 
