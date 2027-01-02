@@ -72,6 +72,7 @@ export function MyWebsitePage() {
     },
     {
       label: "Critical CTA health",
+      pending: false,
       ok: Number(buttonHealth.criticalBroken ?? buttonHealth.critical ?? 0) === 0,
       detail: buttonHealth.checkedAt || buttonHealth.updatedAt
         ? `Last checked ${new Date(buttonHealth.checkedAt || buttonHealth.updatedAt).toLocaleDateString()}`
@@ -79,16 +80,19 @@ export function MyWebsitePage() {
     },
     {
       label: "Responsive QA",
+      pending: false,
       ok: Boolean(deliveryQuality.responsiveQaApproved),
       detail: deliveryQuality.responsiveQaApproved ? "Desktop and mobile review approved" : "Pending delivery-team review",
     },
     {
       label: "Creative review",
+      pending: false,
       ok: Boolean(deliveryQuality.internalCreativeReviewApproved),
       detail: deliveryQuality.internalCreativeReviewApproved ? "Internal art direction approved" : "Pending internal review",
     },
     {
       label: "Customer approval",
+      pending: false,
       ok: Boolean(deliveryQuality.customerApprovalRecorded),
       detail: deliveryQuality.customerApprovalRecorded ? "Final approval recorded" : "Approval required before launch",
     },
