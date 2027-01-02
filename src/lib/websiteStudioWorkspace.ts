@@ -265,7 +265,7 @@ const textSectionQualityTarget = (
 ): WebsiteStudioQualityTarget | null => {
   for (const page of pages) {
     for (const section of page.sections || []) {
-      const searchable = JSON.stringify(section.content || {});
+      const searchable = String(JSON.stringify(section.content || {}) || "");
       if (pattern.test(searchable) && section.id) {
         return { area: "section", pageId: page.id, sectionId: section.id };
       }
