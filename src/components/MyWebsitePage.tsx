@@ -63,6 +63,7 @@ export function MyWebsitePage() {
     {
       label: "Live reachability",
       ok: liveHealth ? Boolean(liveHealth.reachable) : false,
+      pending: !liveHealth,
       detail: healthLoading
         ? "Checking current site..."
         : liveHealth
@@ -92,7 +93,8 @@ export function MyWebsitePage() {
       detail: deliveryQuality.customerApprovalRecorded ? "Final approval recorded" : "Approval required before launch",
     },
   ];
-  const healthyCount = healthChecks.filter((check) => check.ok).length;
+  const checkedHealthCount = healthChecks.filter((check) => !check.pending).length;
+  const healthyCount = healthChecks.filter((check) => !check.pending && check.ok).length;
   const isLive = ["live", "published"].includes(String(website?.status || ""));
   const internalReviewComplete = Boolean(deliveryQuality.internalCreativeReviewApproved && deliveryQuality.responsiveQaApproved);
   const needsApproval = Boolean(website) && internalReviewComplete && !Boolean(deliveryQuality.customerApprovalRecorded) && !isLive;
@@ -178,7 +180,7 @@ export function MyWebsitePage() {
             <div className="flex items-center gap-2">
               <Activity className="h-5 w-5 text-[#6252f4]" />
               <h2 className="text-lg font-black text-slate-950">Technical site status</h2>
-              <Badge className={healthyCount === healthChecks.length ? "border-none bg-emerald-100 text-emerald-700" : "border-none bg-amber-100 text-amber-700"}>{healthyCount}/{healthChecks.length} ready</Badge>
+              <Badge className={healthyCount === healthChecks.length ? "border-none bg-emerald-100 text-emerald-700" : "border-none bg-amber-100 text-amber-700"}>{checkedHealthCount === 0 ? "Awaiting checks" : `${healthyCount}/${checkedHealthCount} checks ready`}</Badge>
             </div>
             <p className="mt-2 text-sm text-slate-500">Detailed reachability, QA, approval and release information.</p>
           </div>
@@ -197,10 +199,10 @@ export function MyWebsitePage() {
             {healthChecks.map((check) => (
               <div key={check.label} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center gap-2">
-                  {check.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
+                  {check.pending ? <Activity className="h-4 w-4 text-slate-400" /> : check.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
                   <p className="text-sm font-black text-slate-900">{check.label}</p>
                 </div>
-                <p className="mt-2 text-xs leading-5 text-slate-500">{check.detail}</p>
+                <p className="mt-2 text-xs leading-5 text-slate-500">{check.pending ? "Not checked yet" : check.detail}</p>
               </div>
             ))}
           </div>
