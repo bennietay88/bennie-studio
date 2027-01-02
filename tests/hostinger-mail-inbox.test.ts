@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { selectHostingerInboundCandidate } from "../server/hostingerMailWebhook.js";
-import { extractHostingerSourceText } from "../server/hostingerMailApi.js";
+import { extractHostingerMessageText, extractHostingerSourceText } from "../server/hostingerMailApi.js";
 
 const api = readFileSync("api/index.ts", "utf8");
 const provider = readFileSync("server/emailProviders.ts", "utf8");
@@ -45,6 +45,22 @@ test("Hostinger webhook fetches the complete message and safely rejects ambiguou
   assert.match(webhook, /HOSTINGER_INBOUND_MESSAGE_MATCH_AMBIGUOUS/);
   assert.match(webhook, /recordSalesReply\(/);
   assert.match(webhook, /timingSafeEqual/);
+});
+
+test("Hostinger message body extraction converts HTML and ignores markup-only bodies", () => {
+  assert.equal(
+    extractHostingerMessageText({ text: "", html: "<div>Hello&nbsp;from <strong>Hostinger</strong>.</div><script>ignore()</script>" }),
+    "Hello from Hostinger .",
+  );
+  assert.equal(extractHostingerMessageText({ text: "", html: "<div>&nbsp;<br></div>" }), "");
+  assert.equal(extractHostingerMessageText({ text: "Plain reply\r\nwith two lines", html: "<p>ignored</p>" }), "Plain reply\nwith two lines");
+});
+
+test("Hostinger webhook records metadata for manual review when body retrieval fails", () => {
+  assert.match(webhook, /Hostinger email received; body retrieval failed/);
+  assert.match(webhook, /hostinger_inbound_body_unavailable_persisted/);
+  assert.match(webhook, /Incoming email was recorded for review/);
+  assert.match(webhook, /return res\.status\(503\)/);
 });
 
 test("Hostinger replies use native threading and handle the no-content response", () => {
