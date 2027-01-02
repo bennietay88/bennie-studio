@@ -3,11 +3,14 @@ import React from "react";
 import { Activity, AlertTriangle, CheckCircle2, ExternalLink, FileEdit, Globe, Loader2, MessageSquare, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import { useFeatures } from "../hooks/useFeatures";
 import { supabase } from "../lib/supabase";
 import { Badge } from "./ui/badge";
 
 export function MyWebsitePage() {
   const { profile, business } = useAuth();
+  const { isFeatureEnabled, isFeatureVisible } = useFeatures();
+  const canEditWebsite = ["business_admin", "staff"].includes(String(profile?.role || "")) && isFeatureEnabled("ai_synthesis") && isFeatureVisible("ai_synthesis");
   const [website, setWebsite] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
@@ -94,13 +97,16 @@ export function MyWebsitePage() {
   const internalReviewComplete = Boolean(deliveryQuality.internalCreativeReviewApproved && deliveryQuality.responsiveQaApproved);
   const needsApproval = Boolean(website) && internalReviewComplete && !Boolean(deliveryQuality.customerApprovalRecorded) && !isLive;
   const isPreparing = Boolean(website) && !internalReviewComplete && !isLive;
+  const noWebsite = !website;
+  const nextStepTitle = needsApproval ? "Your website draft is ready for review." : isPreparing ? "Your website is being prepared for review." : noWebsite ? "Let us get your website started." : isLive ? "Your website is live." : "Your website workspace is ready.";
+  const nextStepDescription = needsApproval ? "Review the current version and approve it or send one consolidated set of changes." : isPreparing ? "Bennie Studio is completing creative and responsive checks before sending your preview." : noWebsite ? "Complete your business setup or contact the team to start your first website draft." : isLive ? "Your website is published. Request an update whenever your services, offers, contact details or priorities change." : "Open your preview and keep track of the work needed before launch.";
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-black text-slate-950">My Website</h1>
+        <h1 className="text-3xl font-black text-slate-950">Website Studio</h1>
         <p className="mt-1 max-w-2xl text-sm font-semibold leading-6 text-slate-500">
-          See what needs your attention, open your website, and request changes. Technical checks stay available when you need them.
+          Manage your website from preview and approval through launch and ongoing improvements. Your next step is shown first; technical checks stay available when you need them.
         </p>
       </div>
 
@@ -129,13 +135,13 @@ export function MyWebsitePage() {
         <p className={`text-[10px] font-black uppercase tracking-[0.2em] ${needsApproval ? "text-amber-700" : isPreparing ? "text-[#6252f4]" : "text-emerald-700"}`}>{needsApproval ? "Needs your attention" : isPreparing ? "Bennie Studio is preparing your draft" : "Website status"}</p>
         <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h2 className="text-xl font-black text-slate-950">{needsApproval ? "Your latest website draft is ready for review." : isPreparing ? "Your website is being prepared for review." : "Nothing is waiting for your approval right now."}</h2>
+            <h2 className="text-xl font-black text-slate-950">{nextStepTitle}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              {needsApproval ? "Review the current version and send one clear round of feedback so the build can keep moving." : isPreparing ? "Bennie Studio is completing creative and responsive checks before sending you the preview." : "You can still request an update whenever your content, offer, contact details, or priorities change."}
+              {nextStepDescription}
             </p>
           </div>
-          {isPreparing ? <span className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-[#dfdcff] bg-white px-5 text-sm font-bold text-[#6252f4]">Preparing your review</span> : <Link to={needsApproval ? "/dashboard/approvals" : "/dashboard/update-requests"} className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-[#0d1426] px-5 text-sm font-bold text-white hover:bg-[#5746e8]">
-            {needsApproval ? "Review website" : "Request an update"}
+          {isPreparing ? <span className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-[#dfdcff] bg-white px-5 text-sm font-bold text-[#6252f4]">Preparing your review</span> : <Link to={needsApproval ? "/dashboard/approvals" : noWebsite ? "/dashboard/onboarding" : isLive ? "/dashboard/update-requests" : "/preview/my-website"} className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-[#0d1426] px-5 text-sm font-bold text-white hover:bg-[#5746e8]">
+            {needsApproval ? "Review website" : noWebsite ? "Start setup" : isLive ? "Request an update" : "Open preview"}
           </Link>}
         </div>
       </section>
@@ -160,10 +166,10 @@ export function MyWebsitePage() {
         </section>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className={canEditWebsite ? "grid gap-4 md:grid-cols-3" : "grid gap-4 md:grid-cols-2"}>
         <Link to="/dashboard/approvals" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><ShieldCheck className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Review & approve</h3><p className="mt-1 text-sm leading-6 text-slate-500">Approve the latest version or submit consolidated feedback.</p></Link>
         <Link to="/dashboard/update-requests" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><MessageSquare className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Request a change</h3><p className="mt-1 text-sm leading-6 text-slate-500">Send content, image, offer, or contact-detail changes to the team.</p></Link>
-        <Link to="/dashboard/website" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><FileEdit className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Advanced editor</h3><p className="mt-1 text-sm leading-6 text-slate-500">Open editing controls only when you need hands-on access.</p></Link>
+        {canEditWebsite && <Link to="/dashboard/website" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-[#b9b1ff] hover:shadow-sm"><FileEdit className="h-5 w-5 text-[#6252f4]"/><h3 className="mt-4 font-black">Edit website</h3><p className="mt-1 text-sm leading-6 text-slate-500">Open the editor when you need hands-on control of your pages and content.</p></Link>}
       </div>
 
       <details className="group rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
