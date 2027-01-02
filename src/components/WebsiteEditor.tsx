@@ -1690,6 +1690,7 @@ export function WebsiteEditor({
 
   const restoreWebsiteRevision = (revision: WebsiteContentRevision) => {
     if (!website) return;
+    if (hasUnsavedChanges && !window.confirm("You have unsaved changes. Loading this saved version will replace the current editor draft. Continue?")) return;
     const currentSeo = website.seo;
     const preservedOperationalSeo = {
       workflowStatus: currentSeo.workflowStatus,
@@ -1868,6 +1869,7 @@ export function WebsiteEditor({
         });
         savedContentSignatureRef.current = getWebsiteStudioContentSignature(savedWebsite);
         setWebsite(savedWebsite);
+        if (activeTab === "seo") resetSeo(getValuesSeo());
 
         toast.success("Website draft saved successfully.");
       }
@@ -4999,9 +5001,13 @@ export function WebsiteEditor({
                   disabled={!website || isLoadingRevisions}
                   onClick={async () => {
                     if (!website) return;
-                    await snapshotSavedWebsiteVersion(website.id);
-                    await loadWebsiteRevisions(website.id);
-                    setShowRevisionHistory(true);
+                    try {
+                      await snapshotSavedWebsiteVersion(website.id);
+                      await loadWebsiteRevisions(website.id);
+                      setShowRevisionHistory(true);
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : "Version history could not be opened.");
+                    }
                   }}
                   className="gap-2 h-10 rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap px-4 font-bold"
                 >
@@ -5083,6 +5089,7 @@ export function WebsiteEditor({
                 return;
               }
               if (step === "approval" && launchGate?.ready && isInternalOperator) {
+                setLegalAcknowledged(false);
                 setShowPublishConfirm(true);
                 return;
               }
