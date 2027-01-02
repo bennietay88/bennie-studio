@@ -40,6 +40,7 @@ test("Growth Home replaces the customer landing page while preserving the legacy
   assert.ok(routes.includes("<DashboardOverview key="));
   assert.ok(sidebar.includes('label: "Growth Home"'));
   assert.ok(sidebar.includes('label: "Website Studio"'));
+  assert.ok(sidebar.includes('"Website Studio": true'));
   assert.ok(sidebar.includes('label: "Performance Insights"'));
 });
 
