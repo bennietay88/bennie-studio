@@ -49,7 +49,9 @@ test("Website Studio presents safe state-aware actions, filters unrun health che
   assert.ok(page.includes('websiteLoadFailed ? "/dashboard/support"'));
   assert.ok(page.includes('canManageOnboarding ? "/dashboard/onboarding" : "/dashboard/support"'));
   assert.ok(page.includes('isLive ? "/dashboard/update-requests"'));
-  assert.ok(page.includes("pending: !liveHealth"));
+  assert.ok(page.includes("pending: !liveHealthChecked"));
+  assert.ok(page.includes("setLiveHealthChecked(true)"));
+  assert.ok(page.includes('liveHealthChecked ? "Live check did not return a result" : "Live check pending"'));
   assert.ok(page.includes("checkedHealthCount"));
   assert.ok(page.includes("checkedHealthCount > 0 && healthyCount === checkedHealthCount"));
   assert.ok(page.includes('isFeatureEnabled("ai_synthesis") && isFeatureVisible("ai_synthesis")'));
