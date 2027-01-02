@@ -246,23 +246,29 @@ export async function getHostingerMessage(
 ): Promise<{ message: HostingerMessage; content: HostingerMessageContent }> {
   if (!Number.isSafeInteger(uid) || uid < 1) throw new Error("HOSTINGER_MESSAGE_UID_INVALID");
   const base = folderPath(mailboxResourceId, folder);
-  const [message, content] = await Promise.all([
-    request<HostingerMessage>(token, base + "/messages/" + uid),
-    request<HostingerMessageContent>(token, base + "/messages/" + uid + "/text"),
-  ]);
-  if (!message || !content) throw new Error("HOSTINGER_MESSAGE_UNAVAILABLE");
+  const message = await request<HostingerMessage>(token, base + "/messages/" + uid);
+  if (!message) throw new Error("HOSTINGER_MESSAGE_UNAVAILABLE");
+
+  let content: HostingerMessageContent = {};
+  try {
+    // Some provider responses can omit rendered text or fail independently of
+    // message metadata. Keep the original-source endpoint as a recovery path.
+    content = await request<HostingerMessageContent>(token, base + "/messages/" + uid + "/text") || {};
+  } catch {
+    // The source endpoint below may still return the complete MIME message.
+  }
+
   if (!String(content.text || "").trim() && !String(content.html || "").trim()) {
     try {
       const source = await requestRawMessageSource(token, base + "/messages/" + uid + "/source");
       const parsed = extractHostingerSourceText(source);
-      if (parsed.text || parsed.html) return { message, content: { ...content, ...parsed } };
+      if (parsed.text || parsed.html) content = { ...content, ...parsed };
     } catch {
-      // Preserve the original no-content result; the caller logs only a safe error code.
+      // Preserve metadata and return an empty body for explicit manual review.
     }
   }
   return { message, content };
 }
-
 export async function listHostingerWebhooks(token: string, mailboxResourceId: string): Promise<HostingerWebhook[]> {
   const result = await requestEnvelope<HostingerWebhook[]>(token, `${mailboxPath(mailboxResourceId)}/webhooks`);
   return Array.isArray(result?.data) ? result.data : [];
