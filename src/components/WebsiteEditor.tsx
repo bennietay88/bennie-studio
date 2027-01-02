@@ -1210,10 +1210,6 @@ export function WebsiteEditor({
   }, [hasUnsavedChanges]);
 
   React.useEffect(() => {
-    hasUnsavedChangesRef.current = hasUnsavedChanges;
-  }, [hasUnsavedChanges]);
-
-  React.useEffect(() => {
     if (!hasUnsavedChanges) return;
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
       event.preventDefault();
