@@ -33,6 +33,8 @@ test("recent enquiry and appointment panels display the saved API fields and lin
 
 test("appointments use the canonical customer name and booking date/time, not unsupported aliases", () => {
   const dashboard = read("src/components/DashboardOverview.tsx");
+  const summaryRoute = read("server/dashboardSummaryRoutes.ts");
+  assert.ok(summaryRoute.includes('.select("id,customer_name,service,date,time,status,created_at")'));
   assert.match(dashboard, /appointment\.customer_name \|\| "Booking request"/);
   assert.match(dashboard, /appointment\.date \? new Date\(/);
   assert.doesNotMatch(dashboard, /appointment\.name \|\| appointment\.title/);
