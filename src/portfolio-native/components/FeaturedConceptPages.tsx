@@ -240,6 +240,7 @@ export function FeaturedConceptPages({ sample, view, hero, interactive, onNaviga
   const [selectedCare, setSelectedCare] = useState(careOptions[0].name);
   const [activeProcessStep, setActiveProcessStep] = useState(-1);
   const [activeFaqIndex, setActiveFaqIndex] = useState(-1);
+  const activeProjectIndex = activeProcessStep >= 0 ? activeProcessStep : 0;
   const isArchitecture = sample.id === "form-and-field-architecture";
   const isPhysio = sample.id === "solace-physiotherapy";
   const isCreative = sample.id === "arcana-creative-agency";
@@ -322,15 +323,15 @@ export function FeaturedConceptPages({ sample, view, hero, interactive, onNaviga
           <div className="grid gap-3">{entries.map(([title,copy],index)=><button type="button" key={title} disabled={!interactive} onClick={() => setActiveProcessStep(index)} aria-expanded={activeProcessStep===index} className={"border p-5 text-left " + (activeProcessStep===index ? (dark ? "border-[#b7ff5a] bg-[#30243f]" : "border-slate-500 bg-white") : "border-current/20 bg-transparent")}><span className={"text-xs " + theme.accent}>0{index+1}</span><span className="mt-2 flex items-center justify-between gap-3 text-lg font-semibold">{title}{activeProcessStep===index?<ChevronUp size={17}/>:<ChevronDown size={17}/>}</span>{activeProcessStep===index&&<p className={"mt-3 text-sm leading-7 " + theme.muted}>{copy}</p>}</button>)}</div>
         </div>
         <section className="mx-auto mt-14 grid max-w-7xl items-center gap-9 border-t border-current/25 pt-12 md:grid-cols-2" aria-live="polite">
-          <img className="aspect-[8/5] w-full object-cover" alt={projectCards[0].title} src={projectCards[0].image}/>
+          <img className="aspect-[8/5] w-full object-cover" alt={projectCards[activeProjectIndex].title} src={projectCards[activeProjectIndex].image}/>
           <div>
             <SectionTitle dark={dark} eyebrow={isCreative ? "In practice" : "Project notes"}
-              title={projectCards[0].title}
+              title={projectCards[activeProjectIndex].title}
               copy={isCreative ? [
                 "For a florist, the most useful starting point was the occasion. We paired a soft wordmark with short, personal messages that carry through to the gift card.",
                 "We turned an abstract workflow into a sequence visitors can follow, from a new request to the final approval. The interface itself became the main illustration.",
                 "One invitation anchors the launch across posters and the trial page. Bold type and a single bright colour help people recognise the offer when they move from the gym to their phone."
-              ][activeProcessStep] : projectCards[0].details}/>
+              ][activeProjectIndex] : projectCards[activeProjectIndex].details}/>
             <button type="button" disabled={!interactive} className={"mt-6 px-5 py-3 font-semibold " + theme.button} onClick={()=>onNavigate("contact")}>
               {isCreative ? "Start a project" : "Discuss your site"} ↗
             </button>

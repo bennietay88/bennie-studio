@@ -42,7 +42,7 @@ test("Form & Field has project browsing, detail panels, approach and a local enq
   await page.getByRole("button", { name: /Explore the possibilities/ }).click();
   await expect(page.getByRole("button", { name: /Explore the possibilities/ })).toHaveAttribute("aria-expanded", "true");
 
-  await page.getByRole("button", { name: /Start a project/ }).click();
+  await page.getByRole("button", { name: "Start a project", exact: true }).click();
   await page.getByLabel("What are you planning?").selectOption("A renovation");
   await page.getByLabel("Where are you in the process?").selectOption("Ready to discuss a brief");
   await page.getByRole("button", { name: /Preview project enquiry/ }).click();
@@ -92,8 +92,9 @@ test("Arcana has filterable work, expanded capability detail and a project brief
   await expect(digitalIdentity).toHaveAttribute("aria-expanded", "false");
   await digitalIdentity.click();
   await expect(digitalIdentity).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("heading", { name: "Vaultcloud / Product site" })).toBeVisible();
 
-  await page.getByRole("button", { name: /Start a project/ }).click();
+  await page.getByRole("button", { name: "Start a project", exact: true }).click();
   await page.getByLabel("What do you need help with?").selectOption("Digital experience");
   await page.getByRole("button", { name: /Preview project enquiry/ }).click();
   await expect(page.getByRole("status")).toContainText("Digital experience");
@@ -324,7 +325,7 @@ test("the three consultation-funnel concepts retain their custom page journeys",
   await expect(page.getByRole("heading", { name: "Our studio services" })).toBeVisible();
   await nav.getByRole("button", { name: "Project gallery" }).click();
   await expect(page.getByRole("heading", { name: "Spaces, considered." })).toBeVisible();
-  await page.getByRole("button", { name: /Start a project/ }).click();
+  await page.getByRole("button", { name: "Start a project", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your next space begins here." })).toBeVisible();
 
   await page.goto("/portfolio/demo/professional-service-consultation-funnel", { waitUntil: "domcontentloaded" });
