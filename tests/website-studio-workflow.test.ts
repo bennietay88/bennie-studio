@@ -79,7 +79,6 @@ test("review workflow states distinguish queued review from requested changes", 
     pageCount: 4,
     sectionCount: 12,
     hasUnsavedChanges: false,
-    launchReady: false,
     qualityBlockerCount: 2,
     isLive: false,
     isInternalOperator: false,
@@ -146,6 +145,15 @@ test("Website Studio exposes a single guided workflow and blocks unsaved publica
   assert.match(editor, /\["in_review", "ready_to_launch", "live"\]\.includes\(newStatus\)/);
   assert.match(workflow, /aria-label="Website Studio workflow"/);
   assert.match(workflow, /role="progressbar"/);
+});
+
+test("Website Studio supports keyboard save and preserves SEO form edits across tabs", () => {
+  const editor = read("src/components/WebsiteEditor.tsx");
+  assert.match(editor, /event\.metaKey \|\| event\.ctrlKey/);
+  assert.match(editor, /event\.key\.toLowerCase\(\) !== "s"/);
+  assert.match(editor, /void handleSubmitSeo\(handleSave\)\(\)/);
+  assert.match(editor, /const seoValues = data && !isWebsiteObject \? data : getValuesSeo\(\)/);
+  assert.match(editor, /if \(isSeoDirty\) resetSeo\(getValuesSeo\(\)\)/);
 });
 
 test("website saves and publication require a confirmed recovery snapshot", () => {
