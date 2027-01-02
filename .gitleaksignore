@@ -48,3 +48,5 @@ b1ea14a21dcbde4a1b87d9426743624644783ef3:prospects/tmp/londonpages/solicitors_4.
 b1ea14a21dcbde4a1b87d9426743624644783ef3:prospects/tmp/londonpages/solicitors_5.html:generic-api-key:512
 b1ea14a21dcbde4a1b87d9426743624644783ef3:prospects/tmp/londonpages/solicitors_6.html:generic-api-key:512
 b1ea14a21dcbde4a1b87d9426743624644783ef3:prospects/tmp/londonpages_plumbers.html:generic-api-key:511
+# Synthetic fixed preview identifier used only by the Playwright route fixture; no credential material.
+fba1025a6466d261f4ce0deab80b866b938dd0fd:e2e/preview-conversion-review.spec.ts:generic-api-key:344
