@@ -1664,16 +1664,19 @@ export function WebsiteEditor({
   const snapshotSavedWebsiteVersion = async (websiteId: string) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) return;
-      const response = await fetch(`/api/admin/websites/${websiteId}/revisions`, {
+      if (!session?.access_token) throw new Error("Your session expired. Sign in again before saving a recovery point.");
+      const response = await fetch("/api/admin/websites/" + encodeURIComponent(websiteId) + "/revisions", {
         method: "POST",
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: { Authorization: "Bearer " + session.access_token, "Cache-Control": "no-store" },
+        cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload?.error || "Version history could not be saved.");
       if (Array.isArray(payload.revisions)) setWebsiteRevisions(payload.revisions);
+      else throw new Error("Version history did not confirm a recovery point.");
     } catch (error) {
       console.warn("Website version history could not be saved:", error);
+      throw error;
     }
   };
 
@@ -1855,13 +1858,14 @@ export function WebsiteEditor({
           status: updatedWebsiteConfig.status,
           updatedAt: new Date(updatedWebsiteConfig.updated_at).getTime(),
         });
+        savedContentSignatureRef.current = getWebsiteStudioContentSignature(savedWebsite);
         setWebsite(savedWebsite);
 
-        toast.success("Settings saved successfully!");
+        toast.success("Website draft saved successfully.");
       }
     } catch (error) {
       console.error("Save failed:", error);
-      toast.error("Failed to save website");
+      toast.error(error instanceof Error ? error.message : "Failed to save website draft");
     } finally {
       setSaving(false);
     }
@@ -1869,10 +1873,14 @@ export function WebsiteEditor({
 
   const handlePublish = async () => {
     if (!website) return;
+    if (hasUnsavedChanges) {
+      toast.error("Save your latest draft changes before submitting or publishing. The live site can only be released from a saved revision.");
+      setShowPublishConfirm(false);
+      return;
+    }
     if (websiteIdOverride) { toast.info("Independent publication requires site-level routing and approval."); return; }
     if (!isInternalOperator) {
       await handleUpdateWorkflowStatus("in_review");
-      toast.info("Submitted for Bennie Studio review. An internal operator must approve launch.");
       setShowPublishConfirm(false);
       return;
     }
@@ -1939,6 +1947,10 @@ export function WebsiteEditor({
 
   const handleUpdateStatus = async (newStatus: "published" | "draft") => {
     if (!website) return;
+    if (newStatus === "published" && hasUnsavedChanges) {
+      toast.error("Save the current draft before changing its publication status.");
+      return;
+    }
     if (websiteIdOverride) { toast.info("Site publication changes are not yet enabled."); return; }
     if (newStatus === "draft" && website.status === "published" && !isInternalOperator) {
       toast.error("Live managed websites can only be unpublished by the Bennie Studio delivery team.");
@@ -2004,6 +2016,10 @@ export function WebsiteEditor({
 
   const handleUpdateWorkflowStatus = async (newStatus: WebsiteWorkflowStatus) => {
     if (!website) return;
+    if (["in_review", "ready_to_launch", "live"].includes(newStatus) && hasUnsavedChanges) {
+      toast.error("Save the current draft before requesting review or approving a launch.");
+      return;
+    }
     if (websiteIdOverride) { toast.info("Site-specific approvals are not yet enabled."); return; }
     if (website.status === "published" && newStatus !== "live" && !isInternalOperator) {
       toast.error("The delivery team manages workflow changes for a live website.");
