@@ -21,15 +21,17 @@ export function resolveDesignCandidateSeeds(mode: DesignCandidateMode): number[]
 
 /** A content/colour-independent fingerprint for structural design comparison. */
 export function getDesignCandidateFingerprint(website: Website): string {
-  return (website.pages || []).map((page) => {
+  return (website.pages || []).flatMap((page, pageIndex) => {
+    // Page names and copy are authored content; use route identity or position only.
+    const pageKey = String(page.slug || (pageIndex === 0 ? "home" : `page-${pageIndex}`));
     const sections = (page.sections || [])
       .filter((section) => section.isVisible !== false)
       .map((section) => {
         const variant = String(section.settings?.variant || "default");
         const alignment = String(section.settings?.textAlign || "auto");
-        return [String(section.type || "unknown"), variant, alignment].join(":");
+        return `${pageKey}:${String(section.type || "unknown")}:${variant}:${alignment}`;
       });
-    return `${String(page.slug || page.title || "page")}[${sections.join(",")}]`;
+    return [`page:${pageKey}`, ...sections];
   }).join("|");
 }
 
@@ -91,7 +93,8 @@ export function rankDesignCandidates<T extends DesignCandidate>(
     const rank = fitness(candidate.quality) * 0.9 + novelty * 0.1;
     return { ...candidate, fingerprint: fingerprints[index], novelty, rank, uniqueCompositions };
   }).sort((a, b) =>
-    b.rank - a.rank
+    Number(b.quality.productionReady) - Number(a.quality.productionReady)
+    || b.rank - a.rank
     || b.quality.score - a.quality.score
     || a.compositionSeed - b.compositionSeed
   );
