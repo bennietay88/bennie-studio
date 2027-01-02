@@ -298,7 +298,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       await cleanupUnused(supabaseAdmin).catch(()=>console.warn("Unable to clean expired previews"));
       let hostingerInboundRecovery = {
         status: "not_configured" as "completed" | "partial" | "not_configured",
-        scanned: 0, attempted: 0, recovered: 0, pending: 0, skipped: 0, failed: 0,
+        scanned: 0, attempted: 0, recovered: 0, pending: 0, skipped: 0, failed: 0, manualReview: 0,
       };
       if (resolveHostingerApiToken) {
         try {
@@ -313,7 +313,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
               .replace(/[^A-Z0-9_:.-]/gi, "_").slice(0, 100),
           });
           hostingerInboundRecovery = {
-            status: "partial", scanned: 0, attempted: 0, recovered: 0, pending: 0, skipped: 0, failed: 1,
+            status: "partial", scanned: 0, attempted: 0, recovered: 0, pending: 0, skipped: 0, failed: 1, manualReview: 0,
           };
         }
       }
