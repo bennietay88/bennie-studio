@@ -54,7 +54,7 @@ export function extractHostingerHtmlText(html: string): string {
     .replace(/\r/g, "")
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n */g, "\n")
-    .replace(/\\s+([,.;:!?])/g, "$1"))
+    .replace(/\s+([,.;:!?])/g, "$1"))
     .split("\n")
     .map(line => line.trim())
     .filter(Boolean)
