@@ -59,8 +59,7 @@ test("Website Studio milestones surface unsaved work and launch blockers", () =>
     pageCount: 4,
     sectionCount: 12,
     hasUnsavedChanges: true,
-    launchReady: false,
-    blockerCount: 3,
+    qualityBlockerCount: 3,
     isLive: false,
     isInternalOperator: false,
     internalReviewApproved: false,
@@ -71,7 +70,7 @@ test("Website Studio milestones surface unsaved work and launch blockers", () =>
   assert.equal(steps[0].status, "attention");
   assert.match(steps[0].detail, /Unsaved changes/);
   assert.equal(steps[2].status, "attention");
-  assert.match(steps[2].detail, /3 launch blockers/);
+  assert.match(steps[2].detail, /3 quality issues/);
   assert.match(steps[3].detail, /Submit the saved draft/);
 });
 
@@ -81,7 +80,7 @@ test("review workflow states distinguish queued review from requested changes", 
     sectionCount: 12,
     hasUnsavedChanges: false,
     launchReady: false,
-    blockerCount: 2,
+    qualityBlockerCount: 2,
     isLive: false,
     isInternalOperator: false,
     internalReviewApproved: false,
@@ -106,8 +105,7 @@ test("live websites show completed approval and launch milestones", () => {
     pageCount: 5,
     sectionCount: 18,
     hasUnsavedChanges: false,
-    launchReady: true,
-    blockerCount: 0,
+    qualityBlockerCount: 0,
     isLive: true,
     isInternalOperator: true,
     internalReviewApproved: true,
@@ -118,6 +116,24 @@ test("live websites show completed approval and launch milestones", () => {
   assert.equal(steps[2].status, "complete");
   assert.equal(steps[3].status, "complete");
   assert.equal(steps[3].detail, "Published and live");
+});
+
+test("responsive QA, quality and customer approval have distinct progress stages", () => {
+  const steps = buildWebsiteStudioMilestones({
+    pageCount: 4,
+    sectionCount: 12,
+    hasUnsavedChanges: false,
+    qualityBlockerCount: 0,
+    isLive: false,
+    isInternalOperator: true,
+    internalReviewApproved: true,
+    responsiveQaApproved: true,
+    customerApprovalRecorded: false,
+  });
+  assert.equal(steps[1].status, "complete");
+  assert.equal(steps[2].status, "complete");
+  assert.equal(steps[3].status, "pending");
+  assert.match(steps[3].detail, /Waiting for customer approval/);
 });
 
 test("Website Studio exposes a single guided workflow and blocks unsaved publication", () => {
