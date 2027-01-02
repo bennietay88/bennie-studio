@@ -1,6 +1,8 @@
 import { PropertyEditor } from "./property/PropertyEditor";
 import { SpecialistNicheEditor } from "./specialist/SpecialistNicheEditor";
 import { choosePrimaryWebsite } from "../lib/primaryWebsite";
+import { buildWebsiteStudioMilestones, getWebsiteStudioContentSignature, hasUnsavedWebsiteStudioChanges } from "../lib/websiteStudioWorkspace";
+import { WebsiteStudioWorkflow } from "./WebsiteStudioWorkflow";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -770,6 +772,8 @@ export function WebsiteEditor({
   const { isFeatureEnabled } = useFeatures();
   const premiumHeroCompositionsEnabled = isFeatureEnabled("premium_hero_compositions");
   const [website, setWebsite] = useState<Website | null>(null);
+  const savedContentSignatureRef = React.useRef("");
+  const hasUnsavedChangesRef = React.useRef(false);
   const [business, setBusiness] = useState<any | null>(null);
   const [template, setTemplate] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -871,6 +875,8 @@ export function WebsiteEditor({
   const workflowStatus: WebsiteWorkflowStatus =
     (website?.seo?.workflowStatus as WebsiteWorkflowStatus | undefined) ||
     (website?.status === "published" ? "live" : "draft");
+  const sectionCount = website?.pages.reduce((total, page) => total + (page.sections?.length || 0), 0) || 0;
+  const isWebsiteLive = website?.status === "published" || workflowStatus === "live";
   const buttonAudit = useMemo(() => (website ? auditWebsiteButtons(website) : []), [website]);
   const brokenButtons = buttonAudit.filter((button) => button.status !== "working");
   const criticalBrokenButtons = brokenButtons.filter((button) => button.critical);
@@ -909,6 +915,8 @@ export function WebsiteEditor({
       customerApprovalRecorded,
     ],
   );
+
+
 
   React.useEffect(() => {
     if (!businessId || isTemplateMode) return;
@@ -1176,6 +1184,48 @@ export function WebsiteEditor({
     }
   });
 
+  const hasUnsavedChanges =
+    hasUnsavedWebsiteStudioChanges(website, savedContentSignatureRef.current) || isSeoDirty;
+
+  const qualityBlockers = launchGate?.blockers.filter((blocker) =>
+    ![
+      "Responsive QA must be explicitly approved.",
+      "Internal creative review must be approved.",
+      "Customer approval must be recorded before launch.",
+    ].includes(blocker),
+  ) || [];
+  const studioMilestones = useMemo(() => buildWebsiteStudioMilestones({
+    pageCount: website?.pages.length || 0,
+    sectionCount,
+    hasUnsavedChanges,
+    qualityBlockerCount: qualityBlockers.length,
+    isLive: Boolean(isWebsiteLive),
+    isInternalOperator,
+    workflowStatus,
+    internalReviewApproved: Boolean(deliveryQuality.internalCreativeReviewApproved),
+    responsiveQaApproved: Boolean(deliveryQuality.responsiveQaApproved),
+    customerApprovalRecorded: customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
+  }), [
+    website?.pages.length, sectionCount, hasUnsavedChanges,
+    launchGate?.blockers.length, qualityBlockers.length, isWebsiteLive, isInternalOperator,
+    deliveryQuality.internalCreativeReviewApproved, deliveryQuality.responsiveQaApproved,
+    deliveryQuality.customerApprovalRecorded, customerApprovalRecorded,
+  ]);
+
+  React.useEffect(() => {
+    hasUnsavedChangesRef.current = hasUnsavedChanges;
+  }, [hasUnsavedChanges]);
+
+  React.useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [hasUnsavedChanges]);
+
   const fetchData = useCallback(
     async (targetBusinessId?: string) => {
       const activeBusinessId = isTemplateMode ? undefined : targetBusinessId || businessId;
@@ -1189,7 +1239,8 @@ export function WebsiteEditor({
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (!isTemplateMode && activeBusinessId && activeBusinessId !== "template" && !uuidRegex.test(activeBusinessId)) {
         console.warn("Invalid businessId format in WebsiteEditor:", activeBusinessId);
-        setWebsite(null);
+        savedContentSignatureRef.current = "";
+      setWebsite(null);
         setLoading(false);
         return;
       }
@@ -1303,6 +1354,7 @@ export function WebsiteEditor({
               updatedAt: Date.now(),
             };
             const safeWebsiteData = sanitizeWebsite(websiteData);
+            savedContentSignatureRef.current = getWebsiteStudioContentSignature(safeWebsiteData);
             setWebsite(safeWebsiteData);
             setActivePageId(safeWebsiteData.pages[0].id);
             setTemplate({ name: "New Template", category: "General" });
@@ -1333,6 +1385,7 @@ export function WebsiteEditor({
               updatedAt: new Date(data.created_at).getTime(),
             };
             const safeWebsiteData = sanitizeWebsite(websiteData);
+            savedContentSignatureRef.current = getWebsiteStudioContentSignature(safeWebsiteData);
             setWebsite(safeWebsiteData);
             setActivePageId(safeWebsiteData.pages[0].id);
             resetSeo({
@@ -1360,6 +1413,7 @@ export function WebsiteEditor({
         if (contentResult.data) {
           const websiteData = mapWebsite(contentResult.data);
           console.log("WebsiteEditor successfully fetched website:", websiteData.id);
+          savedContentSignatureRef.current = getWebsiteStudioContentSignature(websiteData);
           setWebsite(websiteData);
           setActivePageId(websiteData.pages[0].id);
           resetSeo({
@@ -1384,6 +1438,7 @@ export function WebsiteEditor({
           });
         } else {
           console.warn("WebsiteEditor: No website data found for business:", activeBusinessId);
+          savedContentSignatureRef.current = "";
           setWebsite(null);
         }
         }
@@ -1428,8 +1483,10 @@ export function WebsiteEditor({
             filter: websiteIdOverride ? `id=eq.${websiteIdOverride}` : `business_id=eq.${businessId}`,
           },
           () => {
-            if (!isDeleting) {
+            if (!isDeleting && !hasUnsavedChangesRef.current) {
               fetchData();
+            } else if (hasUnsavedChangesRef.current) {
+              console.info("Website Studio kept local draft edits while a remote update arrived.");
             }
           },
         )
@@ -1448,6 +1505,7 @@ export function WebsiteEditor({
 
   const handleSmartBuild = async () => {
     if (!website || !business || isTemplateMode) return;
+    if (hasUnsavedChanges) { toast.error("Save or discard your current draft edits before generating a new direction."); return; }
     if (websiteIdOverride && (website.id !== websiteIdOverride || website.businessId !== businessId)) { toast.error("Website selection changed."); return; }
     if (website.status !== "draft") { toast.error("AI generation is available only for draft websites."); return; }
     if (!window.confirm("Regenerate the selected website draft? Save any changes you want to keep first.")) return;
@@ -1628,21 +1686,25 @@ export function WebsiteEditor({
   const snapshotSavedWebsiteVersion = async (websiteId: string) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) return;
-      const response = await fetch(`/api/admin/websites/${websiteId}/revisions`, {
+      if (!session?.access_token) throw new Error("Your session expired. Sign in again before saving a recovery point.");
+      const response = await fetch("/api/admin/websites/" + encodeURIComponent(websiteId) + "/revisions", {
         method: "POST",
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: { Authorization: "Bearer " + session.access_token, "Cache-Control": "no-store" },
+        cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload?.error || "Version history could not be saved.");
       if (Array.isArray(payload.revisions)) setWebsiteRevisions(payload.revisions);
+      else throw new Error("Version history did not confirm a recovery point.");
     } catch (error) {
       console.warn("Website version history could not be saved:", error);
+      throw error;
     }
   };
 
   const restoreWebsiteRevision = (revision: WebsiteContentRevision) => {
     if (!website) return;
+    if (hasUnsavedChanges && !window.confirm("You have unsaved changes. Loading this saved version will replace the current editor draft. Continue?")) return;
     const currentSeo = website.seo;
     const preservedOperationalSeo = {
       workflowStatus: currentSeo.workflowStatus,
@@ -1652,13 +1714,34 @@ export function WebsiteEditor({
       publishedVersion: currentSeo.publishedVersion,
       releaseHistory: currentSeo.releaseHistory,
     };
-    setWebsite(sanitizeWebsite({
+    const restoredWebsite = sanitizeWebsite({
       ...website,
       theme: revision.content.theme,
       pages: revision.content.pages,
       seo: { ...currentSeo, ...revision.content.seo, ...preservedOperationalSeo },
       updatedAt: Date.now(),
-    }));
+    });
+    setWebsite(restoredWebsite);
+    resetSeo({
+      title: restoredWebsite.seo.title || "",
+      description: restoredWebsite.seo.description || "",
+      keywords: restoredWebsite.seo.keywords.join(", "),
+      favicon: restoredWebsite.seo.favicon || "",
+      ogImage: restoredWebsite.seo.ogImage || "",
+      canonicalUrl: restoredWebsite.seo.canonicalUrl || "",
+      region: restoredWebsite.seo.region || "",
+      placename: restoredWebsite.seo.placename || "",
+      latitude: restoredWebsite.seo.latitude || "",
+      longitude: restoredWebsite.seo.longitude || "",
+      businessType: restoredWebsite.seo.businessType || "LocalBusiness",
+      address: restoredWebsite.seo.address || "",
+      phone: restoredWebsite.seo.phone || "",
+      priceRange: restoredWebsite.seo.priceRange || "$$",
+      brandVoice: restoredWebsite.seo.brandVoice || "Professional",
+      targetAudience: restoredWebsite.seo.targetAudience || "",
+      coreValueProposition: restoredWebsite.seo.coreValueProposition || "",
+      knowledgeBaseSummary: restoredWebsite.seo.knowledgeBaseSummary || "",
+    });
     setShowRevisionHistory(false);
     toast.success("Previous site content loaded into the editor. Preview it before saving.");
   };
@@ -1698,33 +1781,32 @@ export function WebsiteEditor({
         updated_at: new Date().toISOString(),
       };
 
-      // If it's SEO form data
-      if (data && activeTab === "seo" && !isWebsiteObject) {
+      // Preserve SEO form edits when the user saves from any editor section.
+      if (isSeoDirty) {
+        const seoValues = data && !isWebsiteObject ? data : getValuesSeo();
         const seoData = {
-          title: data.title,
-          description: data.description,
-          keywords: data.keywords.split(",").map((k: string) => k.trim()),
-          favicon: data.favicon || "",
-          ogImage: data.ogImage || "",
-          canonicalUrl: data.canonicalUrl || "",
-          region: data.region || "",
-          placename: data.placename || "",
-          latitude: data.latitude || "",
-          longitude: data.longitude || "",
-          businessType: data.businessType || "LocalBusiness",
-          address: data.address || "",
-          phone: data.phone || "",
-          priceRange: data.priceRange || "$$",
-          brandVoice: data.brandVoice || "Professional",
-          targetAudience: data.targetAudience || "",
-          coreValueProposition: data.coreValueProposition || "",
-          knowledgeBaseSummary: data.knowledgeBaseSummary || "",
+          title: seoValues.title,
+          description: seoValues.description,
+          keywords: seoValues.keywords.split(",").map((k: string) => k.trim()),
+          favicon: seoValues.favicon || "",
+          ogImage: seoValues.ogImage || "",
+          canonicalUrl: seoValues.canonicalUrl || "",
+          region: seoValues.region || "",
+          placename: seoValues.placename || "",
+          latitude: seoValues.latitude || "",
+          longitude: seoValues.longitude || "",
+          businessType: seoValues.businessType || "LocalBusiness",
+          address: seoValues.address || "",
+          phone: seoValues.phone || "",
+          priceRange: seoValues.priceRange || "$",
+          brandVoice: seoValues.brandVoice || "Professional",
+          targetAudience: seoValues.targetAudience || "",
+          coreValueProposition: seoValues.coreValueProposition || "",
+          knowledgeBaseSummary: seoValues.knowledgeBaseSummary || "",
           workflowStatus: website.seo.workflowStatus || workflowStatus,
         };
-        updatedWebsiteConfig.seo = seoData;
-        if (isTemplateMode) {
-          website.seo = seoData; // Update local state for consistency
-        }
+        updatedWebsiteConfig.seo = { ...updatedWebsiteConfig.seo, ...seoData };
+        if (isTemplateMode) website.seo = updatedWebsiteConfig.seo;
       }
 
       if (isTemplateMode) {
@@ -1819,24 +1901,49 @@ export function WebsiteEditor({
           status: updatedWebsiteConfig.status,
           updatedAt: new Date(updatedWebsiteConfig.updated_at).getTime(),
         });
+        savedContentSignatureRef.current = getWebsiteStudioContentSignature(savedWebsite);
         setWebsite(savedWebsite);
+        if (isSeoDirty) resetSeo(getValuesSeo());
 
-        toast.success("Settings saved successfully!");
+        toast.success("Website draft saved successfully.");
       }
     } catch (error) {
       console.error("Save failed:", error);
-      toast.error("Failed to save website");
+      toast.error(error instanceof Error ? error.message : "Failed to save website draft");
     } finally {
       setSaving(false);
     }
   };
 
+  React.useEffect(() => {
+    const saveShortcut = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "s") return;
+      if (!website || saving) return;
+      event.preventDefault();
+      if (!isTemplateMode && !hasUnsavedChanges) {
+        toast.info("Your website draft is already saved.");
+        return;
+      }
+      if (isSeoDirty) {
+        void handleSubmitSeo(handleSave)();
+      } else {
+        void handleSave();
+      }
+    };
+    window.addEventListener("keydown", saveShortcut);
+    return () => window.removeEventListener("keydown", saveShortcut);
+  }, [website, saving, isTemplateMode, hasUnsavedChanges, isSeoDirty, handleSubmitSeo, handleSave]);
+
   const handlePublish = async () => {
     if (!website) return;
+    if (hasUnsavedChanges) {
+      toast.error("Save your latest draft changes before submitting or publishing. The live site can only be released from a saved revision.");
+      setShowPublishConfirm(false);
+      return;
+    }
     if (websiteIdOverride) { toast.info("Independent publication requires site-level routing and approval."); return; }
     if (!isInternalOperator) {
       await handleUpdateWorkflowStatus("in_review");
-      toast.info("Submitted for Bennie Studio review. An internal operator must approve launch.");
       setShowPublishConfirm(false);
       return;
     }
@@ -1903,64 +2010,37 @@ export function WebsiteEditor({
 
   const handleUpdateStatus = async (newStatus: "published" | "draft") => {
     if (!website) return;
+    if (newStatus === "published") {
+      if (hasUnsavedChanges) {
+        toast.error("Save the current draft before requesting review or publication.");
+        return;
+      }
+      setLegalAcknowledged(false);
+      setShowPublishConfirm(true);
+      return;
+    }
     if (websiteIdOverride) { toast.info("Site publication changes are not yet enabled."); return; }
-    if (newStatus === "draft" && website.status === "published" && !isInternalOperator) {
+    if (website.status === "published" && !isInternalOperator) {
       toast.error("Live managed websites can only be unpublished by the Bennie Studio delivery team.");
       return;
     }
-    if (newStatus === "published") {
-      if (!isInternalOperator) {
-        await handleUpdateWorkflowStatus("in_review");
-        toast.info("Submitted for internal review instead of publishing directly.");
-        return;
-      }
-      if (!launchGate?.ready) {
-        toast.error(launchGate?.blockers?.[0] || "Complete launch readiness before publishing.");
-        return;
-      }
-    }
     setSaving(true);
     try {
-      if (newStatus === "published") await snapshotSavedWebsiteVersion(website.id);
-      const nextWorkflowStatus: WebsiteWorkflowStatus = newStatus === "published" ? "live" : "draft";
-      const releaseRecord = newStatus === "published"
-        ? { id: `release_${Date.now()}`, publishedAt: new Date().toISOString(), standardVersion: DELIVERY_STANDARD_VERSION }
-        : null;
-      const nextSeo: Website["seo"] = {
+      const nextSeo = {
         ...website.seo,
-        workflowStatus: nextWorkflowStatus,
+        workflowStatus: "draft" as WebsiteWorkflowStatus,
         deliveryStandardVersion: DELIVERY_STANDARD_VERSION,
-        deliveryQuality: {
-          ...(website.seo?.deliveryQuality || {}),
-          ...(newStatus === "published"
-            ? {
-                customerApprovalRecorded:
-                  customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
-                lastLaunchApprovedAt: new Date().toISOString(),
-              }
-            : {}),
-        },
-        ...(newStatus === "published"
-          ? {
-              launchGate,
-              publishedVersion: releaseRecord,
-              releaseHistory: [
-                ...((Array.isArray(website.seo?.releaseHistory) ? website.seo.releaseHistory : []).slice(-9)),
-                releaseRecord,
-              ],
-            }
-          : {}),
       };
       const { error } = await supabase
         .from("websites")
-        .update({ status: newStatus, seo: nextSeo, updated_at: new Date().toISOString() })
+        .update({ status: "draft", seo: nextSeo, updated_at: new Date().toISOString() })
         .eq("id", website.id);
       if (error) throw error;
-      setWebsite({ ...website, status: newStatus, seo: nextSeo });
-      toast.success(`Website status updated to ${newStatus}`);
+      setWebsite({ ...website, status: "draft", seo: nextSeo });
+      toast.success("Website moved back to draft.");
     } catch (error) {
       console.error("Status update failed:", error);
-      toast.error("Failed to update status");
+      toast.error(error instanceof Error ? error.message : "Failed to unpublish website");
     } finally {
       setSaving(false);
     }
@@ -1968,6 +2048,10 @@ export function WebsiteEditor({
 
   const handleUpdateWorkflowStatus = async (newStatus: WebsiteWorkflowStatus) => {
     if (!website) return;
+    if (["in_review", "ready_to_launch", "live"].includes(newStatus) && hasUnsavedChanges) {
+      toast.error("Save the current draft before requesting review or approving a launch.");
+      return;
+    }
     if (websiteIdOverride) { toast.info("Site-specific approvals are not yet enabled."); return; }
     if (website.status === "published" && newStatus !== "live" && !isInternalOperator) {
       toast.error("The delivery team manages workflow changes for a live website.");
@@ -1977,52 +2061,35 @@ export function WebsiteEditor({
       toast.error("Only the Bennie Studio delivery team can approve a site for launch.");
       return;
     }
-    if (newStatus === "live" && !launchGate?.ready) {
-      toast.error(launchGate?.blockers?.[0] || "Complete launch readiness before moving this site live.");
+    if (newStatus === "live") {
+      if (!launchGate?.ready) {
+        toast.error(launchGate?.blockers?.[0] || "Complete launch readiness before moving this site live.");
+        return;
+      }
+      setLegalAcknowledged(false);
+      setShowPublishConfirm(true);
       return;
     }
     setSaving(true);
     try {
-      if (newStatus === "live") await snapshotSavedWebsiteVersion(website.id);
-      const publishStatus = newStatus === "live" ? "published" : "draft";
-      const releaseRecord = newStatus === "live"
-        ? { id: `release_${Date.now()}`, publishedAt: new Date().toISOString(), standardVersion: DELIVERY_STANDARD_VERSION }
-        : null;
+      if (newStatus === "in_review" || newStatus === "ready_to_launch") {
+        await snapshotSavedWebsiteVersion(website.id);
+      }
       const nextSeo = {
         ...website.seo,
         workflowStatus: newStatus,
         deliveryStandardVersion: DELIVERY_STANDARD_VERSION,
-        deliveryQuality: {
-          ...(website.seo?.deliveryQuality || {}),
-          ...(newStatus === "live"
-            ? {
-                customerApprovalRecorded:
-                  customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
-                lastLaunchApprovedAt: new Date().toISOString(),
-              }
-            : {}),
-        },
-        ...(newStatus === "live"
-          ? {
-              launchGate,
-              publishedVersion: releaseRecord,
-              releaseHistory: [
-                ...((Array.isArray(website.seo?.releaseHistory) ? website.seo.releaseHistory : []).slice(-9)),
-                releaseRecord,
-              ],
-            }
-          : {}),
       };
       const { error } = await supabase
         .from("websites")
-        .update({ status: publishStatus, seo: nextSeo, updated_at: new Date().toISOString() })
+        .update({ status: "draft", seo: nextSeo, updated_at: new Date().toISOString() })
         .eq("id", website.id);
       if (error) throw error;
-      setWebsite({ ...website, status: publishStatus, seo: nextSeo });
+      setWebsite({ ...website, status: "draft", seo: nextSeo });
       toast.success(`Website moved to ${getWorkflowLabel(newStatus)}`);
     } catch (error) {
       console.error("Workflow status update failed:", error);
-      toast.error("Failed to update workflow status");
+      toast.error(error instanceof Error ? error.message : "Failed to update workflow status");
     } finally {
       setSaving(false);
     }
@@ -4763,7 +4830,7 @@ export function WebsiteEditor({
             </div>
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white leading-none">
-                {isTemplateMode ? "Template Editor" : "Website Editor"}
+                {isTemplateMode ? "Template Editor" : "Website Studio"}
               </h1>
               {!isTemplateMode && (
                 <div className="flex items-center gap-2 mt-1.5">
@@ -4929,7 +4996,7 @@ export function WebsiteEditor({
                 )}
               >
                 <Eye className="h-4 w-4" />{" "}
-                <span className="hidden sm:inline">Live Preview</span>
+                <span className="hidden sm:inline">Preview draft</span>
               </Button>
               <Button type="button" variant="outline" disabled={!website} onClick={openVisualBuilder} className="gap-2 h-10 rounded-xl whitespace-nowrap"><Layout className="h-4 w-4"/> Visual Builder</Button>
               {!isTemplateMode && (
@@ -4939,9 +5006,13 @@ export function WebsiteEditor({
                   disabled={!website || isLoadingRevisions}
                   onClick={async () => {
                     if (!website) return;
-                    await snapshotSavedWebsiteVersion(website.id);
-                    await loadWebsiteRevisions(website.id);
-                    setShowRevisionHistory(true);
+                    try {
+                      await snapshotSavedWebsiteVersion(website.id);
+                      await loadWebsiteRevisions(website.id);
+                      setShowRevisionHistory(true);
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : "Version history could not be opened.");
+                    }
                   }}
                   className="gap-2 h-10 rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap px-4 font-bold"
                 >
@@ -4956,7 +5027,7 @@ export function WebsiteEditor({
                 >
                   Managed Update <ArrowRight className="h-4 w-4" />
                 </Button>
-              ) : activeTab === "seo" ? (
+              ) : isSeoDirty ? (
                 <Button
                   onClick={handleSubmitSeo(handleSave)}
                   isLoading={saving}
@@ -4969,6 +5040,7 @@ export function WebsiteEditor({
                 <Button
                   onClick={() => handleSave()}
                   isLoading={saving}
+                  disabled={saving || (!isTemplateMode && !hasUnsavedChanges) || !website}
                   className={cn(
                     "gap-2 h-10 rounded-xl shadow-lg whitespace-nowrap px-6 font-bold transition-all hover:scale-[1.02] active:scale-95",
                     isTemplateMode
@@ -4977,7 +5049,7 @@ export function WebsiteEditor({
                   )}
                 >
                   <Save className="h-4 w-4" />{" "}
-                  {isTemplateMode ? "Save Master" : "Save Changes"}
+                  {isTemplateMode ? "Save Master" : hasUnsavedChanges ? "Save draft" : "Saved"}
                 </Button>
               )}
               {!isTemplateMode && isInternalOperator && (
@@ -4993,6 +5065,48 @@ export function WebsiteEditor({
             </div>
           </div>
         </div>
+
+        {!isTemplateMode && website && (
+          <WebsiteStudioWorkflow
+            milestones={studioMilestones}
+            hasUnsavedChanges={hasUnsavedChanges}
+            saving={saving}
+            isLive={Boolean(isWebsiteLive)}
+            pageCount={website.pages.length}
+            sectionCount={sectionCount}
+            onSelect={(step) => {
+              if (step === "build") {
+                setActiveTab("content");
+                return;
+              }
+              if (step === "preview") {
+                setVisualBuilderMode(false);
+                setShowTemplatePreview(true);
+                return;
+              }
+              const gate = document.getElementById("website-studio-launch-gate");
+              if (step === "approval" && !isInternalOperator) {
+                if (hasUnsavedChanges) {
+                  toast.error("Save the current draft before requesting approval.");
+                  return;
+                }
+                if (workflowStatus === "in_review") {
+                  navigate("/dashboard/approvals");
+                } else {
+                  setLegalAcknowledged(false);
+                  setShowPublishConfirm(true);
+                }
+                return;
+              }
+              if (step === "approval" && launchGate?.ready && isInternalOperator) {
+                setLegalAcknowledged(false);
+                setShowPublishConfirm(true);
+                return;
+              }
+              gate?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        )}
 
         {/* Design Style Preview Dialog */}
         <Dialog
@@ -5244,11 +5358,12 @@ export function WebsiteEditor({
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-emerald-600">
                   <Globe className="h-5 w-5" />
-                  Confirm Site Publication
+                  {isInternalOperator ? "Publish approved website" : "Submit website draft for review"}
                 </CardTitle>
                 <CardDescription>
-                  This will make your website live and accessible to the public.
-                  Are you sure you're ready to publish?
+                  {isInternalOperator
+                    ? "This publishes the approved, saved website revision to the public. Confirm only after every launch check has passed."
+                    : "This sends your saved website draft to Bennie Studio for internal creative and responsive review. It will not go live yet."}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -5259,7 +5374,7 @@ export function WebsiteEditor({
                   <div className="grid grid-cols-2 text-xs gap-2">
                     <span className="text-slate-500">Business:</span>
                     <span className="text-slate-900 font-medium">
-                      {businessId}
+                      {business?.name || businessId}
                     </span>
                     <span className="text-slate-500">URL:</span>
                     <span className="text-indigo-600 font-medium">
@@ -5273,21 +5388,16 @@ export function WebsiteEditor({
                     type="checkbox"
                     id="publish-confirm"
                     className="mt-1 h-4 w-4 rounded border-amber-300 text-amber-600 focus:ring-amber-600 cursor-pointer"
-                    checked={!!(window as any)._legalAcknowledged}
-                    onChange={(e) => {
-                      (window as any)._legalAcknowledged = e.target.checked;
-                      // Force re-render if using local state, but here I'll just use a local state for simplicity
-                      setLegalAcknowledged(e.target.checked);
-                    }}
+                    checked={legalAcknowledged}
+                    onChange={(e) => setLegalAcknowledged(e.target.checked)}
                   />
                   <label
                     htmlFor="publish-confirm"
                     className="text-[10px] text-amber-800 leading-tight cursor-pointer select-none font-medium"
                   >
-                    I acknowledge that I have reviewed all AI-generated content
-                    for accuracy and legality. I agree to indemnify Bennie
-                    Studio against any claims arising from the content I
-                    publish.
+                    {isInternalOperator
+                      ? "I confirm that this saved revision has been reviewed for factual accuracy, customer-supplied claims, working enquiry paths and publication readiness."
+                      : "I confirm that this saved draft represents the content I want Bennie Studio to review. I understand it will not be published until the required checks and approvals are complete."}
                   </label>
                 </div>
               </CardContent>
@@ -5304,7 +5414,7 @@ export function WebsiteEditor({
                   isLoading={saving}
                   disabled={!legalAcknowledged}
                 >
-                  Yes, Publish Now
+                  {isInternalOperator ? "Publish website" : "Submit for review"}
                 </Button>
               </CardFooter>
             </Card>
@@ -5312,7 +5422,7 @@ export function WebsiteEditor({
         )}
 
         {!isTemplateMode && launchGate && (
-          <Card className={cn(
+          <Card id="website-studio-launch-gate" className={cn(
             "rounded-3xl shadow-sm overflow-hidden",
             launchGate.ready ? "border-emerald-200" : "border-amber-200",
           )}>
