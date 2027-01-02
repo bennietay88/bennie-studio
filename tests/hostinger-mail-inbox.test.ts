@@ -50,7 +50,7 @@ test("Hostinger webhook fetches the complete message and safely rejects ambiguou
 test("Hostinger message body extraction converts HTML and ignores markup-only bodies", () => {
   assert.equal(
     extractHostingerMessageText({ text: "", html: "<div>Hello&nbsp;from <strong>Hostinger</strong>.</div><script>ignore()</script>" }),
-    "Hello from Hostinger .",
+    "Hello from Hostinger.",
   );
   assert.equal(extractHostingerMessageText({ text: "", html: "<div>&nbsp;<br></div>" }), "");
   assert.equal(extractHostingerMessageText({ text: "Plain reply\r\nwith two lines", html: "<p>ignored</p>" }), "Plain reply\nwith two lines");
