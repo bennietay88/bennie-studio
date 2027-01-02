@@ -42,3 +42,15 @@ test("nearest upcoming appointments are shown before later bookings", () => {
   const home = read("src/components/CustomerGrowthHome.tsx");
   assert.match(home, /.sort((a, b) => `${a.date} ${a.time || ""}`.localeCompare/);
 });
+
+test("Website Studio presents state-aware next steps and gates direct editing by feature access", () => {
+  const page = read("src/components/MyWebsitePage.tsx");
+  assert.match(page, /<h1 className="text-3xl font-black text-slate-950">Website Studio<\/h1>/);
+  assert.match(page, /const nextStepTitle/);
+  assert.match(page, /const nextStepDescription/);
+  assert.match(page, /noWebsite \? "/dashboard/onboarding"/);
+  assert.match(page, /needsApproval \? "/dashboard/approvals"/);
+  assert.match(page, /isLive \? "/dashboard/update-requests"/);
+  assert.match(page, /isFeatureEnabled\("ai_synthesis"\) && isFeatureVisible\("ai_synthesis"\)/);
+  assert.match(page, /canEditWebsite && <Link to="/dashboard/website"/);
+});
