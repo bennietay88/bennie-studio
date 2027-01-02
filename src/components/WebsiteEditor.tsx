@@ -4815,7 +4815,7 @@ export function WebsiteEditor({
             </div>
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white leading-none">
-                {isTemplateMode ? "Template Editor" : "Website Editor"}
+                {isTemplateMode ? "Template Editor" : "Website Studio"}
               </h1>
               {!isTemplateMode && (
                 <div className="flex items-center gap-2 mt-1.5">
@@ -4981,7 +4981,7 @@ export function WebsiteEditor({
                 )}
               >
                 <Eye className="h-4 w-4" />{" "}
-                <span className="hidden sm:inline">Live Preview</span>
+                <span className="hidden sm:inline">Preview draft</span>
               </Button>
               <Button type="button" variant="outline" disabled={!website} onClick={openVisualBuilder} className="gap-2 h-10 rounded-xl whitespace-nowrap"><Layout className="h-4 w-4"/> Visual Builder</Button>
               {!isTemplateMode && (
@@ -5021,6 +5021,7 @@ export function WebsiteEditor({
                 <Button
                   onClick={() => handleSave()}
                   isLoading={saving}
+                  disabled={saving || (!isTemplateMode && !hasUnsavedChanges) || !website}
                   className={cn(
                     "gap-2 h-10 rounded-xl shadow-lg whitespace-nowrap px-6 font-bold transition-all hover:scale-[1.02] active:scale-95",
                     isTemplateMode
@@ -5029,7 +5030,7 @@ export function WebsiteEditor({
                   )}
                 >
                   <Save className="h-4 w-4" />{" "}
-                  {isTemplateMode ? "Save Master" : "Save Changes"}
+                  {isTemplateMode ? "Save Master" : hasUnsavedChanges ? "Save draft" : "Saved"}
                 </Button>
               )}
               {!isTemplateMode && isInternalOperator && (
@@ -5045,6 +5046,42 @@ export function WebsiteEditor({
             </div>
           </div>
         </div>
+
+        {!isTemplateMode && website && (
+          <WebsiteStudioWorkflow
+            milestones={studioMilestones}
+            hasUnsavedChanges={hasUnsavedChanges}
+            saving={saving}
+            isLive={Boolean(isWebsiteLive)}
+            pageCount={website.pages.length}
+            sectionCount={sectionCount}
+            onSelect={(step) => {
+              if (step === "build") {
+                setActiveTab("content");
+                return;
+              }
+              if (step === "preview") {
+                setVisualBuilderMode(false);
+                setShowTemplatePreview(true);
+                return;
+              }
+              const gate = document.getElementById("website-studio-launch-gate");
+              if (step === "approval" && !isInternalOperator) {
+                if (hasUnsavedChanges) {
+                  toast.error("Save the current draft before requesting approval.");
+                  return;
+                }
+                navigate("/dashboard/approvals");
+                return;
+              }
+              if (step === "approval" && launchGate?.ready && isInternalOperator) {
+                setShowPublishConfirm(true);
+                return;
+              }
+              gate?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        )}
 
         {/* Design Style Preview Dialog */}
         <Dialog
@@ -5296,11 +5333,12 @@ export function WebsiteEditor({
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-emerald-600">
                   <Globe className="h-5 w-5" />
-                  Confirm Site Publication
+                  {isInternalOperator ? "Publish approved website" : "Submit website draft for review"}
                 </CardTitle>
                 <CardDescription>
-                  This will make your website live and accessible to the public.
-                  Are you sure you're ready to publish?
+                  {isInternalOperator
+                    ? "This publishes the approved, saved website revision to the public. Confirm only after every launch check has passed."
+                    : "This sends your saved website draft to Bennie Studio for internal creative and responsive review. It will not go live yet."}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -5311,7 +5349,7 @@ export function WebsiteEditor({
                   <div className="grid grid-cols-2 text-xs gap-2">
                     <span className="text-slate-500">Business:</span>
                     <span className="text-slate-900 font-medium">
-                      {businessId}
+                      {business?.name || businessId}
                     </span>
                     <span className="text-slate-500">URL:</span>
                     <span className="text-indigo-600 font-medium">
@@ -5325,21 +5363,16 @@ export function WebsiteEditor({
                     type="checkbox"
                     id="publish-confirm"
                     className="mt-1 h-4 w-4 rounded border-amber-300 text-amber-600 focus:ring-amber-600 cursor-pointer"
-                    checked={!!(window as any)._legalAcknowledged}
-                    onChange={(e) => {
-                      (window as any)._legalAcknowledged = e.target.checked;
-                      // Force re-render if using local state, but here I'll just use a local state for simplicity
-                      setLegalAcknowledged(e.target.checked);
-                    }}
+                    checked={legalAcknowledged}
+                    onChange={(e) => setLegalAcknowledged(e.target.checked)}
                   />
                   <label
                     htmlFor="publish-confirm"
                     className="text-[10px] text-amber-800 leading-tight cursor-pointer select-none font-medium"
                   >
-                    I acknowledge that I have reviewed all AI-generated content
-                    for accuracy and legality. I agree to indemnify Bennie
-                    Studio against any claims arising from the content I
-                    publish.
+                    {isInternalOperator
+                      ? "I confirm that this saved revision has been reviewed for factual accuracy, customer-supplied claims, working enquiry paths and publication readiness."
+                      : "I confirm that this saved draft represents the content I want Bennie Studio to review. I understand it will not be published until the required checks and approvals are complete."}
                   </label>
                 </div>
               </CardContent>
@@ -5356,7 +5389,7 @@ export function WebsiteEditor({
                   isLoading={saving}
                   disabled={!legalAcknowledged}
                 >
-                  Yes, Publish Now
+                  {isInternalOperator ? "Publish website" : "Submit for review"}
                 </Button>
               </CardFooter>
             </Card>
@@ -5364,7 +5397,7 @@ export function WebsiteEditor({
         )}
 
         {!isTemplateMode && launchGate && (
-          <Card className={cn(
+          <Card id="website-studio-launch-gate" className={cn(
             "rounded-3xl shadow-sm overflow-hidden",
             launchGate.ready ? "border-emerald-200" : "border-amber-200",
           )}>
