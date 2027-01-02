@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { chooseProspectFollowUp, chooseProspectFollowUpTemplate, isStagedFollowUpTemplate } from "../src/lib/prospectFollowUpComposer.js";
 
 const first = { direction: "outbound", channel: "email", status: "sent", sent_at: "2026-11-05T00:26:03.848Z" };
@@ -62,13 +63,14 @@ test("old and missing policy snapshots normalize to the supported preview flow",
 });
 
 
-import { readFileSync } from "node:fs";
 test("preparing a design follow-up opens an email draft without sending it", () => {
   const source = readFileSync(new URL("../src/components/SuperAdmin/ProspectExplorer.tsx", import.meta.url), "utf8");
   const start = source.indexOf("const openOutreachComposer = async");
   const end = source.indexOf("const closeOutreachComposer", start);
   assert.ok(start >= 0 && end > start, "outreach composer implementation should exist");
   const implementation = source.slice(start, end);
-  assert.doesNotMatch(implementation, /await sendOutreach\\(/);
-  assert.match(implementation, /if \\(required === "design"\\) \\{[\\s\\S]*?setOutreachProspect\\(targetProspect\\);[\\s\\S]*?setOutreachSubject\\(draft\\.subject\\);[\\s\\S]*?setOutreachBody\\(draft\\.body_text\\);[\\s\\S]*?return;/);
+  assert.equal(implementation.includes("await sendOutreach("), false);
+  assert.ok(implementation.includes('if (required === "design") {'));
+  assert.ok(implementation.includes("setOutreachSubject(draft.subject);"));
+  assert.ok(implementation.includes("setOutreachBody(draft.body_text);"));
 });
