@@ -1781,33 +1781,32 @@ export function WebsiteEditor({
         updated_at: new Date().toISOString(),
       };
 
-      // If it's SEO form data
-      if (data && isSeoDirty && !isWebsiteObject) {
+      // Preserve SEO form edits when the user saves from any editor section.
+      if (isSeoDirty) {
+        const seoValues = data && !isWebsiteObject ? data : getValuesSeo();
         const seoData = {
-          title: data.title,
-          description: data.description,
-          keywords: data.keywords.split(",").map((k: string) => k.trim()),
-          favicon: data.favicon || "",
-          ogImage: data.ogImage || "",
-          canonicalUrl: data.canonicalUrl || "",
-          region: data.region || "",
-          placename: data.placename || "",
-          latitude: data.latitude || "",
-          longitude: data.longitude || "",
-          businessType: data.businessType || "LocalBusiness",
-          address: data.address || "",
-          phone: data.phone || "",
-          priceRange: data.priceRange || "$$",
-          brandVoice: data.brandVoice || "Professional",
-          targetAudience: data.targetAudience || "",
-          coreValueProposition: data.coreValueProposition || "",
-          knowledgeBaseSummary: data.knowledgeBaseSummary || "",
+          title: seoValues.title,
+          description: seoValues.description,
+          keywords: seoValues.keywords.split(",").map((k: string) => k.trim()),
+          favicon: seoValues.favicon || "",
+          ogImage: seoValues.ogImage || "",
+          canonicalUrl: seoValues.canonicalUrl || "",
+          region: seoValues.region || "",
+          placename: seoValues.placename || "",
+          latitude: seoValues.latitude || "",
+          longitude: seoValues.longitude || "",
+          businessType: seoValues.businessType || "LocalBusiness",
+          address: seoValues.address || "",
+          phone: seoValues.phone || "",
+          priceRange: seoValues.priceRange || "$",
+          brandVoice: seoValues.brandVoice || "Professional",
+          targetAudience: seoValues.targetAudience || "",
+          coreValueProposition: seoValues.coreValueProposition || "",
+          knowledgeBaseSummary: seoValues.knowledgeBaseSummary || "",
           workflowStatus: website.seo.workflowStatus || workflowStatus,
         };
-        updatedWebsiteConfig.seo = seoData;
-        if (isTemplateMode) {
-          website.seo = seoData; // Update local state for consistency
-        }
+        updatedWebsiteConfig.seo = { ...updatedWebsiteConfig.seo, ...seoData };
+        if (isTemplateMode) website.seo = updatedWebsiteConfig.seo;
       }
 
       if (isTemplateMode) {
@@ -1915,6 +1914,25 @@ export function WebsiteEditor({
       setSaving(false);
     }
   };
+
+  React.useEffect(() => {
+    const saveShortcut = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "s") return;
+      if (!website || saving) return;
+      event.preventDefault();
+      if (!isTemplateMode && !hasUnsavedChanges) {
+        toast.info("Your website draft is already saved.");
+        return;
+      }
+      if (isSeoDirty) {
+        void handleSubmitSeo(handleSave)();
+      } else {
+        void handleSave();
+      }
+    };
+    window.addEventListener("keydown", saveShortcut);
+    return () => window.removeEventListener("keydown", saveShortcut);
+  }, [website, saving, isTemplateMode, hasUnsavedChanges, isSeoDirty, handleSubmitSeo]);
 
   const handlePublish = async () => {
     if (!website) return;
