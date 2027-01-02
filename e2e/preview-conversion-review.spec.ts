@@ -241,10 +241,11 @@ test("instant preview device, expand and design controls respond to clicks", asy
   await expect(frame).toHaveAttribute("data-preview-device", "tablet");
   await expect(preview.getByRole("button", { name: "Preview at tablet size" })).toHaveAttribute("aria-pressed", "true");
   expect(await frame.getAttribute("class")).toContain("max-w-[820px]");
-  const tabletWidth = await frame.evaluate(element => element.getBoundingClientRect().width);
-  expect(tabletWidth).toBeLessThanOrEqual(820);
+  // max-width transitions take 300ms; wait for the tablet viewport to settle
+  // before asserting its final size rather than sampling mid-transition.
+  await expect.poll(() => frame.evaluate(element => element.getBoundingClientRect().width), { timeout: 3000 }).toBeLessThanOrEqual(820);
+  await expect.poll(() => responsiveFrame.evaluate((element: HTMLIFrameElement) => element.contentWindow?.innerWidth || 0), { timeout: 3000 }).toBeLessThanOrEqual(820);
   const tabletPreviewWidth = await responsiveFrame.evaluate((element: HTMLIFrameElement) => element.contentWindow?.innerWidth || 0);
-  expect(tabletPreviewWidth).toBeLessThanOrEqual(820);
   const tabletExpectedColumns = tabletPreviewWidth > 760 ? 2 : 1;
   await expect.poll(() => heroShell.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length)).toBe(tabletExpectedColumns);
 
