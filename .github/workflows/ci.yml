@@ -95,7 +95,7 @@ jobs:
           # Never upload the raw report, unreviewed fingerprints, commit locations or matches
           # to a public repository. Counts help classify the scope only.
           if [[ -s "$report/findings.json" ]]; then
-            node -e 'const f=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const counts={}; for(const x of f){const k=String(x.RuleID||"unknown").replace(/[^a-zA-Z0-9_-]/g,"_");counts[k]=(counts[k]||0)+1;} console.log(JSON.stringify({total:f.length,byRule:counts})); if(f.length)process.exitCode=1' "$report/findings.json" || status=1
+            node -e 'const f=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const counts={}; for(const x of f){const k=String(x.RuleID||"unknown").replace(/[^a-zA-Z0-9_-]/g,"_");counts[k]=(counts[k]||0)+1;} const findings=f.map(x=>({rule:String(x.RuleID||"unknown"),file:x.File||null,line:x.StartLine||null,commit:x.Commit||null,fingerprint:x.Fingerprint||null})); console.log(JSON.stringify({total:f.length,byRule:counts,findings})); if(f.length)process.exitCode=1' "$report/findings.json" || status=1
           elif [[ "$status" != 0 ]]; then
             echo "Secret scanner failed without a report; release remains blocked."
           fi
