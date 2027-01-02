@@ -21,6 +21,53 @@ export type HostingerMessage = {
   attachments: Array<{ id: string; filename: string; contentType: string; sizeBytes: number; inline: boolean }>;
 };
 export type HostingerMessageContent = { text?: string | null; html?: string | null };
+
+function decodeHtmlEntity(value: string): string {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
+    const normalized = code.toLowerCase();
+    if (normalized === "nbsp") return " ";
+    if (normalized === "amp") return "&";
+    if (normalized === "lt") return "<";
+    if (normalized === "gt") return ">";
+    if (normalized === "quot") return '"';
+    if (normalized === "apos" || normalized === "#39") return "'";
+    if (normalized.startsWith("#x")) {
+      const point = Number.parseInt(normalized.slice(2), 16);
+      return Number.isFinite(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+    }
+    if (normalized.startsWith("#")) {
+      const point = Number.parseInt(normalized.slice(1), 10);
+      return Number.isFinite(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+    }
+    return entity;
+  });
+}
+
+/** Convert provider HTML into readable text without treating markup-only bodies as content. */
+export function extractHostingerHtmlText(html: string): string {
+  return decodeHtmlEntity(String(html || "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|head|title|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<(br|hr)\b[^>]*>/gi, "\n")
+    .replace(/<\/(p|div|section|article|header|footer|li|tr|h[1-6]|blockquote)\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\r/g, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\s+([,.;:!?])/g, "$1"))
+    .split("\n")
+    .map(line => line.trim())
+    .filter(Boolean)
+    .join("\n")
+    .trim();
+}
+
+/** Prefer the provider's plain text, then convert its HTML alternative. */
+export function extractHostingerMessageText(content: HostingerMessageContent | null | undefined): string {
+  const text = String(content?.text || "").replace(/\r\n/g, "\n").trim();
+  return text || extractHostingerHtmlText(String(content?.html || ""));
+}
+
 export type HostingerMailAccount = { orderResourceId: string; mailboxes: HostingerMailbox[] };
 export type HostingerWebhook = {
   id: string;
@@ -200,23 +247,29 @@ export async function getHostingerMessage(
 ): Promise<{ message: HostingerMessage; content: HostingerMessageContent }> {
   if (!Number.isSafeInteger(uid) || uid < 1) throw new Error("HOSTINGER_MESSAGE_UID_INVALID");
   const base = folderPath(mailboxResourceId, folder);
-  const [message, content] = await Promise.all([
-    request<HostingerMessage>(token, base + "/messages/" + uid),
-    request<HostingerMessageContent>(token, base + "/messages/" + uid + "/text"),
-  ]);
-  if (!message || !content) throw new Error("HOSTINGER_MESSAGE_UNAVAILABLE");
+  const message = await request<HostingerMessage>(token, base + "/messages/" + uid);
+  if (!message) throw new Error("HOSTINGER_MESSAGE_UNAVAILABLE");
+
+  let content: HostingerMessageContent = {};
+  try {
+    // Some provider responses can omit rendered text or fail independently of
+    // message metadata. Keep the original-source endpoint as a recovery path.
+    content = await request<HostingerMessageContent>(token, base + "/messages/" + uid + "/text") || {};
+  } catch {
+    // The source endpoint below may still return the complete MIME message.
+  }
+
   if (!String(content.text || "").trim() && !String(content.html || "").trim()) {
     try {
       const source = await requestRawMessageSource(token, base + "/messages/" + uid + "/source");
       const parsed = extractHostingerSourceText(source);
-      if (parsed.text || parsed.html) return { message, content: { ...content, ...parsed } };
+      if (parsed.text || parsed.html) content = { ...content, ...parsed };
     } catch {
-      // Preserve the original no-content result; the caller logs only a safe error code.
+      // Preserve metadata and return an empty body for explicit manual review.
     }
   }
   return { message, content };
 }
-
 export async function listHostingerWebhooks(token: string, mailboxResourceId: string): Promise<HostingerWebhook[]> {
   const result = await requestEnvelope<HostingerWebhook[]>(token, `${mailboxPath(mailboxResourceId)}/webhooks`);
   return Array.isArray(result?.data) ? result.data : [];

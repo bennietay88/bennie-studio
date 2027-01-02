@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Express } from "express";
-import { HostingerMailApiError, getHostingerMailAccount, selectHostingerMailbox, getHostingerMessage, listHostingerMessages, searchHostingerMessages } from "./hostingerMailApi.js";
+import { HostingerMailApiError, getHostingerMailAccount, selectHostingerMailbox, getHostingerMessage, extractHostingerMessageText, listHostingerMessages, searchHostingerMessages } from "./hostingerMailApi.js";
 import { structuredLog } from "./observability.js";
 
 type Dependencies = {
@@ -153,10 +153,37 @@ export function registerHostingerMailWebhook({
         uid = matched.uid;
       }
 
-      const { message, content } = await getHostingerMessage(token, mailbox.resourceId, folder, uid);
-      const fullText = String(content.text || content.html?.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&") || "").trim();
-      if (!fullText) throw new Error("HOSTINGER_INBOUND_BODY_UNAVAILABLE");
-      const messageId = String(message.messageId || detail.messageId || "");
+      // The webhook itself includes useful metadata. Persist a reviewable inbound
+      // record even when the provider cannot return the rendered body. Returning
+      // 503 asks Hostinger to retry; recordSalesReply's idempotency key upgrades
+      // the placeholder if a later retry can retrieve the full content.
+      let message: any = {
+        messageId: firstString(detail.messageId, detail.message_id, payload.messageId, payload.message_id) || null,
+        inReplyTo: detail.inReplyTo || detail.in_reply_to || null,
+        references: detail.references || [],
+        headers: detail.headers || {},
+        from: { address: senderAddress },
+        subject,
+        date: eventTime?.toISOString() || new Date().toISOString(),
+      };
+      let fullText = "";
+      let bodyFailureReason = "";
+      try {
+        const fetched = await getHostingerMessage(token, mailbox.resourceId, folder, uid);
+        message = fetched.message;
+        fullText = extractHostingerMessageText(fetched.content);
+        if (!fullText) bodyFailureReason = "HOSTINGER_INBOUND_BODY_UNAVAILABLE";
+      } catch (error: any) {
+        const providerError = error instanceof HostingerMailApiError ? error : null;
+        const providerCode = providerError && /^[A-Z0-9_]{1,80}$/.test(providerError.code)
+          ? providerError.code
+          : "PROVIDER_ERROR";
+        const reason = String(error?.message || "");
+        bodyFailureReason = providerError
+          ? `HOSTINGER_MAIL_API_${providerError.status}_${providerCode}`
+          : /^[A-Z0-9_]{1,80}$/.test(reason) ? reason : "HOSTINGER_MESSAGE_FETCH_FAILED";
+      }
+      const messageId = String(message.messageId || detail.messageId || detail.message_id || "");
       const emailId = `hostinger:${mailbox.resourceId}:${folder}:${uid}`;
       const refs = message.references || (message.headers && (message.headers.references || message.headers.References)) || detail.references || [];
       const inReplyTo = message.inReplyTo || (message.headers && (message.headers["in-reply-to"] || message.headers["In-Reply-To"])) || detail.inReplyTo || detail.in_reply_to || "";
@@ -191,7 +218,12 @@ export function registerHostingerMailWebhook({
         },
       };
       const now = new Date().toISOString();
-      await recordSalesReply(supabaseAdmin, event, async () => fullText.slice(0, 50_000), now);
+      const preview = firstString(detail.preview, detail.snippet, detail.bodyPreview, detail.body_preview,
+        payload.preview, payload.snippet, payload.bodyPreview, payload.body_preview);
+      const storedBody = fullText
+        ? fullText.slice(0, 50_000)
+        : `[Hostinger email received; body retrieval failed (${bodyFailureReason || "HOSTINGER_INBOUND_BODY_UNAVAILABLE"}). Preview: ${String(preview || "unavailable").slice(0, 1800)}. Open the Hostinger inbox to read the original message.]`;
+      await recordSalesReply(supabaseAdmin, event, async () => storedBody, now);
 
       // recordSalesReply is also used for Resend replies; preserve Hostinger's native
       // mailbox coordinates for the full unified inbox and threaded Reply action.
@@ -210,6 +242,15 @@ export function registerHostingerMailWebhook({
           updated_at: now,
         }).eq("id", inbound.id);
         if (error) throw new Error("HOSTINGER_INBOUND_PERSISTENCE_UNAVAILABLE");
+      }
+      if (bodyFailureReason) {
+        structuredLog("warn", "hostinger_inbound_body_unavailable_persisted", {
+          reason: bodyFailureReason,
+          mailboxResourceId: mailbox.resourceId,
+          uid,
+          previewAvailable: Boolean(preview),
+        });
+        return res.status(503).json({ error: "Incoming email was recorded for review; message body retrieval should be retried." });
       }
       return res.json({ received: true, complete: true });
     } catch (error: any) {
