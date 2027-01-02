@@ -123,4 +123,33 @@ const NAVIGATION_LABELS: Record<string,readonly [string,string,string]> = {
     "Event brief"
   ]
 };
-export function demoNavigation(slug:string,page:"home"|"services"|"about"|"contact"){const labels=NAVIGATION_LABELS[slug];return page==="home"?"Home":labels?.[page==="services"?0:page==="about"?1:2]||page;}
+export type DemoPage = "home" | "services" | "work" | "process" | "about" | "faq" | "contact";
+
+const EXTENDED_NAVIGATION_LABELS: Record<string, { work: string; process: string; faq: string }> = {
+  "dental-clinic": { work: "Patient pathways", process: "Your first visit", faq: "Patient FAQs" },
+  "renovation-contractor": { work: "Project types", process: "How we work", faq: "Project FAQs" },
+  "professional-advisory": { work: "Focus areas", process: "Our method", faq: "Common questions" },
+  "tuition-centre": { work: "Study pathways", process: "Learning journey", faq: "Parent guide" },
+  "beauty-wellness": { work: "Treatment edit", process: "Your visit", faq: "Treatment FAQs" },
+  "accounting-firm": { work: "Areas of support", process: "How we work", faq: "Business FAQs" },
+  "physiotherapy-clinic": { work: "Care pathways", process: "Your first visit", faq: "Patient FAQs" },
+  "real-estate-agency": { work: "Neighbourhoods", process: "Finding a home", faq: "Buyer guide" },
+  "cleaning-service": { work: "Service examples", process: "How it works", faq: "Service FAQs" },
+  "hvac-specialist": { work: "Project types", process: "Service process", faq: "Technical FAQs" },
+  "landscape-design": { work: "Garden ideas", process: "Design journey", faq: "Garden FAQs" },
+  "business-consulting": { work: "Focus areas", process: "Decision process", faq: "Advisory FAQs" },
+  "interior-design": { work: "Selected spaces", process: "Design journey", faq: "Project FAQs" },
+  "auto-detailing": { work: "Finish options", process: "Workshop process", faq: "Detailing FAQs" },
+  "fitness-coaching": { work: "Programmes", process: "Training journey", faq: "Member FAQs" },
+  "photography-studio": { work: "Portfolio index", process: "Your session", faq: "Session FAQs" },
+  "pet-wellness": { work: "Care guide", process: "A first visit", faq: "Care FAQs" },
+  "event-planning": { work: "Celebrations", process: "Planning journey", faq: "Event FAQs" },
+};
+
+export function demoNavigation(slug: string, page: DemoPage): string {
+  if (page === "home") return "Home";
+  const extra = EXTENDED_NAVIGATION_LABELS[slug];
+  if (page === "work" || page === "process" || page === "faq") return extra?.[page] || ({ work: "Examples", process: "How it works", faq: "FAQs" } as const)[page];
+  const labels = NAVIGATION_LABELS[slug];
+  return labels?.[page === "services" ? 0 : page === "about" ? 1 : 2] || page[0].toUpperCase() + page.slice(1);
+}
