@@ -875,7 +875,6 @@ export function WebsiteEditor({
   const workflowStatus: WebsiteWorkflowStatus =
     (website?.seo?.workflowStatus as WebsiteWorkflowStatus | undefined) ||
     (website?.status === "published" ? "live" : "draft");
-  const hasUnsavedChanges = hasUnsavedWebsiteStudioChanges(website, savedContentSignatureRef.current);
   const sectionCount = website?.pages.reduce((total, page) => total + (page.sections?.length || 0), 0) || 0;
   const isWebsiteLive = website?.status === "published" || workflowStatus === "live";
   const buttonAudit = useMemo(() => (website ? auditWebsiteButtons(website) : []), [website]);
@@ -917,27 +916,7 @@ export function WebsiteEditor({
     ],
   );
 
-  const studioMilestones = useMemo(() => buildWebsiteStudioMilestones({
-    pageCount: website?.pages.length || 0,
-    sectionCount,
-    hasUnsavedChanges,
-    launchReady: Boolean(launchGate?.ready),
-    blockerCount: launchGate?.blockers.length || 0,
-    isLive: Boolean(isWebsiteLive),
-    isInternalOperator,
-    internalReviewApproved: Boolean(deliveryQuality.internalCreativeReviewApproved),
-    responsiveQaApproved: Boolean(deliveryQuality.responsiveQaApproved),
-    customerApprovalRecorded: customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
-  }), [
-    website?.pages.length, sectionCount, hasUnsavedChanges, launchGate?.ready,
-    launchGate?.blockers.length, isWebsiteLive, isInternalOperator,
-    deliveryQuality.internalCreativeReviewApproved, deliveryQuality.responsiveQaApproved,
-    deliveryQuality.customerApprovalRecorded, customerApprovalRecorded,
-  ]);
 
-  React.useEffect(() => {
-    hasUnsavedChangesRef.current = hasUnsavedChanges;
-  }, [hasUnsavedChanges]);
 
   React.useEffect(() => {
     if (!businessId || isTemplateMode) return;
@@ -1204,6 +1183,35 @@ export function WebsiteEditor({
       knowledgeBaseSummary: "",
     }
   });
+
+  const hasUnsavedChanges =
+    hasUnsavedWebsiteStudioChanges(website, savedContentSignatureRef.current) || isSeoDirty;
+
+  const studioMilestones = useMemo(() => buildWebsiteStudioMilestones({
+    pageCount: website?.pages.length || 0,
+    sectionCount,
+    hasUnsavedChanges,
+    launchReady: Boolean(launchGate?.ready),
+    blockerCount: launchGate?.blockers.length || 0,
+    isLive: Boolean(isWebsiteLive),
+    isInternalOperator,
+    internalReviewApproved: Boolean(deliveryQuality.internalCreativeReviewApproved),
+    responsiveQaApproved: Boolean(deliveryQuality.responsiveQaApproved),
+    customerApprovalRecorded: customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
+  }), [
+    website?.pages.length, sectionCount, hasUnsavedChanges, launchGate?.ready,
+    launchGate?.blockers.length, isWebsiteLive, isInternalOperator,
+    deliveryQuality.internalCreativeReviewApproved, deliveryQuality.responsiveQaApproved,
+    deliveryQuality.customerApprovalRecorded, customerApprovalRecorded,
+  ]);
+
+  React.useEffect(() => {
+    hasUnsavedChangesRef.current = hasUnsavedChanges;
+  }, [hasUnsavedChanges]);
+
+  React.useEffect(() => {
+    hasUnsavedChangesRef.current = hasUnsavedChanges;
+  }, [hasUnsavedChanges]);
 
   const fetchData = useCallback(
     async (targetBusinessId?: string) => {
