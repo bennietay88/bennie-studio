@@ -2351,7 +2351,12 @@ async function startServer() {
 
   registerEmailProviderRoutes({ app, authenticate, supabaseAdmin, getProfileForUser, refreshPlatformSettings, getPlatformSettings: () => platformSettings, clearResendConfigCache: () => resendConfigCache.clear(), loadHostingerSettings, uuidSchema: UUID_SCHEMA });
 
-  registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,EMAIL_SCHEMA,rateLimit,validateBody,getClientIp,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail:input=>sendFunnelEmail(input),UNIFIED_FUNNEL_TIERS_ENABLED});
+  registerSalesExecutionRoutes({
+    app, supabaseAdmin, authenticate, UUID_SCHEMA, EMAIL_SCHEMA, rateLimit, validateBody, getClientIp,
+    getProfileForUser, publicAppUrl, processDueSalesMessages, sendDirectSalesEmail,
+    sendFunnelEmail: input => sendFunnelEmail(input), UNIFIED_FUNNEL_TIERS_ENABLED,
+    resolveHostingerApiToken: () => resolveIntegrationSecret(supabaseAdmin, "HOSTINGER_MAIL_API_TOKEN"),
+  });
 
   registerPendingCancellationRoutes({ app, supabaseAdmin, processPendingCancellations });
 

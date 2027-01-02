@@ -12,6 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { normalizeDomainInput } from "../src/lib/tenantDomains.js";
 import { structuredLog } from "./observability.js";
+import { recoverHostingerInboundBodies } from "./hostingerMailRecovery.js";
 import { archiveDueNoReplyProspects } from "./prospectLifecycle.js";
 import { reconcileSalesReply, exactEmailPattern, canManageSalesOperations, isSalesSuppressed, normalizeSalesEmail, renderProspectFollowUpStage, renderProspectInitialEmail, resolveProspectFollowUpAsset, saveManualOutreach, saveSalesCallOutcome, sendDirectProspectOutreach } from "./salesOperations.js";
 import { manualRecipientEvidenceSchema } from "../src/lib/manualRecipientEvidence.js";
@@ -24,9 +25,9 @@ import {recoverStudioEnquiries,studioMonetisationSnapshot,recordStudioMonetisati
 import { studioGrowthSnapshot,refreshStudioProspectScores } from "./studioGrowth.js";
 import { processDueFunnelWorkflowRuns } from "./funnelAutomation.js";
 import { processFunnelTriggerQueue } from "./funnelTriggerQueue.js";
-type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean;localDirectExecution?:boolean};
+type Deps={app:Express;supabaseAdmin:SupabaseClient;authenticate:RequestHandler;UUID_SCHEMA:z.ZodType<string>;EMAIL_SCHEMA:z.ZodType<string>;rateLimit:(options:{windowMs:number;max:number;keyPrefix:string;key?:(req:any)=>string})=>RequestHandler;validateBody:<T extends z.ZodTypeAny>(schema:T,req:any,res:any)=>z.infer<T>|null;getClientIp:(req:any)=>string;getProfileForUser:(id:string)=>Promise<any>;publicAppUrl:()=>string;processDueSalesMessages:(limit?:number,messageIds?:string[])=>Promise<any>;sendDirectSalesEmail:(message:any)=>Promise<any>;sendFunnelEmail:(input:{to:string;subject:string;html:string})=>Promise<void>;UNIFIED_FUNNEL_TIERS_ENABLED:boolean;localDirectExecution?:boolean;resolveHostingerApiToken?:()=>Promise<string|undefined>};
 import { registerPreviewManager, cleanupUnused } from "./previewManager.js";
-export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,rateLimit,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED,localDirectExecution=false}:Deps){
+export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUID_SCHEMA,rateLimit,validateBody,getProfileForUser,publicAppUrl,processDueSalesMessages,sendDirectSalesEmail,sendFunnelEmail,UNIFIED_FUNNEL_TIERS_ENABLED,localDirectExecution=false,resolveHostingerApiToken}:Deps){
   registerPreviewManager(app,authenticate,getProfileForUser,supabaseAdmin);
   app.post("/api/admin/prospects/:prospectId/preview/generate",authenticate,rateLimit({windowMs:60000,max:20,keyPrefix:"prospect-preview-generate",key:(req:any)=>req.user?.id||"unknown"}),async(req:any,res:any)=>{
     res.setHeader("Cache-Control","private, no-store");
@@ -295,6 +296,27 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
     if (!cronSecret || req.headers.authorization !== `Bearer ${cronSecret}`) return res.status(401).json({ error: "Unauthorized" });
     try {
       await cleanupUnused(supabaseAdmin).catch(()=>console.warn("Unable to clean expired previews"));
+      let hostingerInboundRecovery = {
+        status: "not_configured" as "completed" | "partial" | "not_configured",
+        scanned: 0, attempted: 0, recovered: 0, pending: 0, skipped: 0, failed: 0, manualReview: 0,
+      };
+      if (resolveHostingerApiToken) {
+        try {
+          hostingerInboundRecovery = await recoverHostingerInboundBodies({
+            db: supabaseAdmin,
+            resolveApiToken: resolveHostingerApiToken,
+            limit: 10,
+          });
+        } catch (error) {
+          structuredLog("warn", "hostinger_inbound_recovery_batch_failed", {
+            reason: String((error as any)?.code || (error as any)?.message || "HOSTINGER_RECOVERY_BATCH_FAILED")
+              .replace(/[^A-Z0-9_:.-]/gi, "_").slice(0, 100),
+          });
+          hostingerInboundRecovery = {
+            status: "partial", scanned: 0, attempted: 0, recovered: 0, pending: 0, skipped: 0, failed: 1, manualReview: 0,
+          };
+        }
+      }
       const sales = await processDueSalesMessages();
       await archiveDueNoReplyProspects(supabaseAdmin, new Date().toISOString());
       const funnelRuns = await processDueFunnelWorkflowRuns({ db: supabaseAdmin, sendEmail: sendFunnelEmail, limit: 50 });
@@ -417,6 +439,7 @@ export function registerSalesExecutionRoutes({app,supabaseAdmin,authenticate,UUI
       return res.json({
         success: true,
         ...sales,
+        hostingerInboundRecovery,
         growth,
         monetisation,
         funnelWorkflowRuns: funnelRuns.length,
