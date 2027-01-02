@@ -1,3 +1,4 @@
+# Artifact refresh: package the exact production source for the portable local workspace.
 name: Local Operations verified source package
 on:
   pull_request:
