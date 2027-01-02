@@ -1,6 +1,8 @@
 import { PropertyEditor } from "./property/PropertyEditor";
 import { SpecialistNicheEditor } from "./specialist/SpecialistNicheEditor";
 import { choosePrimaryWebsite } from "../lib/primaryWebsite";
+import { buildWebsiteStudioMilestones, getWebsiteStudioContentSignature, hasUnsavedWebsiteStudioChanges } from "../lib/websiteStudioWorkspace";
+import { WebsiteStudioWorkflow } from "./WebsiteStudioWorkflow";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -770,6 +772,8 @@ export function WebsiteEditor({
   const { isFeatureEnabled } = useFeatures();
   const premiumHeroCompositionsEnabled = isFeatureEnabled("premium_hero_compositions");
   const [website, setWebsite] = useState<Website | null>(null);
+  const savedContentSignatureRef = React.useRef("");
+  const hasUnsavedChangesRef = React.useRef(false);
   const [business, setBusiness] = useState<any | null>(null);
   const [template, setTemplate] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -871,6 +875,9 @@ export function WebsiteEditor({
   const workflowStatus: WebsiteWorkflowStatus =
     (website?.seo?.workflowStatus as WebsiteWorkflowStatus | undefined) ||
     (website?.status === "published" ? "live" : "draft");
+  const hasUnsavedChanges = hasUnsavedWebsiteStudioChanges(website, savedContentSignatureRef.current);
+  const sectionCount = website?.pages.reduce((total, page) => total + (page.sections?.length || 0), 0) || 0;
+  const isWebsiteLive = website?.status === "published" || workflowStatus === "live";
   const buttonAudit = useMemo(() => (website ? auditWebsiteButtons(website) : []), [website]);
   const brokenButtons = buttonAudit.filter((button) => button.status !== "working");
   const criticalBrokenButtons = brokenButtons.filter((button) => button.critical);
@@ -909,6 +916,28 @@ export function WebsiteEditor({
       customerApprovalRecorded,
     ],
   );
+
+  const studioMilestones = useMemo(() => buildWebsiteStudioMilestones({
+    pageCount: website?.pages.length || 0,
+    sectionCount,
+    hasUnsavedChanges,
+    launchReady: Boolean(launchGate?.ready),
+    blockerCount: launchGate?.blockers.length || 0,
+    isLive: Boolean(isWebsiteLive),
+    isInternalOperator,
+    internalReviewApproved: Boolean(deliveryQuality.internalCreativeReviewApproved),
+    responsiveQaApproved: Boolean(deliveryQuality.responsiveQaApproved),
+    customerApprovalRecorded: customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
+  }), [
+    website?.pages.length, sectionCount, hasUnsavedChanges, launchGate?.ready,
+    launchGate?.blockers.length, isWebsiteLive, isInternalOperator,
+    deliveryQuality.internalCreativeReviewApproved, deliveryQuality.responsiveQaApproved,
+    deliveryQuality.customerApprovalRecorded, customerApprovalRecorded,
+  ]);
+
+  React.useEffect(() => {
+    hasUnsavedChangesRef.current = hasUnsavedChanges;
+  }, [hasUnsavedChanges]);
 
   React.useEffect(() => {
     if (!businessId || isTemplateMode) return;
