@@ -1,11 +1,12 @@
 import {useEffect,useState,type ReactNode} from "react";
 import {BusinessOSLink as Link,businessOSFetch as fetch} from "./client";
 import {ArrowLeft,RefreshCw,TrendingUp} from "lucide-react";
+import {sessionRate} from "../lib/trafficAnalytics";
 
 type TrafficRow={sessions:number;lead_sessions:number;source?:string;landing_page?:string};
 type Report={business:string;source:string;days:number;asOf:string;totals:{sessions:number;pageviews:number;lead_sessions:number;checkout_sessions:number;paid_sessions:number|null};sources:TrafficRow[];landingPages:TrafficRow[]};
 const fmt=(v:number|null)=>v===null?"Unavailable":v.toLocaleString("en-MY");
-const pct=(a:number|null,b:number)=>a!==null&&b>0?(100*a/b).toFixed(1)+"%":"—";
+const pct=(a:number|null,b:number)=>{const rate=a===null?null:sessionRate(a,b);return rate===null?"—":rate.toFixed(1)+"%";};
 
 function TrafficTable({title,rows,field}:{title:string;rows:TrafficRow[];field:"source"|"landing_page"}){
  return <section className="bos-card"><h2>{title}</h2>{!rows.length?<p>No recorded sessions in this period.</p>:<div style={{overflowX:"auto"}}><table className="bos-table"><thead><tr><th>{field==="source"?"Source":"Landing page"}</th><th>Sessions</th><th>Lead sessions</th><th>Lead rate</th></tr></thead><tbody>{rows.map(row=><tr key={row[field]}><td>{row[field]}</td><td>{fmt(row.sessions)}</td><td>{fmt(row.lead_sessions)}</td><td>{pct(row.lead_sessions,row.sessions)}</td></tr>)}</tbody></table></div>}</section>;
@@ -36,8 +37,8 @@ export default function AnalyticsWorkspace(){
   {error&&<p className="bos-error" role="alert">{error}</p>}{!report&&!error&&<p role="status">Loading recorded metrics…</p>}
   {t&&<>
    <div className="bos-metrics"><Metric label="Sessions" value={fmt(t.sessions)}/><Metric label="Page views" value={fmt(t.pageviews)}/><Metric label="Lead sessions" value={fmt(t.lead_sessions)}/><Metric label="Session-to-lead rate" value={pct(t.lead_sessions,t.sessions)}/></div>
-   <div className="bos-metrics"><Metric label="Checkout sessions" value={fmt(t.checkout_sessions)}/><Metric label="Payment sessions" value={fmt(t.paid_sessions)}/><Metric label="Session-to-payment rate" value={pct(t.paid_sessions,t.sessions)}/><Metric label="Window" value={days+"d"}/></div>
-   <section className="bos-card"><h2><TrendingUp size={17} style={{display:"inline",verticalAlign:"middle"}}/> Acquisition review</h2><p>{t.sessions===0?"No page-view sessions were recorded. Check tracking coverage before diagnosing a traffic problem.":t.lead_sessions===0?"Recorded visitors have not produced a same-window lead event. Verify enquiry tracking and review landing pages, offers and calls to action.":"Review the sources and landing pages below. Prioritise channels that yield relevant enquiries and verify lead quality before expanding spending."}</p><p>These are deterministic observations, not AI forecasts. Payment sessions are not revenue or unique orders. Only sessions with a recorded page view enter the funnel denominator.</p></section>
+   <div className="bos-metrics"><Metric label="Checkout-start sessions" value={fmt(t.checkout_sessions)}/><Metric label="Session-to-checkout-start rate" value={pct(t.checkout_sessions,t.sessions)}/><Metric label="Paid-session attribution" value={fmt(t.paid_sessions)}/><Metric label="Window" value={days+"d"}/></div>
+   <section className="bos-card"><h2><TrendingUp size={17} style={{display:"inline",verticalAlign:"middle"}}/> Acquisition review</h2><p>{t.sessions===0?"No page-view sessions were recorded. Check tracking coverage before diagnosing a traffic problem.":t.lead_sessions===0?"Recorded visitors have not produced a same-window lead event. Verify enquiry tracking and review landing pages, offers and calls to action.":"Review the sources and landing pages below. Prioritise channels that yield relevant enquiries and verify lead quality before expanding spending."}</p><p>These are deterministic, same-window session observations, not AI forecasts or a cohort conversion funnel. A checkout start records intent, not a completed purchase. Paid-session attribution is unavailable (not zero); use reconciled payment and finance records to confirm actual sales. Only sessions with a recorded page view enter the rate denominator.</p></section>
    <TrafficTable title="Top acquisition sources" rows={report.sources} field="source"/><TrafficTable title="Top landing pages" rows={report.landingPages} field="landing_page"/>
    <small>Source: {report.source}. Rolling {days}-day window, first recorded page-view attribution. Top 20 rows per table. As of {new Date(report.asOf).toLocaleString("en-MY",{timeZone:"Asia/Kuala_Lumpur"})} MYT.</small>
   </>}
