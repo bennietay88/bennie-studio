@@ -19,11 +19,11 @@ test("Growth Home reports measured results, real tasks and a clear Website Studi
   const home = read("src/components/CustomerGrowthHome.tsx");
   assert.ok(home.includes('label="Enquiries this month"'));
   assert.ok(home.includes('label="Tracked page views"'));
-  assert.ok(home.includes('label="Tracked actions"'));
+  assert.ok(home.includes('label="Recorded conversion actions"'));
   assert.ok(home.includes('label="Appointments"'));
   assert.ok(home.includes("Saved appointments in your business workspace"));
   assert.ok(!home.includes('label="Bookings this month"'));
-  assert.ok(home.includes("Measured clicks and conversion actions, not estimated sales"));
+  assert.ok(home.includes("Recorded clicks, form submissions and booking activity; not estimated sales"));
   assert.ok(home.includes("What needs your attention"));
   assert.ok(home.includes("customer_approvals"));
   assert.ok(home.includes("monthly_update_requests"));
@@ -60,4 +60,5 @@ test("Website Studio presents state-aware next steps and gates direct editing by
   assert.ok(page.includes('isFeatureEnabled("ai_synthesis") && isFeatureVisible("ai_synthesis")'));
   assert.ok(page.includes('canEditWebsite && <Link to="/dashboard/website"'));
   assert.ok(page.includes("checkedHealthCount"));
+  assert.ok(page.includes("checkedHealthCount > 0 && healthyCount === checkedHealthCount"));
 });
