@@ -23,14 +23,17 @@ const baseRow = {
 
 function createDb(rows: any[]) {
   const calls: string[] = [];
+  let selectedLimit = rows.length;
   const builder: any = {
     select(columns: string) { calls.push("select:" + columns); return this; },
     eq(column: string, value: unknown) { calls.push("eq:" + column + ":" + String(value)); return this; },
+    or(value: string) { calls.push("or:" + value); return this; },
     like(column: string, value: string) { calls.push("like:" + column + ":" + value); return this; },
     order(column: string) { calls.push("order:" + column); return this; },
-    limit(value: number) { calls.push("limit:" + value); return this; },
+    limit(value: number) { calls.push("limit:" + value); selectedLimit = value; return this; },
+    update(value: unknown) { calls.push("update:" + JSON.stringify(value)); return this; },
     then(resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) {
-      return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+      return Promise.resolve({ data: rows.slice(0, selectedLimit), error: null }).then(resolve, reject);
     },
   };
   return { db: { from: (table: string) => { calls.push("from:" + table); return builder; } }, calls };
@@ -71,7 +74,7 @@ test("Hostinger recovery upgrades the existing idempotent placeholder without se
   });
 
   assert.deepEqual(result, {
-    status: "completed", scanned: 1, attempted: 1, recovered: 1, pending: 0, skipped: 0, failed: 0,
+    status: "completed", scanned: 1, attempted: 1, recovered: 1, pending: 0, skipped: 0, failed: 0, manualReview: 0,
   });
   assert.equal(saved.length, 1);
   assert.equal(saved[0].body, "Hello, please send the proposal.");
@@ -80,6 +83,7 @@ test("Hostinger recovery upgrades the existing idempotent placeholder without se
   assert.equal(saved[0].event.data.provider_payload.hostingerUid, "42");
   assert.equal(saved[0].event.data.in_reply_to, "<sent-1@example.com>");
   assert.ok(calls.includes("from:sales_messages"));
+  assert.ok(calls.some(call => call.startsWith("or:provider_payload->>hostingerRecoveryStatus")));
 });
 
 test("Hostinger recovery does not query messages when the provider token is absent", async () => {
@@ -166,6 +170,32 @@ test("Hostinger recovery caps its batch at twenty records", async () => {
     loadMessage: async () => recoveredMessage as any,
     saveReply: async () => {},
   });
-  assert.equal(result.scanned, 30);
+  assert.equal(result.scanned, 20);
   assert.ok(calls.includes("limit:20"));
+});
+
+
+test("Hostinger recovery marks malformed coordinates as manual review and excludes them next time", async () => {
+  const malformed = { ...baseRow, provider_payload: { provider: "hostinger", hostingerUid: "invalid" } };
+  const { db, calls } = createDb([malformed]);
+  const result = await recoverHostingerInboundBodies({
+    db, resolveApiToken: async () => token,
+    loadMessage: async () => { throw new Error("must not fetch"); },
+    saveReply: async () => { throw new Error("must not save"); },
+  });
+  assert.equal(result.manualReview, 1);
+  assert.ok(calls.some(call => call.includes('"hostingerRecoveryStatus":"manual_review"')));
+});
+
+test("Hostinger recovery applies bounded retry metadata to transient provider failures", async () => {
+  const { db, calls } = createDb([baseRow]);
+  const result = await recoverHostingerInboundBodies({
+    db, resolveApiToken: async () => token,
+    loadMessage: async () => { throw Object.assign(new Error("temporary"), { code: "HOSTINGER_TEMPORARY" }); },
+    saveReply: async () => {},
+    now: () => "2027-01-02T00:00:00.000Z",
+  });
+  assert.equal(result.failed, 1);
+  assert.ok(calls.some(call => call.includes('"hostingerRecoveryStatus":"retry"')));
+  assert.ok(calls.some(call => call.includes('"hostingerRecoveryAttempts":1')));
 });
