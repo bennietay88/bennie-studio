@@ -244,7 +244,7 @@ export function Sidebar({
           items: [
             { to: "/admin/daily_operations", icon: CalendarIcon, label: "Customer Operations" },
             { to: "/admin/inbound_leads", icon: Inbox, label: "Lead Inbox", permission: "sales" },
-            { to: "/admin", icon: LayoutDashboard, label: "Command Centre" },
+            { to: "/admin", icon: LayoutDashboard, label: "Daily Operations" },
           ],
         },
         {
