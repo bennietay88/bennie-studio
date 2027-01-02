@@ -29,6 +29,7 @@ export type HostingerRecoverySummary = {
   pending: number;
   skipped: number;
   failed: number;
+  manualReview: number;
 };
 
 const normaliseEmail = (value: unknown) => String(value || "").trim().toLowerCase();
@@ -40,6 +41,7 @@ const unavailableSummary = (): HostingerRecoverySummary => ({
   pending: 0,
   skipped: 0,
   failed: 0,
+  manualReview: 0,
 });
 
 function safeFailureCode(error: unknown): string {
@@ -81,6 +83,7 @@ export async function recoverHostingerInboundBodies({
     .eq("direction", "inbound")
     .eq("channel", "email")
     .eq("provider_payload->>provider", "hostinger")
+    .or("provider_payload->>hostingerRecoveryStatus.is.null,provider_payload->>hostingerRecoveryStatus.eq.retry")
     .like("body_text", "[Hostinger email received; body retrieval failed%")
     .order("sent_at", { ascending: false })
     .limit(batchLimit);
@@ -95,6 +98,30 @@ export async function recoverHostingerInboundBodies({
     pending: 0,
     skipped: 0,
     failed: 0,
+    manualReview: 0,
+  };
+
+  const updateRecoveryState = async (
+    row: Row,
+    metadata: Record<string, any>,
+    outcome: "retry" | "manual_review",
+    reason: string,
+  ) => {
+    const attempts = Math.max(0, Number(metadata.hostingerRecoveryAttempts) || 0) + 1;
+    const status = outcome === "manual_review" || attempts >= 5 ? "manual_review" : "retry";
+    const { error: updateError } = await db.from("sales_messages").update({
+      provider_payload: {
+        ...metadata,
+        hostingerRecoveryAttempts: attempts,
+        hostingerRecoveryStatus: status,
+        hostingerRecoveryLastAttemptAt: now(),
+        hostingerRecoveryLastReason: reason,
+      },
+      updated_at: now(),
+    }).eq("id", row.id).eq("direction", "inbound")
+      .like("body_text", "[Hostinger email received; body retrieval failed%");
+    if (updateError) throw updateError;
+    if (status === "manual_review") summary.manualReview += 1;
   };
 
   // Small bounded concurrency prevents a recovery batch from overwhelming the
@@ -119,6 +146,7 @@ export async function recoverHostingerInboundBodies({
         || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normaliseEmail(row.recipient))
       ) {
         summary.skipped += 1;
+        await updateRecoveryState(row, metadata, "manual_review", "HOSTINGER_RECOVERY_COORDINATES_INVALID");
         return;
       }
 
@@ -128,6 +156,7 @@ export async function recoverHostingerInboundBodies({
         const body = extractHostingerMessageText(fetched.content).slice(0, 50_000);
         if (!body) {
           summary.pending += 1;
+          await updateRecoveryState(row, metadata, "retry", "HOSTINGER_INBOUND_BODY_UNAVAILABLE");
           return;
         }
 
@@ -136,6 +165,7 @@ export async function recoverHostingerInboundBodies({
           // The saved identity is authoritative. Do not let changed or mismatched
           // provider metadata rewrite the sender on an existing CRM record.
           summary.skipped += 1;
+          await updateRecoveryState(row, metadata, "manual_review", "HOSTINGER_RECOVERY_RECIPIENT_MISMATCH");
           return;
         }
 
@@ -178,14 +208,20 @@ export async function recoverHostingerInboundBodies({
         summary.recovered += 1;
       } catch (error) {
         summary.failed += 1;
-        structuredLog("warn", "hostinger_inbound_recovery_item_failed", {
-          reason: safeFailureCode(error),
-        });
+        const reason = safeFailureCode(error);
+        try {
+          await updateRecoveryState(row, metadata, "retry", reason);
+        } catch {
+          structuredLog("warn", "hostinger_inbound_recovery_state_store_failed", {
+            reason: "HOSTINGER_RECOVERY_STATE_STORE_FAILED",
+          });
+        }
+        structuredLog("warn", "hostinger_inbound_recovery_item_failed", { reason });
       }
     }));
   }
 
-  if (summary.pending || summary.skipped || summary.failed) summary.status = "partial";
+  if (summary.pending || summary.skipped || summary.failed || summary.manualReview) summary.status = "partial";
   if (summary.scanned) {
     structuredLog("info", "hostinger_inbound_recovery_completed", {
       ...summary,
