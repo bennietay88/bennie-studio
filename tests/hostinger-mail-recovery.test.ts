@@ -68,7 +68,7 @@ test("Hostinger recovery upgrades the existing idempotent placeholder without se
     },
     saveReply: async (_db, event, getBody, now) => {
       saved.push({ event, body: await getBody(), now });
-      return { matched: true };
+      return { matched: true, classification: "interested" };
     },
     now: () => "2027-01-02T00:00:00.000Z",
   });
@@ -117,7 +117,7 @@ test("Hostinger recovery never changes a stored recipient when provider metadata
       ...recoveredMessage,
       message: { ...recoveredMessage.message, from: { address: "different@example.com", name: "Other" } },
     } as any),
-    saveReply: async () => { saved = true; },
+    saveReply: async () => { saved = true; return { matched: false, classification: "manual_review" }; },
   });
   assert.equal(saved, false);
   assert.equal(result.skipped, 1);
@@ -168,7 +168,7 @@ test("Hostinger recovery caps its batch at twenty records", async () => {
   const result = await recoverHostingerInboundBodies({
     db, resolveApiToken: async () => token, limit: 500,
     loadMessage: async () => recoveredMessage as any,
-    saveReply: async () => {},
+    saveReply: async () => ({ matched: false, classification: "manual_review" }),
   });
   assert.equal(result.scanned, 20);
   assert.ok(calls.includes("limit:20"));
