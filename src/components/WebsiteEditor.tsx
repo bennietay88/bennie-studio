@@ -1708,13 +1708,34 @@ export function WebsiteEditor({
       publishedVersion: currentSeo.publishedVersion,
       releaseHistory: currentSeo.releaseHistory,
     };
-    setWebsite(sanitizeWebsite({
+    const restoredWebsite = sanitizeWebsite({
       ...website,
       theme: revision.content.theme,
       pages: revision.content.pages,
       seo: { ...currentSeo, ...revision.content.seo, ...preservedOperationalSeo },
       updatedAt: Date.now(),
-    }));
+    });
+    setWebsite(restoredWebsite);
+    resetSeo({
+      title: restoredWebsite.seo.title || "",
+      description: restoredWebsite.seo.description || "",
+      keywords: restoredWebsite.seo.keywords.join(", "),
+      favicon: restoredWebsite.seo.favicon || "",
+      ogImage: restoredWebsite.seo.ogImage || "",
+      canonicalUrl: restoredWebsite.seo.canonicalUrl || "",
+      region: restoredWebsite.seo.region || "",
+      placename: restoredWebsite.seo.placename || "",
+      latitude: restoredWebsite.seo.latitude || "",
+      longitude: restoredWebsite.seo.longitude || "",
+      businessType: restoredWebsite.seo.businessType || "LocalBusiness",
+      address: restoredWebsite.seo.address || "",
+      phone: restoredWebsite.seo.phone || "",
+      priceRange: restoredWebsite.seo.priceRange || "$$",
+      brandVoice: restoredWebsite.seo.brandVoice || "Professional",
+      targetAudience: restoredWebsite.seo.targetAudience || "",
+      coreValueProposition: restoredWebsite.seo.coreValueProposition || "",
+      knowledgeBaseSummary: restoredWebsite.seo.knowledgeBaseSummary || "",
+    });
     setShowRevisionHistory(false);
     toast.success("Previous site content loaded into the editor. Preview it before saving.");
   };
