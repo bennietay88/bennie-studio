@@ -1195,6 +1195,7 @@ export function WebsiteEditor({
     blockerCount: launchGate?.blockers.length || 0,
     isLive: Boolean(isWebsiteLive),
     isInternalOperator,
+    workflowStatus,
     internalReviewApproved: Boolean(deliveryQuality.internalCreativeReviewApproved),
     responsiveQaApproved: Boolean(deliveryQuality.responsiveQaApproved),
     customerApprovalRecorded: customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
@@ -1976,7 +1977,6 @@ export function WebsiteEditor({
     if (newStatus === "published") {
       if (!isInternalOperator) {
         await handleUpdateWorkflowStatus("in_review");
-        toast.info("Submitted for internal review instead of publishing directly.");
         return;
       }
       if (!launchGate?.ready) {
@@ -2052,7 +2052,9 @@ export function WebsiteEditor({
     }
     setSaving(true);
     try {
-      if (newStatus === "live") await snapshotSavedWebsiteVersion(website.id);
+      if (["in_review", "ready_to_launch", "live"].includes(newStatus)) {
+        await snapshotSavedWebsiteVersion(website.id);
+      }
       const publishStatus = newStatus === "live" ? "published" : "draft";
       const releaseRecord = newStatus === "live"
         ? { id: `release_${Date.now()}`, publishedAt: new Date().toISOString(), standardVersion: DELIVERY_STANDARD_VERSION }
