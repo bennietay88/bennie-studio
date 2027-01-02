@@ -44,6 +44,6 @@ export function normalizeGrowthFunnelCounts(results: readonly CountQueryResult[]
 
 export function formatGrowthFunnelCount(value: number | null, loading: boolean): string {
   if (loading) return "…";
-  if (value === null) return "Data unavailable";
+  if (value === null) return "Unavailable";
   return value.toLocaleString("en-MY");
 }
