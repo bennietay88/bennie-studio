@@ -31,7 +31,7 @@ import { calculateCustomerHealth, isOnboardingStalled, renewalDaysRemaining } fr
 
 const eventLabel = (value: string) => value?.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-export function OperationsControlCenter() {
+export function OperationsControlCenter({ compact = false }: { compact?: boolean } = {}) {
   const { profile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [businesses, setBusinesses] = useState<any[]>([]);
@@ -252,6 +252,38 @@ export function OperationsControlCenter() {
   };
 
   if (loading) return <div className="flex min-h-72 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-indigo-600" /></div>;
+
+  if (compact) {
+    return (
+      <Card className="rounded-2xl border-slate-200">
+        <CardHeader className="flex flex-row items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">Customer and delivery priorities</CardTitle>
+            <p className="mt-1 text-sm font-semibold text-slate-500">Shared lifecycle queue, prioritised by urgency and due date.</p>
+          </div>
+          <Button size="sm" variant="outline" onClick={loadOperations} className="shrink-0 rounded-xl"><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {commandItems.slice(0, 8).map((item) => (
+            <div key={item.id} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-[1fr_0.8fr_1.2fr_auto] md:items-center">
+              <div>
+                <p className="text-sm font-black text-slate-950">{item.business}</p>
+                <p className="text-xs font-semibold text-slate-500">{item.planOrService} · {item.owner}</p>
+              </div>
+              <Badge variant="outline" className={item.priority === "high" ? "w-fit border-rose-200 bg-rose-50 text-rose-700" : "w-fit"}>{eventLabel(item.status)}</Badge>
+              <div>
+                <p className="text-sm font-bold text-slate-800">{item.nextAction}</p>
+                <p className={item.overdue ? "text-xs font-black text-rose-600" : "text-xs font-semibold text-slate-500"}>{item.overdue ? "Overdue · " : "Due: "}{item.dueDate}</p>
+              </div>
+              <Button size="sm" variant="outline" className="rounded-xl" onClick={() => window.location.assign(item.href)}>Open</Button>
+            </div>
+          ))}
+          {!commandItems.length && <EmptyState text="No urgent customer, delivery, billing or support items found." />}
+          {commandItems.length > 8 && <p className="text-xs font-semibold text-slate-500">Showing the 8 highest-priority items. Open Operations Control for the complete queue.</p>}
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6 py-4">
