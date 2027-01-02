@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   buildWebsiteStudioMilestones,
   getWebsiteStudioNextAction,
+  resolveWebsiteStudioDesignFindingTarget,
+  resolveWebsiteStudioLaunchFindingTarget,
   getWebsiteStudioContentSignature,
   hasUnsavedWebsiteStudioChanges,
 } from "../src/lib/websiteStudioWorkspace.js";
@@ -263,4 +265,72 @@ test("the workflow primary action saves drafts through the editor's validated sa
   assert.match(editor, /void handleSubmitSeo\(handleSave\)\(\)/);
   assert.match(workflow, /onSaveDraft\(\)/);
   assert.match(workflow, /aria-label=\{nextAction\.title \+ ": " \+ nextAction\.buttonLabel\}/);
+});
+
+const qualityPages = () => [
+  {
+    id: "home",
+    title: "Home",
+    slug: "",
+    sections: [
+      { id: "hero-1", type: "hero", content: { headline: "Welcome" } },
+      { id: "proof-1", type: "testimonials", content: { items: [{ title: "Verified client" }] } },
+      { id: "contact-1", type: "contact", content: { email: "" } },
+      { id: "services-1", type: "services", content: { items: [] } },
+    ],
+  },
+  {
+    id: "about",
+    title: "About",
+    slug: "about",
+    sections: [{ id: "team-1", type: "team", content: { members: [] } }],
+  },
+];
+
+test("design quality findings link to the closest editable section or settings area", () => {
+  const pages = qualityPages();
+  assert.deepEqual(resolveWebsiteStudioDesignFindingTarget("hero_position", pages), {
+    area: "section", pageId: "home", sectionId: "hero-1",
+  });
+  assert.deepEqual(resolveWebsiteStudioDesignFindingTarget("proof_integrity", pages), {
+    area: "section", pageId: "home", sectionId: "proof-1",
+  });
+  assert.deepEqual(resolveWebsiteStudioDesignFindingTarget("source_identity_people", pages), {
+    area: "section", pageId: "about", sectionId: "team-1",
+  });
+  assert.deepEqual(resolveWebsiteStudioDesignFindingTarget("seo", pages), { area: "seo" });
+  assert.deepEqual(resolveWebsiteStudioDesignFindingTarget("typography_direction", pages), { area: "design" });
+});
+
+test("launch blockers link to SEO, responsive preview, contact and conversion editors", () => {
+  const pages = qualityPages();
+  assert.deepEqual(resolveWebsiteStudioLaunchFindingTarget("SEO title and description must be completed before launch.", pages), {
+    area: "seo",
+  });
+  assert.deepEqual(resolveWebsiteStudioLaunchFindingTarget("Responsive QA must be explicitly approved.", pages), {
+    area: "preview",
+  });
+  assert.deepEqual(resolveWebsiteStudioLaunchFindingTarget("At least one verified customer contact or lead-capture path is required.", pages), {
+    area: "section", pageId: "home", sectionId: "contact-1",
+  });
+  assert.deepEqual(resolveWebsiteStudioLaunchFindingTarget("Homepage needs a working primary conversion action.", pages), {
+    area: "section", pageId: "home", sectionId: "hero-1",
+  });
+});
+
+test("quality findings fall back to a safe page or launch-gate destination when no exact section exists", () => {
+  assert.deepEqual(resolveWebsiteStudioDesignFindingTarget("hero", []), { area: "launch" });
+  assert.deepEqual(resolveWebsiteStudioLaunchFindingTarget("Internal creative review must be approved.", qualityPages()), {
+    area: "launch",
+  });
+});
+
+test("quality findings have direct fix actions and an explicit recheck control", () => {
+  const editor = read("src/components/WebsiteEditor.tsx");
+  assert.match(editor, /resolveWebsiteStudioLaunchFindingTarget\(blocker, website\?\.pages \|\| \[\]\)/);
+  assert.match(editor, /resolveWebsiteStudioDesignFindingTarget\(check\.key, website\?\.pages \|\| \[\]\)/);
+  assert.match(editor, /Fix issue/);
+  assert.match(editor, /Fix in editor/);
+  assert.match(editor, /Website quality checks refreshed/);
+  assert.match(editor, /qualityRefreshKey/);
 });
