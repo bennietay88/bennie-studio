@@ -941,6 +941,11 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
   const [shareablePreviewUrl, setShareablePreviewUrl] = React.useState(
     savedPreviewIsCurrent ? String(savedPreviewIntent.shareablePreviewUrl || "") : "",
   );
+  // A saved-concept attempt keeps one preview id and, once returned, one lead id.
+  // This makes retries safe when the site write fails after lead creation.
+  const [quickPreviewId, setQuickPreviewId] = React.useState("");
+  const [turnstileWidgetKey, setTurnstileWidgetKey] = React.useState(0);
+  const pendingQuickLeadRef = React.useRef<{ previewId: string; leadId: string; email: string } | null>(null);
   const [previewExpanded, setPreviewExpanded] = React.useState(false);
   const [previewDevice, setPreviewDevice] = React.useState<"desktop" | "tablet" | "mobile">("desktop");
   const requestedPreviewMode = initialParams.get("mode");
@@ -1013,6 +1018,9 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     setPersonalizedDesigns([]);
     setComparedDesign(null);
     persistDesignRef.current=null;
+    pendingQuickLeadRef.current = null;
+    setQuickPreviewId("");
+    setDesignSaveError("");
     setGeneratedWebsite(null);
     setShareablePreviewUrl("");
     setPreviewExpanded(false);
@@ -1173,6 +1181,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     };
     setError("");
     setTurnstileToken("");
+    setTurnstileWidgetKey((value) => value + 1);
     const preferred = getDesignPackId(form.designPack) || recommendDesignPack({industry:selectedBusinessType.label}).pack.id;
     const choices = getPreviewDesignPackIds(preferred);
     const concepts = choices.map((pack,i)=>{
@@ -1199,6 +1208,9 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       return;
     }
 
+    const nextPreviewId = "preview_" + (globalThis.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2)));
+    setQuickPreviewId(nextPreviewId);
+    pendingQuickLeadRef.current = null;
     setQuickDesigns(concepts);
     setQuickConcept(true);
     setGeneratedWebsite(concepts[0]);
@@ -1219,33 +1231,60 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     const candidate = generatedWebsite;
     const email = form.email.trim().toLowerCase();
     if (!candidate || savingDesign || generating) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setDesignSaveError("Enter a valid email address to save the website."); return; }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { setDesignSaveError("Enter a valid email address to save the website."); return; }
     if (!form.businessName.trim()) { setDesignSaveError("Enter your business name before saving the website."); return; }
     const previewLocation = form.location.trim() || "your local area";
     const previewService = form.mainService.trim() || businessTypeLabel;
-    if (previewTurnstileSiteKey && !turnstileToken) { setDesignSaveError("Complete the human-verification check before saving your website."); return; }
+    let previewId = quickPreviewId || ("preview_" + (globalThis.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2))));
+    let pendingLead = pendingQuickLeadRef.current;
+    // An email change is a different enquiry. Never attach it to a prior lead.
+    if (pendingLead && (pendingLead.previewId !== previewId || pendingLead.email !== email)) {
+      pendingLead = null;
+      if (previewTurnstileSiteKey) {
+        setTurnstileToken("");
+        setTurnstileWidgetKey((value) => value + 1);
+      }
+      previewId = "preview_" + (globalThis.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2)));
+      pendingQuickLeadRef.current = null;
+    }
+    setQuickPreviewId(previewId);
+    if (!pendingLead && previewTurnstileSiteKey && !turnstileToken) {
+      setDesignSaveError("Complete the human-verification check before saving your website.");
+      return;
+    }
     setSavingDesign(true); setDesignSaveError("");
     trackPublicEvent({
       eventType: "preview_save_started",
       label: "Visitor chose to save an instant concept",
       target: "/generate-preview",
-      metadata: { mode: "instant", businessTypeId: selectedBusinessType?.id || "unspecified" },
+      metadata: { mode: "instant", businessTypeId: selectedBusinessType?.id || "unspecified", retry: Boolean(pendingLead) },
     });
     try {
-      const previewId = "preview_" + (globalThis.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2)));
-      const lead = await submitPlatformLead({
-        name: form.contactName.trim() || form.businessName.trim(), email, phone: form.phone.trim() || undefined,
-        businessName: form.businessName.trim(), industry: businessTypeLabel, location: previewLocation,
-        previewProfile: { businessName: form.businessName.trim(), industry: businessTypeLabel, location: previewLocation, description: previewService },
-        service: previewService, message: "Website concept saved for " + form.businessName.trim() + " in " + previewLocation + ". Main service: " + previewService,
-        formName: "Saved instant website concept", leadType: "free_website_preview", previewId, market: "INTL",
-        turnstileToken, website: honeypot, marketingConsent: false,
-      });
-      if (!lead?.leadId) throw new Error("We could not link this website to your email. Please try again.");
+      let leadId = pendingLead?.leadId || "";
+      if (!leadId) {
+        const lead = await submitPlatformLead({
+          name: form.contactName.trim() || form.businessName.trim(), email, phone: form.phone.trim() || undefined,
+          businessName: form.businessName.trim(), industry: businessTypeLabel, location: previewLocation,
+          previewProfile: { businessName: form.businessName.trim(), industry: businessTypeLabel, location: previewLocation, description: previewService },
+          service: previewService, message: "Website concept saved for " + form.businessName.trim() + " in " + previewLocation + ". Main service: " + previewService,
+          formName: "Saved instant website concept", leadType: "free_website_preview", previewId, market: "INTL",
+          turnstileToken, website: honeypot, marketingConsent: false,
+        });
+        if (!lead?.leadId) throw new Error("We could not link this website to your email. Please try again.");
+        leadId = String(lead.leadId);
+        // Persist the id before the next network call. If that call fails, the
+        // retry writes the same preview against the same lead instead of
+        // creating a duplicate enquiry or reusing a consumed verification token.
+        pendingQuickLeadRef.current = { previewId, leadId, email };
+        if (previewTurnstileSiteKey) {
+          setTurnstileToken("");
+          setTurnstileWidgetKey((value) => value + 1);
+        }
+      }
       const persist = async (website: Website) => {
         const response = await fetch("/api/public/preview-site", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ previewId, leadId: lead.leadId, email, website: { theme: website.theme, pages: website.pages, seo: website.seo } }),
+          body: JSON.stringify({ previewId, leadId, email, website: { theme: website.theme, pages: website.pages, seo: website.seo } }),
         });
         const payload = await response.json().catch(() => null);
         if (!response.ok || !payload?.success || !payload?.websiteId || !payload?.shareUrl) throw new Error(payload?.error || "The website could not be saved. Please try again.");
@@ -1253,7 +1292,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       };
       const saved = await persist(candidate);
       const intent = {
-        previewMode: "business", previewId, leadId: lead.leadId, email, contactName: form.contactName.trim(), phone: form.phone.trim(),
+        previewMode: "business", previewId, leadId, email, contactName: form.contactName.trim(), phone: form.phone.trim(),
         businessName: form.businessName.trim(), industry: businessTypeLabel, industryId: selectedBusinessType?.industryId || industryId,
         businessTypeId, location: previewLocation, mainService: previewService, goal, market: "INTL",
         designPack: candidate.theme.designPackId || "", generatedWebsite: candidate,
@@ -1266,10 +1305,13 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
       setShareablePreviewUrl(saved.shareUrl); setPersonalizedDesigns(quickDesigns); setGeneratedWebsite(candidate);
       setComparedDesign(null); setQuickConcept(false);
       trackPublicEvent({ eventType: "preview_saved", label: form.businessName.trim(), target: "/generate-preview", metadata: { previewId, websiteId: saved.websiteId, designPack: candidate.theme.designPackId || null } });
-    } catch (saveError: any) { setDesignSaveError(saveError?.message || "The concept could not be saved yet."); }
+    } catch (saveError: any) {
+      const detail = saveError?.message || "The concept could not be saved yet.";
+      const enquiryRetained = pendingQuickLeadRef.current?.previewId === previewId && pendingQuickLeadRef.current?.email === email;
+      setDesignSaveError(enquiryRetained ? `${detail} Your enquiry is retained; retry to finish saving the website.` : detail);
+    }
     finally { setSavingDesign(false); }
   };
-
   const saveComparedDesign = async () => {
     if (!comparedDesign || !persistDesignRef.current || savingDesign || generating) return;
     const candidate=comparedDesign;
@@ -2011,6 +2053,14 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
     }
   };
 
+  const previewBriefReady = Boolean(selectedBusinessType && (previewMode === "website" ? form.websiteUrl.trim() : form.businessName.trim()));
+  const previewConceptReady = Boolean(generated && generatedWebsite);
+  const previewFlowStep = shareablePreviewUrl ? 3 : previewConceptReady ? 3 : previewBriefReady ? 2 : 1;
+  const previewProcessSteps = [
+    { number: "01", title: "Build your brief", description: "Choose a business type and add your name or public website.", state: previewBriefReady ? "Brief ready" : "Start here" },
+    { number: "02", title: "Explore your direction", description: "Review a five-page concept and compare three visual directions. No email or payment is needed to explore.", state: previewConceptReady ? "Concept ready" : "Next" },
+    { number: "03", title: "Save when useful", description: "Add an email only to keep a shareable link and continue to plan selection.", state: shareablePreviewUrl ? "Link saved" : previewConceptReady ? "Optional" : "After review" },
+  ];
   const action = (eventType: string, label: string, target: string) => {
     trackPublicEvent({
       eventType,
@@ -2058,6 +2108,25 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
             <h2 className="mt-4">Start with three simple steps.</h2>
             <p className="brand-copy mt-4">Choose your business type, tell us what you offer and where you work, then review your website concept. If you already have a website, share its address so we can use it as source material and preserve the identity customers recognize.</p>
           </div>
+
+          <ol aria-label="Website preview process" className="mb-8 grid gap-3 md:grid-cols-3">
+            {previewProcessSteps.map((item, index) => (
+              <li
+                key={item.number}
+                data-funnel-step={item.number}
+                data-complete={index === 0 ? previewBriefReady : index === 1 ? previewConceptReady : Boolean(shareablePreviewUrl)}
+                aria-current={previewFlowStep === index + 1 ? "step" : undefined}
+                className={"rounded-xl border p-4 sm:p-5 " + (previewFlowStep === index + 1 ? "border-[#a9b8ef] bg-white shadow-sm" : "border-[#dfe2ea] bg-white/60")}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs font-black tracking-[0.16em] text-[#5746e8]">{item.number}</span>
+                  <span className="text-[11px] font-semibold text-[#687180]">{item.state}</span>
+                </div>
+                <h3 className="mt-3 text-base font-semibold text-[#141821]">{item.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-[#5f6673]">{item.description}</p>
+              </li>
+            ))}
+          </ol>
 
           <div className="s33-preview-notice mb-8 flex flex-col gap-3 rounded-xl border border-[#d9e3f6] bg-[#edf4ff] p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -2721,7 +2790,7 @@ function GeneratePreviewPage({ cmsPage }: { cmsPage?: PlatformCmsPage }) {
                     <Button onClick={() => action("preview_consultation_clicked", "Preview website review", "/book-demo")} className="min-h-12 bg-white px-5 font-semibold text-slate-950 hover:bg-indigo-100">
                       Request a website review <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
-                    {quickConcept ? <div className="min-w-0 rounded-xl border border-white/15 bg-white/[0.06] p-3 sm:min-w-[20rem]"><label htmlFor="preview-save-email" className="mb-2 block text-xs font-semibold text-slate-200">Email address (only needed to save)</label><Input id="preview-save-email" type="email" autoComplete="email" value={form.email} onChange={(event)=>setForm({...form,email:event.target.value})} placeholder="you@business.com" className="h-11 border-white/20 bg-white text-[#141821]" /><div className="mt-2"><TurnstileWidget siteKey={previewTurnstileSiteKey} onToken={setTurnstileToken} onExpire={()=>setTurnstileToken("")}/></div><Button type="button" disabled={savingDesign||!form.email.trim()||Boolean(previewTurnstileSiteKey && !turnstileToken)} onClick={saveQuickConcept} className="mt-2 min-h-11 w-full bg-white px-4 font-semibold text-slate-950 hover:bg-violet-100">{savingDesign ? "Saving website…" : "Save website & choose a plan"} <ArrowRight className="ml-2 h-4 w-4" /></Button></div> : <Button variant="outline" disabled={savingDesign||Boolean(comparedDesign)||!shareablePreviewUrl} onClick={() => action("click_launch_after_preview","Continue with website","/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">{shareablePreviewUrl ? "Review plan & payment" : "Saving website…"}</Button>}
+                    {quickConcept ? <div className="min-w-0 rounded-xl border border-white/15 bg-white/[0.06] p-3 sm:min-w-[20rem]"><label htmlFor="preview-save-email" className="mb-2 block text-xs font-semibold text-slate-200">Email address (only needed to save)</label><Input id="preview-save-email" type="email" autoComplete="email" value={form.email} onChange={(event)=>setForm({...form,email:event.target.value})} placeholder="you@business.com" className="h-11 border-white/20 bg-white text-[#141821]" /><div className="mt-2"><TurnstileWidget key={turnstileWidgetKey} siteKey={previewTurnstileSiteKey} onToken={setTurnstileToken} onExpire={()=>setTurnstileToken("")}/></div>{designSaveError ? <p role="alert" className="mt-2 text-sm leading-5 text-rose-200">{designSaveError}</p> : null}<Button type="button" disabled={savingDesign||!form.email.trim()||Boolean(previewTurnstileSiteKey && !turnstileToken && !(pendingQuickLeadRef.current?.previewId === quickPreviewId && pendingQuickLeadRef.current?.email === form.email.trim().toLowerCase()))} onClick={saveQuickConcept} className="mt-2 min-h-11 w-full bg-white px-4 font-semibold text-slate-950 hover:bg-violet-100">{savingDesign ? "Saving website…" : "Save website & choose a plan"} <ArrowRight className="ml-2 h-4 w-4" /></Button></div> : <Button variant="outline" disabled={savingDesign||Boolean(comparedDesign)||!shareablePreviewUrl} onClick={() => action("click_launch_after_preview","Continue with website","/preview-order")} className="min-h-12 border-white/30 bg-transparent px-5 font-semibold text-white hover:bg-white/10 hover:text-white">{shareablePreviewUrl ? "Review plan & payment" : "Saving website…"}</Button>}
                   </div>
                 </div>
                 <details className="s33-preview-optional-newsletter mt-6 max-w-3xl"><summary>Optional: receive website improvement tips and a checklist <span aria-hidden="true">+</span></summary><div><StudioEmailOptIn sourcePage="/generate-preview" title="Want more ideas for your website?" description="Get the 7-point website conversion checklist and optional follow-up tips. Your unsaved instant design is not emailed or stored by this signup." /></div></details>

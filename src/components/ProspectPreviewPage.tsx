@@ -343,7 +343,7 @@ export default function ProspectPreviewPage() {
                   <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-300">Recommended next step</p>
                   <p className="mt-2 text-xl font-semibold">{product?.label || "Website build"}</p>
                   <p className="mt-2 text-sm leading-6 text-slate-300">{product?.reason || "Review the direction and confirm the final build scope."}</p>
-                  <Link to={ctaHref} className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-white px-5 py-3 font-bold text-[#1741c9] transition hover:bg-[#eef3ff]">
+                  <Link to={ctaHref} onClick={()=>trackPreviewEvent(selfServe?"pricing_clicked":"demo_clicked")} className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-white px-5 py-3 font-bold text-[#1741c9] transition hover:bg-[#eef3ff]">
                     {ctaLabel}<ArrowRight className="ml-2 h-4 w-4" />
                   </Link>
                 </div>
@@ -356,11 +356,11 @@ export default function ProspectPreviewPage() {
       <div className="fixed inset-x-0 bottom-0 z-[130] border-t border-[#dfe2ea] bg-white/95 p-3 backdrop-blur-xl sm:hidden">
         <div className="flex gap-2">
           {originalUrl ? (
-            <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-[#dbe1ea] bg-white px-3 text-xs font-bold text-[#1741c9]">
+            <a href={originalUrl} target="_blank" rel="noopener noreferrer" onClick={()=>trackPreviewEvent("original_site_clicked")} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-[#dbe1ea] bg-white px-3 text-xs font-bold text-[#1741c9]">
               Original
             </a>
           ) : null}
-          <Link to={ctaHref} className="inline-flex min-h-11 flex-[1.5] items-center justify-center rounded-lg bg-[#1741ed] px-3 text-center text-xs font-bold text-white">
+          <Link to={ctaHref} onClick={()=>trackPreviewEvent(selfServe?"pricing_clicked":"demo_clicked")} className="inline-flex min-h-11 flex-[1.5] items-center justify-center rounded-lg bg-[#1741ed] px-3 text-center text-xs font-bold text-white">
             {ctaLabel}<ArrowRight className="ml-2 h-4 w-4" />
           </Link>
         </div>

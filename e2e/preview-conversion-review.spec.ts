@@ -28,6 +28,9 @@ test("free-preview visitor can explore locally without entering an email or subm
     }
   });
   await page.goto("/generate-preview", { waitUntil: "domcontentloaded" });
+  const journey = page.getByRole("list", { name: "Website preview process" });
+  await expect(journey).toBeVisible();
+  await expect(journey).toContainText("No email or payment is needed to explore");
   await page.getByRole("button", { name: /I need a website from scratch/i }).click();
   await page.locator("#preview-business-type").selectOption("dental-clinic");
   await expect(page.locator("#preview-service")).not.toHaveAttribute("required");
@@ -271,4 +274,137 @@ test("instant preview device, expand and design controls respond to clicks", asy
   await expect(renderedSite.locator(".bt-website-renderer")).toHaveAttribute("data-design-pack-version", "1.1.0");
   await expect(renderedSite.locator("[data-pack-hero]").first()).toBeVisible();
   await expect(renderedSite.locator("[data-pack-hero] [data-pack-cta]").first()).toHaveCSS("white-space", "nowrap");
+});
+
+test("saving an instant concept retries the same preview and lead after a website-write failure", async ({ page }) => {
+  await page.goto("/generate-preview", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /I need a website from scratch/i }).click();
+  await page.locator("#preview-business-type").selectOption("dental-clinic");
+  await page.locator("#preview-business").fill("Sample Dental Retry");
+  await page.getByRole("button", { name: /Show instant concept/i }).click();
+
+  const preview = page.locator("#generated-preview");
+  await expect(preview).toBeVisible();
+  await preview.locator("#preview-save-email").fill("retry@example.com");
+  test.skip(await preview.locator('[aria-label="Human verification"]').count() > 0, "This test uses the non-Turnstile preview fixture.");
+
+  const leads: Array<{ previewId: string; email: string }> = [];
+  const siteWrites: Array<{ previewId: string; leadId: string }> = [];
+  let publishAttempt = 0;
+  await page.route("**/api/platform-leads", async (route) => {
+    const body = route.request().postDataJSON();
+    leads.push({ previewId: body.previewId, email: body.email });
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ success: true, leadId: "9f31f6e4-7b65-4d72-9a13-35e18f6d5c20" }),
+    });
+  });
+  await page.route("**/api/public/preview-site", async (route) => {
+    const body = route.request().postDataJSON();
+    siteWrites.push({ previewId: body.previewId, leadId: body.leadId });
+    publishAttempt += 1;
+    if (publishAttempt === 1) {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Preview persistence temporarily unavailable" }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        success: true,
+        websiteId: "website-retry-test",
+        businessId: "business-retry-test",
+        shareUrl: "https://app.bennietay.com/p/preview-retry-test",
+      }),
+    });
+  });
+
+  const save = preview.getByRole("button", { name: /Save website & choose a plan/i });
+  await save.click();
+  await expect(preview.getByRole("alert")).toContainText("Your enquiry is retained");
+  await expect(save).toBeEnabled();
+
+  await save.click();
+  await expect(page.getByRole("button", { name: /Review plan & payment/i })).toBeVisible();
+  expect(leads).toHaveLength(1);
+  expect(siteWrites).toHaveLength(2);
+  expect(siteWrites[0].previewId).toBe(leads[0].previewId);
+  expect(siteWrites[1].previewId).toBe(leads[0].previewId);
+  expect(siteWrites[0].leadId).toBe(siteWrites[1].leadId);
+  expect(siteWrites[0].leadId).toBe("9f31f6e4-7b65-4d72-9a13-35e18f6d5c20");
+  await expect(page.getByRole("list", { name: "Website preview process" })).toContainText("Link saved");
+});
+
+test("shared preview conversion CTAs are tracked in the project summary and mobile sticky bar", async ({ page }) => {
+  const token = "s_12345678901234567890";
+  const routeBase = "**/api/public/prospect-preview/" + token;
+  const events: Array<{ eventType?: string }> = [];
+  const website = {
+    id: "preview-e2e",
+    businessId: "preview-business",
+    status: "draft",
+    updatedAt: Date.now(),
+    theme: { primaryColor: "#17345b", secondaryColor: "#ffffff", fontFamily: "Inter, sans-serif" },
+    seo: { title: "Sample Dental", description: "Preview", keywords: [] },
+    pages: [{
+      id: "home",
+      title: "Home",
+      slug: "",
+      sections: [{
+        id: "hero",
+        type: "hero",
+        isVisible: true,
+        settings: { variant: "editorial_split" },
+        content: { headline: "A clearer patient journey", ctaText: "Request an appointment" },
+      }],
+    }],
+  };
+  const expiresAt = "2030-01-02T00:00:00.000Z";
+  const payload = {
+    preview: {
+      previewId: token,
+      businessName: "Sample Dental",
+      headline: "A clearer patient journey",
+      opportunitySummary: "Make treatment information easier to find.",
+      proposedStructure: ["Home", "Treatments", "About", "Contact"],
+      proofSignals: ["Practitioner details to be confirmed"],
+      primaryConversionPath: "Make appointment requests clear.",
+      recommendedProduct: {
+        slug: "website-growth",
+        label: "Website Growth",
+        reason: "For businesses improving lead generation.",
+        salesMotion: "self_serve",
+      },
+      expiresAt,
+      website,
+    },
+  };
+  await page.route(routeBase, async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payload) });
+  });
+  await page.route(routeBase + "/viewed", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, expiresAt }) });
+  });
+  await page.route(routeBase + "/events", async (route) => {
+    events.push(route.request().postDataJSON());
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true }) });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/p/" + token, { waitUntil: "domcontentloaded" });
+  const summary = page.locator('section[data-preview-end="summary"]');
+  await summary.getByRole("link", { name: /See plan and price/i }).click();
+  await expect.poll(() => events.map((event) => event.eventType)).toContain("pricing_clicked");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/p/" + token, { waitUntil: "domcontentloaded" });
+  const sticky = page.locator("main.prospect-presentation .fixed.inset-x-0.bottom-0");
+  await expect(sticky).toBeVisible();
+  await sticky.getByRole("link", { name: /See plan and price/i }).click();
+  await expect.poll(() => events.filter((event) => event.eventType === "pricing_clicked")).toHaveLength(2);
 });
