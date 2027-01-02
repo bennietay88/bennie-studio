@@ -1187,12 +1187,20 @@ export function WebsiteEditor({
   const hasUnsavedChanges =
     hasUnsavedWebsiteStudioChanges(website, savedContentSignatureRef.current) || isSeoDirty;
 
+  const qualityBlockers = launchGate?.blockers.filter((blocker) =>
+    ![
+      "Responsive QA must be explicitly approved.",
+      "Internal creative review must be approved.",
+      "Customer approval must be recorded before launch.",
+    ].includes(blocker),
+  ) || [];
   const studioMilestones = useMemo(() => buildWebsiteStudioMilestones({
     pageCount: website?.pages.length || 0,
     sectionCount,
     hasUnsavedChanges,
     launchReady: Boolean(launchGate?.ready),
     blockerCount: launchGate?.blockers.length || 0,
+    qualityBlockerCount: qualityBlockers.length,
     isLive: Boolean(isWebsiteLive),
     isInternalOperator,
     workflowStatus,
@@ -1201,7 +1209,7 @@ export function WebsiteEditor({
     customerApprovalRecorded: customerApprovalRecorded || Boolean(deliveryQuality.customerApprovalRecorded),
   }), [
     website?.pages.length, sectionCount, hasUnsavedChanges, launchGate?.ready,
-    launchGate?.blockers.length, isWebsiteLive, isInternalOperator,
+    launchGate?.blockers.length, qualityBlockers.length, isWebsiteLive, isInternalOperator,
     deliveryQuality.internalCreativeReviewApproved, deliveryQuality.responsiveQaApproved,
     deliveryQuality.customerApprovalRecorded, customerApprovalRecorded,
   ]);
@@ -1898,7 +1906,7 @@ export function WebsiteEditor({
         });
         savedContentSignatureRef.current = getWebsiteStudioContentSignature(savedWebsite);
         setWebsite(savedWebsite);
-        if (activeTab === "seo") resetSeo(getValuesSeo());
+        if (isSeoDirty) resetSeo(getValuesSeo());
 
         toast.success("Website draft saved successfully.");
       }
